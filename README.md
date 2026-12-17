@@ -26,11 +26,11 @@ After each level you pick 1 of 3 from all **live** enhancements in register 1, p
 | Upgrade | Effect per level | Max |
 |---|---|---|
 | Quick Reel | Reel speed +20% | 5 |
-| Magnetic Hook | Small gold within 50 px of the hook is pulled in (+50 px per level) | 3 |
+| Magnetic Hook | Small gold within 50 px of the hook sticks to it (+50 px per level); the hook keeps going to what you aimed at | 3 |
 | Heavy Duty | Can lift extra-heavy items; heavy loads slow you less | 1 |
 | Double Hook | After grabbing a small item the hook keeps going and can grab one more small item; a bigger item stops it | 1 |
-| Precision | Hook shoots 15% slower, but grabs from 12 px further | 3 |
-| Lucky Strike | Critical hit chance +5% | 3 |
+| Precision | Hook shoots 5% slower, but grabs from 14 px further | 3 |
+| Lucky Strike | Critical hit chance +8% | 3 |
 | Overtime | Every level lasts 5 seconds longer | 3 |
 | Midas Touch | All items worth 10% more | 3 |
 
@@ -48,11 +48,11 @@ After each level you pick 1 of 3 from all **live** enhancements in register 1, p
 
 | Form | Upside | Drawback | From level |
 |---|---|---|---|
-| Sandworm | Shoots 2.5× faster, reels 2× faster, homes in on treasure ahead of it | Eats 25% of every haul | 3 |
-| Black Hole | Sucks in every liftable item within 80 px and carries up to 4 of any size | Rocks get sucked in too; shoots 30% slower | 4 |
-| Bore Drill | Shreds every rock it touches (boulders too) and keeps going | Shredded rocks earn nothing; shoots 25% slower | 3 |
-| Kraken Tentacle | Keeps going after grabbing items of any size, up to 3 per throw | Reels 40% slower | 3 |
-| Midas Claw | Grabbed rocks turn to gold: they pay $50 per unit of weight (small $150, large $450, boulder $1000) | Critical hits are disabled for the run (crit upgrades stop being offered) | 4 |
+| Sandworm | Shoots 2.5× faster, reels 2× faster, homes in on treasure ahead of it | Eats 15% of every haul | 3 |
+| Black Hole | Sucks in every liftable item within 60 px and carries up to 3 of any size | Rocks get sucked in too; shoots 30% slower, reels 20% slower | 4 |
+| Bore Drill | Shreds every rock it touches (boulders too) and keeps going | Shredded rocks earn nothing; shoots 20% slower | 3 |
+| Kraken Tentacle | Grabs everything in its path, up to 3 items of any size; strength +2 | Rocks in the path get grabbed too | 3 |
+| Midas Claw | Grabbed rocks turn to gold: they pay $35 per unit of weight (small $105, large $315, boulder $700) | Critical hits are disabled for the run (crit upgrades stop being offered) | 4 |
 
 The Black Hole never pulls TNT barrels. If it hits one directly, the barrel explodes but the hook keeps the rest of its load (rocks on the hook can be blown up).
 
@@ -64,10 +64,10 @@ Live trinkets in register 2 (`drop_weight` decides how often each drops):
 
 | Rarity | Trinkets |
 |---|---|
-| Common | Lucky Charm (crit +3%), Leather Gloves (reel +5%), Miner's Lamp (grab +4 px), Copper Coin (value +5%) |
+| Common | Lucky Charm (crit +5%), Leather Gloves (reel +5%), Miner's Lamp (grab +4 px), Copper Coin (value +5%) |
 | Rare | Miner's Watch (+5 s per level), Magnet Ring (magnet 30 px), Iron Winch (strength +1) |
 | Epic | Golden Gloves (reel +10%, value +10%) |
-| Legendary | Midas Crown (value +25%), Titan Winch (lift extra-heavy items, strength +4), Hourglass of Ages (+15 s per level) |
+| Legendary | Midas Crown (value +25%), Titan Winch (lift extra-heavy items, strength +3), Hourglass of Ages (+15 s per level) |
 
 Trinket and upgrade effects add up. Time bonuses apply from the next level; everything else applies immediately.
 
@@ -157,7 +157,7 @@ Browse them through the API: `GET /config/enhancements?kind=active&status=planne
 | Small gold | $50 | Light, fast to reel in |
 | Gold | $150 | Normal |
 | Large gold | $400 | Heavy, slow |
-| Giant gold | $1200 | Needs Heavy Duty, from level 2 |
+| Giant gold | $800 | Needs Heavy Duty, from level 2 |
 | Diamond | $800 | Very valuable, from level 2 |
 | Ruby | $500 | +5% crit chance for the run, from level 2 |
 | Golden chest | $100–$700 | Random gold (equipment in 0.5) |
@@ -262,6 +262,28 @@ and, when the backend is up, **Backend connected** (otherwise "Backend not conne
 
 The backend URL defaults to `http://localhost:8001`. To change it, copy
 `frontend/.env.example` to `frontend/.env` and set `VITE_API_BASE_URL`.
+
+## Balancing
+
+`frontend/scripts/balance.ts` is a balance simulator. A bot plays real levels (from the backend's level generator) with the real hook code, once per build, and reports how much faster each build earns the level's quota than a plain hook.
+
+```bash
+cd backend && source .venv/bin/activate && python -m app.balance_export ../frontend/balance-input.json
+```
+
+```bash
+cd frontend && npm run balance -- balance-input.json human
+```
+
+- `human` (default) aims with a small random error and 0.4 s thinking time per throw; `perfect` aims exactly.
+- Builds come from the registers automatically: every live passive (1 stack and max stacks), hook form and trinket.
+- Active enhancements are not simulated yet.
+
+**Targets** (speed to quota compared with a plain hook, human mode): one stack of a passive ~1.08–1.15×; hook forms ~1.15–1.30× with a clear identity; trinkets: common ~1.04×, rare ~1.10×, epic ~1.18×, legendary ~1.3×.
+
+**Known gaps** (from the latest run):
+- The plain hook reaches the quota in about 23 of 60 seconds, so levels are easy for a careful player. That is also why time bonuses (Overtime, Miner's Watch, Hourglass) measure 1.00×: they only help a player who would otherwise run out of time.
+- Double Hook (0.99×) and Precision (0.96×) are below target and need a redesign rather than new numbers.
 
 ## Tests
 

@@ -1,6 +1,6 @@
 [
   {"id": "lucky_charm",   "name": "Lucky Charm",   "rarity": "common", "status": "live", "drop_weight": 10,
-   "description": "Critical hit chance +3%", "effects": {"crit_chance": 0.03}},
+   "description": "Critical hit chance +5%", "effects": {"crit_chance": 0.05}},
   {"id": "leather_gloves","name": "Leather Gloves","rarity": "common", "status": "live", "drop_weight": 10,
    "description": "Reel speed +5%", "effects": {"reel_speed_mult": 0.05}},
   {"id": "miners_lamp",   "name": "Miner's Lamp",  "rarity": "common", "status": "live", "drop_weight": 10,
@@ -32,7 +32,7 @@
    "description": "All items are worth 25% more", "effects": {"value_mult": 0.25}},
   {"id": "titan_winch",   "name": "Titan Winch",   "rarity": "legendary", "status": "live", "drop_weight": 1,
    "description": "Lift extra-heavy items, and heavy loads slow you much less",
-   "effects": {"max_lift_weight": 20, "strength": 4},
+   "effects": {"max_lift_weight": 20, "strength": 3},
    "notes": "和 Heavy Duty 同时拥有时效果叠加"},
   {"id": "hourglass",     "name": "Hourglass of Ages", "rarity": "legendary", "status": "live", "drop_weight": 1,
    "description": "Every level lasts 15 seconds longer", "effects": {"time_bonus": 15}}

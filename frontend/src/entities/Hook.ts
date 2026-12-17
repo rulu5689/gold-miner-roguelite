@@ -49,6 +49,8 @@ export class Hook<T extends Grabbable> {
   angle = 0;
   length: number;
   carried: T[] = [];
+  /** Items the magnet stuck to the hook: they ride along and don't use up capacity. */
+  private magnetized = new Set<T>();
   /** Temporary reel-speed multiplier (Turbo Reel). */
   reelBoost = 1;
   private swingTime = 0;
@@ -90,12 +92,14 @@ export class Hook<T extends Grabbable> {
   dropAll(): T[] {
     const dropped = this.carried;
     this.carried = [];
+    this.magnetized.clear();
     return dropped;
   }
 
   /** Let go of specific carried items (e.g. blown up while on the hook). */
   drop(items: readonly T[]): void {
     this.carried = this.carried.filter((item) => !items.includes(item));
+    items.forEach((item) => this.magnetized.delete(item));
   }
 
   update(dt: number, items: readonly T[]): HookEvents<T> {
@@ -140,6 +144,7 @@ export class Hook<T extends Grabbable> {
           this.length = this.params.restLength;
           events.delivered.push(...this.carried);
           this.carried = [];
+          this.magnetized.clear();
           this.state = "swinging";
         }
         break;
@@ -171,7 +176,7 @@ export class Hook<T extends Grabbable> {
     if (this.params.magnetRadius > 0) {
       for (const item of items) {
         if (this.state !== "shooting") return;
-        if (item.magnetic && free(item) && distance(item) <= this.params.magnetRadius) this.grab(item, events);
+        if (item.magnetic && free(item) && distance(item) <= this.params.magnetRadius) this.stick(item, events);
       }
     }
 
@@ -193,7 +198,7 @@ export class Hook<T extends Grabbable> {
     } else if (hit.weight > this.params.maxLiftWeight) {
       events.tooHeavy.push(hit);
       this.state = "reeling";
-    } else if (this.carried.length > 0 && !hit.small && !this.anySize) {
+    } else if (this.grabbedCount > 0 && !hit.small && !this.anySize) {
       // Double Hook: already carrying a small item, a bigger one just stops the hook.
       this.state = "reeling";
     } else {
@@ -201,12 +206,24 @@ export class Hook<T extends Grabbable> {
     }
   }
 
+  /** Items grabbed on purpose (magnet pickups don't count). */
+  private get grabbedCount(): number {
+    return this.carried.length - this.magnetized.size;
+  }
+
   private grab(item: T, events: HookEvents<T>): void {
     this.carried.push(item);
     events.grabbed.push(item);
     // Keep going only while carrying small items and there is room for more.
-    const canTakeMore = (item.small || this.anySize) && this.carried.length < this.params.capacity;
+    const canTakeMore = (item.small || this.anySize) && this.grabbedCount < this.params.capacity;
     if (!canTakeMore) this.state = "reeling";
+  }
+
+  /** Magnet: the item sticks to the hook, which keeps going toward what it was aimed at. */
+  private stick(item: T, events: HookEvents<T>): void {
+    this.carried.push(item);
+    this.magnetized.add(item);
+    events.grabbed.push(item);
   }
 
   private isOutOfBounds(): boolean {

@@ -1,0 +1,244 @@
+/**
+ * Balance simulator: a bot plays backend-generated levels with the real Hook class.
+ *
+ *   cd backend && python -m app.balance_export ../frontend/balance-input.json
+ *   cd frontend && npm run balance -- balance-input.json
+ *
+ * For every throw the bot test-fires its most promising targets on a copy of the field and picks the
+ * best money per second (including the wait for the swing to line up). Money follows the backend
+ * rules, using expected values: crit = x(1 + chance), chests = 60% of their gold (40% are trinkets).
+ * Active enhancements are not simulated.
+ *
+ * Skill (3rd argument): "human" (default) aims with a small random error and takes time to decide;
+ * "perfect" aims exactly and instantly. The random draws are the same for every build.
+ */
+import { readFileSync } from "node:fs";
+import { Hook, type Grabbable } from "../src/entities/Hook";
+import { applyModifiers, DEFAULT_HOOK_PARAMS, type HookParams } from "../src/game/hookParams";
+import type { FieldItem, HookModifiers, Mineral } from "../src/game/types";
+
+const WIDTH = 960;
+const HEIGHT = 540;
+const ORIGIN = { x: WIDTH / 2, y: 82 };
+const DT = 1 / 60;
+const CANDIDATES = 8;
+const CHEST_GOLD_SHARE = 0.6;
+const SKILL = (process.argv[3] ?? "human") as "human" | "perfect";
+/** Human mode: aim error (std dev, radians) and thinking time per throw (seconds). */
+const AIM_ERROR = 0.04;
+const REACTION = 0.4;
+
+function seededRandom(seed: number): () => number {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = Math.imul(a ^ (a >>> 15), a | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function gaussian(rand: () => number): number {
+  return Math.sqrt(-2 * Math.log(1 - rand())) * Math.cos(2 * Math.PI * rand());
+}
+
+interface RunEffects {
+  crit_chance: number;
+  value_mult: number;
+  loot_eaten: number;
+  rock_value_per_weight: number;
+  time_limit: number;
+}
+interface Build {
+  name: string;
+  group: string;
+  hook: HookModifiers;
+  run: RunEffects;
+}
+interface Level {
+  seed: number;
+  level: number;
+  quota: number;
+  items: FieldItem[];
+}
+interface Input {
+  minerals: Mineral[];
+  builds: Build[];
+  levels: Level[];
+}
+type SimItem = FieldItem & Grabbable & { mineral: Mineral };
+
+const input = JSON.parse(readFileSync(process.argv[2] ?? "balance-input.json", "utf-8")) as Input;
+const minerals = new Map(input.minerals.map((m) => [m.id, m]));
+
+function toSimItems(items: FieldItem[]): SimItem[] {
+  return items.map((item) => {
+    const m = minerals.get(item.mineral_id)!;
+    return {
+      ...item,
+      mineral: m,
+      small: m.size === "small",
+      magnetic: m.size === "small" && m.category === "gold",
+      homingTarget: m.category === "gold" || m.category === "gem" || m.category === "chest",
+      vacuumable: m.category !== "explosive",
+      drillable: m.category === "rock",
+    };
+  });
+}
+
+/** Expected money for bringing `item` back (mirrors game_engine.collect_item). */
+function money(item: SimItem, run: RunEffects): number {
+  const m = item.mineral;
+  if (m.category === "explosive") return 0;
+  let base = m.category === "chest" ? item.value * CHEST_GOLD_SHARE : item.value;
+  if (m.category === "rock" && run.rock_value_per_weight > 0) base = Math.max(base, run.rock_value_per_weight * item.weight);
+  return base * (1 + run.value_mult) * (1 + run.crit_chance) * (1 - run.loot_eaten);
+}
+
+/** Advance one frame and apply field changes (grabs, drills, barrels). Returns money delivered. */
+function frame(hook: Hook<SimItem>, field: { items: SimItem[] }, run: RunEffects): number {
+  const ev = hook.update(DT, field.items);
+  const gone = new Set<SimItem>([...ev.grabbed, ...ev.drilled]);
+  for (const barrel of ev.grabbed.filter((i) => i.mineral.category === "explosive")) {
+    hook.drop([barrel]);
+    const r = barrel.mineral.explosion_radius ?? 0;
+    for (const o of field.items) {
+      if (o.mineral.category === "rock" && Math.hypot(o.x - barrel.x, o.y - barrel.y) <= r + o.radius) gone.add(o);
+    }
+    hook.drop(hook.carried.filter((c) => c.mineral.category === "rock" && Math.hypot(c.x - barrel.x, c.y - barrel.y) <= r + c.radius));
+  }
+  if (gone.size) field.items = field.items.filter((i) => !gone.has(i));
+  return ev.delivered.reduce((sum, i) => sum + money(i, run), 0);
+}
+
+function angleTo(item: { x: number; y: number }): number {
+  return Math.atan2(item.x - ORIGIN.x, item.y - ORIGIN.y);
+}
+
+/** Seconds until the swing passes `target` (from the hook's current swing phase). */
+function waitFor(hook: Hook<SimItem>, target: number, p: HookParams): number {
+  const phase = (hook as unknown as { swingTime: number }).swingTime;
+  const angleAt = (t: number) => p.maxAngle * Math.sin((phase + t) * p.swingSpeed);
+  let prev = angleAt(0) - target;
+  for (let t = 1 / 240; t < (2 * Math.PI) / p.swingSpeed; t += 1 / 240) {
+    const diff = angleAt(t) - target;
+    if (prev === 0 || prev * diff <= 0) return t;
+    prev = diff;
+  }
+  return Infinity;
+}
+
+/** Test-fire at `angle` on a copy of the field: money and seconds until the hook is back. */
+function trial(angle: number, field: SimItem[], p: HookParams, run: RunEffects): { money: number; time: number } {
+  const copy = { items: structuredClone(field) };
+  const hook = new Hook<SimItem>(ORIGIN.x, ORIGIN.y, p, { width: WIDTH, height: HEIGHT });
+  hook.angle = angle;
+  hook.fire();
+  let gained = 0;
+  let t = 0;
+  while (hook.state !== "swinging" && t < 15) {
+    gained += frame(hook, copy, run);
+    t += DT;
+  }
+  return { money: gained, time: t };
+}
+
+function playLevel(build: Build, level: Level): { money: number; throws: number; toQuota: number } {
+  const p = applyModifiers(DEFAULT_HOOK_PARAMS, build.hook);
+  const run = build.run;
+  const field = { items: toSimItems(level.items) };
+  const hook = new Hook<SimItem>(ORIGIN.x, ORIGIN.y, p, { width: WIDTH, height: HEIGHT });
+  let t = 0;
+  let earned = 0;
+  let throws = 0;
+  let toQuota = Infinity;
+  const rand = seededRandom(level.seed * 1000 + level.level);
+
+  while (t < run.time_limit) {
+    // Shortlist by a rough value-per-distance score, then test-fire the shortlist.
+    const shortlist = field.items
+      .filter((i) => Math.abs(angleTo(i)) <= p.maxAngle && money(i, run) > 0)
+      .map((i) => ({ i, score: money(i, run) / Math.hypot(i.x - ORIGIN.x, i.y - ORIGIN.y) }))
+      .sort((a, b) => b.score - a.score)
+      .slice(0, CANDIDATES);
+    let best: { angle: number; rate: number } | null = null;
+    for (const { i } of shortlist) {
+      const angle = angleTo(i);
+      const wait = waitFor(hook, angle, p);
+      const result = trial(angle, field.items, p, run);
+      if (result.money <= 0) continue;
+      const rate = result.money / (wait + result.time);
+      if (!best || rate > best.rate) best = { angle, rate };
+    }
+    if (!best) break;
+
+    // Human: think first, then aim a little off.
+    let aimAt = best.angle;
+    if (SKILL === "human") {
+      for (let r = 0; r < REACTION && t < run.time_limit; r += DT) {
+        hook.update(DT, field.items);
+        t += DT;
+      }
+      aimAt = Math.max(-p.maxAngle * 0.99, Math.min(p.maxAngle * 0.99, best.angle + gaussian(rand) * AIM_ERROR));
+    }
+
+    // Wait for the swing to line up, then fire and play the throw out.
+    let prev = hook.angle - aimAt;
+    let waited = 0;
+    while (t < run.time_limit) {
+      hook.update(DT, field.items);
+      t += DT;
+      waited += DT;
+      const diff = hook.angle - aimAt;
+      if (prev * diff <= 0 || waited > 6) break;
+      prev = diff;
+    }
+    if (t >= run.time_limit) break;
+    hook.fire();
+    throws++;
+    while (hook.state !== "swinging" && t < run.time_limit) {
+      earned += frame(hook, field, run);
+      t += DT;
+      if (earned >= level.quota && toQuota === Infinity) toQuota = t;
+    }
+  }
+  return { money: earned, throws, toQuota };
+}
+
+// --- Run every build on every level -----------------------------------------
+const started = Date.now();
+const results = input.builds.map((build) => {
+  const perLevel = input.levels.map((level) => playLevel(build, level));
+  return { build, perLevel };
+});
+const baseline = results.find((r) => r.build.group === "baseline")!;
+
+const rows = results.map(({ build, perLevel }) => {
+  const avg = perLevel.reduce((s, r) => s + r.money, 0) / perLevel.length;
+  const ratio = perLevel.reduce((s, r, i) => s + r.money / Math.max(1, baseline.perLevel[i].money), 0) / perLevel.length;
+  const ofQuota = perLevel.reduce((s, r, i) => s + r.money / input.levels[i].quota, 0) / perLevel.length;
+  const throws = perLevel.reduce((s, r) => s + r.throws, 0) / perLevel.length;
+  // Seconds to reach the quota; a level where it was never reached counts as the full time limit + 30 s.
+  const seconds = perLevel.map((r) => (r.toQuota === Infinity ? build.run.time_limit + 30 : r.toQuota));
+  const toQuota = seconds.reduce((s, x) => s + x, 0) / seconds.length;
+  const missed = perLevel.filter((r) => r.toQuota === Infinity).length;
+  return { build, avg, ratio, ofQuota, throws, toQuota, missed };
+});
+const baseRow = rows.find((r) => r.build.group === "baseline")!;
+
+const groups = [...new Set(rows.map((r) => r.build.group))];
+console.log(`Skill: ${SKILL}. Simulated ${input.builds.length} builds x ${input.levels.length} levels in ${((Date.now() - started) / 1000).toFixed(1)}s`);
+console.log("to quota = avg seconds to earn the level's quota (lower is better); speed = plain hook's time / this build's time");
+console.log("$ vs plain = total money in the time limit compared with the plain hook; missed = levels where the quota was never reached\n");
+console.log(
+  `${"Build".padEnd(26)}${"Group".padEnd(20)}${"to quota".padStart(9)}${"speed".padStart(8)}${"$/level".padStart(9)}${"$ vs plain".padStart(11)}${"missed".padStart(8)}${"throws".padStart(8)}`,
+);
+for (const group of groups) {
+  for (const r of rows.filter((x) => x.build.group === group).sort((a, b) => a.toQuota - b.toQuota)) {
+    const pct = `${r.ratio >= 1 ? "+" : ""}${Math.round((r.ratio - 1) * 100)}%`;
+    const speed = `${(baseRow.toQuota / r.toQuota).toFixed(2)}x`;
+    console.log(
+      `${r.build.name.padEnd(26)}${group.padEnd(20)}${(r.toQuota.toFixed(1) + "s").padStart(9)}${speed.padStart(8)}${Math.round(r.avg).toString().padStart(9)}${pct.padStart(11)}${String(r.missed).padStart(8)}${r.throws.toFixed(1).padStart(8)}`,
+    );
+  }
+}

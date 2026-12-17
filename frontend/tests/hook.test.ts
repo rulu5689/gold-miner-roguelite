@@ -270,3 +270,17 @@ describe("Hook any-size grabs (Kraken)", () => {
     expect(fireAndDeliver(makeHook(), line()).delivered.map((i) => i.name)).toEqual(["big"]);
   });
 });
+
+describe("Magnet pickups", () => {
+  it("ride along and the hook still reaches what it was aimed at", () => {
+    const items = [smallGold("side", 515, 200), item("big", 480, 400, 8, 30)];
+    const names = fireAndDeliver(makeHook({ magnetRadius: 50 }), items).delivered.map((i) => i.name);
+    expect(names.sort()).toEqual(["big", "side"]);
+  });
+
+  it("don't use up Double Hook capacity", () => {
+    const items = [smallGold("side", 515, 180), smallGold("a", 480, 280), smallGold("b", 480, 380)];
+    const names = fireAndDeliver(makeHook({ magnetRadius: 50, capacity: 2 }), items).delivered.map((i) => i.name);
+    expect(names.sort()).toEqual(["a", "b", "side"]);
+  });
+});

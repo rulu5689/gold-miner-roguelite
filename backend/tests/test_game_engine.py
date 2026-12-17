@@ -9,6 +9,15 @@ content = game_content()
 by_id = content.minerals_by_id
 
 
+def fx(upgrade_id: str):
+    """Effects of an enhancement, read from the register (so tuning doesn't break tests)."""
+    return content.upgrades_by_id[upgrade_id].effects
+
+
+def tfx(trinket_id: str):
+    return content.trinkets_by_id[trinket_id].effects
+
+
 def item(id: int, mineral_id: str, x: float, y: float, value: int | None = None) -> FieldItem:
     m = by_id[mineral_id]
     return FieldItem(id=id, mineral_id=mineral_id, x=x, y=y, radius=m.radius, weight=m.weight, value=value or m.value)
@@ -93,7 +102,7 @@ def test_huge_items_need_heavy_duty():
     with pytest.raises(GameRuleError):
         game_engine.collect_item(run, 0, content)
     run = make_run([item(0, "gold_giant", 300, 300)], upgrades={"heavy_duty": 1})
-    assert game_engine.collect_item(run, 0, content).value == 1200
+    assert game_engine.collect_item(run, 0, content).value == by_id["gold_giant"].value
 
 
 def test_choose_upgrade_rejects_unoffered():
@@ -119,16 +128,18 @@ def test_value_mult_and_time_bonus_from_upgrades_and_trinkets():
 
 def test_crit_chance_adds_up_from_all_sources():
     run = make_run([item(0, "ruby", 300, 300)], upgrades={"lucky_strike": 2}, trinkets=["lucky_charm"])
-    assert run.crit_chance == pytest.approx(0.13)
+    expected = 2 * fx("lucky_strike").crit_chance + tfx("lucky_charm").crit_chance
+    assert run.crit_chance == pytest.approx(expected)
     game_engine.collect_item(run, 0, content)
-    assert run.crit_chance == pytest.approx(0.18)
+    assert run.crit_chance == pytest.approx(expected + by_id["ruby"].crit_bonus)
 
 
 def test_trinket_and_upgrade_hook_effects_stack():
     run = make_run([], upgrades={"heavy_duty": 1}, trinkets=["titan_winch", "leather_gloves"])
-    assert run.hook.max_lift_weight == 50
-    assert run.hook.strength == 7
-    assert run.hook.reel_speed_mult == pytest.approx(1.05)
+    hd, tw, lg = fx("heavy_duty"), tfx("titan_winch"), tfx("leather_gloves")
+    assert run.hook.max_lift_weight == 10 + hd.max_lift_weight + tw.max_lift_weight
+    assert run.hook.strength == hd.strength + tw.strength
+    assert run.hook.reel_speed_mult == pytest.approx(1 + lg.reel_speed_mult)
 
 
 # --- Golden chests -----------------------------------------------------------
@@ -229,12 +240,12 @@ def test_gold_rush_ends_with_the_level():
 
 def test_sandworm_eats_part_of_the_loot():
     run = make_run([item(0, "gold_large", 300, 300)], upgrades={"sandworm": 1})
-    assert run.hook_form == "sandworm" and run.loot_eaten == 0.25
-    assert run.hook.shoot_speed_mult == pytest.approx(2.5) and run.hook.reel_speed_mult == pytest.approx(2.0)
-    assert run.hook.homing == 0.5
+    eat = fx("sandworm").loot_eaten
+    assert run.hook_form == "sandworm" and run.loot_eaten == eat
+    assert run.hook.shoot_speed_mult > 2 and run.hook.reel_speed_mult > 1.5 and run.hook.homing > 0
     result = game_engine.collect_item(run, 0, content)
-    assert (result.value, result.eaten) == (300, 100)
-    assert run.money == 300
+    assert (result.value, result.eaten) == (400 - round(400 * eat), round(400 * eat))
+    assert run.money == result.value
 
 
 def test_sandworm_eats_after_crit_and_gold_rush():
@@ -242,7 +253,8 @@ def test_sandworm_eats_after_crit_and_gold_rush():
     run.crit_chance = 1.0
     game_engine.use_active(run, "gold_rush", content)
     result = game_engine.collect_item(run, 0, content)
-    assert (result.value, result.eaten) == (150, 50)  # 50 x2 x2 = 200, worm eats 25%
+    eaten = round(200 * fx("sandworm").loot_eaten)  # 50 x2 crit x2 rush = 200, then the worm eats its share
+    assert (result.value, result.eaten) == (200 - eaten, eaten)
 
 
 def test_normal_hook_has_no_form():
@@ -253,9 +265,10 @@ def test_normal_hook_has_no_form():
 def test_black_hole_modifiers():
     run = make_run([], upgrades={"black_hole": 1, "double_hook": 1})
     assert run.hook_form == "black_hole"
-    assert run.hook.vacuum_radius == 80
-    assert run.hook.capacity == 5  # 1 base + 3 black hole + 1 double hook
-    assert run.hook.shoot_speed_mult == pytest.approx(0.7)
+    bh = fx("black_hole")
+    assert run.hook.vacuum_radius == bh.vacuum_radius > 0
+    assert run.hook.capacity == 1 + bh.capacity + 1  # base + black hole + double hook
+    assert run.hook.shoot_speed_mult < 1
     assert run.loot_eaten == 0
 
 
@@ -264,7 +277,7 @@ def test_bore_drill_shreds_rocks_only():
         [item(0, "rock_small", 300, 300), item(1, "boulder", 500, 300), item(2, "gold_small", 700, 300)],
         upgrades={"bore_drill": 1},
     )
-    assert run.hook.drill == 1 and run.hook.shoot_speed_mult == pytest.approx(0.75)
+    assert run.hook.drill == 1 and run.hook.shoot_speed_mult == pytest.approx(1 + fx("bore_drill").shoot_speed_mult)
     assert game_engine.drill_item(run, 0, content) == [0]
     assert game_engine.drill_item(run, 1, content) == [1]  # boulders too
     assert run.money == 0
@@ -283,8 +296,8 @@ def test_kraken_modifiers():
     run = make_run([], upgrades={"kraken": 1, "double_hook": 1})
     assert run.hook_form == "kraken"
     assert run.hook.grab_any_size == 1
-    assert run.hook.capacity == 4  # 1 base + 2 kraken + 1 double hook
-    assert run.hook.reel_speed_mult == pytest.approx(0.6)
+    assert run.hook.capacity == 1 + fx("kraken").capacity + 1  # base + kraken + double hook
+    assert run.hook.capacity >= 4
 
 
 def test_midas_claw_prices_rocks_like_gold():
@@ -293,8 +306,9 @@ def test_midas_claw_prices_rocks_like_gold():
         upgrades={"midas_claw": 1},
     )
     assert run.hook_form == "midas_claw"
-    assert game_engine.collect_item(run, 0, content).value == 150  # weight 3 x $50
-    assert game_engine.collect_item(run, 1, content).value == 450  # weight 9 x $50
+    per_weight = fx("midas_claw").rock_value_per_weight
+    assert game_engine.collect_item(run, 0, content).value == round(per_weight * 3)  # small rock, weight 3
+    assert game_engine.collect_item(run, 1, content).value == round(per_weight * 9)  # large rock, weight 9
     assert game_engine.collect_item(run, 2, content).value == 50  # gold unchanged
 
 

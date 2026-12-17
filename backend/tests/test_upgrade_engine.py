@@ -38,12 +38,13 @@ def test_no_upgrades_owned_means_base_hook():
 
 def test_upgrade_effects_stack():
     m = mods({"quick_reel": 2, "precision": 1, "double_hook": 1, "heavy_duty": 1, "magnetic_hook": 2})
-    assert m.reel_speed_mult == pytest.approx(1.4)
-    assert m.shoot_speed_mult == pytest.approx(0.85)
-    assert m.grab_radius == 12
+    fx = {u.id: u.effects for u in upgrades}
+    assert m.reel_speed_mult == pytest.approx(1 + 2 * fx["quick_reel"].reel_speed_mult)
+    assert m.shoot_speed_mult == pytest.approx(1 + fx["precision"].shoot_speed_mult)
+    assert m.grab_radius == fx["precision"].grab_radius
     assert m.capacity == 2
-    assert m.max_lift_weight == 30
-    assert m.magnet_radius == 100
+    assert m.max_lift_weight == 10 + fx["heavy_duty"].max_lift_weight
+    assert m.magnet_radius == 2 * fx["magnetic_hook"].magnet_radius
 
 
 def test_trinkets_count_once():
