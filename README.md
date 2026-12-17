@@ -52,10 +52,11 @@ After each level you pick 1 of 3 from all **live** enhancements in register 1, p
 | Black Hole | Sucks in every liftable item within 80 px and carries up to 4 of any size | Rocks get sucked in too; shoots 30% slower | 4 |
 | Bore Drill | Shreds every rock it touches (boulders too) and keeps going | Shredded rocks earn nothing; shoots 25% slower | 3 |
 | Kraken Tentacle | Keeps going after grabbing items of any size, up to 3 per throw | Reels 40% slower | 3 |
+| Midas Claw | Grabbed rocks turn to gold: they pay $50 per unit of weight (small $150, large $450, boulder $1000) | Critical hits are disabled for the run (crit upgrades stop being offered) | 4 |
 
 The Black Hole never pulls TNT barrels. If it hits one directly, the barrel explodes but the hook keeps the rest of its load (rocks on the hook can be blown up).
 
-Double Hook adds +1 capacity to the Black Hole and the Kraken. One more form is logged as `planned` in register 1: Midas Claw.
+Double Hook adds +1 capacity to the Black Hole and the Kraken.
 
 ## Trinkets
 
@@ -118,8 +119,10 @@ Passive uses `effects`. Active uses `action` (a name such as `add_time`), `param
 | `time_bonus` | Extra seconds per level | Yes |
 | `value_mult` | Item value, 0.1 = +10% | Yes |
 | `loot_eaten` | Share of each haul lost, 0.25 = 25% | Yes |
+| `rock_value_per_weight` | Rocks pay at least this much per unit of weight | Yes |
+| `no_crit` | 1 = critical hits disabled | Yes |
 
-**Hook forms** in game: `sandworm`, `black_hole`, `bore_drill`, `kraken`. Any other form name can be logged as `planned`.
+**Hook forms** in game: `sandworm`, `black_hole`, `bore_drill`, `kraken`, `midas_claw`. Any other form name can be logged as `planned`.
 
 **Active actions** (with the `params` each needs):
 

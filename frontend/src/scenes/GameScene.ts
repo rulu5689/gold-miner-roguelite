@@ -1,6 +1,6 @@
 import Phaser from "phaser";
 import type { GameApi } from "../api/game";
-import { drawBlackHole, drawClaw, drawDrill, drawKraken, drawSandworm } from "../components/drawHook";
+import { drawBlackHole, drawClaw, drawDrill, drawKraken, drawMidasClaw, drawSandworm } from "../components/drawHook";
 import { drawMineral } from "../components/drawMineral";
 import { drawMiner } from "../components/drawMiner";
 import { GAME_HEIGHT, GAME_WIDTH } from "../config";
@@ -156,6 +156,7 @@ export class GameScene extends Phaser.Scene {
       this.field = this.field.filter((item) => !grabbed.includes(item));
       for (const item of grabbed) {
         if (this.mineral(item).category === "explosive") this.detonate(item);
+        else if (this.mineral(item).category === "rock" && this.run.hook_form === "midas_claw") this.goldify(item);
       }
     }
     for (const item of this.hook.carried) this.sprites.get(item.id)?.setPosition(item.x, item.y);
@@ -203,6 +204,16 @@ export class GameScene extends Phaser.Scene {
     this.removeSprite(barrel.id);
     this.blastEffect(barrel.x, barrel.y, this.mineral(barrel).explosion_radius ?? 0);
     void this.send(() => this.api.explode(this.run.run_id, barrel.id)).then(({ destroyed_ids }) => this.removeDestroyed(destroyed_ids));
+  }
+
+  /** Midas Claw: a grabbed rock turns to gold (the backend pays it like gold). */
+  private goldify(rock: HookItem): void {
+    const m = this.mineral(rock);
+    this.removeSprite(rock.id);
+    const golden: Mineral = { ...m, category: "gold", color: "#f5c022" };
+    this.sprites.set(rock.id, drawMineral(this, golden).setPosition(rock.x, rock.y));
+    const flash = this.add.circle(rock.x, rock.y, rock.radius + 8, 0xfff59d, 0.8).setDepth(15);
+    this.tweens.add({ targets: flash, scale: 1.6, alpha: 0, duration: 300, onComplete: () => flash.destroy() });
   }
 
   /** Bore Drill: the rock crumbles and the hook keeps going. */
@@ -352,7 +363,8 @@ export class GameScene extends Phaser.Scene {
     this.hud.target.setText(`Target $${this.run.target}`);
     this.hud.level.setText(`Level ${this.run.level}`);
     this.hud.time.setText(`Time ${Math.ceil(this.timeLeft)}`).setColor(this.timeLeft <= 10 ? "#b71c1c" : "#1d1a14");
-    this.hud.crit.setText(this.run.crit_chance > 0 ? `Crit ${Math.round(this.run.crit_chance * 100)}%` : "");
+    if (this.run.crits_disabled) this.hud.crit.setText("No crits");
+    else this.hud.crit.setText(this.run.crit_chance > 0 ? `Crit ${Math.round(this.run.crit_chance * 100)}%` : "");
     const status: string[] = [];
     if (this.reelBoostLeft > 0) status.push(`Turbo ${Math.ceil(this.reelBoostLeft)}s`);
     if (this.run.gold_rush_items > 0) status.push(`Gold Rush x${this.run.gold_rush_mult} (${this.run.gold_rush_items})`);
@@ -377,6 +389,7 @@ export class GameScene extends Phaser.Scene {
     const { tipX, tipY } = this.hook;
     if (this.run.hook_form === "sandworm") drawSandworm(g, this.hook, this.time.now);
     else if (this.run.hook_form === "bore_drill") drawDrill(g, this.hook, this.time.now);
+    else if (this.run.hook_form === "midas_claw") drawMidasClaw(g, this.hook, this.time.now);
     else if (this.run.hook_form === "kraken") drawKraken(g, this.hook, this.time.now);
     else if (this.run.hook_form === "black_hole")
       drawBlackHole(g, this.hook, this.time.now, this.hook.params.vacuumRadius, this.hook.state === "shooting");

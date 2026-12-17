@@ -34,6 +34,10 @@ class Effects(BaseModel):
     value_mult: float = 0
     #: Fraction of each haul's money that is lost (Sandworm eats it).
     loot_eaten: float = 0
+    #: Rocks pay at least this much per unit of weight (Midas Claw: priced like gold).
+    rock_value_per_weight: float = 0
+    #: 1 = critical hits are disabled for the run.
+    no_crit: float = 0
 
     def used_fields(self) -> set[str]:
         return {name for name in type(self).model_fields if getattr(self, name) != 0}

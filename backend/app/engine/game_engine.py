@@ -74,7 +74,10 @@ def collect_item(run: RunState, item_id: int, content: GameContent) -> CollectRe
             _recompute(run, content)
             return CollectResult(value=0, critical=False, trinket=trinket)
 
-    value = item.value * (1 + run.value_mult)
+    base = item.value
+    if mineral.category == "rock" and run.rock_value_per_weight > 0:
+        base = max(base, round(run.rock_value_per_weight * item.weight))
+    value = base * (1 + run.value_mult)
     critical = make_rng(run.seed, run.level, "crit", item.id).random() < run.crit_chance
     if critical:
         value *= 2
@@ -161,7 +164,9 @@ def finish_level(run: RunState, content: GameContent) -> bool:
         run.level += 1
         run.target = target_for_level(run.level)
         run.items = generate_level(run.seed, run.level, content.minerals)
-        run.upgrade_choices = offer_upgrades(run.seed, run.level, run.upgrades, content.upgrades, run.hook_form)
+        run.upgrade_choices = offer_upgrades(
+            run.seed, run.level, run.upgrades, content.upgrades, run.hook_form, run.crits_disabled
+        )
         if run.upgrade_choices:
             run.status = "choosing_upgrade"
         else:
@@ -199,7 +204,9 @@ def _recompute(run: RunState, content: GameContent) -> None:
     """Refresh everything derived from upgrades, trinkets and rubies."""
     effects = total_effects(run.upgrades, content.upgrades_by_id, run.trinkets, content.trinkets_by_id)
     run.hook = hook_modifiers(effects)
-    run.crit_chance = min(1.0, run.crit_from_items + effects.crit_chance)
+    run.crits_disabled = effects.no_crit > 0
+    run.crit_chance = 0.0 if run.crits_disabled else min(1.0, run.crit_from_items + effects.crit_chance)
+    run.rock_value_per_weight = effects.rock_value_per_weight
     run.value_mult = effects.value_mult
     run.time_limit = LEVEL_DURATION_SECONDS + round(effects.time_bonus)
     run.loot_eaten = min(MAX_LOOT_EATEN, effects.loot_eaten)

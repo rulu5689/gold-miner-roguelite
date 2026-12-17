@@ -92,8 +92,9 @@
    "description": "Your hook becomes a drill: tears straight through rocks and keeps going, but shoots 25% slower",
    "effects": {"shoot_speed_mult": -0.25, "drill": 1},
    "notes": "钩子形态。碰到石头（包括巨石）直接粉碎，不给钱，钩子继续前进；后端 /drill 接口验证"},
-  {"id": "midas_claw",    "name": "Midas Claw",    "kind": "passive", "status": "planned", "max_stacks": 1,
+  {"id": "midas_claw",    "name": "Midas Claw",    "kind": "passive", "status": "live", "max_stacks": 1,
    "hook_form": "midas_claw", "min_level": 4, "offer_weight": 0.3,
-   "description": "Everything the claw touches turns to gold: rocks are worth as much as gold, but critical hits are disabled",
-   "notes": "需要新效果：石头按金块计价 + 禁用暴击"}
+   "description": "Everything the claw touches turns to gold: rocks are worth as much as gold of the same weight, but critical hits are disabled",
+   "effects": {"rock_value_per_weight": 50, "no_crit": 1},
+   "notes": "钩子形态。石头按 $50/重量 计价（小石头 $150、大石头 $450、巨石 $1000，巨石仍需 Heavy Duty）。整局禁用暴击；持有时不再出现暴击类升级"}
 ]

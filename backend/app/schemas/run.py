@@ -50,6 +50,10 @@ class RunState(BaseModel):
     value_mult: float = 0
     #: Fraction of each haul lost (Sandworm).
     loot_eaten: float = 0
+    #: Rocks pay at least this much per unit of weight (Midas Claw).
+    rock_value_per_weight: float = 0
+    #: Critical hits are disabled (Midas Claw).
+    crits_disabled: bool = False
     #: Current hook form, e.g. "sandworm" (None = normal hook).
     hook_form: str | None = None
 

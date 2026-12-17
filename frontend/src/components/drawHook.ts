@@ -21,6 +21,33 @@ export function drawClaw(g: Phaser.GameObjects.Graphics, h: HookPose): void {
   g.fillStyle(0x616161).fillCircle(h.tipX, h.tipY, 4);
 }
 
+/** Midas Claw form: a gold chain and a gold claw that sparkles. */
+export function drawMidasClaw(g: Phaser.GameObjects.Graphics, h: HookPose, time: number): void {
+  g.lineStyle(3, 0xb8860b).lineBetween(h.originX, h.originY, h.tipX, h.tipY);
+  g.lineStyle(1, 0xffe082).lineBetween(h.originX, h.originY, h.tipX, h.tipY);
+  const prong = 17;
+  const spread = 0.65;
+  for (const side of [-1, 1]) {
+    const a = h.angle + side * spread;
+    const ex = h.tipX + Math.sin(a) * prong;
+    const ey = h.tipY + Math.cos(a) * prong;
+    g.lineStyle(6, 0xb8860b).lineBetween(h.tipX, h.tipY, ex, ey);
+    g.lineStyle(2, 0xffe082).lineBetween(h.tipX, h.tipY, ex, ey);
+  }
+  g.fillStyle(0xffd34d).fillCircle(h.tipX, h.tipY, 5);
+  // Sparkles: small four-point stars blinking around the claw
+  for (let i = 0; i < 3; i++) {
+    const phase = (time * 0.003 + i / 3) % 1;
+    const a = i * 2.1 + time * 0.001;
+    const sx = h.tipX + Math.cos(a) * 16;
+    const sy = h.tipY + Math.sin(a) * 16;
+    const r = 4 * Math.sin(phase * Math.PI);
+    g.lineStyle(1.5, 0xfffde7, 0.9);
+    g.lineBetween(sx - r, sy, sx + r, sy);
+    g.lineBetween(sx, sy - r, sx, sy + r);
+  }
+}
+
 /** Black Hole form: a dark energy tether and a swirling disc with a glowing ring. */
 export function drawBlackHole(g: Phaser.GameObjects.Graphics, h: HookPose, time: number, pullRadius: number, pulling: boolean): void {
   g.lineStyle(3, 0x4a148c, 0.9).lineBetween(h.originX, h.originY, h.tipX, h.tipY);

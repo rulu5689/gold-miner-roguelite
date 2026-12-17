@@ -33,6 +33,8 @@ export interface Effects {
   drill: number;
   grab_any_size: number;
   loot_eaten: number;
+  rock_value_per_weight: number;
+  no_crit: number;
 }
 
 export type ActiveAction = "destroy_carried" | "add_time" | "boost_reel" | "value_boost" | "explode_at_hook";
@@ -106,6 +108,8 @@ export interface RunState {
   crit_chance: number;
   value_mult: number;
   loot_eaten: number;
+  rock_value_per_weight: number;
+  crits_disabled: boolean;
   hook_form: string | null;
   upgrade_choices: Upgrade[];
 }

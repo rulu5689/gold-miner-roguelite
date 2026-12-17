@@ -79,5 +79,6 @@ def test_live_hook_form_must_be_implemented():
     check_enhancement(passive(hook_form="black_hole"))
     check_enhancement(passive(hook_form="bore_drill"))
     check_enhancement(passive(hook_form="kraken"))
+    check_enhancement(passive(hook_form="midas_claw"))
     with pytest.raises(RegisterError):
-        check_enhancement(passive(hook_form="midas_claw"))
+        check_enhancement(passive(hook_form="not_a_form"))

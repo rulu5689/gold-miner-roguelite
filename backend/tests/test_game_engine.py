@@ -285,3 +285,33 @@ def test_kraken_modifiers():
     assert run.hook.grab_any_size == 1
     assert run.hook.capacity == 4  # 1 base + 2 kraken + 1 double hook
     assert run.hook.reel_speed_mult == pytest.approx(0.6)
+
+
+def test_midas_claw_prices_rocks_like_gold():
+    run = make_run(
+        [item(0, "rock_small", 100, 300), item(1, "rock_large", 300, 300), item(2, "gold_small", 500, 300)],
+        upgrades={"midas_claw": 1},
+    )
+    assert run.hook_form == "midas_claw"
+    assert game_engine.collect_item(run, 0, content).value == 150  # weight 3 x $50
+    assert game_engine.collect_item(run, 1, content).value == 450  # weight 9 x $50
+    assert game_engine.collect_item(run, 2, content).value == 50  # gold unchanged
+
+
+def test_midas_claw_disables_crits():
+    run = make_run([item(0, "ruby", 100, 300), item(1, "gold_small", 300, 300)],
+                   upgrades={"midas_claw": 1, "lucky_strike": 3}, trinkets=["lucky_charm"])
+    assert run.crits_disabled and run.crit_chance == 0
+    game_engine.collect_item(run, 0, content)  # ruby still pays, but adds no crit
+    assert run.crit_chance == 0
+    assert game_engine.collect_item(run, 1, content).critical is False
+
+
+def test_midas_claw_stops_offering_crit_upgrades():
+    run = make_run([], upgrades={"midas_claw": 1})
+    for level in range(2, 30):
+        run.money = 10**9
+        game_engine.finish_level(run, content)
+        assert not any("crit_chance" in u.effects.used_fields() for u in run.upgrade_choices)
+        if run.upgrade_choices:
+            game_engine.choose_upgrade(run, run.upgrade_choices[0].id, content)

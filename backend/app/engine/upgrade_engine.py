@@ -9,10 +9,17 @@ from app.schemas.upgrade import Effects, Enhancement, HookModifiers
 CHOICES_PER_LEVEL = 3
 
 #: Effect keys the game applies today. Live entries may only use these.
-SUPPORTED_EFFECTS = frozenset(HookModifiers.model_fields) | {"crit_chance", "time_bonus", "value_mult", "loot_eaten"}
+SUPPORTED_EFFECTS = frozenset(HookModifiers.model_fields) | {
+    "crit_chance",
+    "time_bonus",
+    "value_mult",
+    "loot_eaten",
+    "rock_value_per_weight",
+    "no_crit",
+}
 
 #: Hook forms the frontend can draw and the engine supports.
-SUPPORTED_HOOK_FORMS = frozenset({"sandworm", "black_hole", "bore_drill", "kraken"})
+SUPPORTED_HOOK_FORMS = frozenset({"sandworm", "black_hole", "bore_drill", "kraken", "midas_claw"})
 
 #: Active actions the game implements, with the params each one needs.
 SUPPORTED_ACTIONS: dict[str, frozenset[str]] = {
@@ -25,11 +32,17 @@ SUPPORTED_ACTIONS: dict[str, frozenset[str]] = {
 
 
 def offer_upgrades(
-    seed: int, level: int, owned: Mapping[str, int], upgrades: Sequence[Enhancement], hook_form: str | None = None
+    seed: int,
+    level: int,
+    owned: Mapping[str, int],
+    upgrades: Sequence[Enhancement],
+    hook_form: str | None = None,
+    crits_disabled: bool = False,
 ) -> list[Enhancement]:
     """Pick up to 3 distinct upgrades, weighted by `offer_weight`. Deterministic per (seed, level).
 
-    Skips maxed-out upgrades, upgrades above their `min_level`, and other hook forms once the run has one.
+    Skips maxed-out upgrades, upgrades above their `min_level`, other hook forms once the run has one,
+    and crit upgrades while crits are disabled (they would do nothing).
     """
     pool = [
         u
@@ -37,6 +50,7 @@ def offer_upgrades(
         if owned.get(u.id, 0) < u.max_stacks
         and u.min_level <= level
         and not (hook_form and u.hook_form and u.hook_form != hook_form)
+        and not (crits_disabled and "crit_chance" in u.effects.used_fields())
     ]
     rng = make_rng(seed, "upgrades", level)
     picks: list[Enhancement] = []
