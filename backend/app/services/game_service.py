@@ -51,6 +51,13 @@ def explode(run_id: str, item_id: int) -> ExplodeResponse:
     return ExplodeResponse(destroyed_ids=destroyed)
 
 
+def drill(run_id: str, item_id: int) -> ExplodeResponse:
+    run = store.get(run_id)
+    destroyed = game_engine.drill_item(run, item_id, game_content())
+    store.save(run)
+    return ExplodeResponse(destroyed_ids=destroyed)
+
+
 def use_active(run_id: str, body: UseActiveRequest) -> UseActiveResponse:
     run = store.get(run_id)
     result = game_engine.use_active(run, body.enhancement_id, game_content(), body.item_ids, body.x, body.y)

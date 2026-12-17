@@ -59,6 +59,12 @@ def choose_upgrade(run_id: str, body: ChooseUpgradeRequest) -> RunState:
     return _handle(game_service.choose_upgrade, run_id, body.upgrade_id)
 
 
+@router.post("/runs/{run_id}/drill", response_model=ExplodeResponse)
+def drill(run_id: str, body: ItemRequest) -> ExplodeResponse:
+    """Bore Drill shredded rock `item_id`."""
+    return _handle(game_service.drill, run_id, body.item_id)
+
+
 @router.post("/runs/{run_id}/actives", response_model=UseActiveResponse)
 def use_active(run_id: str, body: UseActiveRequest) -> UseActiveResponse:
     return _handle(game_service.use_active, run_id, body)

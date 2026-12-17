@@ -49,6 +49,66 @@ export function drawBlackHole(g: Phaser.GameObjects.Graphics, h: HookPose, time:
   g.fillStyle(0x000000).fillCircle(h.tipX, h.tipY, 8);
 }
 
+/** Bore Drill form: a chain and a spinning conical drill bit. */
+export function drawDrill(g: Phaser.GameObjects.Graphics, h: HookPose, time: number): void {
+  const dx = Math.sin(h.angle);
+  const dy = Math.cos(h.angle);
+  const nx = -dy;
+  const ny = dx;
+  const length = Math.hypot(h.tipX - h.originX, h.tipY - h.originY);
+
+  // Chain: a line with small links
+  g.lineStyle(2, 0x607d8b).lineBetween(h.originX, h.originY, h.tipX, h.tipY);
+  g.lineStyle(2, 0x90a4ae);
+  for (let d = 6; d < length - 14; d += 10) g.strokeCircle(h.originX + dx * d, h.originY + dy * d, 3);
+
+  // Bit: base collar behind the tip, cone point just past it
+  const back = 14;
+  const ahead = 8;
+  const half = 10;
+  const bx = h.tipX - dx * back;
+  const by = h.tipY - dy * back;
+  const px = h.tipX + dx * ahead;
+  const py = h.tipY + dy * ahead;
+  g.fillStyle(0x455a64).fillRect(bx - 6, by - 6, 12, 12);
+  g.fillStyle(0xb0bec5).fillTriangle(bx + nx * half, by + ny * half, bx - nx * half, by - ny * half, px, py);
+  // Spiral bands moving toward the point
+  g.lineStyle(2, 0x546e7a);
+  for (let k = 0; k < 4; k++) {
+    const t = (k / 4 + time * 0.004) % 1;
+    const cx = bx + (px - bx) * t;
+    const cy = by + (py - by) * t;
+    const w = half * (1 - t);
+    g.lineBetween(cx + nx * w, cy + ny * w, cx - nx * w + dx * 4, cy - ny * w + dy * 4);
+  }
+}
+
+/** Kraken form: a tapering, wavy tentacle with suckers and a curled tip. */
+export function drawKraken(g: Phaser.GameObjects.Graphics, h: HookPose, time: number): void {
+  const dx = Math.sin(h.angle);
+  const dy = Math.cos(h.angle);
+  const nx = -dy;
+  const ny = dx;
+  const length = Math.hypot(h.tipX - h.originX, h.tipY - h.originY);
+  const step = 6;
+  for (let d = 0; d <= length; d += step) {
+    const t = length > 0 ? d / length : 1;
+    const wave = Math.sin(d * 0.06 - time * 0.008) * 5 * t;
+    const x = h.originX + dx * d + nx * wave;
+    const y = h.originY + dy * d + ny * wave;
+    const w = 8 - 4 * t;
+    g.fillStyle(0x8e3a59).fillCircle(x, y, w);
+    if (Math.round(d / step) % 2 === 0 && d > 10) {
+      g.fillStyle(0xf8bbd0).fillCircle(x + nx * (w - 1.5), y + ny * (w - 1.5), 1.8);
+    }
+  }
+  // Curled tip
+  g.lineStyle(4, 0x8e3a59);
+  g.beginPath();
+  g.arc(h.tipX + nx * 5, h.tipY + ny * 5, 6, h.angle, h.angle + Math.PI * 1.3);
+  g.strokePath();
+}
+
 /** Sandworm form: a thick ringed body with a round toothed mouth at the tip. */
 export function drawSandworm(g: Phaser.GameObjects.Graphics, h: HookPose, time: number): void {
   const dx = Math.sin(h.angle);

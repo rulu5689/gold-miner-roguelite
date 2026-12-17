@@ -30,6 +30,8 @@ export interface Effects {
   value_mult: number;
   homing: number;
   vacuum_radius: number;
+  drill: number;
+  grab_any_size: number;
   loot_eaten: number;
 }
 
@@ -71,6 +73,8 @@ export interface HookModifiers {
   strength: number;
   homing: number;
   vacuum_radius: number;
+  drill: number;
+  grab_any_size: number;
 }
 
 export interface FieldItem {

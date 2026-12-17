@@ -29,6 +29,10 @@ export class GameApi {
     return requestJson(this.baseUrl, `/game/runs/${runId}/finish-level`, post(), this.fetchFn);
   }
 
+  drill(runId: string, itemId: number): Promise<{ destroyed_ids: number[] }> {
+    return requestJson(this.baseUrl, `/game/runs/${runId}/drill`, post({ item_id: itemId }), this.fetchFn);
+  }
+
   useActive(
     runId: string,
     body: { enhancement_id: string; item_ids?: number[]; x?: number; y?: number },

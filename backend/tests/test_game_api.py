@@ -68,3 +68,20 @@ def test_use_active_endpoint():
     assert res.status_code == 200
     assert res.json()["action"] == "add_time" and res.json()["params"] == {"seconds": 10} and res.json()["charges_left"] == 0
     assert client.post(f"/game/runs/{rid}/actives", json={"enhancement_id": "time_freeze"}).status_code == 400
+
+
+def test_drill_endpoint():
+    from app.engine import game_engine
+    from app.services import game_service
+    from app.services.content import game_content
+
+    run = client.post("/game/runs", json={"seed": 11}).json()
+    rid = run["run_id"]
+    rock = next(i for i in run["items"] if i["mineral_id"].startswith("rock"))
+    assert client.post(f"/game/runs/{rid}/drill", json={"item_id": rock["id"]}).status_code == 400  # no drill yet
+
+    state = game_service.store.get(rid)
+    state.upgrades["bore_drill"] = 1
+    game_engine._recompute(state, game_content())
+    res = client.post(f"/game/runs/{rid}/drill", json={"item_id": rock["id"]})
+    assert res.status_code == 200 and res.json() == {"destroyed_ids": [rock["id"]]}

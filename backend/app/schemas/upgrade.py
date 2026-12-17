@@ -24,6 +24,10 @@ class Effects(BaseModel):
     homing: float = 0
     #: Every liftable item (rocks too) within this distance of the tip is pulled in; carries any size.
     vacuum_radius: float = 0
+    #: 1 = the hook shreds rocks it touches and keeps going (Bore Drill).
+    drill: float = 0
+    #: 1 = the hook keeps going after grabbing items of any size, up to capacity (Kraken).
+    grab_any_size: float = 0
     # Run effects
     crit_chance: float = 0
     time_bonus: float = 0
@@ -94,3 +98,7 @@ class HookModifiers(BaseModel):
     homing: float = 0
     #: Pull radius for every liftable item, any size (0 = off).
     vacuum_radius: float = 0
+    #: > 0: rocks the hook touches are shredded and the hook keeps going.
+    drill: float = 0
+    #: > 0: carries items of any size up to capacity.
+    grab_any_size: float = 0

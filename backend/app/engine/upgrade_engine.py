@@ -12,7 +12,7 @@ CHOICES_PER_LEVEL = 3
 SUPPORTED_EFFECTS = frozenset(HookModifiers.model_fields) | {"crit_chance", "time_bonus", "value_mult", "loot_eaten"}
 
 #: Hook forms the frontend can draw and the engine supports.
-SUPPORTED_HOOK_FORMS = frozenset({"sandworm", "black_hole"})
+SUPPORTED_HOOK_FORMS = frozenset({"sandworm", "black_hole", "bore_drill", "kraken"})
 
 #: Active actions the game implements, with the params each one needs.
 SUPPORTED_ACTIONS: dict[str, frozenset[str]] = {

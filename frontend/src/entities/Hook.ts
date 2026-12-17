@@ -15,6 +15,8 @@ export interface Grabbable {
   homingTarget: boolean;
   /** Black Hole can pull this in (everything except explosives). */
   vacuumable: boolean;
+  /** Bore Drill shreds this (rocks). */
+  drillable: boolean;
 }
 
 export interface HookEvents<T> {
@@ -24,6 +26,8 @@ export interface HookEvents<T> {
   delivered: T[];
   /** Items the hook touched but could not lift. */
   tooHeavy: T[];
+  /** Rocks the drill shredded (the caller should remove them from the field). */
+  drilled: T[];
 }
 
 export interface Bounds {
@@ -95,7 +99,7 @@ export class Hook<T extends Grabbable> {
   }
 
   update(dt: number, items: readonly T[]): HookEvents<T> {
-    const events: HookEvents<T> = { grabbed: [], delivered: [], tooHeavy: [] };
+    const events: HookEvents<T> = { grabbed: [], delivered: [], tooHeavy: [], drilled: [] };
     let remaining = dt;
     while (remaining > 0) {
       const step = Math.min(remaining, MAX_STEP);
@@ -108,6 +112,11 @@ export class Hook<T extends Grabbable> {
   /** Black Hole: carries any size and keeps going until full. */
   get vacuum(): boolean {
     return this.params.vacuumRadius > 0;
+  }
+
+  /** Black Hole and Kraken carry several items of any size. */
+  get anySize(): boolean {
+    return this.vacuum || this.params.grabAnySize;
   }
 
   private step(dt: number, items: readonly T[], events: HookEvents<T>): void {
@@ -155,7 +164,7 @@ export class Hook<T extends Grabbable> {
   }
 
   private checkGrabs(items: readonly T[], events: HookEvents<T>): void {
-    const free = (item: T) => !this.carried.includes(item);
+    const free = (item: T) => !this.carried.includes(item) && !events.drilled.includes(item);
     const distance = (item: T) => Math.hypot(item.x - this.tipX, item.y - this.tipY) - item.radius;
 
     // Magnetic Hook: small gold nearby jumps onto the hook.
@@ -178,10 +187,13 @@ export class Hook<T extends Grabbable> {
     const hit = items.find((item) => free(item) && distance(item) <= this.params.grabRadius);
     if (!hit) return;
 
-    if (hit.weight > this.params.maxLiftWeight) {
+    if (this.params.drill && hit.drillable) {
+      // Bore Drill: shred the rock and keep going, however heavy it is.
+      events.drilled.push(hit);
+    } else if (hit.weight > this.params.maxLiftWeight) {
       events.tooHeavy.push(hit);
       this.state = "reeling";
-    } else if (this.carried.length > 0 && !hit.small && !this.vacuum) {
+    } else if (this.carried.length > 0 && !hit.small && !this.anySize) {
       // Double Hook: already carrying a small item, a bigger one just stops the hook.
       this.state = "reeling";
     } else {
@@ -193,7 +205,7 @@ export class Hook<T extends Grabbable> {
     this.carried.push(item);
     events.grabbed.push(item);
     // Keep going only while carrying small items and there is room for more.
-    const canTakeMore = (item.small || this.vacuum) && this.carried.length < this.params.capacity;
+    const canTakeMore = (item.small || this.anySize) && this.carried.length < this.params.capacity;
     if (!canTakeMore) this.state = "reeling";
   }
 

@@ -50,10 +50,12 @@ After each level you pick 1 of 3 from all **live** enhancements in register 1, p
 |---|---|---|---|
 | Sandworm | Shoots 2.5× faster, reels 2× faster, homes in on treasure ahead of it | Eats 25% of every haul | 3 |
 | Black Hole | Sucks in every liftable item within 80 px and carries up to 4 of any size | Rocks get sucked in too; shoots 30% slower | 4 |
+| Bore Drill | Shreds every rock it touches (boulders too) and keeps going | Shredded rocks earn nothing; shoots 25% slower | 3 |
+| Kraken Tentacle | Keeps going after grabbing items of any size, up to 3 per throw | Reels 40% slower | 3 |
 
 The Black Hole never pulls TNT barrels. If it hits one directly, the barrel explodes but the hook keeps the rest of its load (rocks on the hook can be blown up).
 
-More forms are logged as `planned` in register 1: Kraken Tentacle, Bore Drill, Midas Claw.
+Double Hook adds +1 capacity to the Black Hole and the Kraken. One more form is logged as `planned` in register 1: Midas Claw.
 
 ## Trinkets
 
@@ -110,12 +112,14 @@ Passive uses `effects`. Active uses `action` (a name such as `add_time`), `param
 | `strength` | Heavy loads slow you less | Yes |
 | `homing` | Turn rate toward treasure ahead of the hook, rad/s | Yes |
 | `vacuum_radius` | Pull every liftable item (any size) within this distance, px | Yes |
+| `drill` | 1 = shred rocks on contact and keep going | Yes |
+| `grab_any_size` | 1 = keep going after grabbing items of any size, up to capacity | Yes |
 | `crit_chance` | Critical hit chance, 0.05 = +5% | Yes |
 | `time_bonus` | Extra seconds per level | Yes |
 | `value_mult` | Item value, 0.1 = +10% | Yes |
 | `loot_eaten` | Share of each haul lost, 0.25 = 25% | Yes |
 
-**Hook forms** in game: `sandworm`, `black_hole`. Any other form name can be logged as `planned`.
+**Hook forms** in game: `sandworm`, `black_hole`, `bore_drill`, `kraken`. Any other form name can be logged as `planned`.
 
 **Active actions** (with the `params` each needs):
 
@@ -230,6 +234,7 @@ Endpoints (full list at `/docs`):
 | `POST /game/runs/{id}/explode` | Hook touched barrel `{"item_id"}`; returns destroyed rock ids |
 | `POST /game/runs/{id}/finish-level` | Time is up; returns pass/fail, the next level and 3 upgrade choices |
 | `POST /game/runs/{id}/upgrades` | Pick one of the offered upgrades `{"upgrade_id"}` |
+| `POST /game/runs/{id}/drill` | Bore Drill shredded rock `{"item_id"}` |
 | `POST /game/runs/{id}/actives` | Use an active `{"enhancement_id", "item_ids"?, "x"?, "y"?}`; returns uses left and destroyed items |
 
 Runs are kept in memory, so restarting the backend ends any run in progress.

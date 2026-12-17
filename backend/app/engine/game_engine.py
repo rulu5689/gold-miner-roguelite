@@ -101,6 +101,17 @@ def explode(run: RunState, item_id: int, content: GameContent) -> list[int]:
     return _blast(run, barrel.x, barrel.y, mineral.explosion_radius, content)
 
 
+def drill_item(run: RunState, item_id: int, content: GameContent) -> list[int]:
+    """Bore Drill: the hook shredded a rock it passed through. No money."""
+    item = _find_item(run, item_id)
+    if run.hook.drill <= 0:
+        raise GameRuleError("The hook cannot drill")
+    if content.minerals_by_id[item.mineral_id].category != "rock":
+        raise GameRuleError("Only rocks can be drilled")
+    run.items.remove(item)
+    return [item.id]
+
+
 def use_active(
     run: RunState,
     enhancement_id: str,

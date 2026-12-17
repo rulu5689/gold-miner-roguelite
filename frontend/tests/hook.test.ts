@@ -15,6 +15,7 @@ const item = (name: string, x: number, y: number, weight: number, radius = 12, e
   magnetic: false,
   homingTarget: true,
   vacuumable: true,
+  drillable: false,
   ...extra,
 });
 const smallGold = (name: string, x: number, y: number) => item(name, x, y, 1, 12, { small: true, magnetic: true });
@@ -152,6 +153,8 @@ describe("Hook upgrades", () => {
       strength: 3,
       homing: 0.5,
       vacuum_radius: 80,
+      drill: 1,
+      grab_any_size: 1,
     });
     expect(params.reelSpeed).toBeCloseTo(DEFAULT_HOOK_PARAMS.reelSpeed * 1.2);
     expect(params.shootSpeed).toBeCloseTo(DEFAULT_HOOK_PARAMS.shootSpeed * 0.85);
@@ -227,5 +230,43 @@ describe("Hook vacuum (Black Hole)", () => {
 
   it("a normal hook does not pull anything", () => {
     expect(fireAndDeliver(makeHook(), [item("rock", 540, 250, 3, 16)]).delivered).toEqual([]);
+  });
+});
+
+describe("Hook drill (Bore Drill)", () => {
+  const rock = (name: string, y: number, weight = 3, radius = 16) => item(name, 480, y, weight, radius, { drillable: true });
+
+  it("shreds rocks in the way and grabs the gold behind them", () => {
+    const hook = makeHook({ drill: true });
+    const items = [rock("r1", 200), rock("boulder", 300, 20, 40), item("gold", 480, 420, 1)];
+    hook.fire();
+    const drilled: string[] = [];
+    let delivered: string[] = [];
+    for (let i = 0; i < 600 && delivered.length === 0; i++) {
+      const events = hook.update(1 / 60, items.filter((it) => !drilled.includes(it.name)));
+      drilled.push(...events.drilled.map((it) => it.name));
+      delivered = events.delivered.map((it) => it.name);
+    }
+    expect(drilled).toEqual(["r1", "boulder"]);
+    expect(delivered).toEqual(["gold"]);
+  });
+
+  it("a normal hook grabs the first rock instead", () => {
+    const { delivered } = fireAndDeliver(makeHook(), [rock("r1", 200), item("gold", 480, 420, 1)]);
+    expect(delivered.map((i) => i.name)).toEqual(["r1"]);
+  });
+});
+
+describe("Hook any-size grabs (Kraken)", () => {
+  const kraken = { grabAnySize: true, capacity: 3 };
+  const line = () => [item("big", 480, 200, 8, 30), item("mid", 480, 300, 3, 20), item("gold", 480, 380, 1, 12), item("extra", 480, 460, 1, 12)];
+
+  it("keeps going after big items until it holds 3", () => {
+    const names = fireAndDeliver(makeHook(kraken), line()).delivered.map((i) => i.name);
+    expect(names).toEqual(["big", "mid", "gold"]);
+  });
+
+  it("a normal hook stops at the first big item", () => {
+    expect(fireAndDeliver(makeHook(), line()).delivered.map((i) => i.name)).toEqual(["big"]);
   });
 });

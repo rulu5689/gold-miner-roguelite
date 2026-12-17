@@ -1,6 +1,6 @@
 import Phaser from "phaser";
 import type { GameApi } from "../api/game";
-import { drawBlackHole, drawClaw, drawSandworm } from "../components/drawHook";
+import { drawBlackHole, drawClaw, drawDrill, drawKraken, drawSandworm } from "../components/drawHook";
 import { drawMineral } from "../components/drawMineral";
 import { drawMiner } from "../components/drawMiner";
 import { GAME_HEIGHT, GAME_WIDTH } from "../config";
@@ -11,7 +11,13 @@ import { GROUND_Y, HOOK_ORIGIN } from "../game/layout";
 import type { FieldItem, Mineral, RunState, Trinket, Upgrade } from "../game/types";
 
 /** A field item plus the flags the hook needs. */
-type HookItem = FieldItem & { small: boolean; magnetic: boolean; homingTarget: boolean; vacuumable: boolean };
+type HookItem = FieldItem & {
+  small: boolean;
+  magnetic: boolean;
+  homingTarget: boolean;
+  vacuumable: boolean;
+  drillable: boolean;
+};
 
 /** Longest frame we simulate in one go (avoids huge jumps after a tab switch). */
 const MAX_FRAME_SECONDS = 0.1;
@@ -81,6 +87,7 @@ export class GameScene extends Phaser.Scene {
         magnetic: m.size === "small" && m.category === "gold",
         homingTarget: m.category === "gold" || m.category === "gem" || m.category === "chest",
         vacuumable: m.category !== "explosive",
+        drillable: m.category === "rock",
       };
     });
 
@@ -142,7 +149,8 @@ export class GameScene extends Phaser.Scene {
       if (this.reelBoostLeft <= 0) this.hook.reelBoost = 1;
     }
 
-    const { grabbed, delivered, tooHeavy } = this.hook.update(dt, this.field);
+    const { grabbed, delivered, tooHeavy, drilled } = this.hook.update(dt, this.field);
+    for (const rock of drilled) this.shred(rock);
     if (tooHeavy.length > 0) this.popup("Too heavy!", "#b71c1c", this.hook.tipX, this.hook.tipY - 20);
     if (grabbed.length > 0) {
       this.field = this.field.filter((item) => !grabbed.includes(item));
@@ -195,6 +203,26 @@ export class GameScene extends Phaser.Scene {
     this.removeSprite(barrel.id);
     this.blastEffect(barrel.x, barrel.y, this.mineral(barrel).explosion_radius ?? 0);
     void this.send(() => this.api.explode(this.run.run_id, barrel.id)).then(({ destroyed_ids }) => this.removeDestroyed(destroyed_ids));
+  }
+
+  /** Bore Drill: the rock crumbles and the hook keeps going. */
+  private shred(rock: HookItem): void {
+    this.field = this.field.filter((item) => item !== rock);
+    this.removeSprite(rock.id);
+    const color = parseInt(this.mineral(rock).color.slice(1), 16);
+    for (let i = 0; i < 8; i++) {
+      const a = (Math.PI * 2 * i) / 8;
+      const bit = this.add.circle(rock.x, rock.y, 3 + (i % 3), color).setDepth(15);
+      this.tweens.add({
+        targets: bit,
+        x: rock.x + Math.cos(a) * (rock.radius + 18),
+        y: rock.y + Math.sin(a) * (rock.radius + 18),
+        alpha: 0,
+        duration: 350,
+        onComplete: () => bit.destroy(),
+      });
+    }
+    void this.send(() => this.api.drill(this.run.run_id, rock.id));
   }
 
   private blastEffect(x: number, y: number, radius: number): void {
@@ -348,6 +376,8 @@ export class GameScene extends Phaser.Scene {
     const g = this.hookGraphics.clear();
     const { tipX, tipY } = this.hook;
     if (this.run.hook_form === "sandworm") drawSandworm(g, this.hook, this.time.now);
+    else if (this.run.hook_form === "bore_drill") drawDrill(g, this.hook, this.time.now);
+    else if (this.run.hook_form === "kraken") drawKraken(g, this.hook, this.time.now);
     else if (this.run.hook_form === "black_hole")
       drawBlackHole(g, this.hook, this.time.now, this.hook.params.vacuumRadius, this.hook.state === "shooting");
     else drawClaw(g, this.hook);

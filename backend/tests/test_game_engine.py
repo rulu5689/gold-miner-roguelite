@@ -257,3 +257,31 @@ def test_black_hole_modifiers():
     assert run.hook.capacity == 5  # 1 base + 3 black hole + 1 double hook
     assert run.hook.shoot_speed_mult == pytest.approx(0.7)
     assert run.loot_eaten == 0
+
+
+def test_bore_drill_shreds_rocks_only():
+    run = make_run(
+        [item(0, "rock_small", 300, 300), item(1, "boulder", 500, 300), item(2, "gold_small", 700, 300)],
+        upgrades={"bore_drill": 1},
+    )
+    assert run.hook.drill == 1 and run.hook.shoot_speed_mult == pytest.approx(0.75)
+    assert game_engine.drill_item(run, 0, content) == [0]
+    assert game_engine.drill_item(run, 1, content) == [1]  # boulders too
+    assert run.money == 0
+    with pytest.raises(GameRuleError):
+        game_engine.drill_item(run, 2, content)  # not a rock
+    assert [i.id for i in run.items] == [2]
+
+
+def test_cannot_drill_without_the_drill():
+    run = make_run([item(0, "rock_small", 300, 300)], upgrades={"quick_reel": 1})
+    with pytest.raises(GameRuleError):
+        game_engine.drill_item(run, 0, content)
+
+
+def test_kraken_modifiers():
+    run = make_run([], upgrades={"kraken": 1, "double_hook": 1})
+    assert run.hook_form == "kraken"
+    assert run.hook.grab_any_size == 1
+    assert run.hook.capacity == 4  # 1 base + 2 kraken + 1 double hook
+    assert run.hook.reel_speed_mult == pytest.approx(0.6)

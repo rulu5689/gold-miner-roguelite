@@ -26,6 +26,10 @@ export interface HookParams {
   homing: number;
   /** Black Hole: every liftable item within this distance is pulled in, any size (0 = off). */
   vacuumRadius: number;
+  /** Bore Drill: rocks the hook touches are shredded and the hook keeps going. */
+  drill: boolean;
+  /** Kraken: keeps going after grabbing items of any size, up to capacity. */
+  grabAnySize: boolean;
 }
 
 export const DEFAULT_HOOK_PARAMS: Readonly<HookParams> = {
@@ -41,6 +45,8 @@ export const DEFAULT_HOOK_PARAMS: Readonly<HookParams> = {
   maxLiftWeight: 10,
   homing: 0,
   vacuumRadius: 0,
+  drill: false,
+  grabAnySize: false,
 };
 
 /** Applies the backend's upgrade modifiers to the base hook numbers. */
@@ -56,5 +62,7 @@ export function applyModifiers(base: Readonly<HookParams>, mods: HookModifiers):
     strength: base.strength + mods.strength,
     homing: base.homing + mods.homing,
     vacuumRadius: mods.vacuum_radius,
+    drill: mods.drill > 0,
+    grabAnySize: mods.grab_any_size > 0,
   };
 }
