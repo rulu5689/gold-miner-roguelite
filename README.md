@@ -32,7 +32,7 @@ After each level you pick 1 of 3 from all **live** enhancements in register 1, p
 | Precision | Hook shoots 5% slower, but grabs from 14 px further | 3 |
 | Lucky Strike | Critical hit chance +8% | 3 |
 | Overtime | Every level lasts 5 seconds longer | 3 |
-| Midas Touch | All items worth 10% more | 3 |
+| Midas Touch | All items worth 8% more | 3 |
 
 **Active** (uses per level = uses × levels owned)
 
@@ -48,11 +48,11 @@ After each level you pick 1 of 3 from all **live** enhancements in register 1, p
 
 | Form | Upside | Drawback | From level |
 |---|---|---|---|
-| Sandworm | Shoots 2.5× faster, reels 2× faster, homes in on treasure ahead of it | Eats 15% of every haul | 3 |
-| Black Hole | Sucks in every liftable item within 60 px and carries up to 3 of any size | Rocks get sucked in too; shoots 30% slower, reels 20% slower | 4 |
-| Bore Drill | Shreds every rock it touches (boulders too) and keeps going | Shredded rocks earn nothing; shoots 20% slower | 3 |
+| Sandworm | Shoots 2.5× faster, reels 2× faster, homes in on treasure ahead of it | Eats 10% of every haul | 3 |
+| Black Hole | Sucks in every liftable item within 50 px and carries up to 3 of any size | Rocks get sucked in too; shoots 30% slower, reels 20% slower | 4 |
+| Bore Drill | Shreds every rock it touches (boulders too) and keeps going | Shredded rocks earn nothing; shoots 10% slower | 3 |
 | Kraken Tentacle | Grabs everything in its path, up to 3 items of any size; strength +2 | Rocks in the path get grabbed too | 3 |
-| Midas Claw | Grabbed rocks turn to gold: they pay $35 per unit of weight (small $105, large $315, boulder $700) | Critical hits are disabled for the run (crit upgrades stop being offered) | 4 |
+| Midas Claw | Grabbed rocks turn to gold: they pay $18 per unit of weight (small $54, large $162, boulder $360) | Critical hits are disabled for the run (crit upgrades stop being offered) | 4 |
 
 The Black Hole never pulls TNT barrels. If it hits one directly, the barrel explodes but the hook keeps the rest of its load (rocks on the hook can be blown up).
 
@@ -67,7 +67,7 @@ Live trinkets in register 2 (`drop_weight` decides how often each drops):
 | Common | Lucky Charm (crit +5%), Leather Gloves (reel +5%), Miner's Lamp (grab +4 px), Copper Coin (value +5%) |
 | Rare | Miner's Watch (+5 s per level), Magnet Ring (magnet 30 px), Iron Winch (strength +1) |
 | Epic | Golden Gloves (reel +10%, value +10%) |
-| Legendary | Midas Crown (value +25%), Titan Winch (lift extra-heavy items, strength +3), Hourglass of Ages (+15 s per level) |
+| Legendary | Midas Crown (value +20%), Titan Winch (lift extra-heavy items, strength +2), Hourglass of Ages (+15 s per level) |
 
 Trinket and upgrade effects add up. Time bonuses apply from the next level; everything else applies immediately.
 
@@ -147,7 +147,8 @@ cd backend && source .venv/bin/activate && python -m app.registers --markdown ..
 **Tags** (optional list on an enhancement): `game_changer` (changes how the game plays, not just numbers), `ready` (planned, but only uses effects the game supports, so the simulator can measure it), and themes: `hook`, `economy`, `time`, `risk`, `field`, `crit`, `control`, `companion`, `synergy`, `structure`. List one tag with `python -m app.registers --tag game_changer`.
 
 **Planned entry notes** follow a pattern: `Needs:` the new mechanic it requires, `Balance:` the target and what keeps it in check.
-- Each level lasts **60 seconds**. Reach the (cumulative) target money to go to the next level; otherwise the run ends.
+- Each level lasts **60 seconds**. Reach the target money to go to the next level; otherwise the run ends.
+- **Difficulty:** each level's quota is a share of the liftable value on its field: 55% on level 1, +4 points a level, up to 85%. Fields grow every level (up to 30 items), rocks get more common, and big gold and gems sit deeper. Targets are cumulative, so money above a target carries over to the next level.
 
 ## Roadmap
 
@@ -167,7 +168,7 @@ cd backend && source .venv/bin/activate && python -m app.registers --markdown ..
 | Small gold | $50 | Light, fast to reel in |
 | Gold | $150 | Normal |
 | Large gold | $400 | Heavy, slow |
-| Giant gold | $800 | Needs Heavy Duty, from level 2 |
+| Giant gold | $650 | Needs Heavy Duty, from level 2; doesn't count toward the quota |
 | Diamond | $800 | Very valuable, from level 2 |
 | Ruby | $500 | +5% crit chance for the run, from level 2 |
 | Golden chest | $100–$700 | Random gold (equipment in 0.5) |
@@ -286,15 +287,18 @@ cd frontend && npm run balance -- balance-input.json human
 ```
 
 - `human` (default) aims with a small random error and 0.4 s thinking time per throw; `perfect` aims exactly.
-- Builds come from the registers automatically: every live passive (1 stack and max stacks), hook form and trinket.
+- Builds come from the registers automatically: every live passive (1 stack and max stacks), hook form and trinket, plus a **typical run** that takes one upgrade per level cleared.
+- The report ends with a **difficulty table**: seconds to reach the quota on each level for the plain hook and the typical run. Add `--difficulty-only` to the export to run just those two (fast), and `--levels 1-8 --seeds 16` for a wider sample.
+- A missed level counts as 90 s, so `speed` mixes "how fast" with "how often you fail". Check the `missed` column for survival upgrades: time bonuses barely change the speed but halve failed levels (Overtime x3, Hourglass).
 - Active enhancements are not simulated yet.
 - Add `--ready` to the export to also measure planned enhancements tagged `ready`, before they go live.
 
 **Targets** (speed to quota compared with a plain hook, human mode): one stack of a passive ~1.08–1.15×; hook forms ~1.15–1.30× with a clear identity; trinkets: common ~1.04×, rare ~1.10×, epic ~1.18×, legendary ~1.3×.
 
+**Difficulty target** (human-mode bot, which still plays better than most people): the plain hook needs ~30 s on level 1 and ~40 s by level 4, then starts failing from level 5–6; a typical run stays at ~30–45 s through level 8. Latest run (16 seeds): plain hook 29 s → 42 s on levels 1–4, failing 10 of 16 seeds by level 6; typical run 26–44 s.
+
 **Known gaps** (from the latest run):
-- The plain hook reaches the quota in about 23 of 60 seconds, so levels are easy for a careful player. That is also why time bonuses (Overtime, Miner's Watch, Hourglass) measure 1.00×: they only help a player who would otherwise run out of time.
-- Double Hook (0.99×) and Precision (0.96×) are below target and need a redesign rather than new numbers.
+- Double Hook (0.98×) and Precision (1.04×) are below target and need a redesign rather than new numbers.
 - Grab range is worth little to a careful player: a bigger grab range also snags rocks you aim past. A grab range that only applies to treasure would fix Precision, Miner's Lamp and Sharpened Claws.
 
 ## Tests

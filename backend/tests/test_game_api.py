@@ -8,7 +8,7 @@ client = TestClient(app)
 
 def test_full_run_flow():
     run = client.post("/game/runs", json={"seed": 123}).json()
-    assert run["level"] == 1 and run["money"] == 0 and run["target"] == 650 and run["items"]
+    assert run["level"] == 1 and run["money"] == 0 and run["target"] > 0 and run["items"]
     assert client.post("/game/runs", json={"seed": 123}).json()["items"] == run["items"]
 
     by_id = minerals_by_id()
@@ -21,7 +21,7 @@ def test_full_run_flow():
     assert again.status_code == 400
 
     result = client.post(f"/game/runs/{run['run_id']}/finish-level").json()
-    assert result["passed"] is (treasure["value"] >= 650)
+    assert result["passed"] is (treasure["value"] >= run["target"])
 
 
 def test_unknown_run_returns_404():

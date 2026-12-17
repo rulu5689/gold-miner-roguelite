@@ -2,7 +2,7 @@
   {"id": "gold_small",  "name": "Small Gold",   "category": "gold",      "size": "small",  "shape": "circle",  "radius": 12, "weight": 1,  "value": 50,   "color": "#ffd34d", "spawn_weight": 30, "min_level": 1},
   {"id": "gold_medium", "name": "Gold",         "category": "gold",      "size": "medium", "shape": "circle",  "radius": 22, "weight": 3,  "value": 150,  "color": "#f5c022", "spawn_weight": 20, "min_level": 1},
   {"id": "gold_large",  "name": "Large Gold",   "category": "gold",      "size": "large",  "shape": "circle",  "radius": 40, "weight": 8,  "value": 400,  "color": "#e6a800", "spawn_weight": 7,  "min_level": 1},
-  {"id": "gold_giant",  "name": "Giant Gold",   "category": "gold",      "size": "huge",   "shape": "circle",  "radius": 52, "weight": 16, "value": 800,  "color": "#d99400", "spawn_weight": 3,  "min_level": 2},
+  {"id": "gold_giant",  "name": "Giant Gold",   "category": "gold",      "size": "huge",   "shape": "circle",  "radius": 52, "weight": 16, "value": 650,  "color": "#d99400", "spawn_weight": 3,  "min_level": 2},
   {"id": "diamond",     "name": "Diamond",      "category": "gem",       "size": "small",  "shape": "diamond", "radius": 10, "weight": 1,  "value": 800,  "color": "#9ff3ff", "spawn_weight": 4,  "min_level": 2},
   {"id": "ruby",        "name": "Ruby",         "category": "gem",       "size": "small",  "shape": "ruby",    "radius": 11, "weight": 1,  "value": 500,  "color": "#e0115f", "spawn_weight": 4,  "min_level": 2, "crit_bonus": 0.05},
   {"id": "gold_chest",  "name": "Golden Chest", "category": "chest",     "size": "medium", "shape": "chest",   "radius": 18, "weight": 2,  "value": 100,  "value_max": 700, "color": "#d4a017", "spawn_weight": 6, "min_level": 1},

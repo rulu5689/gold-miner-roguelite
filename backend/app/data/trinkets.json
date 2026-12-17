@@ -29,10 +29,10 @@
    "notes": "需要先做主动强化系统"},
 
   {"id": "midas_crown",   "name": "Midas Crown",   "rarity": "legendary", "status": "live", "drop_weight": 1,
-   "description": "All items are worth 25% more", "effects": {"value_mult": 0.25}},
+   "description": "All items are worth 20% more", "effects": {"value_mult": 0.2}},
   {"id": "titan_winch",   "name": "Titan Winch",   "rarity": "legendary", "status": "live", "drop_weight": 1,
    "description": "Lift extra-heavy items, and heavy loads slow you much less",
-   "effects": {"max_lift_weight": 20, "strength": 3},
+   "effects": {"max_lift_weight": 20, "strength": 2},
    "notes": "和 Heavy Duty 同时拥有时效果叠加"},
   {"id": "hourglass",     "name": "Hourglass of Ages", "rarity": "legendary", "status": "live", "drop_weight": 1,
    "description": "Every level lasts 15 seconds longer", "effects": {"time_bonus": 15}}

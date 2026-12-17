@@ -7,7 +7,7 @@ import math
 from dataclasses import dataclass
 
 from app.core.rng import make_rng
-from app.engine.difficulty_engine import LEVEL_DURATION_SECONDS, target_for_level
+from app.engine.difficulty_engine import LEVEL_DURATION_SECONDS, level_quota
 from app.engine.game_content import GameContent
 from app.engine.level_engine import generate_level
 from app.engine.upgrade_engine import hook_modifiers, offer_upgrades, total_effects
@@ -42,15 +42,16 @@ class ActiveResult:
 
 
 def new_run(run_id: str, seed: int, content: GameContent) -> RunState:
+    items = generate_level(seed, 1, content.minerals)
     run = RunState(
         run_id=run_id,
         seed=seed,
         level=1,
         money=0,
-        target=target_for_level(1),
+        target=level_quota(items, 1),
         time_limit=LEVEL_DURATION_SECONDS,
         status="playing",
-        items=generate_level(seed, 1, content.minerals),
+        items=items,
     )
     _recompute(run, content)
     _start_level(run, content)
@@ -162,8 +163,8 @@ def finish_level(run: RunState, content: GameContent) -> bool:
     passed = run.money >= run.target
     if passed:
         run.level += 1
-        run.target = target_for_level(run.level)
         run.items = generate_level(run.seed, run.level, content.minerals)
+        run.target += level_quota(run.items, run.level)  # cumulative: surplus carries over
         run.upgrade_choices = offer_upgrades(
             run.seed, run.level, run.upgrades, content.upgrades, run.hook_form, run.crits_disabled
         )

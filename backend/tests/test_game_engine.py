@@ -1,6 +1,7 @@
 import pytest
 
 from app.engine import game_engine
+from app.engine.difficulty_engine import level_quota
 from app.engine.game_engine import GameRuleError
 from app.schemas.run import FieldItem
 from app.services.content import game_content
@@ -65,9 +66,11 @@ def test_cannot_collect_barrel_or_explode_gold():
 
 def test_finish_level_pass_and_fail():
     run = make_run([])
-    run.money = 700
+    first_target = run.target
+    run.money = first_target
     assert game_engine.finish_level(run, content) is True
-    assert run.level == 2 and run.target == 1400 and run.items
+    assert run.level == 2 and run.items
+    assert run.target == first_target + level_quota(run.items, 2)  # cumulative
     assert run.status == "choosing_upgrade" and len(run.upgrade_choices) == 3
     with pytest.raises(GameRuleError):  # must pick an upgrade before playing on
         game_engine.finish_level(run, content)
@@ -121,9 +124,10 @@ def test_value_mult_and_time_bonus_from_upgrades_and_trinkets():
     run = make_run(
         [item(0, "gold_medium", 300, 300)], upgrades={"midas_touch": 2, "overtime": 1}, trinkets=["hourglass"]
     )
-    assert run.value_mult == pytest.approx(0.2)
-    assert run.time_limit == 60 + 5 + 15
-    assert game_engine.collect_item(run, 0, content).value == 180  # 150 * 1.2
+    value_mult = 2 * fx("midas_touch").value_mult
+    assert run.value_mult == pytest.approx(value_mult)
+    assert run.time_limit == 60 + fx("overtime").time_bonus + tfx("hourglass").time_bonus
+    assert game_engine.collect_item(run, 0, content).value == round(150 * (1 + value_mult))
 
 
 def test_crit_chance_adds_up_from_all_sources():

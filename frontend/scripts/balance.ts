@@ -23,6 +23,8 @@ const ORIGIN = { x: WIDTH / 2, y: 82 };
 const DT = 1 / 60;
 const CANDIDATES = 8;
 const CHEST_GOLD_SHARE = 0.6;
+/** A level where the quota was never reached counts as this many seconds (60 s + 30 s penalty). */
+const MISS_SECONDS = 90;
 const SKILL = (process.argv[3] ?? "human") as "human" | "perfect";
 /** Human mode: aim error (std dev, radians) and thinking time per throw (seconds). */
 const AIM_ERROR = 0.04;
@@ -54,6 +56,8 @@ interface Build {
   group: string;
   hook: HookModifiers;
   run: RunEffects;
+  /** "Typical run": a different set of upgrades for each level. */
+  per_level?: Record<string, { hook: HookModifiers; run: RunEffects }>;
 }
 interface Level {
   seed: number;
@@ -144,8 +148,9 @@ function trial(angle: number, field: SimItem[], p: HookParams, run: RunEffects):
 }
 
 function playLevel(build: Build, level: Level): { money: number; throws: number; toQuota: number } {
-  const p = applyModifiers(DEFAULT_HOOK_PARAMS, build.hook);
-  const run = build.run;
+  const config = build.per_level?.[String(level.level)] ?? build;
+  const p = applyModifiers(DEFAULT_HOOK_PARAMS, config.hook);
+  const run = config.run;
   const field = { items: toSimItems(level.items) };
   const hook = new Hook<SimItem>(ORIGIN.x, ORIGIN.y, p, { width: WIDTH, height: HEIGHT });
   let t = 0;
@@ -218,8 +223,8 @@ const rows = results.map(({ build, perLevel }) => {
   const ratio = perLevel.reduce((s, r, i) => s + r.money / Math.max(1, baseline.perLevel[i].money), 0) / perLevel.length;
   const ofQuota = perLevel.reduce((s, r, i) => s + r.money / input.levels[i].quota, 0) / perLevel.length;
   const throws = perLevel.reduce((s, r) => s + r.throws, 0) / perLevel.length;
-  // Seconds to reach the quota; a level where it was never reached counts as the full time limit + 30 s.
-  const seconds = perLevel.map((r) => (r.toQuota === Infinity ? build.run.time_limit + 30 : r.toQuota));
+  // Seconds to reach the quota; a missed level counts as MISS_SECONDS (the same for every build).
+  const seconds = perLevel.map((r) => (r.toQuota === Infinity ? MISS_SECONDS : r.toQuota));
   const toQuota = seconds.reduce((s, x) => s + x, 0) / seconds.length;
   const missed = perLevel.filter((r) => r.toQuota === Infinity).length;
   return { build, avg, ratio, ofQuota, throws, toQuota, missed };
@@ -233,7 +238,7 @@ console.log("$ vs plain = total money in the time limit compared with the plain 
 console.log(
   `${"Build".padEnd(26)}${"Group".padEnd(20)}${"to quota".padStart(9)}${"speed".padStart(8)}${"$/level".padStart(9)}${"$ vs plain".padStart(11)}${"missed".padStart(8)}${"throws".padStart(8)}`,
 );
-for (const group of groups) {
+for (const group of groups.filter((g) => g !== "typical")) {
   for (const r of rows.filter((x) => x.build.group === group).sort((a, b) => a.toQuota - b.toQuota)) {
     const pct = `${r.ratio >= 1 ? "+" : ""}${Math.round((r.ratio - 1) * 100)}%`;
     const speed = `${(baseRow.toQuota / r.toQuota).toFixed(2)}x`;
@@ -241,4 +246,19 @@ for (const group of groups) {
       `${r.build.name.padEnd(26)}${group.padEnd(20)}${(r.toQuota.toFixed(1) + "s").padStart(9)}${speed.padStart(8)}${Math.round(r.avg).toString().padStart(9)}${pct.padStart(11)}${String(r.missed).padStart(8)}${r.throws.toFixed(1).padStart(8)}`,
     );
   }
+}
+
+// --- Difficulty curve: per level, for the plain hook and a typical run ---------------------
+const levelNumbers = [...new Set(input.levels.map((l) => l.level))].sort((a, b) => a - b);
+const seeds = input.levels.filter((l) => l.level === levelNumbers[0]).length;
+console.log(`\nDifficulty by level: avg seconds to reach the quota (missed / ${seeds} seeds; a miss counts as ${MISS_SECONDS} s)`);
+console.log(`${"".padEnd(28)}${levelNumbers.map((n) => `L${n}`.padStart(12)).join("")}`);
+for (const r of results.filter((x) => x.build.group === "baseline" || x.build.group === "typical")) {
+  const cells = levelNumbers.map((n) => {
+    const idx = input.levels.map((l, i) => (l.level === n ? i : -1)).filter((i) => i >= 0);
+    const secs = idx.map((i) => (r.perLevel[i].toQuota === Infinity ? MISS_SECONDS : r.perLevel[i].toQuota));
+    const missed = idx.filter((i) => r.perLevel[i].toQuota === Infinity).length;
+    return `${(secs.reduce((a, b) => a + b, 0) / secs.length).toFixed(0)}s (${missed})`.padStart(12);
+  });
+  console.log(`${r.build.name.padEnd(28)}${cells.join("")}`);
 }

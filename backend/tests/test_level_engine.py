@@ -1,6 +1,13 @@
 import math
 
-from app.engine.difficulty_engine import level_quota, target_for_level
+from app.engine.difficulty_engine import (
+    QUOTA_SHARE_MAX,
+    QUOTA_SHARE_START,
+    level_quota,
+    liftable_value,
+    min_field_value,
+    quota_share,
+)
 from app.engine.level_engine import FIELD_AREA, generate_level
 from app.services.content import load_minerals
 
@@ -28,7 +35,7 @@ def test_enough_value_to_pass():
     for level in range(1, 8):
         for seed in range(5):
             total = sum(i.value for i in generate_level(seed, level, minerals))
-            assert total >= level_quota(level) * 2
+            assert total >= min_field_value(level)
 
 
 def test_min_level_respected():
@@ -38,4 +45,23 @@ def test_min_level_respected():
 
 
 def test_targets():
-    assert [target_for_level(n) for n in range(1, 5)] == [650, 1400, 2350, 3500]
+    shares = [quota_share(n) for n in range(1, 12)]
+    assert shares[0] == QUOTA_SHARE_START and shares == sorted(shares) and max(shares) <= QUOTA_SHARE_MAX
+    items = generate_level(3, 4, minerals)
+    assert level_quota(items, 4) == round(liftable_value(items) * quota_share(4) / 10) * 10
+
+
+def test_valuable_items_are_deep():
+    for seed in range(10):
+        for i in generate_level(seed, 5, minerals):
+            m = next(x for x in minerals if x.id == i.mineral_id)
+            if m.category == "gem" or m.value >= 400:
+                assert i.y - i.radius >= FIELD_AREA.top + (FIELD_AREA.bottom - FIELD_AREA.top) * 0.45 - 1e-9
+
+
+def test_rocks_get_more_common():
+    def rock_share(level):
+        items = [i for seed in range(40) for i in generate_level(seed, level, minerals)]
+        return sum(i.mineral_id.startswith("rock") or i.mineral_id == "boulder" for i in items) / len(items)
+
+    assert rock_share(7) > rock_share(1)

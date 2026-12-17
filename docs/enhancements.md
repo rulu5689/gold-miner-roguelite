@@ -10,11 +10,11 @@ Ideas that change how the game plays, not just its numbers.
 
 | Name | Status | Kind | Max | Effect | Offer | Notes |
 |---|---|---|---|---|---|---|
-| Sandworm | live | hook form | 1 | Your hook becomes a giant sandworm: shoots 2.5x faster, reels 2x faster and homes in on treasure, but eats 15% of every haul | L3+, rare (0.4) | 钩子形态（每局只能有一种）。homing = 每秒最多转 0.5 弧度，只追前方 ±20° 内的金子/宝石/宝箱 |
+| Sandworm | live | hook form | 1 | Your hook becomes a giant sandworm: shoots 2.5x faster, reels 2x faster and homes in on treasure, but eats 10% of every haul | L3+, rare (0.4) | 钩子形态（每局只能有一种）。homing = 每秒最多转 0.5 弧度，只追前方 ±20° 内的金子/宝石/宝箱 |
 | Kraken Tentacle | live | hook form | 1 | Your hook becomes a tentacle: grabs everything in its path, up to 3 items of any size (rocks too), and hauls heavy loads with ease | L3+, rare (0.4) | 钩子形态。抓到任何大小的物品都继续前进，直到抓满 3 个（有 Double Hook 时 4 个） |
-| Black Hole | live | hook form | 1 | Your hook becomes a tiny black hole: everything within 60 px is sucked in (rocks too, up to 3 items), but it shoots 30% slower and reels 20% slower | L4+, rare (0.3) | 钩子形态。吸力不挑：石头也会被吸进来（代价）。不吸炸药桶，太重的物品也吸不动。和 Double Hook 叠加容量 |
-| Bore Drill | live | hook form | 1 | Your hook becomes a drill: tears straight through rocks and keeps going, but shoots 20% slower | L3+, rare (0.4) | 钩子形态。碰到石头（包括巨石）直接粉碎，不给钱，钩子继续前进；后端 /drill 接口验证 |
-| Midas Claw | live | hook form | 1 | Everything the claw touches turns to gold: rocks are worth as much as gold of the same weight, but critical hits are disabled | L4+, rare (0.3) | 钩子形态。石头按 $50/重量 计价（小石头 $150、大石头 $450、巨石 $1000，巨石仍需 Heavy Duty）。整局禁用暴击；持有时不再出现暴击类升级 |
+| Black Hole | live | hook form | 1 | Your hook becomes a tiny black hole: everything within 50 px is sucked in (rocks too, up to 3 items), but it shoots 30% slower and reels 20% slower | L4+, rare (0.3) | 钩子形态。吸力不挑：石头也会被吸进来（代价）。不吸炸药桶，太重的物品也吸不动。和 Double Hook 叠加容量 |
+| Bore Drill | live | hook form | 1 | Your hook becomes a drill: tears straight through rocks and keeps going, but shoots 10% slower | L3+, rare (0.4) | 钩子形态。碰到石头（包括巨石）直接粉碎，不给钱，钩子继续前进；后端 /drill 接口验证 |
+| Midas Claw | live | hook form | 1 | Everything the claw touches turns to gold: rocks are worth as much as gold of the same weight, but critical hits are disabled | L4+, rare (0.3) | 钩子形态。Rocks pay $18 per unit of weight (small $54, large $162, boulder $360; boulders still need Heavy Duty). Tuned down from $50 as later levels got rockier。整局禁用暴击；持有时不再出现暴击类升级 |
 | Ricochet Hook | planned | passive | 1 | The hook bounces off the side walls once instead of stopping, so you can bank shots off the edges | L2+ | Needs: wall reflection in Hook (angle mirror at x=0/x=width). Balance: no stat change; value is reach (corners behind rocks). Watch for infinite bounce paths. |
 | Harpoon Gun | planned | passive | 1 | No more swinging: aim the hook with the mouse or touch, but it shoots 20% slower | L3+, rare (0.4) | Needs: pointer-aim input mode that replaces the swing. Balance: huge accuracy gain, so the shoot penalty must stay; target ~1.25x in human mode. |
 | Twin Hooks | planned | passive | 1 | A second winch: fire one hook while the other is still reeling in | L5+, rare (0.25) | Needs: two Hook instances, second fire key, HUD for both. Balance: up to ~1.8x throughput, so both hooks reel 25% slower and it is offered from level 5, rarely. |
@@ -57,7 +57,7 @@ Ideas that change how the game plays, not just its numbers.
 | Precision | live | passive | 3 | Hook shoots 5% slower, but grabs from much further |  |  |
 | Lucky Strike | live | passive | 3 | Critical hit chance +8% |  | 和红宝石、Lucky Charm 叠加 |
 | Overtime | live | passive | 3 | Every level lasts 5 seconds longer |  | 从下一关开始生效 |
-| Midas Touch | live | passive | 3 | All items are worth 10% more |  | 先乘价值加成，再算暴击和 Gold Rush |
+| Midas Touch | live | passive | 3 | All items are worth 8% more |  | 先乘价值加成，再算暴击和 Gold Rush |
 | Dynamite | live | active, 1/level | 3 | Blow up whatever the hook is carrying and reel back at full speed |  | 经典炸药：抓到石头后用来丢掉。每关可用次数 = charges × 层数 |
 | Time Freeze | live | active, 1/level | 1 | Add 10 seconds to the level timer |  |  |
 | Turbo Reel | live | active, 2/level | 2 | Reel speed x2 for 5 seconds |  | 适合抓到大金块后使用 |
@@ -204,6 +204,6 @@ Ideas that change how the game plays, not just its numbers.
 | Golden Gloves | live | epic | 2 | Reel speed +10%, all items worth 10% more |  |
 | Ruby Amulet | planned | epic | 2 | Critical hits pay x3 instead of x2 | 需要新效果：暴击倍率 |
 | Dynamite Belt | planned | epic | 2 | +1 use per level for every active enhancement | 需要先做主动强化系统 |
-| Midas Crown | live | legendary | 1 | All items are worth 25% more |  |
+| Midas Crown | live | legendary | 1 | All items are worth 20% more |  |
 | Titan Winch | live | legendary | 1 | Lift extra-heavy items, and heavy loads slow you much less | 和 Heavy Duty 同时拥有时效果叠加 |
 | Hourglass of Ages | live | legendary | 1 | Every level lasts 15 seconds longer |  |

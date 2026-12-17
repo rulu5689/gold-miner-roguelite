@@ -17,6 +17,21 @@ from app.engine.game_content import GameContent
 from app.services.content import game_content, load_enhancements
 
 
+#: A plausible pick order for a run that takes one upgrade after every level it clears.
+TYPICAL_PICKS = [
+    "quick_reel", "midas_touch", "magnetic_hook", "lucky_strike", "quick_reel",
+    "heavy_duty", "midas_touch", "overtime", "quick_reel", "lucky_strike",
+]
+
+
+def typical_upgrades(level: int) -> dict[str, int]:
+    """Upgrades a typical run owns when it reaches `level` (one pick per level cleared)."""
+    owned: dict[str, int] = {}
+    for pick in TYPICAL_PICKS[: level - 1]:
+        owned[pick] = owned.get(pick, 0) + 1
+    return owned
+
+
 def builds(content) -> list[dict]:
     out: list[dict] = [{"name": "Plain hook", "group": "baseline", "upgrades": {}, "trinkets": []}]
     for u in content.upgrades:
@@ -53,6 +68,7 @@ def main() -> None:
     parser.add_argument("--seeds", type=int, default=6)
     parser.add_argument("--levels", default="2-6", help="inclusive range, e.g. 2-6")
     parser.add_argument("--ready", action="store_true", help="also include planned enhancements tagged 'ready'")
+    parser.add_argument("--difficulty-only", action="store_true", help="only the plain hook and the typical run (fast)")
     args = parser.parse_args()
     first, last = (int(x) for x in args.levels.split("-"))
 
@@ -64,15 +80,21 @@ def main() -> None:
         {
             "seed": seed,
             "level": level,
-            "quota": level_quota(level),
-            "items": [i.model_dump() for i in generate_level(seed, level, content.minerals)],
+            "quota": level_quota(items, level),
+            "items": [i.model_dump() for i in items],
         }
         for seed in range(args.seeds)
         for level in range(first, last + 1)
+        for items in [generate_level(seed, level, content.minerals)]
     ]
+    typical = describe({"name": "Typical run", "group": "typical", "upgrades": {}, "trinkets": []}, content)
+    typical["per_level"] = {
+        str(level): describe({"name": "", "group": "", "upgrades": typical_upgrades(level), "trinkets": []}, content)
+        for level in range(first, last + 1)
+    }
     data = {
         "minerals": [m.model_dump() for m in content.minerals],
-        "builds": [describe(b, content) for b in builds(content)],
+        "builds": [describe(b, content) for b in builds(content)[: 1 if args.difficulty_only else None]] + [typical],
         "levels": levels,
     }
     with open(args.out, "w", encoding="utf-8") as f:
