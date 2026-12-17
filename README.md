@@ -23,7 +23,51 @@ A browser-based, single-player Gold Miner game with roguelite upgrades.
 | Double Hook | After grabbing a small item the hook keeps going and can grab one more small item; a bigger item stops it | 1 |
 | Precision | Hook shoots 15% slower, but grabs from 12 px further | 3 |
 
-Upgrade data lives in `backend/app/data/upgrades.json`.
+Upgrade data lives in register 1, `backend/app/data/enhancements.json` (see **Registers** below).
+
+## Registers: logging enhancements and trinkets
+
+Two JSON files are the place to log ideas. Add an entry, then run the check.
+
+| Register | File | Holds |
+|---|---|---|
+| 1 | `backend/app/data/enhancements.json` | **Passive** enhancements (always on once picked) and **active** enhancements (the player triggers them, `charges` times per level) |
+| 2 | `backend/app/data/trinkets.json` | **Trinkets**: equipment that golden chests will drop |
+
+Every entry has a `status`:
+
+- `planned` — a logged idea. Not used by the game, so anything goes.
+- `live` — used by the game. Only allowed for things the game supports today: passive enhancements using hook effects. Live passive enhancements are the pool offered after each level.
+
+Check both registers (catches typos, duplicate ids and live entries the game can't run):
+
+```bash
+cd backend && source .venv/bin/activate && python -m app.registers
+```
+
+The backend refuses to start if a register is invalid, so run the check after every edit.
+
+**Enhancement fields:** `id`, `name`, `description`, `kind` (`passive`/`active`), `status`, `max_stacks`, `notes` (free text, any language).
+Passive uses `effects`. Active uses `action` (a name such as `add_time`), `params` (numbers for the action) and `charges`.
+
+**Trinket fields:** `id`, `name`, `description`, `rarity` (`common`/`rare`/`epic`/`legendary`), `status`, `effects`, `drop_weight`, `notes`.
+
+**Effects** (values are added once per stack):
+
+| Key | Meaning | In game? |
+|---|---|---|
+| `reel_speed_mult` | Reel speed, 0.2 = +20% | Yes |
+| `shoot_speed_mult` | Shoot speed, -0.15 = -15% | Yes |
+| `grab_radius` | Extra grab distance, px | Yes |
+| `magnet_radius` | Small-gold magnet range, px | Yes |
+| `capacity` | Extra small items per throw | Yes |
+| `max_lift_weight` | Heaviest liftable item | Yes |
+| `strength` | Heavy loads slow you less | Yes |
+| `crit_chance` | Critical hit chance, 0.05 = +5% | Planned |
+| `time_bonus` | Extra seconds per level | Planned |
+| `value_mult` | Item value, 0.1 = +10% | Planned |
+
+Browse them through the API: `GET /config/enhancements?kind=active&status=planned`, `GET /config/trinkets`.
 - Each level lasts **60 seconds**. Reach the (cumulative) target money to go to the next level; otherwise the run ends.
 
 ## Roadmap
@@ -115,7 +159,9 @@ Endpoints (full list at `/docs`):
 |---|---|
 | `GET /health` | Health check |
 | `GET /config/minerals` | Item definitions |
-| `GET /config/upgrades` | Upgrade definitions |
+| `GET /config/upgrades` | Upgrade pool used in game (live passive enhancements) |
+| `GET /config/enhancements` | Register 1, filter with `?kind=` and `?status=` |
+| `GET /config/trinkets` | Register 2, filter with `?status=` |
 | `POST /game/runs` | Start a run (optional `{"seed": 123}`); returns the run with level 1 generated |
 | `GET /game/runs/{id}` | Current run state |
 | `POST /game/runs/{id}/collect` | Hook brought item `{"item_id"}` back; returns money earned and whether it was a critical hit |

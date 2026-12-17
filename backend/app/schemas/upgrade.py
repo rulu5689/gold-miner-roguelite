@@ -1,9 +1,18 @@
-from pydantic import BaseModel, Field
+"""Enhancement register entries (active / passive) and the effects they can have."""
+
+from typing import Literal
+
+from pydantic import BaseModel, ConfigDict, Field, model_validator
+
+Status = Literal["planned", "live"]
 
 
-class UpgradeEffects(BaseModel):
-    """Per-stack effects. Each value is added once per stack of the upgrade."""
+class Effects(BaseModel):
+    """Numeric effects, added once per stack. Unknown keys are rejected, so typos fail loudly."""
 
+    model_config = ConfigDict(extra="forbid")
+
+    # Hook effects (supported in game)
     reel_speed_mult: float = 0
     shoot_speed_mult: float = 0
     grab_radius: float = 0
@@ -11,14 +20,47 @@ class UpgradeEffects(BaseModel):
     capacity: int = 0
     max_lift_weight: float = 0
     strength: float = 0
+    # Logged for future systems (not applied yet)
+    crit_chance: float = 0
+    time_bonus: float = 0
+    value_mult: float = 0
+
+    def used_fields(self) -> set[str]:
+        return {name for name in type(self).model_fields if getattr(self, name) != 0}
 
 
-class Upgrade(BaseModel):
+class Enhancement(BaseModel):
+    """Register 1 entry.
+
+    passive: always-on once picked (e.g. Quick Reel). Uses `effects`.
+    active:  the player triggers it during a level, `charges` times per level. Uses `action` + `params`.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
     id: str
     name: str
     description: str
-    max_stacks: int = Field(ge=1)
-    effects: UpgradeEffects
+    kind: Literal["passive", "active"]
+    status: Status
+    max_stacks: int = Field(default=1, ge=1)
+    effects: Effects = Field(default_factory=Effects)
+    #: Active only: what happens when triggered, e.g. "add_time", "destroy_carried".
+    action: str | None = None
+    #: Active only: numbers for the action, e.g. {"seconds": 10}.
+    params: dict[str, float] = Field(default_factory=dict)
+    #: Active only: uses per level.
+    charges: int | None = Field(default=None, ge=1)
+    #: Free-text design notes (any language). Not shown in game.
+    notes: str = ""
+
+    @model_validator(mode="after")
+    def check_kind(self) -> "Enhancement":
+        if self.kind == "active" and (self.action is None or self.charges is None):
+            raise ValueError(f"{self.id}: active enhancements need `action` and `charges`")
+        if self.kind == "passive" and (self.action is not None or self.charges is not None or self.params):
+            raise ValueError(f"{self.id}: passive enhancements use `effects`, not `action`/`charges`/`params`")
+        return self
 
 
 class HookModifiers(BaseModel):

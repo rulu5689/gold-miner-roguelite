@@ -2,7 +2,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
-from app.schemas.upgrade import HookModifiers, Upgrade
+from app.schemas.upgrade import Enhancement, HookModifiers
 
 
 class FieldItem(BaseModel):
@@ -28,14 +28,14 @@ class RunState(BaseModel):
     time_limit: int
     status: Literal["playing", "choosing_upgrade", "game_over"]
     items: list[FieldItem]
-    #: Upgrade id -> number of stacks owned.
+    #: Enhancement id -> number of stacks owned.
     upgrades: dict[str, int] = Field(default_factory=dict)
     #: Derived from `upgrades`; kept in the state so the frontend can use it directly.
     hook: HookModifiers = Field(default_factory=HookModifiers)
     #: Chance (0-1) that a collected item is worth double.
     crit_chance: float = 0
     #: Offered after passing a level, while status is "choosing_upgrade".
-    upgrade_choices: list[Upgrade] = Field(default_factory=list)
+    upgrade_choices: list[Enhancement] = Field(default_factory=list)
 
 
 class CreateRunRequest(BaseModel):

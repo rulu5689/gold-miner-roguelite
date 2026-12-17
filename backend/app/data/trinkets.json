@@ -1,0 +1,11 @@
+[
+  {"id": "lucky_charm",   "name": "Lucky Charm",   "rarity": "common", "status": "planned", "drop_weight": 10,
+   "description": "Critical hit chance +3%", "effects": {"crit_chance": 0.03},
+   "notes": "示例饰品：从黄金宝箱开出"},
+  {"id": "miners_watch",  "name": "Miner's Watch", "rarity": "rare",   "status": "planned", "drop_weight": 5,
+   "description": "Every level lasts 5 seconds longer", "effects": {"time_bonus": 5},
+   "notes": "示例饰品"},
+  {"id": "golden_gloves", "name": "Golden Gloves", "rarity": "epic",   "status": "planned", "drop_weight": 2,
+   "description": "Reel speed +10%, all items worth 10% more", "effects": {"reel_speed_mult": 0.1, "value_mult": 0.1},
+   "notes": "示例饰品：可以组合多个效果"}
+]

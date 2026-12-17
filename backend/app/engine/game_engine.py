@@ -12,7 +12,7 @@ from app.engine.level_engine import generate_level
 from app.engine.upgrade_engine import hook_modifiers, offer_upgrades
 from app.schemas.mineral import Mineral
 from app.schemas.run import FieldItem, RunState
-from app.schemas.upgrade import Upgrade
+from app.schemas.upgrade import Enhancement
 
 
 class GameRuleError(ValueError):
@@ -67,7 +67,7 @@ def explode(run: RunState, item_id: int, minerals: Mapping[str, Mineral]) -> lis
     return [item.id for item in destroyed]
 
 
-def finish_level(run: RunState, minerals: Sequence[Mineral], upgrades: Sequence[Upgrade]) -> bool:
+def finish_level(run: RunState, minerals: Sequence[Mineral], upgrades: Sequence[Enhancement]) -> bool:
     """Time is up. If the target was reached, prepare the next level and offer upgrades; else end the run."""
     _require_playing(run)
     passed = run.money >= run.target
@@ -83,11 +83,11 @@ def finish_level(run: RunState, minerals: Sequence[Mineral], upgrades: Sequence[
     return passed
 
 
-def choose_upgrade(run: RunState, upgrade_id: str, upgrades_by_id: Mapping[str, Upgrade]) -> None:
+def choose_upgrade(run: RunState, upgrade_id: str, upgrades_by_id: Mapping[str, Enhancement]) -> None:
     if run.status != "choosing_upgrade":
         raise GameRuleError("No upgrade to choose right now")
     if upgrade_id not in {u.id for u in run.upgrade_choices}:
-        raise GameRuleError(f"Upgrade {upgrade_id} was not offered")
+        raise GameRuleError(f"Enhancement {upgrade_id} was not offered")
     run.upgrades[upgrade_id] = run.upgrades.get(upgrade_id, 0) + 1
     run.hook = hook_modifiers(run.upgrades, upgrades_by_id)
     run.upgrade_choices = []

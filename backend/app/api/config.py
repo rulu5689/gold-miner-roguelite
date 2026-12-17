@@ -1,10 +1,13 @@
 """Read-only game content endpoints."""
 
+from typing import Literal
+
 from fastapi import APIRouter
 
 from app.schemas.mineral import Mineral
-from app.schemas.upgrade import Upgrade
-from app.services.content import load_minerals, load_upgrades
+from app.schemas.trinket import Trinket
+from app.schemas.upgrade import Enhancement
+from app.services.content import load_enhancements, load_minerals, load_trinkets, load_upgrades
 
 router = APIRouter(prefix="/config", tags=["config"])
 
@@ -14,6 +17,21 @@ def get_minerals() -> list[Mineral]:
     return list(load_minerals())
 
 
-@router.get("/upgrades", response_model=list[Upgrade])
-def get_upgrades() -> list[Upgrade]:
+@router.get("/upgrades", response_model=list[Enhancement])
+def get_upgrades() -> list[Enhancement]:
+    """The upgrade pool used in game (live passive enhancements)."""
     return list(load_upgrades())
+
+
+@router.get("/enhancements", response_model=list[Enhancement])
+def get_enhancements(
+    kind: Literal["passive", "active"] | None = None, status: Literal["planned", "live"] | None = None
+) -> list[Enhancement]:
+    """Register 1, optionally filtered, e.g. /config/enhancements?kind=active&status=planned."""
+    return [e for e in load_enhancements() if (kind is None or e.kind == kind) and (status is None or e.status == status)]
+
+
+@router.get("/trinkets", response_model=list[Trinket])
+def get_trinkets(status: Literal["planned", "live"] | None = None) -> list[Trinket]:
+    """Register 2."""
+    return [t for t in load_trinkets() if status is None or t.status == status]

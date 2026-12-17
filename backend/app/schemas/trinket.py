@@ -1,0 +1,22 @@
+"""Register 2 entry: trinkets (equipment found in golden chests)."""
+
+from typing import Literal
+
+from pydantic import BaseModel, ConfigDict, Field
+
+from app.schemas.upgrade import Effects, Status
+
+
+class Trinket(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    id: str
+    name: str
+    description: str
+    rarity: Literal["common", "rare", "epic", "legendary"]
+    status: Status
+    effects: Effects = Field(default_factory=Effects)
+    #: Relative chance of dropping from a golden chest (higher = more common).
+    drop_weight: float = Field(default=1, gt=0)
+    #: Free-text design notes (any language). Not shown in game.
+    notes: str = ""
