@@ -29,6 +29,7 @@ export interface Effects {
   time_bonus: number;
   value_mult: number;
   homing: number;
+  vacuum_radius: number;
   loot_eaten: number;
 }
 
@@ -69,6 +70,7 @@ export interface HookModifiers {
   max_lift_weight: number;
   strength: number;
   homing: number;
+  vacuum_radius: number;
 }
 
 export interface FieldItem {

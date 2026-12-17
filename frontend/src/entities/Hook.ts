@@ -13,6 +13,8 @@ export interface Grabbable {
   magnetic: boolean;
   /** Homing hooks steer toward these (treasure). */
   homingTarget: boolean;
+  /** Black Hole can pull this in (everything except explosives). */
+  vacuumable: boolean;
 }
 
 export interface HookEvents<T> {
@@ -46,6 +48,8 @@ export class Hook<T extends Grabbable> {
   /** Temporary reel-speed multiplier (Turbo Reel). */
   reelBoost = 1;
   private swingTime = 0;
+  /** Running clock, used to orbit loot around a black hole. */
+  private clock = 0;
 
   constructor(
     readonly originX: number,
@@ -101,7 +105,13 @@ export class Hook<T extends Grabbable> {
     return events;
   }
 
+  /** Black Hole: carries any size and keeps going until full. */
+  get vacuum(): boolean {
+    return this.params.vacuumRadius > 0;
+  }
+
   private step(dt: number, items: readonly T[], events: HookEvents<T>): void {
+    this.clock += dt;
     switch (this.state) {
       case "swinging":
         this.swingTime += dt;
@@ -156,13 +166,22 @@ export class Hook<T extends Grabbable> {
       }
     }
 
+    // Black Hole: everything liftable nearby is sucked in, rocks included.
+    if (this.vacuum) {
+      for (const item of items) {
+        if (this.state !== "shooting") return;
+        const liftable = item.weight <= this.params.maxLiftWeight;
+        if (item.vacuumable && liftable && free(item) && distance(item) <= this.params.vacuumRadius) this.grab(item, events);
+      }
+    }
+
     const hit = items.find((item) => free(item) && distance(item) <= this.params.grabRadius);
     if (!hit) return;
 
     if (hit.weight > this.params.maxLiftWeight) {
       events.tooHeavy.push(hit);
       this.state = "reeling";
-    } else if (this.carried.length > 0 && !hit.small) {
+    } else if (this.carried.length > 0 && !hit.small && !this.vacuum) {
       // Double Hook: already carrying a small item, a bigger one just stops the hook.
       this.state = "reeling";
     } else {
@@ -174,7 +193,7 @@ export class Hook<T extends Grabbable> {
     this.carried.push(item);
     events.grabbed.push(item);
     // Keep going only while carrying small items and there is room for more.
-    const canTakeMore = item.small && this.carried.length < this.params.capacity;
+    const canTakeMore = (item.small || this.vacuum) && this.carried.length < this.params.capacity;
     if (!canTakeMore) this.state = "reeling";
   }
 
@@ -184,8 +203,17 @@ export class Hook<T extends Grabbable> {
     return x < 0 || x > this.bounds.width || y > this.bounds.height;
   }
 
-  /** Carried items hang past the tip along the rope direction, one after another. */
+  /** Carried items hang past the tip along the rope (or orbit it, for a black hole). */
   private positionCarried(): void {
+    if (this.vacuum) {
+      this.carried.forEach((item, i) => {
+        const a = this.clock * 3 + (i * Math.PI * 2) / this.carried.length;
+        const r = 10 + item.radius * 0.6;
+        item.x = this.tipX + Math.cos(a) * r;
+        item.y = this.tipY + Math.sin(a) * r;
+      });
+      return;
+    }
     const dx = Math.sin(this.angle);
     const dy = Math.cos(this.angle);
     let offset = 0;

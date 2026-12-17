@@ -248,3 +248,12 @@ def test_sandworm_eats_after_crit_and_gold_rush():
 def test_normal_hook_has_no_form():
     run = make_run([], upgrades={"quick_reel": 1})
     assert run.hook_form is None and run.loot_eaten == 0
+
+
+def test_black_hole_modifiers():
+    run = make_run([], upgrades={"black_hole": 1, "double_hook": 1})
+    assert run.hook_form == "black_hole"
+    assert run.hook.vacuum_radius == 80
+    assert run.hook.capacity == 5  # 1 base + 3 black hole + 1 double hook
+    assert run.hook.shoot_speed_mult == pytest.approx(0.7)
+    assert run.loot_eaten == 0

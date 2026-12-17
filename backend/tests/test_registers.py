@@ -76,5 +76,6 @@ def test_register_endpoints():
 
 def test_live_hook_form_must_be_implemented():
     check_enhancement(passive(hook_form="sandworm"))
+    check_enhancement(passive(hook_form="black_hole"))
     with pytest.raises(RegisterError):
         check_enhancement(passive(hook_form="kraken"))

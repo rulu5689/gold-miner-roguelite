@@ -14,6 +14,7 @@ const item = (name: string, x: number, y: number, weight: number, radius = 12, e
   small: false,
   magnetic: false,
   homingTarget: true,
+  vacuumable: true,
   ...extra,
 });
 const smallGold = (name: string, x: number, y: number) => item(name, x, y, 1, 12, { small: true, magnetic: true });
@@ -150,6 +151,7 @@ describe("Hook upgrades", () => {
       max_lift_weight: 30,
       strength: 3,
       homing: 0.5,
+      vacuum_radius: 80,
     });
     expect(params.reelSpeed).toBeCloseTo(DEFAULT_HOOK_PARAMS.reelSpeed * 1.2);
     expect(params.shootSpeed).toBeCloseTo(DEFAULT_HOOK_PARAMS.shootSpeed * 0.85);
@@ -201,5 +203,29 @@ describe("Hook homing (Sandworm)", () => {
   it("only homes on treasure within the cone", () => {
     const far = item("far", 480 + Math.tan(0.6) * 300, 380, 1);
     expect(fireAndDeliver(makeHook({ ...fast, homing: 0.5 }), [far]).delivered).toEqual([]);
+  });
+});
+
+describe("Hook vacuum (Black Hole)", () => {
+  const blackHole = { vacuumRadius: 80, capacity: 4 };
+
+  it("sucks in nearby items of any size, rocks included", () => {
+    const items = [item("rock", 540, 250, 3, 16), item("gold", 430, 330, 3, 22), item("big", 480, 420, 8, 40)];
+    const names = fireAndDeliver(makeHook(blackHole), items).delivered.map((i) => i.name);
+    expect(names.sort()).toEqual(["big", "gold", "rock"]);
+  });
+
+  it("stops at capacity", () => {
+    const items = [0, 1, 2, 3, 4, 5].map((i) => item(`g${i}`, 480 + (i % 2 ? 30 : -30), 160 + i * 60, 1, 10));
+    expect(fireAndDeliver(makeHook(blackHole), items).delivered).toHaveLength(4);
+  });
+
+  it("does not pull explosives or too-heavy items", () => {
+    const items = [item("barrel", 540, 250, 1, 16, { vacuumable: false }), item("giant", 420, 330, 16, 40)];
+    expect(fireAndDeliver(makeHook(blackHole), items).delivered).toEqual([]);
+  });
+
+  it("a normal hook does not pull anything", () => {
+    expect(fireAndDeliver(makeHook(), [item("rock", 540, 250, 3, 16)]).delivered).toEqual([]);
   });
 });

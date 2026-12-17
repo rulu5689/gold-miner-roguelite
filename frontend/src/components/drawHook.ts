@@ -21,6 +21,34 @@ export function drawClaw(g: Phaser.GameObjects.Graphics, h: HookPose): void {
   g.fillStyle(0x616161).fillCircle(h.tipX, h.tipY, 4);
 }
 
+/** Black Hole form: a dark energy tether and a swirling disc with a glowing ring. */
+export function drawBlackHole(g: Phaser.GameObjects.Graphics, h: HookPose, time: number, pullRadius: number, pulling: boolean): void {
+  g.lineStyle(3, 0x4a148c, 0.9).lineBetween(h.originX, h.originY, h.tipX, h.tipY);
+  g.lineStyle(1, 0xce93d8, 0.8).lineBetween(h.originX, h.originY, h.tipX, h.tipY);
+
+  if (pulling) {
+    // Pull range, with faint rings drifting inward
+    g.lineStyle(1, 0x9c27b0, 0.35).strokeCircle(h.tipX, h.tipY, pullRadius);
+    const phase = (time * 0.002) % 1;
+    for (const k of [0, 0.5]) {
+      const r = pullRadius * (1 - ((phase + k) % 1));
+      g.lineStyle(1, 0xce93d8, 0.4 * (1 - r / pullRadius)).strokeCircle(h.tipX, h.tipY, r);
+    }
+  }
+
+  // Accretion disc: two-tone arcs spinning around a black core
+  const spin = time * 0.006;
+  g.fillStyle(0xff9800, 0.25).fillCircle(h.tipX, h.tipY, 15);
+  for (let i = 0; i < 6; i++) {
+    const a = spin + (i * Math.PI) / 3;
+    g.lineStyle(3, i % 2 ? 0xffb74d : 0xab47bc, 0.9);
+    g.beginPath();
+    g.arc(h.tipX, h.tipY, 12, a, a + 0.7);
+    g.strokePath();
+  }
+  g.fillStyle(0x000000).fillCircle(h.tipX, h.tipY, 8);
+}
+
 /** Sandworm form: a thick ringed body with a round toothed mouth at the tip. */
 export function drawSandworm(g: Phaser.GameObjects.Graphics, h: HookPose, time: number): void {
   const dx = Math.sin(h.angle);

@@ -1,6 +1,6 @@
 import Phaser from "phaser";
 import type { GameApi } from "../api/game";
-import { drawClaw, drawSandworm } from "../components/drawHook";
+import { drawBlackHole, drawClaw, drawSandworm } from "../components/drawHook";
 import { drawMineral } from "../components/drawMineral";
 import { drawMiner } from "../components/drawMiner";
 import { GAME_HEIGHT, GAME_WIDTH } from "../config";
@@ -11,7 +11,7 @@ import { GROUND_Y, HOOK_ORIGIN } from "../game/layout";
 import type { FieldItem, Mineral, RunState, Trinket, Upgrade } from "../game/types";
 
 /** A field item plus the flags the hook needs. */
-type HookItem = FieldItem & { small: boolean; magnetic: boolean; homingTarget: boolean };
+type HookItem = FieldItem & { small: boolean; magnetic: boolean; homingTarget: boolean; vacuumable: boolean };
 
 /** Longest frame we simulate in one go (avoids huge jumps after a tab switch). */
 const MAX_FRAME_SECONDS = 0.1;
@@ -80,6 +80,7 @@ export class GameScene extends Phaser.Scene {
         small: m.size === "small",
         magnetic: m.size === "small" && m.category === "gold",
         homingTarget: m.category === "gold" || m.category === "gem" || m.category === "chest",
+        vacuumable: m.category !== "explosive",
       };
     });
 
@@ -188,8 +189,9 @@ export class GameScene extends Phaser.Scene {
     });
   }
 
-  private detonate(barrel: FieldItem): void {
-    this.hook.dropAll();
+  private detonate(barrel: HookItem): void {
+    // Only the barrel leaves the hook; anything else carried stays (unless the blast destroys it).
+    this.hook.drop([barrel]);
     this.removeSprite(barrel.id);
     this.blastEffect(barrel.x, barrel.y, this.mineral(barrel).explosion_radius ?? 0);
     void this.send(() => this.api.explode(this.run.run_id, barrel.id)).then(({ destroyed_ids }) => this.removeDestroyed(destroyed_ids));
@@ -346,6 +348,8 @@ export class GameScene extends Phaser.Scene {
     const g = this.hookGraphics.clear();
     const { tipX, tipY } = this.hook;
     if (this.run.hook_form === "sandworm") drawSandworm(g, this.hook, this.time.now);
+    else if (this.run.hook_form === "black_hole")
+      drawBlackHole(g, this.hook, this.time.now, this.hook.params.vacuumRadius, this.hook.state === "shooting");
     else drawClaw(g, this.hook);
 
     // Magnetic Hook: show the pull range while the hook is out.

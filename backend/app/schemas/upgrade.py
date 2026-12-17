@@ -22,6 +22,8 @@ class Effects(BaseModel):
     strength: float = 0
     #: Turn rate (rad/s) toward treasure in front of the hook while shooting.
     homing: float = 0
+    #: Every liftable item (rocks too) within this distance of the tip is pulled in; carries any size.
+    vacuum_radius: float = 0
     # Run effects
     crit_chance: float = 0
     time_bonus: float = 0
@@ -90,3 +92,5 @@ class HookModifiers(BaseModel):
     strength: float = 0
     #: Turn rate (rad/s) toward treasure while shooting (0 = off).
     homing: float = 0
+    #: Pull radius for every liftable item, any size (0 = off).
+    vacuum_radius: float = 0
