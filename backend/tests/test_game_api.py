@@ -49,6 +49,22 @@ def test_upgrade_flow():
 
 
 def test_get_upgrades_endpoint():
-    assert {u["id"] for u in client.get("/config/upgrades").json()} == {
-        "quick_reel", "magnetic_hook", "heavy_duty", "double_hook", "precision"
-    }
+    ids = {u["id"] for u in client.get("/config/upgrades").json()}
+    assert {"quick_reel", "dynamite", "gold_rush"} <= ids
+
+
+def test_use_active_endpoint():
+    from app.services import game_service
+
+    run = client.post("/game/runs", json={"seed": 5}).json()
+    rid = run["run_id"]
+    assert client.post(f"/game/runs/{rid}/actives", json={"enhancement_id": "time_freeze"}).status_code == 400
+
+    # Give the run Time Freeze directly, as if it had been picked.
+    state = game_service.store.get(rid)
+    state.upgrades["time_freeze"] = 1
+    state.active_charges["time_freeze"] = 1
+    res = client.post(f"/game/runs/{rid}/actives", json={"enhancement_id": "time_freeze"})
+    assert res.status_code == 200
+    assert res.json()["action"] == "add_time" and res.json()["params"] == {"seconds": 10} and res.json()["charges_left"] == 0
+    assert client.post(f"/game/runs/{rid}/actives", json={"enhancement_id": "time_freeze"}).status_code == 400

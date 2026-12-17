@@ -76,6 +76,20 @@ export class UpgradeScene extends Phaser.Scene {
       })
       .setOrigin(0.5);
     const level = upgrade.max_stacks === 1 ? "New" : owned === 0 ? `New · max ${upgrade.max_stacks}` : `Lv ${owned} → ${owned + 1} / ${upgrade.max_stacks}`;
+    const active = upgrade.kind === "active";
+    this.add
+      .text(x + CARD_W / 2 - 12, top + 10, active ? "ACTIVE" : "PASSIVE", {
+        fontFamily: "monospace",
+        fontSize: "13px",
+        color: active ? "#ffb74d" : "#90caf9",
+      })
+      .setOrigin(1, 0);
+    if (active) {
+      const uses = (upgrade.charges ?? 0) * (owned + 1);
+      this.add
+        .text(x, top + CARD_H - 48, `${uses} use${uses > 1 ? "s" : ""} per level`, { fontFamily: "monospace", fontSize: "14px", color: "#ffb74d" })
+        .setOrigin(0.5);
+    }
     this.add.text(x, top + CARD_H - 25, level, { fontFamily: "monospace", fontSize: "15px", color: "#8fd18f" }).setOrigin(0.5);
   }
 }

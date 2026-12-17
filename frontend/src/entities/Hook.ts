@@ -39,6 +39,8 @@ export class Hook<T extends Grabbable> {
   angle = 0;
   length: number;
   carried: T[] = [];
+  /** Temporary reel-speed multiplier (Turbo Reel). */
+  reelBoost = 1;
   private swingTime = 0;
 
   constructor(
@@ -62,7 +64,7 @@ export class Hook<T extends Grabbable> {
   get currentReelSpeed(): number {
     const load = this.carried.reduce((sum, item) => sum + item.weight, 0);
     const { reelSpeed, strength } = this.params;
-    return (reelSpeed * strength) / (strength + load);
+    return (reelSpeed * this.reelBoost * strength) / (strength + load);
   }
 
   /** Fire the hook. Only works while swinging. Returns whether it fired. */
@@ -77,6 +79,11 @@ export class Hook<T extends Grabbable> {
     const dropped = this.carried;
     this.carried = [];
     return dropped;
+  }
+
+  /** Let go of specific carried items (e.g. blown up while on the hook). */
+  drop(items: readonly T[]): void {
+    this.carried = this.carried.filter((item) => !items.includes(item));
   }
 
   update(dt: number, items: readonly T[]): HookEvents<T> {

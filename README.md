@@ -2,7 +2,7 @@
 
 A browser-based, single-player Gold Miner game with roguelite upgrades.
 
-**Status: MLP 0.4 — hook upgrades, critical hits and rubies.**
+**Status: MLP 0.5 — active enhancements and trinkets.**
 
 ## How to play
 
@@ -12,8 +12,16 @@ A browser-based, single-player Gold Miner game with roguelite upgrades.
 - **Giant gold** and **boulders** are too heavy to lift until you have **Heavy Duty**.
 - After each level you pass, **choose 1 of 3 upgrades** (click a card or press 1/2/3). Upgrades stack.
 - **Critical hits**: each item you bring back has a chance to be worth double. Every **ruby** you collect adds +5% crit chance for the rest of the run.
+- **Active enhancements** appear as buttons in the bottom-right corner. Press **Q / W / E / R / T** (in the order you picked them) or click the button. Uses refill every level.
+- **Golden chests** have a 40% chance to hold a **trinket** instead of gold. Trinkets last for the rest of the run and never repeat.
+
+Money from an item = value × (1 + value bonus), then ×2 on a critical hit, then ×2 again during Gold Rush.
 
 ## Upgrades
+
+After each level you pick 1 of 3 from all **live** enhancements in register 1, passive and active.
+
+**Passive**
 
 | Upgrade | Effect per level | Max |
 |---|---|---|
@@ -22,6 +30,32 @@ A browser-based, single-player Gold Miner game with roguelite upgrades.
 | Heavy Duty | Can lift extra-heavy items; heavy loads slow you less | 1 |
 | Double Hook | After grabbing a small item the hook keeps going and can grab one more small item; a bigger item stops it | 1 |
 | Precision | Hook shoots 15% slower, but grabs from 12 px further | 3 |
+| Lucky Strike | Critical hit chance +5% | 3 |
+| Overtime | Every level lasts 5 seconds longer | 3 |
+| Midas Touch | All items worth 10% more | 3 |
+
+**Active** (uses per level = uses × levels owned)
+
+| Active | Effect | Uses | Max | When |
+|---|---|---|---|---|
+| Dynamite | Blow up what the hook is carrying; reel back at full speed | 1 | 3 | While reeling something in |
+| Time Freeze | +10 seconds | 1 | 1 | Any time |
+| Turbo Reel | Reel speed ×2 for 5 seconds | 2 | 2 | Any time |
+| Gold Rush | The next 3 items you bring back are worth double | 1 | 1 | Any time |
+| Detonator | Explosion at the hook tip destroys rocks within 100 px (including a rock on the hook) | 1 | 2 | While the hook is out |
+
+## Trinkets
+
+Live trinkets in register 2 (`drop_weight` decides how often each drops):
+
+| Rarity | Trinkets |
+|---|---|
+| Common | Lucky Charm (crit +3%), Leather Gloves (reel +5%), Miner's Lamp (grab +4 px), Copper Coin (value +5%) |
+| Rare | Miner's Watch (+5 s per level), Magnet Ring (magnet 30 px), Iron Winch (strength +1) |
+| Epic | Golden Gloves (reel +10%, value +10%) |
+| Legendary | Midas Crown (value +25%), Titan Winch (lift extra-heavy items, strength +4), Hourglass of Ages (+15 s per level) |
+
+Trinket and upgrade effects add up. Time bonuses apply from the next level; everything else applies immediately.
 
 Upgrade data lives in register 1, `backend/app/data/enhancements.json` (see **Registers** below).
 
@@ -37,7 +71,7 @@ Two JSON files are the place to log ideas. Add an entry, then run the check.
 Every entry has a `status`:
 
 - `planned` — a logged idea. Not used by the game, so anything goes.
-- `live` — used by the game. Only allowed for things the game supports today: passive enhancements using hook effects. Live passive enhancements are the pool offered after each level.
+- `live` — used by the game. Only allowed for things the game supports today (supported effects, and active actions that are implemented). Live enhancements are the pool offered after each level; live trinkets are what chests can drop.
 
 Check both registers (catches typos, duplicate ids and live entries the game can't run):
 
@@ -63,9 +97,21 @@ Passive uses `effects`. Active uses `action` (a name such as `add_time`), `param
 | `capacity` | Extra small items per throw | Yes |
 | `max_lift_weight` | Heaviest liftable item | Yes |
 | `strength` | Heavy loads slow you less | Yes |
-| `crit_chance` | Critical hit chance, 0.05 = +5% | Planned |
-| `time_bonus` | Extra seconds per level | Planned |
-| `value_mult` | Item value, 0.1 = +10% | Planned |
+| `crit_chance` | Critical hit chance, 0.05 = +5% | Yes |
+| `time_bonus` | Extra seconds per level | Yes |
+| `value_mult` | Item value, 0.1 = +10% | Yes |
+
+**Active actions** (with the `params` each needs):
+
+| Action | Params | In game? |
+|---|---|---|
+| `destroy_carried` | – | Yes |
+| `add_time` | `seconds` | Yes |
+| `boost_reel` | `mult`, `seconds` | Yes |
+| `value_boost` | `mult`, `items` | Yes |
+| `explode_at_hook` | `radius` | Yes |
+
+Any other action name (e.g. `magnet_pulse`, `reveal_values`) can be logged as `planned`.
 
 Browse them through the API: `GET /config/enhancements?kind=active&status=planned`, `GET /config/trinkets`.
 - Each level lasts **60 seconds**. Reach the (cumulative) target money to go to the next level; otherwise the run ends.
@@ -78,7 +124,7 @@ Browse them through the API: `GET /config/enhancements?kind=active&status=planne
 | 0.2 | Hook swing/shoot/reel, minerals, timer, target money ✅ |
 | 0.3 | Backend: seeded level generation, scoring rules, run state; TNT barrels; golden chests ✅ |
 | 0.4 | Hook upgrades (choose 1 of 3 after each level); critical hits; rubies; giant gold and boulders ✅ |
-| 0.5 | Equipment; golden chests can drop equipment |
+| 0.5 | Active enhancements; trinkets from golden chests; crit / time / value effects ✅ |
 | 0.6 | Player save data (SQLite); fossils unlock special rewards |
 
 ## Items
@@ -168,6 +214,7 @@ Endpoints (full list at `/docs`):
 | `POST /game/runs/{id}/explode` | Hook touched barrel `{"item_id"}`; returns destroyed rock ids |
 | `POST /game/runs/{id}/finish-level` | Time is up; returns pass/fail, the next level and 3 upgrade choices |
 | `POST /game/runs/{id}/upgrades` | Pick one of the offered upgrades `{"upgrade_id"}` |
+| `POST /game/runs/{id}/actives` | Use an active `{"enhancement_id", "item_ids"?, "x"?, "y"?}`; returns uses left and destroyed items |
 
 Runs are kept in memory, so restarting the backend ends any run in progress.
 

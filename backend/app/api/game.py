@@ -11,6 +11,8 @@ from app.schemas.run import (
     ItemRequest,
     LevelResult,
     RunState,
+    UseActiveRequest,
+    UseActiveResponse,
 )
 from app.services import game_service
 from app.services.run_store import RunNotFoundError
@@ -55,3 +57,8 @@ def finish_level(run_id: str) -> LevelResult:
 @router.post("/runs/{run_id}/upgrades", response_model=RunState)
 def choose_upgrade(run_id: str, body: ChooseUpgradeRequest) -> RunState:
     return _handle(game_service.choose_upgrade, run_id, body.upgrade_id)
+
+
+@router.post("/runs/{run_id}/actives", response_model=UseActiveResponse)
+def use_active(run_id: str, body: UseActiveRequest) -> UseActiveResponse:
+    return _handle(game_service.use_active, run_id, body)

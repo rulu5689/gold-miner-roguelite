@@ -17,7 +17,7 @@ export interface Mineral {
   crit_bonus: number;
 }
 
-export interface UpgradeEffects {
+export interface Effects {
   reel_speed_mult: number;
   shoot_speed_mult: number;
   grab_radius: number;
@@ -25,14 +25,34 @@ export interface UpgradeEffects {
   capacity: number;
   max_lift_weight: number;
   strength: number;
+  crit_chance: number;
+  time_bonus: number;
+  value_mult: number;
 }
 
+export type ActiveAction = "destroy_carried" | "add_time" | "boost_reel" | "value_boost" | "explode_at_hook";
+
+/** An enhancement from register 1 (the upgrade pool holds the live ones). */
 export interface Upgrade {
   id: string;
   name: string;
   description: string;
+  kind: "passive" | "active";
+  status: "planned" | "live";
   max_stacks: number;
-  effects: UpgradeEffects;
+  effects: Effects;
+  action: ActiveAction | null;
+  params: Record<string, number>;
+  charges: number | null;
+}
+
+/** A trinket from register 2. */
+export interface Trinket {
+  id: string;
+  name: string;
+  description: string;
+  rarity: "common" | "rare" | "epic" | "legendary";
+  effects: Effects;
 }
 
 export interface HookModifiers {
@@ -65,8 +85,14 @@ export interface RunState {
   status: "playing" | "choosing_upgrade" | "game_over";
   items: FieldItem[];
   upgrades: Record<string, number>;
+  trinkets: string[];
+  active_charges: Record<string, number>;
+  gold_rush_items: number;
+  gold_rush_mult: number;
+  crit_from_items: number;
   hook: HookModifiers;
   crit_chance: number;
+  value_mult: number;
   upgrade_choices: Upgrade[];
 }
 
@@ -75,6 +101,18 @@ export interface CollectResult {
   money: number;
   critical: boolean;
   crit_chance: number;
+  gold_rush_items: number;
+  trinket: Trinket | null;
+  hook: HookModifiers;
+}
+
+export interface UseActiveResult {
+  enhancement_id: string;
+  action: ActiveAction;
+  params: Record<string, number>;
+  charges_left: number;
+  destroyed_ids: number[];
+  gold_rush_items: number;
 }
 
 export interface LevelResult {

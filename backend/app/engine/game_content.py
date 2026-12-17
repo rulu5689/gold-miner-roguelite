@@ -1,0 +1,19 @@
+"""Everything the engine needs from the data files, bundled so engine functions take one argument."""
+
+from collections.abc import Iterable
+
+from app.schemas.mineral import Mineral
+from app.schemas.trinket import Trinket
+from app.schemas.upgrade import Enhancement
+
+
+class GameContent:
+    def __init__(self, minerals: Iterable[Mineral], upgrades: Iterable[Enhancement], trinkets: Iterable[Trinket]):
+        self.minerals = tuple(minerals)
+        #: The upgrade pool: live enhancements, passive and active.
+        self.upgrades = tuple(upgrades)
+        #: Live trinkets that golden chests can drop.
+        self.trinkets = tuple(trinkets)
+        self.minerals_by_id = {m.id: m for m in self.minerals}
+        self.upgrades_by_id = {u.id: u for u in self.upgrades}
+        self.trinkets_by_id = {t.id: t for t in self.trinkets}

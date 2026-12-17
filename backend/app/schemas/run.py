@@ -2,6 +2,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
+from app.schemas.trinket import Trinket
 from app.schemas.upgrade import Enhancement, HookModifiers
 
 
@@ -25,15 +26,29 @@ class RunState(BaseModel):
     level: int = Field(ge=1)
     money: int = Field(ge=0)
     target: int
+    #: Seconds for the current level (base + time bonuses).
     time_limit: int
     status: Literal["playing", "choosing_upgrade", "game_over"]
     items: list[FieldItem]
-    #: Enhancement id -> number of stacks owned.
+    #: Enhancement id -> number of stacks owned (passive and active).
     upgrades: dict[str, int] = Field(default_factory=dict)
-    #: Derived from `upgrades`; kept in the state so the frontend can use it directly.
+    #: Trinket ids owned, in the order found.
+    trinkets: list[str] = Field(default_factory=list)
+    #: Active enhancement id -> uses left this level.
+    active_charges: dict[str, int] = Field(default_factory=dict)
+    #: Gold Rush: how many more collected items get `gold_rush_mult`.
+    gold_rush_items: int = 0
+    gold_rush_mult: float = 1
+    #: Crit chance earned from items (rubies) during the run.
+    crit_from_items: float = 0
+
+    # Derived from upgrades + trinkets (+ rubies); stored so the frontend can use them directly.
     hook: HookModifiers = Field(default_factory=HookModifiers)
     #: Chance (0-1) that a collected item is worth double.
     crit_chance: float = 0
+    #: Extra item value, 0.1 = +10%.
+    value_mult: float = 0
+
     #: Offered after passing a level, while status is "choosing_upgrade".
     upgrade_choices: list[Enhancement] = Field(default_factory=list)
 
@@ -51,10 +66,33 @@ class CollectResponse(BaseModel):
     money: int
     critical: bool
     crit_chance: float
+    gold_rush_items: int
+    #: Set when a golden chest dropped a trinket (then value is 0).
+    trinket: Trinket | None = None
+    #: Current hook modifiers (changes when a trinket affects the hook).
+    hook: HookModifiers
 
 
 class ChooseUpgradeRequest(BaseModel):
     upgrade_id: str
+
+
+class UseActiveRequest(BaseModel):
+    enhancement_id: str
+    #: destroy_carried: the items the hook is carrying.
+    item_ids: list[int] = Field(default_factory=list)
+    #: explode_at_hook: hook tip position.
+    x: float | None = None
+    y: float | None = None
+
+
+class UseActiveResponse(BaseModel):
+    enhancement_id: str
+    action: str
+    params: dict[str, float]
+    charges_left: int
+    destroyed_ids: list[int] = Field(default_factory=list)
+    gold_rush_items: int
 
 
 class ExplodeResponse(BaseModel):

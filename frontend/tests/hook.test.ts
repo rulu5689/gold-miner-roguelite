@@ -156,3 +156,24 @@ describe("Hook upgrades", () => {
     expect([params.magnetRadius, params.capacity, params.maxLiftWeight]).toEqual([50, 2, 30]);
   });
 });
+
+describe("Hook active support", () => {
+  it("reelBoost speeds up reeling (Turbo Reel)", () => {
+    const normal = fireAndDeliver(makeHook(), [item("gold", 480, 400, 8, 30)]);
+    const boosted = makeHook();
+    boosted.reelBoost = 2;
+    const fast = fireAndDeliver(boosted, [item("gold", 480, 400, 8, 30)]);
+    expect(fast.seconds).toBeLessThan(normal.seconds * 0.8);
+  });
+
+  it("drop() removes only the given carried items", () => {
+    const hook = makeHook({ capacity: 2 });
+    hook.fire();
+    const a = smallGold("a", 480, 200);
+    const b = smallGold("b", 480, 260);
+    hook.update(0.5, [a, b]);
+    expect(hook.carried).toEqual([a, b]);
+    hook.drop([a]);
+    expect(hook.carried).toEqual([b]);
+  });
+});

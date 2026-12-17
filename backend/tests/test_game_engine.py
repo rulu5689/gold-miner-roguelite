@@ -1,32 +1,35 @@
 import pytest
 
-from app.engine import game_engine, upgrade_engine
+from app.engine import game_engine
 from app.engine.game_engine import GameRuleError
 from app.schemas.run import FieldItem
-from app.services.content import load_minerals, load_upgrades, minerals_by_id, upgrades_by_id
+from app.services.content import game_content
 
-minerals = load_minerals()
-upgrades = load_upgrades()
-by_id = minerals_by_id()
+content = game_content()
+by_id = content.minerals_by_id
 
 
-def item(id: int, mineral_id: str, x: float, y: float) -> FieldItem:
+def item(id: int, mineral_id: str, x: float, y: float, value: int | None = None) -> FieldItem:
     m = by_id[mineral_id]
-    return FieldItem(id=id, mineral_id=mineral_id, x=x, y=y, radius=m.radius, weight=m.weight, value=m.value)
+    return FieldItem(id=id, mineral_id=mineral_id, x=x, y=y, radius=m.radius, weight=m.weight, value=value or m.value)
 
 
-def make_run(items):
-    run = game_engine.new_run("r", 1, minerals)
+def make_run(items, upgrades=None, trinkets=None):
+    run = game_engine.new_run("r", 1, content)
     run.items = items
+    run.upgrades = upgrades or {}
+    run.trinkets = trinkets or []
+    game_engine._recompute(run, content)
+    game_engine._start_level(run, content)
     return run
 
 
 def test_collect_adds_money_once():
     run = make_run([item(0, "gold_large", 100, 200)])
-    assert game_engine.collect_item(run, 0, by_id) == (400, False)
+    assert game_engine.collect_item(run, 0, content).value == 400
     assert run.money == 400 and run.items == []
     with pytest.raises(GameRuleError):
-        game_engine.collect_item(run, 0, by_id)
+        game_engine.collect_item(run, 0, content)
 
 
 def test_explosion_destroys_only_nearby_rocks():
@@ -38,49 +41,49 @@ def test_explosion_destroys_only_nearby_rocks():
             item(3, "rock_large", 800, 300),  # far: kept
         ]
     )
-    assert game_engine.explode(run, 0, by_id) == [1]
+    assert game_engine.explode(run, 0, content) == [1]
     assert [i.id for i in run.items] == [2, 3]
 
 
 def test_cannot_collect_barrel_or_explode_gold():
     run = make_run([item(0, "tnt_barrel", 300, 300), item(1, "gold_small", 500, 300)])
     with pytest.raises(GameRuleError):
-        game_engine.collect_item(run, 0, by_id)
+        game_engine.collect_item(run, 0, content)
     assert len(run.items) == 2
     with pytest.raises(GameRuleError):
-        game_engine.explode(run, 1, by_id)
+        game_engine.explode(run, 1, content)
 
 
 def test_finish_level_pass_and_fail():
     run = make_run([])
     run.money = 700
-    assert game_engine.finish_level(run, minerals, upgrades) is True
+    assert game_engine.finish_level(run, content) is True
     assert run.level == 2 and run.target == 1400 and run.items
     assert run.status == "choosing_upgrade" and len(run.upgrade_choices) == 3
     with pytest.raises(GameRuleError):  # must pick an upgrade before playing on
-        game_engine.finish_level(run, minerals, upgrades)
+        game_engine.finish_level(run, content)
 
-    game_engine.choose_upgrade(run, run.upgrade_choices[0].id, upgrades_by_id())
-    assert game_engine.finish_level(run, minerals, upgrades) is False
+    game_engine.choose_upgrade(run, run.upgrade_choices[0].id, content)
+    assert game_engine.finish_level(run, content) is False
     assert run.status == "game_over"
     with pytest.raises(GameRuleError):
-        game_engine.finish_level(run, minerals, upgrades)
+        game_engine.finish_level(run, content)
 
 
 def test_ruby_raises_crit_chance_and_crits_double_value():
     run = make_run([item(i, "ruby", 100 + 40 * i, 300) for i in range(20)])
-    values = [game_engine.collect_item(run, i, by_id) for i in range(20)]
+    results = [game_engine.collect_item(run, i, content) for i in range(20)]
     assert run.crit_chance == pytest.approx(1.0)  # 20 x 5%
-    assert values[0] == (500, False)  # first ruby: crit chance was still 0
-    assert all(value == 1000 for value, crit in values if crit)
-    assert any(crit for _, crit in values)
+    assert (results[0].value, results[0].critical) == (500, False)  # first ruby: crit chance was still 0
+    assert all(r.value == 1000 for r in results if r.critical)
+    assert any(r.critical for r in results)
 
 
 def test_crits_are_deterministic():
     def play():
         run = make_run([item(i, "gold_small", 50 + 40 * i, 300) for i in range(20)])
         run.crit_chance = 0.5
-        return [game_engine.collect_item(run, i, by_id) for i in range(20)]
+        return [game_engine.collect_item(run, i, content).value for i in range(20)]
 
     assert play() == play()
 
@@ -88,16 +91,133 @@ def test_crits_are_deterministic():
 def test_huge_items_need_heavy_duty():
     run = make_run([item(0, "gold_giant", 300, 300)])
     with pytest.raises(GameRuleError):
-        game_engine.collect_item(run, 0, by_id)
-    run.upgrades = {"heavy_duty": 1}
-    run.hook = upgrade_engine.hook_modifiers(run.upgrades, upgrades_by_id())
-    assert game_engine.collect_item(run, 0, by_id) == (1200, False)
+        game_engine.collect_item(run, 0, content)
+    run = make_run([item(0, "gold_giant", 300, 300)], upgrades={"heavy_duty": 1})
+    assert game_engine.collect_item(run, 0, content).value == 1200
 
 
 def test_choose_upgrade_rejects_unoffered():
     run = make_run([])
     run.money = 700
-    game_engine.finish_level(run, minerals, upgrades)
-    not_offered = next(u.id for u in upgrades if u not in run.upgrade_choices)
+    game_engine.finish_level(run, content)
+    not_offered = next(u.id for u in content.upgrades if u not in run.upgrade_choices)
     with pytest.raises(GameRuleError):
-        game_engine.choose_upgrade(run, not_offered, upgrades_by_id())
+        game_engine.choose_upgrade(run, not_offered, content)
+
+
+# --- New effects -------------------------------------------------------------
+
+
+def test_value_mult_and_time_bonus_from_upgrades_and_trinkets():
+    run = make_run(
+        [item(0, "gold_medium", 300, 300)], upgrades={"midas_touch": 2, "overtime": 1}, trinkets=["hourglass"]
+    )
+    assert run.value_mult == pytest.approx(0.2)
+    assert run.time_limit == 60 + 5 + 15
+    assert game_engine.collect_item(run, 0, content).value == 180  # 150 * 1.2
+
+
+def test_crit_chance_adds_up_from_all_sources():
+    run = make_run([item(0, "ruby", 300, 300)], upgrades={"lucky_strike": 2}, trinkets=["lucky_charm"])
+    assert run.crit_chance == pytest.approx(0.13)
+    game_engine.collect_item(run, 0, content)
+    assert run.crit_chance == pytest.approx(0.18)
+
+
+def test_trinket_and_upgrade_hook_effects_stack():
+    run = make_run([], upgrades={"heavy_duty": 1}, trinkets=["titan_winch", "leather_gloves"])
+    assert run.hook.max_lift_weight == 50
+    assert run.hook.strength == 7
+    assert run.hook.reel_speed_mult == pytest.approx(1.05)
+
+
+# --- Golden chests -----------------------------------------------------------
+
+
+def test_chests_drop_trinkets_or_gold_deterministically():
+    def open_chests():
+        run = make_run([item(i, "gold_chest", 40 + 30 * i, 300, value=300) for i in range(30)])
+        return run, [game_engine.collect_item(run, i, content) for i in range(30)]
+
+    run, results = open_chests()
+    found = [r.trinket.id for r in results if r.trinket]
+    assert found and any(r.value == 300 for r in results)  # some trinkets, some gold
+    assert len(found) == len(set(found)) == len(run.trinkets)  # no duplicates, all kept
+    assert all(r.value == 0 for r in results if r.trinket)
+    assert [r.trinket.id if r.trinket else r.value for r in open_chests()[1]] == [
+        r.trinket.id if r.trinket else r.value for r in results
+    ]
+
+
+def test_chest_trinket_effect_applies_immediately():
+    run = make_run([item(i, "gold_chest", 40 + 30 * i, 300) for i in range(30)])
+    for i in range(30):
+        game_engine.collect_item(run, i, content)
+    expected = game_engine.total_effects(run.upgrades, content.upgrades_by_id, run.trinkets, content.trinkets_by_id)
+    assert run.value_mult == pytest.approx(expected.value_mult)
+
+
+# --- Actives -----------------------------------------------------------------
+
+
+def test_actives_refill_each_level_with_stacks():
+    run = make_run([], upgrades={"dynamite": 2, "turbo_reel": 1, "quick_reel": 1})
+    assert run.active_charges == {"dynamite": 2, "turbo_reel": 2}
+    game_engine.use_active(run, "turbo_reel", content)
+    assert run.active_charges["turbo_reel"] == 1
+    game_engine.use_active(run, "turbo_reel", content)
+    with pytest.raises(GameRuleError):
+        game_engine.use_active(run, "turbo_reel", content)
+
+    run.money = 10_000
+    game_engine.finish_level(run, content)
+    game_engine.choose_upgrade(run, run.upgrade_choices[0].id, content)
+    assert run.active_charges["turbo_reel"] == 2
+
+
+def test_cannot_use_unowned_or_passive():
+    run = make_run([], upgrades={"quick_reel": 1})
+    with pytest.raises(GameRuleError):
+        game_engine.use_active(run, "dynamite", content)
+    with pytest.raises(GameRuleError):
+        game_engine.use_active(run, "quick_reel", content)
+
+
+def test_dynamite_destroys_carried_items_without_money():
+    run = make_run([item(0, "rock_large", 300, 300), item(1, "gold_small", 600, 300)], upgrades={"dynamite": 1})
+    result = game_engine.use_active(run, "dynamite", content, item_ids=[0])
+    assert result.destroyed_ids == [0] and run.money == 0
+    assert [i.id for i in run.items] == [1]
+    with pytest.raises(GameRuleError):  # no charges left
+        game_engine.use_active(run, "dynamite", content, item_ids=[1])
+
+
+def test_detonator_destroys_rocks_around_the_hook():
+    run = make_run(
+        [item(0, "rock_small", 300, 300), item(1, "gold_small", 320, 300), item(2, "rock_small", 700, 300)],
+        upgrades={"detonator": 1},
+    )
+    result = game_engine.use_active(run, "detonator", content, x=310, y=300)
+    assert result.destroyed_ids == [0]
+    assert [i.id for i in run.items] == [1, 2]
+
+
+def test_gold_rush_doubles_next_items_and_stacks_with_crit():
+    run = make_run([item(i, "gold_small", 50 + 40 * i, 300) for i in range(5)], upgrades={"gold_rush": 1})
+    game_engine.use_active(run, "gold_rush", content)
+    values = [game_engine.collect_item(run, i, content).value for i in range(5)]
+    assert values == [100, 100, 100, 50, 50]
+
+    run = make_run([item(0, "gold_small", 50, 300)], upgrades={"gold_rush": 1})
+    run.crit_chance = 1.0
+    game_engine.use_active(run, "gold_rush", content)
+    assert game_engine.collect_item(run, 0, content).value == 200  # 50 x2 crit x2 rush
+
+
+def test_gold_rush_ends_with_the_level():
+    run = make_run([], upgrades={"gold_rush": 1})
+    game_engine.use_active(run, "gold_rush", content)
+    run.money = 10_000
+    game_engine.finish_level(run, content)
+    game_engine.choose_upgrade(run, run.upgrade_choices[0].id, content)
+    assert run.gold_rush_items == 0

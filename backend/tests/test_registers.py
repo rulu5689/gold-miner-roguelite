@@ -28,11 +28,11 @@ def test_register_files_are_valid():
     assert load_trinkets()
 
 
-def test_upgrade_pool_is_live_passive_only():
+def test_upgrade_pool_is_live_only():
     pool = {u.id for u in load_upgrades()}
-    assert pool == {"quick_reel", "magnetic_hook", "heavy_duty", "double_hook", "precision"}
+    assert {"quick_reel", "dynamite", "gold_rush"} <= pool
     planned = {e.id for e in load_enhancements() if e.status == "planned"}
-    assert not pool & planned
+    assert planned and not pool & planned
 
 
 def test_unknown_effect_key_is_rejected():
@@ -47,15 +47,22 @@ def test_active_needs_action_and_charges():
         passive(action="add_time", charges=1)
 
 
+def active(action, params=None):
+    return Enhancement(
+        id="a", name="A", description="d", kind="active", status="live", action=action, params=params or {}, charges=1
+    )
+
+
 def test_live_entries_must_be_supported():
-    check_enhancement(passive(effects={"reel_speed_mult": 0.2}))  # fine
-    with pytest.raises(RegisterError):
-        check_enhancement(passive(effects={"crit_chance": 0.05}))
-    with pytest.raises(RegisterError):
-        check_enhancement(
-            Enhancement(id="a", name="A", description="d", kind="active", status="live", action="add_time", charges=1)
-        )
-    with pytest.raises(RegisterError):
+    check_enhancement(passive(effects={"reel_speed_mult": 0.2, "crit_chance": 0.05}))  # fine
+    check_enhancement(active("add_time", {"seconds": 10}))  # fine
+    with pytest.raises(RegisterError):  # action not implemented
+        check_enhancement(active("magnet_pulse", {"radius": 150}))
+    with pytest.raises(RegisterError):  # missing params
+        check_enhancement(active("add_time"))
+
+    check_trinket(Trinket(id="t", name="T", description="d", rarity="common", status="live", effects={"grab_radius": 4}))
+    with pytest.raises(RegisterError):  # a live trinket must do something
         check_trinket(Trinket(id="t", name="T", description="d", rarity="common", status="live"))
 
 

@@ -1,4 +1,4 @@
-import type { CollectResult, LevelResult, RunState } from "../game/types";
+import type { CollectResult, LevelResult, RunState, UseActiveResult } from "../game/types";
 import { requestJson } from "./client";
 
 const post = (body?: unknown): RequestInit => ({
@@ -27,6 +27,13 @@ export class GameApi {
 
   finishLevel(runId: string): Promise<LevelResult> {
     return requestJson(this.baseUrl, `/game/runs/${runId}/finish-level`, post(), this.fetchFn);
+  }
+
+  useActive(
+    runId: string,
+    body: { enhancement_id: string; item_ids?: number[]; x?: number; y?: number },
+  ): Promise<UseActiveResult> {
+    return requestJson(this.baseUrl, `/game/runs/${runId}/actives`, post(body), this.fetchFn);
   }
 
   chooseUpgrade(runId: string, upgradeId: string): Promise<RunState> {

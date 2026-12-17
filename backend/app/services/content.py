@@ -1,7 +1,7 @@
 """Loads data-driven game content (JSON files in app/data).
 
 The two registers:
-  enhancements.json  active / passive enhancements (passive live ones are the upgrade pool)
+  enhancements.json  active / passive enhancements (live ones are the upgrade pool)
   trinkets.json      trinkets (equipment from golden chests)
 Entries with status "planned" are logged ideas only; the game uses "live" entries.
 """
@@ -12,7 +12,8 @@ from pathlib import Path
 
 from pydantic import TypeAdapter
 
-from app.engine.upgrade_engine import SUPPORTED_EFFECTS
+from app.engine.game_content import GameContent
+from app.engine.upgrade_engine import SUPPORTED_ACTIONS, SUPPORTED_EFFECTS
 from app.schemas.mineral import Mineral
 from app.schemas.trinket import Trinket
 from app.schemas.upgrade import Enhancement
@@ -39,15 +40,24 @@ def check_enhancement(e: Enhancement) -> None:
     if e.status != "live":
         return
     if e.kind == "active":
-        raise RegisterError(f"{e.id}: active enhancements cannot be live yet (no active-ability system)")
+        if e.action not in SUPPORTED_ACTIONS:
+            raise RegisterError(f"{e.id}: action {e.action!r} is not implemented yet; keep it planned")
+        missing = SUPPORTED_ACTIONS[e.action] - e.params.keys()
+        if missing:
+            raise RegisterError(f"{e.id}: action {e.action!r} needs params {sorted(missing)}")
     unsupported = e.effects.used_fields() - SUPPORTED_EFFECTS
     if unsupported:
         raise RegisterError(f"{e.id}: effects {sorted(unsupported)} are not supported yet; keep it planned")
 
 
 def check_trinket(t: Trinket) -> None:
-    if t.status == "live":
-        raise RegisterError(f"{t.id}: trinkets cannot be live yet (no equipment system)")
+    if t.status != "live":
+        return
+    unsupported = t.effects.used_fields() - SUPPORTED_EFFECTS
+    if unsupported:
+        raise RegisterError(f"{t.id}: effects {sorted(unsupported)} are not supported yet; keep it planned")
+    if not t.effects.used_fields():
+        raise RegisterError(f"{t.id}: a live trinket needs at least one effect")
 
 
 @lru_cache
@@ -80,10 +90,15 @@ def load_trinkets() -> tuple[Trinket, ...]:
 
 @lru_cache
 def load_upgrades() -> tuple[Enhancement, ...]:
-    """The pool offered after each level: live passive enhancements."""
-    return tuple(e for e in load_enhancements() if e.status == "live" and e.kind == "passive")
+    """The pool offered after each level: live enhancements (passive and active)."""
+    return tuple(e for e in load_enhancements() if e.status == "live")
 
 
 @lru_cache
-def upgrades_by_id() -> dict[str, Enhancement]:
-    return {u.id: u for u in load_upgrades()}
+def load_live_trinkets() -> tuple[Trinket, ...]:
+    return tuple(t for t in load_trinkets() if t.status == "live")
+
+
+@lru_cache
+def game_content() -> GameContent:
+    return GameContent(load_minerals(), load_upgrades(), load_live_trinkets())
