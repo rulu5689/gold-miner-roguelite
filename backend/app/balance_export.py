@@ -1,6 +1,6 @@
 """Export levels and builds for the balance simulator (frontend/scripts/balance.ts).
 
-Run from backend/:  python -m app.balance_export OUT.json [--seeds 6] [--levels 2-6]
+Run from backend/:  python -m app.balance_export OUT.json [--seeds 6] [--levels 2-6] [--ready]
 
 Each build is a set of owned upgrades / trinkets. For each one this computes, with the real
 upgrade engine, the hook modifiers and run effects the frontend would get. Levels come from the
@@ -13,7 +13,8 @@ import json
 from app.engine.difficulty_engine import LEVEL_DURATION_SECONDS, level_quota
 from app.engine.level_engine import generate_level
 from app.engine.upgrade_engine import hook_modifiers, total_effects
-from app.services.content import game_content
+from app.engine.game_content import GameContent
+from app.services.content import game_content, load_enhancements
 
 
 def builds(content) -> list[dict]:
@@ -21,7 +22,7 @@ def builds(content) -> list[dict]:
     for u in content.upgrades:
         if u.kind != "passive":
             continue  # actives need their own bot logic; not simulated yet
-        group = "hook form" if u.hook_form else "passive"
+        group = "hook form" if u.hook_form else ("planned (ready)" if u.status == "planned" else "passive")
         out.append({"name": u.name, "group": group, "upgrades": {u.id: 1}, "trinkets": []})
         if u.max_stacks > 1:
             out.append({"name": f"{u.name} x{u.max_stacks}", "group": "passive (max)", "upgrades": {u.id: u.max_stacks}, "trinkets": []})
@@ -51,10 +52,14 @@ def main() -> None:
     parser.add_argument("out")
     parser.add_argument("--seeds", type=int, default=6)
     parser.add_argument("--levels", default="2-6", help="inclusive range, e.g. 2-6")
+    parser.add_argument("--ready", action="store_true", help="also include planned enhancements tagged 'ready'")
     args = parser.parse_args()
     first, last = (int(x) for x in args.levels.split("-"))
 
     content = game_content()
+    if args.ready:
+        ready = [e for e in load_enhancements() if e.status == "planned" and "ready" in e.tags]
+        content = GameContent(content.minerals, [*content.upgrades, *ready], content.trinkets)
     levels = [
         {
             "seed": seed,

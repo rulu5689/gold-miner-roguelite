@@ -23,7 +23,7 @@ def passive(**kw):
 
 
 def test_register_files_are_valid():
-    assert check_registers() == 0
+    assert check_registers([]) == 0
     assert {e.id for e in load_enhancements() if e.kind == "active"}  # examples logged
     assert load_trinkets()
 
@@ -66,6 +66,17 @@ def test_live_entries_must_be_supported():
         check_trinket(Trinket(id="t", name="T", description="d", rarity="common", status="live"))
 
 
+def test_tags_filter():
+    changers = client.get("/config/enhancements", params={"tag": "game_changer"}).json()
+    assert len(changers) >= 20 and all("game_changer" in e["tags"] for e in changers)
+    assert check_registers(["--tag", "game_changer"]) == 0
+
+
+def test_unknown_tag_is_rejected():
+    with pytest.raises(ValidationError):
+        passive(tags=["not_a_tag"])
+
+
 def test_register_endpoints():
     active = client.get("/config/enhancements", params={"kind": "active"}).json()
     assert active and all(e["kind"] == "active" for e in active)
@@ -82,3 +93,12 @@ def test_live_hook_form_must_be_implemented():
     check_enhancement(passive(hook_form="midas_claw"))
     with pytest.raises(RegisterError):
         check_enhancement(passive(hook_form="not_a_form"))
+
+
+def test_markdown_catalog(tmp_path):
+    out = tmp_path / "catalog.md"
+    assert check_registers(["--markdown", str(out)]) == 0
+    text = out.read_text(encoding="utf-8")
+    assert "## Game changers" in text and "Sandworm" in text and "Lucky Charm" in text
+    for e in load_enhancements():
+        assert f"| {e.name} |" in text

@@ -6,6 +6,24 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 Status = Literal["planned", "live"]
 
+#: Tags for browsing the register. "game_changer" marks ideas that change how the game plays;
+#: "ready" marks planned ideas that only use effects the game already supports (the balance
+#: simulator can measure them). The rest are themes.
+Tag = Literal[
+    "game_changer",
+    "ready",
+    "hook",
+    "economy",
+    "time",
+    "risk",
+    "field",
+    "crit",
+    "control",
+    "companion",
+    "synergy",
+    "structure",
+]
+
 
 class Effects(BaseModel):
     """Numeric effects, added once per stack. Unknown keys are rejected, so typos fail loudly."""
@@ -71,6 +89,7 @@ class Enhancement(BaseModel):
     min_level: int = Field(default=1, ge=1)
     #: Relative chance of being offered (1 = normal; lower = rarer).
     offer_weight: float = Field(default=1, gt=0)
+    tags: list[Tag] = Field(default_factory=list)
     #: Free-text design notes (any language). Not shown in game.
     notes: str = ""
 

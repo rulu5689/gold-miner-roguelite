@@ -136,7 +136,17 @@ Passive uses `effects`. Active uses `action` (a name such as `add_time`), `param
 
 Any other action name (e.g. `magnet_pulse`, `reveal_values`) can be logged as `planned`.
 
-Browse them through the API: `GET /config/enhancements?kind=active&status=planned`, `GET /config/trinkets`.
+Browse them through the API: `GET /config/enhancements?kind=active&status=planned&tag=game_changer`, `GET /config/trinkets`.
+
+**Readable catalog:** [`docs/enhancements.md`](docs/enhancements.md) lists every enhancement and trinket, game changers first, then live ones, then planned ideas by theme. It is generated, so edit the JSON and regenerate it:
+
+```bash
+cd backend && source .venv/bin/activate && python -m app.registers --markdown ../docs/enhancements.md
+```
+
+**Tags** (optional list on an enhancement): `game_changer` (changes how the game plays, not just numbers), `ready` (planned, but only uses effects the game supports, so the simulator can measure it), and themes: `hook`, `economy`, `time`, `risk`, `field`, `crit`, `control`, `companion`, `synergy`, `structure`. List one tag with `python -m app.registers --tag game_changer`.
+
+**Planned entry notes** follow a pattern: `Needs:` the new mechanic it requires, `Balance:` the target and what keeps it in check.
 - Each level lasts **60 seconds**. Reach the (cumulative) target money to go to the next level; otherwise the run ends.
 
 ## Roadmap
@@ -278,12 +288,14 @@ cd frontend && npm run balance -- balance-input.json human
 - `human` (default) aims with a small random error and 0.4 s thinking time per throw; `perfect` aims exactly.
 - Builds come from the registers automatically: every live passive (1 stack and max stacks), hook form and trinket.
 - Active enhancements are not simulated yet.
+- Add `--ready` to the export to also measure planned enhancements tagged `ready`, before they go live.
 
 **Targets** (speed to quota compared with a plain hook, human mode): one stack of a passive ~1.08–1.15×; hook forms ~1.15–1.30× with a clear identity; trinkets: common ~1.04×, rare ~1.10×, epic ~1.18×, legendary ~1.3×.
 
 **Known gaps** (from the latest run):
 - The plain hook reaches the quota in about 23 of 60 seconds, so levels are easy for a careful player. That is also why time bonuses (Overtime, Miner's Watch, Hourglass) measure 1.00×: they only help a player who would otherwise run out of time.
 - Double Hook (0.99×) and Precision (0.96×) are below target and need a redesign rather than new numbers.
+- Grab range is worth little to a careful player: a bigger grab range also snags rocks you aim past. A grab range that only applies to treasure would fix Precision, Miner's Lamp and Sharpened Claws.
 
 ## Tests
 

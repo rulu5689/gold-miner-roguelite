@@ -6,7 +6,7 @@ from fastapi import APIRouter
 
 from app.schemas.mineral import Mineral
 from app.schemas.trinket import Trinket
-from app.schemas.upgrade import Enhancement
+from app.schemas.upgrade import Enhancement, Tag
 from app.services.content import load_enhancements, load_minerals, load_trinkets, load_upgrades
 
 router = APIRouter(prefix="/config", tags=["config"])
@@ -25,10 +25,16 @@ def get_upgrades() -> list[Enhancement]:
 
 @router.get("/enhancements", response_model=list[Enhancement])
 def get_enhancements(
-    kind: Literal["passive", "active"] | None = None, status: Literal["planned", "live"] | None = None
+    kind: Literal["passive", "active"] | None = None,
+    status: Literal["planned", "live"] | None = None,
+    tag: Tag | None = None,
 ) -> list[Enhancement]:
-    """Register 1, optionally filtered, e.g. /config/enhancements?kind=active&status=planned."""
-    return [e for e in load_enhancements() if (kind is None or e.kind == kind) and (status is None or e.status == status)]
+    """Register 1, optionally filtered, e.g. /config/enhancements?kind=active&status=planned&tag=game_changer."""
+    return [
+        e
+        for e in load_enhancements()
+        if (kind is None or e.kind == kind) and (status is None or e.status == status) and (tag is None or tag in e.tags)
+    ]
 
 
 @router.get("/trinkets", response_model=list[Trinket])
