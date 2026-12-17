@@ -72,3 +72,9 @@ def test_register_endpoints():
     assert len(client.get("/config/enhancements").json()) == len(load_enhancements())
     assert len(client.get("/config/trinkets").json()) == len(load_trinkets())
     assert {u["id"] for u in client.get("/config/upgrades").json()} == {u.id for u in load_upgrades()}
+
+
+def test_live_hook_form_must_be_implemented():
+    check_enhancement(passive(hook_form="sandworm"))
+    with pytest.raises(RegisterError):
+        check_enhancement(passive(hook_form="kraken"))

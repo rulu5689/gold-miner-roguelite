@@ -27,7 +27,8 @@ def main() -> int:
         print(f"\n  {kind.upper()}")
         for e in (e for e in enhancements if e.kind == kind):
             detail = effects(e) if kind == "passive" else f"action={e.action} charges={e.charges} {e.params or ''}".strip()
-            print(f"    [{e.status:7}] {e.id:15} {e.name:15} max {e.max_stacks}  {detail}")
+            form = f" [form: {e.hook_form}]" if e.hook_form else ""
+            print(f"    [{e.status:7}] {e.id:15} {e.name:15} max {e.max_stacks}  {detail}{form}")
 
     print("\nRegister 2 - trinkets")
     for t in trinkets:

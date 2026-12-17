@@ -38,6 +38,7 @@ def collect(run_id: str, item_id: int) -> CollectResponse:
         critical=result.critical,
         crit_chance=run.crit_chance,
         gold_rush_items=run.gold_rush_items,
+        eaten=result.eaten,
         trinket=result.trinket,
         hook=run.hook,
     )

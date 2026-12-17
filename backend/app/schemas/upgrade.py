@@ -20,10 +20,14 @@ class Effects(BaseModel):
     capacity: int = 0
     max_lift_weight: float = 0
     strength: float = 0
-    # Logged for future systems (not applied yet)
+    #: Turn rate (rad/s) toward treasure in front of the hook while shooting.
+    homing: float = 0
+    # Run effects
     crit_chance: float = 0
     time_bonus: float = 0
     value_mult: float = 0
+    #: Fraction of each haul's money that is lost (Sandworm eats it).
+    loot_eaten: float = 0
 
     def used_fields(self) -> set[str]:
         return {name for name in type(self).model_fields if getattr(self, name) != 0}
@@ -51,6 +55,12 @@ class Enhancement(BaseModel):
     params: dict[str, float] = Field(default_factory=dict)
     #: Active only: uses per level.
     charges: int | None = Field(default=None, ge=1)
+    #: Hook forms transform the hook (look + behavior). A run can only have one form.
+    hook_form: str | None = None
+    #: Not offered before this level.
+    min_level: int = Field(default=1, ge=1)
+    #: Relative chance of being offered (1 = normal; lower = rarer).
+    offer_weight: float = Field(default=1, gt=0)
     #: Free-text design notes (any language). Not shown in game.
     notes: str = ""
 
@@ -78,3 +88,5 @@ class HookModifiers(BaseModel):
     max_lift_weight: float = 10
     #: Extra strength: heavy loads slow the reel less.
     strength: float = 0
+    #: Turn rate (rad/s) toward treasure while shooting (0 = off).
+    homing: float = 0

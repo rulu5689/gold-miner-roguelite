@@ -1,5 +1,6 @@
 import Phaser from "phaser";
 import type { GameApi } from "../api/game";
+import { drawClaw, drawSandworm } from "../components/drawHook";
 import { drawMineral } from "../components/drawMineral";
 import { drawMiner } from "../components/drawMiner";
 import { GAME_HEIGHT, GAME_WIDTH } from "../config";
@@ -10,7 +11,7 @@ import { GROUND_Y, HOOK_ORIGIN } from "../game/layout";
 import type { FieldItem, Mineral, RunState, Trinket, Upgrade } from "../game/types";
 
 /** A field item plus the flags the hook needs. */
-type HookItem = FieldItem & { small: boolean; magnetic: boolean };
+type HookItem = FieldItem & { small: boolean; magnetic: boolean; homingTarget: boolean };
 
 /** Longest frame we simulate in one go (avoids huge jumps after a tab switch). */
 const MAX_FRAME_SECONDS = 0.1;
@@ -74,7 +75,12 @@ export class GameScene extends Phaser.Scene {
       .slice(0, ACTIVE_KEYS.length);
     this.field = this.run.items.map((item) => {
       const m = this.mineral(item);
-      return { ...item, small: m.size === "small", magnetic: m.size === "small" && m.category === "gold" };
+      return {
+        ...item,
+        small: m.size === "small",
+        magnetic: m.size === "small" && m.category === "gold",
+        homingTarget: m.category === "gold" || m.category === "gem" || m.category === "chest",
+      };
     });
 
     // Sky and dirt
@@ -174,10 +180,10 @@ export class GameScene extends Phaser.Scene {
         this.hook.params = applyModifiers(DEFAULT_HOOK_PARAMS, res.hook);
         this.hud.trinkets.setText(this.trinketSummary());
         this.popup(`Trinket: ${res.trinket.name}!`, "#6a1b9a");
-      } else if (res.critical) {
-        this.popup(`CRITICAL x2!  +$${res.value}`, "#c2185b");
       } else {
-        this.popup(`+$${res.value}`, "#2e7d32");
+        const eaten = res.eaten > 0 ? `  (worm ate $${res.eaten})` : "";
+        if (res.critical) this.popup(`CRITICAL x2!  +$${res.value}${eaten}`, "#c2185b");
+        else this.popup(`+$${res.value}${eaten}`, "#2e7d32");
       }
     });
   }
@@ -338,18 +344,9 @@ export class GameScene extends Phaser.Scene {
 
   private drawHook(): void {
     const g = this.hookGraphics.clear();
-    const { originX, originY, tipX, tipY, angle } = this.hook;
-    g.lineStyle(2, 0x2a1d10).lineBetween(originX, originY, tipX, tipY);
-
-    // Claw: two prongs opening around the rope direction
-    const prong = 14;
-    const spread = 0.6;
-    g.lineStyle(4, 0x9e9e9e);
-    for (const side of [-1, 1]) {
-      const a = angle + side * spread;
-      g.lineBetween(tipX, tipY, tipX + Math.sin(a) * prong, tipY + Math.cos(a) * prong);
-    }
-    g.fillStyle(0x616161).fillCircle(tipX, tipY, 4);
+    const { tipX, tipY } = this.hook;
+    if (this.run.hook_form === "sandworm") drawSandworm(g, this.hook, this.time.now);
+    else drawClaw(g, this.hook);
 
     // Magnetic Hook: show the pull range while the hook is out.
     if (this.hook.params.magnetRadius > 0 && this.hook.state === "shooting") {

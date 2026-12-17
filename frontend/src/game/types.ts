@@ -28,6 +28,8 @@ export interface Effects {
   crit_chance: number;
   time_bonus: number;
   value_mult: number;
+  homing: number;
+  loot_eaten: number;
 }
 
 export type ActiveAction = "destroy_carried" | "add_time" | "boost_reel" | "value_boost" | "explode_at_hook";
@@ -44,6 +46,9 @@ export interface Upgrade {
   action: ActiveAction | null;
   params: Record<string, number>;
   charges: number | null;
+  hook_form: string | null;
+  min_level: number;
+  offer_weight: number;
 }
 
 /** A trinket from register 2. */
@@ -63,6 +68,7 @@ export interface HookModifiers {
   capacity: number;
   max_lift_weight: number;
   strength: number;
+  homing: number;
 }
 
 export interface FieldItem {
@@ -93,6 +99,8 @@ export interface RunState {
   hook: HookModifiers;
   crit_chance: number;
   value_mult: number;
+  loot_eaten: number;
+  hook_form: string | null;
   upgrade_choices: Upgrade[];
 }
 
@@ -102,6 +110,7 @@ export interface CollectResult {
   critical: boolean;
   crit_chance: number;
   gold_rush_items: number;
+  eaten: number;
   trinket: Trinket | null;
   hook: HookModifiers;
 }

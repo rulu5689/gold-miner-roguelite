@@ -13,6 +13,7 @@ const item = (name: string, x: number, y: number, weight: number, radius = 12, e
   weight,
   small: false,
   magnetic: false,
+  homingTarget: true,
   ...extra,
 });
 const smallGold = (name: string, x: number, y: number) => item(name, x, y, 1, 12, { small: true, magnetic: true });
@@ -148,6 +149,7 @@ describe("Hook upgrades", () => {
       capacity: 2,
       max_lift_weight: 30,
       strength: 3,
+      homing: 0.5,
     });
     expect(params.reelSpeed).toBeCloseTo(DEFAULT_HOOK_PARAMS.reelSpeed * 1.2);
     expect(params.shootSpeed).toBeCloseTo(DEFAULT_HOOK_PARAMS.shootSpeed * 0.85);
@@ -175,5 +177,29 @@ describe("Hook active support", () => {
     expect(hook.carried).toEqual([a, b]);
     hook.drop([a]);
     expect(hook.carried).toEqual([b]);
+  });
+});
+
+describe("Hook homing (Sandworm)", () => {
+  // 0.1 rad off a straight-down throw at 300 px depth is ~30 px to the side: a normal hook misses it.
+  const offTarget = (extra: Partial<Item> = {}) => item("gold", 480 + Math.tan(0.1) * 300, 380, 1, 12, extra);
+  const fast = { shootSpeed: 950 };
+
+  it("misses an item slightly off the path without homing", () => {
+    expect(fireAndDeliver(makeHook(fast), [offTarget()]).delivered).toEqual([]);
+  });
+
+  it("steers onto treasure slightly off the path", () => {
+    expect(fireAndDeliver(makeHook({ ...fast, homing: 0.5 }), [offTarget()]).delivered.map((i) => i.name)).toEqual(["gold"]);
+  });
+
+  it("ignores things that are not treasure", () => {
+    const rock = offTarget({ homingTarget: false });
+    expect(fireAndDeliver(makeHook({ ...fast, homing: 0.5 }), [rock]).delivered).toEqual([]);
+  });
+
+  it("only homes on treasure within the cone", () => {
+    const far = item("far", 480 + Math.tan(0.6) * 300, 380, 1);
+    expect(fireAndDeliver(makeHook({ ...fast, homing: 0.5 }), [far]).delivered).toEqual([]);
   });
 });

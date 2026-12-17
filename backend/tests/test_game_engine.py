@@ -171,7 +171,8 @@ def test_actives_refill_each_level_with_stacks():
 
     run.money = 10_000
     game_engine.finish_level(run, content)
-    game_engine.choose_upgrade(run, run.upgrade_choices[0].id, content)
+    other = next(u.id for u in run.upgrade_choices if u.id != "turbo_reel")
+    game_engine.choose_upgrade(run, other, content)
     assert run.active_charges["turbo_reel"] == 2
 
 
@@ -221,3 +222,29 @@ def test_gold_rush_ends_with_the_level():
     game_engine.finish_level(run, content)
     game_engine.choose_upgrade(run, run.upgrade_choices[0].id, content)
     assert run.gold_rush_items == 0
+
+
+# --- Hook forms --------------------------------------------------------------
+
+
+def test_sandworm_eats_part_of_the_loot():
+    run = make_run([item(0, "gold_large", 300, 300)], upgrades={"sandworm": 1})
+    assert run.hook_form == "sandworm" and run.loot_eaten == 0.25
+    assert run.hook.shoot_speed_mult == pytest.approx(2.5) and run.hook.reel_speed_mult == pytest.approx(2.0)
+    assert run.hook.homing == 0.5
+    result = game_engine.collect_item(run, 0, content)
+    assert (result.value, result.eaten) == (300, 100)
+    assert run.money == 300
+
+
+def test_sandworm_eats_after_crit_and_gold_rush():
+    run = make_run([item(0, "gold_small", 300, 300)], upgrades={"sandworm": 1, "gold_rush": 1})
+    run.crit_chance = 1.0
+    game_engine.use_active(run, "gold_rush", content)
+    result = game_engine.collect_item(run, 0, content)
+    assert (result.value, result.eaten) == (150, 50)  # 50 x2 x2 = 200, worm eats 25%
+
+
+def test_normal_hook_has_no_form():
+    run = make_run([], upgrades={"quick_reel": 1})
+    assert run.hook_form is None and run.loot_eaten == 0

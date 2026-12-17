@@ -23,11 +23,16 @@ class GameRuleError(ValueError):
     """The requested action is not allowed by the game rules."""
 
 
+#: The most a hook form may eat, so a haul is never worth nothing.
+MAX_LOOT_EATEN = 0.9
+
+
 @dataclass
 class CollectResult:
     value: int
     critical: bool
     trinket: Trinket | None = None
+    eaten: int = 0
 
 
 @dataclass
@@ -76,13 +81,14 @@ def collect_item(run: RunState, item_id: int, content: GameContent) -> CollectRe
     if run.gold_rush_items > 0:
         value *= run.gold_rush_mult
         run.gold_rush_items -= 1
-    value = round(value)
+    eaten = round(value * run.loot_eaten)
+    value = round(value) - eaten
     run.money += value
 
     if mineral.crit_bonus:
         run.crit_from_items += mineral.crit_bonus
         _recompute(run, content)
-    return CollectResult(value=value, critical=critical)
+    return CollectResult(value=value, critical=critical, eaten=eaten)
 
 
 def explode(run: RunState, item_id: int, content: GameContent) -> list[int]:
@@ -144,7 +150,7 @@ def finish_level(run: RunState, content: GameContent) -> bool:
         run.level += 1
         run.target = target_for_level(run.level)
         run.items = generate_level(run.seed, run.level, content.minerals)
-        run.upgrade_choices = offer_upgrades(run.seed, run.level, run.upgrades, content.upgrades)
+        run.upgrade_choices = offer_upgrades(run.seed, run.level, run.upgrades, content.upgrades, run.hook_form)
         if run.upgrade_choices:
             run.status = "choosing_upgrade"
         else:
@@ -185,6 +191,10 @@ def _recompute(run: RunState, content: GameContent) -> None:
     run.crit_chance = min(1.0, run.crit_from_items + effects.crit_chance)
     run.value_mult = effects.value_mult
     run.time_limit = LEVEL_DURATION_SECONDS + round(effects.time_bonus)
+    run.loot_eaten = min(MAX_LOOT_EATEN, effects.loot_eaten)
+    run.hook_form = next(
+        (form for uid in run.upgrades if (form := content.upgrades_by_id[uid].hook_form)), None
+    )
 
 
 def _roll_chest_trinket(run: RunState, chest: FieldItem, content: GameContent) -> Trinket | None:

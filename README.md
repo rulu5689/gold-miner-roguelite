@@ -15,7 +15,7 @@ A browser-based, single-player Gold Miner game with roguelite upgrades.
 - **Active enhancements** appear as buttons in the bottom-right corner. Press **Q / W / E / R / T** (in the order you picked them) or click the button. Uses refill every level.
 - **Golden chests** have a 40% chance to hold a **trinket** instead of gold. Trinkets last for the rest of the run and never repeat.
 
-Money from an item = value × (1 + value bonus), then ×2 on a critical hit, then ×2 again during Gold Rush.
+Money from an item = value × (1 + value bonus), then ×2 on a critical hit, then ×2 again during Gold Rush, then minus whatever a hook form eats.
 
 ## Upgrades
 
@@ -43,6 +43,14 @@ After each level you pick 1 of 3 from all **live** enhancements in register 1, p
 | Turbo Reel | Reel speed ×2 for 5 seconds | 2 | 2 | Any time |
 | Gold Rush | The next 3 items you bring back are worth double | 1 | 1 | Any time |
 | Detonator | Explosion at the hook tip destroys rocks within 100 px (including a rock on the hook) | 1 | 2 | While the hook is out |
+
+**Hook forms** (legendary passives that transform the hook; one per run, rarer in offers)
+
+| Form | Upside | Drawback | From level |
+|---|---|---|---|
+| Sandworm | Shoots 2.5× faster, reels 2× faster, homes in on treasure ahead of it | Eats 25% of every haul | 3 |
+
+More forms are logged as `planned` in register 1: Kraken Tentacle, Black Hole, Bore Drill, Midas Claw.
 
 ## Trinkets
 
@@ -81,7 +89,7 @@ cd backend && source .venv/bin/activate && python -m app.registers
 
 The backend refuses to start if a register is invalid, so run the check after every edit.
 
-**Enhancement fields:** `id`, `name`, `description`, `kind` (`passive`/`active`), `status`, `max_stacks`, `notes` (free text, any language).
+**Enhancement fields:** `id`, `name`, `description`, `kind` (`passive`/`active`), `status`, `max_stacks`, `min_level` (not offered before this level), `offer_weight` (1 = normal, lower = rarer), `hook_form` (makes it a hook form; one per run), `notes` (free text, any language).
 Passive uses `effects`. Active uses `action` (a name such as `add_time`), `params` (numbers for the action) and `charges`.
 
 **Trinket fields:** `id`, `name`, `description`, `rarity` (`common`/`rare`/`epic`/`legendary`), `status`, `effects`, `drop_weight`, `notes`.
@@ -97,9 +105,13 @@ Passive uses `effects`. Active uses `action` (a name such as `add_time`), `param
 | `capacity` | Extra small items per throw | Yes |
 | `max_lift_weight` | Heaviest liftable item | Yes |
 | `strength` | Heavy loads slow you less | Yes |
+| `homing` | Turn rate toward treasure ahead of the hook, rad/s | Yes |
 | `crit_chance` | Critical hit chance, 0.05 = +5% | Yes |
 | `time_bonus` | Extra seconds per level | Yes |
 | `value_mult` | Item value, 0.1 = +10% | Yes |
+| `loot_eaten` | Share of each haul lost, 0.25 = 25% | Yes |
+
+**Hook forms** in game: `sandworm`. Any other form name can be logged as `planned`.
 
 **Active actions** (with the `params` each needs):
 

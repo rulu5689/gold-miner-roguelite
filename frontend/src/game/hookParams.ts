@@ -22,6 +22,8 @@ export interface HookParams {
   capacity: number;
   /** Items heavier than this cannot be lifted. */
   maxLiftWeight: number;
+  /** Turn rate (rad/s) toward treasure ahead of the hook while shooting (0 = off). */
+  homing: number;
 }
 
 export const DEFAULT_HOOK_PARAMS: Readonly<HookParams> = {
@@ -35,6 +37,7 @@ export const DEFAULT_HOOK_PARAMS: Readonly<HookParams> = {
   magnetRadius: 0,
   capacity: 1,
   maxLiftWeight: 10,
+  homing: 0,
 };
 
 /** Applies the backend's upgrade modifiers to the base hook numbers. */
@@ -48,5 +51,6 @@ export function applyModifiers(base: Readonly<HookParams>, mods: HookModifiers):
     capacity: mods.capacity,
     maxLiftWeight: mods.max_lift_weight,
     strength: base.strength + mods.strength,
+    homing: base.homing + mods.homing,
   };
 }

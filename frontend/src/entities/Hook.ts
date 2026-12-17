@@ -11,6 +11,8 @@ export interface Grabbable {
   small: boolean;
   /** Magnetic items are pulled in when the hook passes nearby (Magnetic Hook). */
   magnetic: boolean;
+  /** Homing hooks steer toward these (treasure). */
+  homingTarget: boolean;
 }
 
 export interface HookEvents<T> {
@@ -28,7 +30,9 @@ export interface Bounds {
 }
 
 /** Max simulated time per sub-step, so a fast hook can't skip past small items. */
-const MAX_STEP = 1 / 240;
+const MAX_STEP = 1 / 480;
+/** Homing only locks onto treasure within this angle of where the hook is heading. */
+export const HOMING_CONE = 0.35;
 
 /**
  * Hook state machine with no Phaser dependency.
@@ -105,6 +109,7 @@ export class Hook<T extends Grabbable> {
         break;
 
       case "shooting":
+        if (this.params.homing > 0) this.steer(dt, items);
         this.length += this.params.shootSpeed * dt;
         this.checkGrabs(items, events);
         if (this.state === "shooting" && this.isOutOfBounds()) this.state = "reeling";
@@ -121,6 +126,22 @@ export class Hook<T extends Grabbable> {
         break;
     }
     this.positionCarried();
+  }
+
+  /** Homing: turn a little toward the closest-in-angle treasure ahead of the hook. */
+  private steer(dt: number, items: readonly T[]): void {
+    let best: number | null = null;
+    for (const item of items) {
+      if (!item.homingTarget || this.carried.includes(item)) continue;
+      const dx = item.x - this.originX;
+      const dy = item.y - this.originY;
+      if (Math.hypot(dx, dy) <= this.length) continue; // already behind the tip
+      const diff = Math.atan2(dx, dy) - this.angle;
+      if (Math.abs(diff) <= HOMING_CONE && (best === null || Math.abs(diff) < Math.abs(best))) best = diff;
+    }
+    if (best === null) return;
+    const maxTurn = this.params.homing * dt;
+    this.angle += Math.max(-maxTurn, Math.min(maxTurn, best));
   }
 
   private checkGrabs(items: readonly T[], events: HookEvents<T>): void {

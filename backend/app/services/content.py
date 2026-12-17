@@ -13,7 +13,7 @@ from pathlib import Path
 from pydantic import TypeAdapter
 
 from app.engine.game_content import GameContent
-from app.engine.upgrade_engine import SUPPORTED_ACTIONS, SUPPORTED_EFFECTS
+from app.engine.upgrade_engine import SUPPORTED_ACTIONS, SUPPORTED_EFFECTS, SUPPORTED_HOOK_FORMS
 from app.schemas.mineral import Mineral
 from app.schemas.trinket import Trinket
 from app.schemas.upgrade import Enhancement
@@ -48,6 +48,8 @@ def check_enhancement(e: Enhancement) -> None:
     unsupported = e.effects.used_fields() - SUPPORTED_EFFECTS
     if unsupported:
         raise RegisterError(f"{e.id}: effects {sorted(unsupported)} are not supported yet; keep it planned")
+    if e.hook_form is not None and e.hook_form not in SUPPORTED_HOOK_FORMS:
+        raise RegisterError(f"{e.id}: hook form {e.hook_form!r} is not implemented yet; keep it planned")
 
 
 def check_trinket(t: Trinket) -> None:

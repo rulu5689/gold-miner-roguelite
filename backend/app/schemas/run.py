@@ -48,6 +48,10 @@ class RunState(BaseModel):
     crit_chance: float = 0
     #: Extra item value, 0.1 = +10%.
     value_mult: float = 0
+    #: Fraction of each haul lost (Sandworm).
+    loot_eaten: float = 0
+    #: Current hook form, e.g. "sandworm" (None = normal hook).
+    hook_form: str | None = None
 
     #: Offered after passing a level, while status is "choosing_upgrade".
     upgrade_choices: list[Enhancement] = Field(default_factory=list)
@@ -67,6 +71,8 @@ class CollectResponse(BaseModel):
     critical: bool
     crit_chance: float
     gold_rush_items: int
+    #: Money lost to the hook form (Sandworm eats part of the loot).
+    eaten: int = 0
     #: Set when a golden chest dropped a trinket (then value is 0).
     trinket: Trinket | None = None
     #: Current hook modifiers (changes when a trinket affects the hook).

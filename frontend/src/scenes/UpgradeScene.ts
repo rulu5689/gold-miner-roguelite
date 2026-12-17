@@ -60,7 +60,9 @@ export class UpgradeScene extends Phaser.Scene {
       .setStrokeStyle(3, 0x8b6b3a)
       .setInteractive({ useHandCursor: true });
     card.on("pointerover", () => card.setStrokeStyle(3, 0xffd34d).setFillStyle(0x4a3419));
-    card.on("pointerout", () => card.setStrokeStyle(3, 0x8b6b3a).setFillStyle(0x3d2a14));
+    const border = upgrade.hook_form ? 0xff9800 : 0x8b6b3a;
+    card.setStrokeStyle(3, border);
+    card.on("pointerout", () => card.setStrokeStyle(3, border).setFillStyle(0x3d2a14));
     card.on("pointerdown", onPick);
 
     const top = y - CARD_H / 2;
@@ -77,11 +79,13 @@ export class UpgradeScene extends Phaser.Scene {
       .setOrigin(0.5);
     const level = upgrade.max_stacks === 1 ? "New" : owned === 0 ? `New · max ${upgrade.max_stacks}` : `Lv ${owned} → ${owned + 1} / ${upgrade.max_stacks}`;
     const active = upgrade.kind === "active";
+    const form = upgrade.hook_form !== null;
     this.add
-      .text(x + CARD_W / 2 - 12, top + 10, active ? "ACTIVE" : "PASSIVE", {
+      .text(x + CARD_W / 2 - 12, top + 10, form ? "HOOK FORM" : active ? "ACTIVE" : "PASSIVE", {
         fontFamily: "monospace",
         fontSize: "13px",
-        color: active ? "#ffb74d" : "#90caf9",
+        color: form ? "#ff9800" : active ? "#ffb74d" : "#90caf9",
+        fontStyle: form ? "bold" : "normal",
       })
       .setOrigin(1, 0);
     if (active) {

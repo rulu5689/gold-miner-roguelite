@@ -49,3 +49,23 @@ def test_upgrade_effects_stack():
 def test_trinkets_count_once():
     m = mods({"magnetic_hook": 1}, ["magnet_ring"])
     assert m.magnet_radius == 80
+
+
+def test_hook_forms_need_min_level():
+    for seed in range(50):
+        assert all(u.id != "sandworm" for u in offer_upgrades(seed, 2, {}, upgrades))
+    assert any(u.id == "sandworm" for seed in range(200) for u in offer_upgrades(seed, 3, {}, upgrades))
+
+
+def test_hook_forms_are_rarer():
+    count = sum(u.id == "sandworm" for seed in range(1000) for u in offer_upgrades(seed, 5, {}, upgrades))
+    normal = sum(u.id == "quick_reel" for seed in range(1000) for u in offer_upgrades(seed, 5, {}, upgrades))
+    assert 0 < count < normal
+
+
+def test_only_one_hook_form_per_run():
+    other_form = upgrades[0].model_copy(update={"id": "other_form", "hook_form": "other", "min_level": 1})
+    pool = [*upgrades, other_form]
+    for seed in range(100):
+        ids = {u.id for u in offer_upgrades(seed, 5, {"sandworm": 1}, pool, hook_form="sandworm")}
+        assert "other_form" not in ids

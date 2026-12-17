@@ -9,7 +9,10 @@ from app.schemas.upgrade import Effects, Enhancement, HookModifiers
 CHOICES_PER_LEVEL = 3
 
 #: Effect keys the game applies today. Live entries may only use these.
-SUPPORTED_EFFECTS = frozenset(HookModifiers.model_fields) | {"crit_chance", "time_bonus", "value_mult"}
+SUPPORTED_EFFECTS = frozenset(HookModifiers.model_fields) | {"crit_chance", "time_bonus", "value_mult", "loot_eaten"}
+
+#: Hook forms the frontend can draw and the engine supports.
+SUPPORTED_HOOK_FORMS = frozenset({"sandworm"})
 
 #: Active actions the game implements, with the params each one needs.
 SUPPORTED_ACTIONS: dict[str, frozenset[str]] = {
@@ -21,11 +24,27 @@ SUPPORTED_ACTIONS: dict[str, frozenset[str]] = {
 }
 
 
-def offer_upgrades(seed: int, level: int, owned: Mapping[str, int], upgrades: Sequence[Enhancement]) -> list[Enhancement]:
-    """Pick up to 3 distinct upgrades that are not maxed out. Deterministic per (seed, level)."""
-    available = [u for u in upgrades if owned.get(u.id, 0) < u.max_stacks]
+def offer_upgrades(
+    seed: int, level: int, owned: Mapping[str, int], upgrades: Sequence[Enhancement], hook_form: str | None = None
+) -> list[Enhancement]:
+    """Pick up to 3 distinct upgrades, weighted by `offer_weight`. Deterministic per (seed, level).
+
+    Skips maxed-out upgrades, upgrades above their `min_level`, and other hook forms once the run has one.
+    """
+    pool = [
+        u
+        for u in upgrades
+        if owned.get(u.id, 0) < u.max_stacks
+        and u.min_level <= level
+        and not (hook_form and u.hook_form and u.hook_form != hook_form)
+    ]
     rng = make_rng(seed, "upgrades", level)
-    return rng.sample(available, k=min(CHOICES_PER_LEVEL, len(available)))
+    picks: list[Enhancement] = []
+    while pool and len(picks) < CHOICES_PER_LEVEL:
+        pick = rng.choices(pool, weights=[u.offer_weight for u in pool], k=1)[0]
+        picks.append(pick)
+        pool.remove(pick)
+    return picks
 
 
 def total_effects(
