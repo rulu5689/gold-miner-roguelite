@@ -1,5 +1,5 @@
 import Phaser from "phaser";
-import { GAME_HEIGHT, GAME_WIDTH } from "../config";
+import { UI_HEIGHT, UI_SCALE, UI_WIDTH } from "../config";
 import { panel, textStyle } from "./style";
 
 const DEPTH = 30;
@@ -16,8 +16,10 @@ export interface HudState {
 
 /** In-level HUD: money panel with a progress bar, level panel with a timer bar, and run info lines. */
 export class Hud {
-  /** Where flying coins should go. */
-  readonly coinTarget = { x: 54, y: 52 };
+  /** Where flying coins should go (world coordinates). */
+  readonly coinTarget = { x: 54 * UI_SCALE, y: 52 * UI_SCALE };
+  /** Holds every HUD object; scaled so the HUD keeps its on-screen size. */
+  readonly root: Phaser.GameObjects.Container;
   private money: Phaser.GameObjects.Text;
   private target: Phaser.GameObjects.Text;
   private progress: Phaser.GameObjects.Graphics;
@@ -32,22 +34,27 @@ export class Hud {
   private last = "";
 
   constructor(private scene: Phaser.Scene) {
-    panel(scene, 16, 14, 370, 112).setDepth(DEPTH);
-    this.coin = scene.add.image(this.coinTarget.x, this.coinTarget.y, "fx:coin").setScale(1.15).setDepth(DEPTH);
-    this.money = scene.add.text(86, 28, "", textStyle(34, "#ffe082", { fontStyle: "bold" })).setDepth(DEPTH);
-    this.target = scene.add.text(88, 70, "", textStyle(18, "#f3e5c0")).setDepth(DEPTH);
-    this.progress = scene.add.graphics().setDepth(DEPTH);
+    this.root = scene.add.container(0, 0).setScale(UI_SCALE).setDepth(DEPTH);
+    const add = <T extends Phaser.GameObjects.GameObject>(o: T): T => {
+      this.root.add(o);
+      return o;
+    };
+    add(panel(scene, 16, 14, 370, 112));
+    this.coin = add(scene.add.image(54, 52, "fx:coin").setScale(1.15));
+    this.money = add(scene.add.text(86, 28, "", textStyle(34, "#ffe082", { fontStyle: "bold" })));
+    this.target = add(scene.add.text(88, 70, "", textStyle(18, "#f3e5c0")));
+    this.progress = add(scene.add.graphics());
 
-    const rx = GAME_WIDTH - 16 - 310;
-    panel(scene, rx, 14, 310, 112).setDepth(DEPTH);
-    this.level = scene.add.text(rx + 20, 26, "", textStyle(26, "#fff3d6", { fontStyle: "bold" })).setDepth(DEPTH);
-    this.time = scene.add.text(rx + 290, 26, "", textStyle(26, "#fff3d6", { fontStyle: "bold" })).setOrigin(1, 0).setDepth(DEPTH);
-    this.timer = scene.add.graphics().setDepth(DEPTH);
-    this.crit = scene.add.text(rx + 20, 92, "", textStyle(16, "#ff8fb1")).setDepth(DEPTH);
+    const rx = UI_WIDTH - 16 - 310;
+    add(panel(scene, rx, 14, 310, 112));
+    this.level = add(scene.add.text(rx + 20, 26, "", textStyle(26, "#fff3d6", { fontStyle: "bold" })));
+    this.time = add(scene.add.text(rx + 290, 26, "", textStyle(26, "#fff3d6", { fontStyle: "bold" })).setOrigin(1, 0));
+    this.timer = add(scene.add.graphics());
+    this.crit = add(scene.add.text(rx + 20, 92, "", textStyle(16, "#ff8fb1")));
 
-    this.status = scene.add.text(GAME_WIDTH - 20, 136, "", textStyle(20, "#ffcc80", { fontStyle: "bold" })).setOrigin(1, 0).setDepth(DEPTH);
-    this.trinkets = scene.add.text(18, GAME_HEIGHT - 36, "", textStyle(17, "#e1bee7")).setOrigin(0, 1).setDepth(DEPTH);
-    this.upgrades = scene.add.text(18, GAME_HEIGHT - 12, "", textStyle(17, "#ffe0b2")).setOrigin(0, 1).setDepth(DEPTH);
+    this.status = add(scene.add.text(UI_WIDTH - 20, 136, "", textStyle(20, "#ffcc80", { fontStyle: "bold" })).setOrigin(1, 0));
+    this.trinkets = add(scene.add.text(18, UI_HEIGHT - 36, "", textStyle(17, "#e1bee7")).setOrigin(0, 1));
+    this.upgrades = add(scene.add.text(18, UI_HEIGHT - 12, "", textStyle(17, "#ffe0b2")).setOrigin(0, 1));
   }
 
   setUpgrades(text: string): void {
@@ -77,7 +84,7 @@ export class Hud {
     const urgent = s.timeLeft <= 10;
     this.time.setText(`${secs}s`).setColor(urgent ? "#ff8a80" : "#fff3d6");
     const t = Math.max(0, Math.min(1, s.timeLeft / Math.max(1, s.timeLimit)));
-    const rx = GAME_WIDTH - 16 - 310;
+    const rx = UI_WIDTH - 16 - 310;
     const tg = this.timer.clear();
     tg.fillStyle(0x000000, 0.45).fillRoundedRect(rx + 20, 68, 270, 16, 8);
     const color = t > 0.5 ? 0x66bb6a : t > 0.2 ? 0xffca28 : 0xef5350;
@@ -95,7 +102,7 @@ export class Hud {
   }
 }
 
-/** A rounded button for an active enhancement: key badge, name and uses left. */
+/** A rounded button for an active enhancement: key badge, name and uses left. Lives in the HUD container. */
 export class ActiveButton {
   private bg: Phaser.GameObjects.Graphics;
   private label: Phaser.GameObjects.Text;
@@ -104,6 +111,7 @@ export class ActiveButton {
 
   constructor(
     scene: Phaser.Scene,
+    parent: Phaser.GameObjects.Container,
     private readonly x: number,
     private readonly y: number,
     private readonly w: number,
@@ -111,12 +119,14 @@ export class ActiveButton {
     key: string,
     onPress: () => void,
   ) {
-    this.bg = scene.add.graphics().setDepth(DEPTH);
-    scene.add.text(x + 20, y + h / 2, key, textStyle(18, "#2a1607", { fontStyle: "bold", strokeThickness: 0, shadow: undefined }))
-      .setOrigin(0.5).setDepth(DEPTH);
-    this.label = scene.add.text(x + 42, y + h / 2, "", textStyle(18)).setOrigin(0, 0.5).setDepth(DEPTH);
-    this.zone = scene.add.zone(x, y, w, h).setOrigin(0).setInteractive({ useHandCursor: true }).setDepth(DEPTH);
+    this.bg = scene.add.graphics();
+    const badge = scene.add
+      .text(x + 20, y + h / 2, key, textStyle(18, "#2a1607", { fontStyle: "bold", strokeThickness: 0, shadow: undefined }))
+      .setOrigin(0.5);
+    this.label = scene.add.text(x + 42, y + h / 2, "", textStyle(18)).setOrigin(0, 0.5);
+    this.zone = scene.add.zone(x, y, w, h).setOrigin(0).setInteractive({ useHandCursor: true });
     this.zone.on("pointerdown", onPress);
+    parent.add([this.bg, badge, this.label, this.zone]);
   }
 
   set(name: string, charges: number, usable: boolean): void {

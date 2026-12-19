@@ -5,7 +5,7 @@ import { Effects } from "../art/effects";
 import { ART_SCALE, backgroundTexture, effectTextures, mineralTexture } from "../art/textures";
 import { drawBlackHole, drawClaw, drawDrill, drawKraken, drawMidasClaw, drawSandworm } from "../components/drawHook";
 import { Miner } from "../components/miner";
-import { GAME_HEIGHT, GAME_WIDTH } from "../config";
+import { GAME_HEIGHT, GAME_WIDTH, UI_HEIGHT, UI_SCALE, UI_WIDTH } from "../config";
 import { Hook } from "../entities/Hook";
 import { ACTIVE_KEYS, canUseActive } from "../game/actives";
 import { applyModifiers, DEFAULT_HOOK_PARAMS } from "../game/hookParams";
@@ -327,8 +327,8 @@ export class GameScene extends Phaser.Scene {
     const w = 250;
     const h = 44;
     this.actives.forEach((_, i) => {
-      const y = GAME_HEIGHT - 14 - (this.actives.length - i) * (h + 8);
-      this.activeButtons.push(new ActiveButton(this, GAME_WIDTH - 16 - w, y, w, h, ACTIVE_KEYS[i], () => this.useActive(i)));
+      const y = UI_HEIGHT - 14 - (this.actives.length - i) * (h + 8);
+      this.activeButtons.push(new ActiveButton(this, this.hud.root, UI_WIDTH - 16 - w, y, w, h, ACTIVE_KEYS[i], () => this.useActive(i)));
     });
   }
 
@@ -359,7 +359,7 @@ export class GameScene extends Phaser.Scene {
       }
       case "add_time":
         this.timeLeft += p.seconds;
-        this.popup(`+${p.seconds}s`, "#80d8ff", GAME_WIDTH - 180, 150, 32);
+        this.popup(`+${p.seconds}s`, "#80d8ff", (UI_WIDTH - 180) * UI_SCALE, 150 * UI_SCALE, 32);
         break;
       case "boost_reel":
         this.hook.reelBoost = p.mult;
@@ -399,17 +399,18 @@ export class GameScene extends Phaser.Scene {
   }
 
   private popup(text: string, color: string, x: number, y: number, size = 26): void {
-    const label = this.add.text(x, y, text, textStyle(size, color, { fontStyle: "bold" })).setOrigin(0.5).setDepth(35).setScale(0.6);
-    this.tweens.add({ targets: label, scale: 1, duration: 160, ease: "Back.out" });
+    const label = this.add.text(x, y, text, textStyle(size, color, { fontStyle: "bold" })).setOrigin(0.5).setDepth(35).setScale(0.6 * UI_SCALE);
+    this.tweens.add({ targets: label, scale: UI_SCALE, duration: 160, ease: "Back.out" });
     this.tweens.add({ targets: label, y: y - 40, alpha: 0, delay: 500, duration: 700, onComplete: () => label.destroy() });
   }
 
   private showError(): void {
     this.ended = true;
-    panel(this, GAME_WIDTH / 2 - 330, GAME_HEIGHT / 2 - 70, 660, 140, 0.95).setDepth(50);
+    panel(this, UI_WIDTH / 2 - 330, UI_HEIGHT / 2 - 70, 660, 140, 0.95).setDepth(50).setScale(UI_SCALE);
     this.add
       .text(GAME_WIDTH / 2, GAME_HEIGHT / 2, "Lost connection to the backend.\nRestart it and refresh the page.", textStyle(28, "#ff8a80", { align: "center" }))
       .setOrigin(0.5)
+      .setScale(UI_SCALE)
       .setDepth(51);
   }
 

@@ -50,10 +50,10 @@ After each level you pick 1 of 3 from all **live** enhancements in register 1, p
 
 | Form | Upside | Drawback | From level |
 |---|---|---|---|
-| Sandworm | Shoots 2.5× faster, reels 2× faster, homes in on treasure ahead of it | Eats 18% of every haul | 3 |
-| Black Hole | Sucks in every liftable item within 40 px (creatures too) and carries up to 3 of any size | Rocks get sucked in too; shoots 45% slower, reels 20% slower | 4 |
+| Sandworm | Shoots 2.5× faster, reels 2× faster, homes in on treasure ahead of it | Eats 22% of every haul | 3 |
+| Black Hole | Sucks in every liftable item within 35 px (creatures too) and carries up to 3 of any size | Rocks get sucked in too; shoots 45% slower, reels 20% slower | 4 |
 | Bore Drill | Shreds every rock it touches (boulders too) and keeps going | Shredded rocks earn nothing | 3 |
-| Kraken Tentacle | Grabs everything in its path, up to 3 items of any size; strength +1.5 | Rocks in the path get grabbed too | 3 |
+| Kraken Tentacle | Grabs everything in its path, up to 3 items of any size; strength +1 | Rocks in the path get grabbed too | 3 |
 | Midas Claw | Grabbed rocks turn to gold: they pay $24 per unit of weight (small $72, large $216, boulder $480) | Critical hits are disabled for the run (crit upgrades stop being offered) | 4 |
 
 The Black Hole never pulls TNT barrels. If it hits one directly, the barrel explodes but the hook keeps the rest of its load (rocks on the hook can be blown up).
@@ -150,7 +150,7 @@ cd backend && source .venv/bin/activate && python -m app.registers --markdown ..
 
 **Planned entry notes** follow a pattern: `Needs:` the new mechanic it requires, `Balance:` the target and what keeps it in check.
 - Each level lasts **60 seconds**. Reach the target money to go to the next level; otherwise the run ends.
-- **Difficulty:** each level's quota is a share of the liftable value on its field: 33% on level 1, +2.5 points a level, up to 60%. Fields are big (about 30 items on level 1, growing to 62), rocks get more common, and big gold and gems sit deeper. Targets are cumulative, so money above a target carries over to the next level.
+- **Difficulty:** each level's quota is a share of the field's value (liftable items, weighted by `quota_weight`): 23% on level 1, +0.8 points a level, up to 32%. Fields are big and get richer every level (about 51 items on level 1, growing to 107), so targets climb steeply: about $1,400 on level 1 to about $3,900 on level 8 (each level's own part; targets are cumulative, so money above a target carries over). Rocks get more common and big gold and gems sit deeper.
 
 ## Graphics
 
@@ -162,7 +162,7 @@ All art is drawn in code; there are no image files.
 - `frontend/src/components/miner.ts`: the miner and winch (the drum spins with the rope, the arm cranks while reeling). Hook forms are drawn in `components/drawHook.ts`.
 - `frontend/src/ui/`: the in-level HUD (`hud.ts`) and shared text and panel styles (`style.ts`).
 
-The world is 1440 × 810 game units (backend `level_engine.py` and frontend `config.ts` must agree); the canvas scales to fit the window.
+The world is 1872 × 1053 game units (backend `level_engine.py` and frontend `config.ts` must agree); the canvas scales to fit the window. The HUD and menus are laid out in a fixed 1440 × 810 UI space scaled up by `UI_SCALE` (the HUD is one scaled container; menus zoom their camera), so zooming the world out never shrinks the text or buttons.
 
 ## Roadmap
 
@@ -317,7 +317,9 @@ cd frontend && npm run balance -- balance-input.json human
 
 **Targets** (speed to quota compared with a plain hook, human mode): one stack of a passive ~1.08–1.15×; hook forms ~1.15–1.30× with a clear identity; trinkets: common ~1.04×, rare ~1.10×, epic ~1.18×, legendary ~1.3×.
 
-**Difficulty target** (human-mode bot, which still plays better than most people): the plain hook needs ~30 s on level 1 and ~45 s by level 4, then starts failing from level 5–6; a typical run stays at ~30–45 s through level 7, and level 8 starts to bite. Latest run (16 seeds, 1440 × 810 world): plain hook 27 s → 49 s on levels 1–4, failing 11 of 16 seeds at level 6; typical run 27–44 s through level 7, 56 s on level 8.
+**Difficulty target** (human-mode bot, which still plays better than most people): the plain hook needs ~30 s on level 1 and ~40–45 s on levels 2–3, then starts failing; a typical run stays at ~30–50 s through level 8. Latest run (16 seeds, 1872 × 1053 world): plain hook 28 s, 44 s, 40 s on levels 1–3, then failing more and more (8 of 16 at level 4, 15 of 16 by level 7); typical run 28–47 s through level 8.
+
+In this bigger, busier world misses are more common, which spreads the `speed` numbers out: passives measure ~1.05–1.20× and hook forms 1.21–1.39×.
 
 **Known gaps** (from the latest run):
 - Double Hook (0.96×) and Precision (1.06×) are below target and need a redesign rather than new numbers.

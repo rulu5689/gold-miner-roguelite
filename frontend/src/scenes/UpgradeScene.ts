@@ -1,7 +1,7 @@
 import Phaser from "phaser";
 import type { GameApi } from "../api/game";
 import type { RunState, Upgrade } from "../game/types";
-import { backdrop, textStyle, titleStyle, UI_FONT } from "../ui/style";
+import { backdrop, uiCamera, textStyle, titleStyle, UI_FONT } from "../ui/style";
 
 const CARD_W = 360;
 const CARD_H = 300;
@@ -24,7 +24,7 @@ export class UpgradeScene extends Phaser.Scene {
 
   create(run: RunState): void {
     this.choosing = false;
-    const { width, height } = this.scale;
+    const { width, height } = uiCamera(this);
     const api = this.registry.get("api") as GameApi;
     backdrop(this, 0.65);
     this.cameras.main.fadeIn(250, 0, 0, 0);

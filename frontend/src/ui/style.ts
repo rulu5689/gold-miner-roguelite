@@ -1,5 +1,6 @@
 import type Phaser from "phaser";
 import { prepareArt } from "../art/textures";
+import { UI_HEIGHT, UI_SCALE, UI_WIDTH } from "../config";
 
 export const UI_FONT = '"Trebuchet MS", "Segoe UI", Verdana, sans-serif';
 export const TITLE_FONT = 'Georgia, "Times New Roman", serif';
@@ -31,9 +32,18 @@ export function panel(scene: Phaser.Scene, x: number, y: number, w: number, h: n
   return g;
 }
 
-/** The game's scenery, dimmed, as a backdrop for menus. */
+/**
+ * Menus are laid out in UI space (UI_WIDTH x UI_HEIGHT): zoom the camera so that space fills the screen.
+ * Returns the UI size to lay out with.
+ */
+export function uiCamera(scene: Phaser.Scene): { width: number; height: number } {
+  scene.cameras.main.setZoom(UI_SCALE).centerOn(UI_WIDTH / 2, UI_HEIGHT / 2);
+  return { width: UI_WIDTH, height: UI_HEIGHT };
+}
+
+/** The game's scenery, dimmed, as a backdrop for menus (call after uiCamera). */
 export function backdrop(scene: Phaser.Scene, dim = 0.55): void {
   prepareArt(scene);
-  scene.add.image(0, 0, "scenery").setOrigin(0);
-  scene.add.rectangle(0, 0, scene.scale.width, scene.scale.height, 0x0b0603, dim).setOrigin(0);
+  scene.add.image(0, 0, "scenery").setOrigin(0).setScale(1 / UI_SCALE);
+  scene.add.rectangle(0, 0, UI_WIDTH, UI_HEIGHT, 0x0b0603, dim).setOrigin(0);
 }

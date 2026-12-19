@@ -1,6 +1,6 @@
 import Phaser from "phaser";
 import type { LevelResult } from "../game/types";
-import { backdrop, panel, textStyle, titleStyle } from "../ui/style";
+import { backdrop, uiCamera, panel, textStyle, titleStyle } from "../ui/style";
 
 export class LevelEndScene extends Phaser.Scene {
   constructor() {
@@ -8,7 +8,7 @@ export class LevelEndScene extends Phaser.Scene {
   }
 
   create({ run, passed, money, target }: LevelResult): void {
-    const { width, height } = this.scale;
+    const { width, height } = uiCamera(this);
     backdrop(this, 0.6);
     this.cameras.main.fadeIn(250, 0, 0, 0);
 

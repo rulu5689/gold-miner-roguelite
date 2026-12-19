@@ -178,7 +178,7 @@ describe("Hook active support", () => {
     hook.fire();
     const a = smallGold("a", 480, 200);
     const b = smallGold("b", 480, 260);
-    hook.update(0.5, [a, b]);
+    hook.update(0.25, [a, b]);
     expect(hook.carried).toEqual([a, b]);
     hook.drop([a]);
     expect(hook.carried).toEqual([b]);

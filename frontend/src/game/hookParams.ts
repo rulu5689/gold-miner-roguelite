@@ -35,8 +35,8 @@ export interface HookParams {
 export const DEFAULT_HOOK_PARAMS: Readonly<HookParams> = {
   maxAngle: (70 * Math.PI) / 180,
   swingSpeed: (2 * Math.PI) / 2.6,
-  shootSpeed: 570,
-  reelSpeed: 630,
+  shootSpeed: 740,
+  reelSpeed: 820,
   strength: 2,
   grabRadius: 6,
   restLength: 44,

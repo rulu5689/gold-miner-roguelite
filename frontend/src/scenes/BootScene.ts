@@ -6,7 +6,8 @@ import { ART_SCALE, mineralTexture } from "../art/textures";
 import { API_BASE_URL } from "../config";
 import type { Mineral } from "../game/types";
 import { backendStatusLabel } from "../ui/statusText";
-import { backdrop, textStyle, titleStyle } from "../ui/style";
+import { backdrop, uiCamera, textStyle, titleStyle } from "../ui/style";
+import { UI_HEIGHT, UI_WIDTH } from "../config";
 
 export class BootScene extends Phaser.Scene {
   constructor() {
@@ -14,7 +15,7 @@ export class BootScene extends Phaser.Scene {
   }
 
   create(): void {
-    const { width, height } = this.scale;
+    const { width, height } = uiCamera(this);
     backdrop(this, 0.45);
     this.cameras.main.fadeIn(300, 0, 0, 0);
 
@@ -31,7 +32,7 @@ export class BootScene extends Phaser.Scene {
 
   /** A row of treasure (and trouble) under the title, gently bobbing. */
   private showcase(minerals: Mineral[]): void {
-    const { width, height } = this.scale;
+    const { width, height } = { width: UI_WIDTH, height: UI_HEIGHT };
     const ids = ["gold_small", "gold_medium", "diamond", "gold_large", "ruby", "gold_chest", "rock_large", "tnt_barrel"];
     const shown = ids.map((id) => minerals.find((m) => m.id === id)).filter((m): m is Mineral => m !== undefined);
     const gap = 110;
