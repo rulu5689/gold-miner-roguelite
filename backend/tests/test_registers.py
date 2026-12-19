@@ -102,3 +102,49 @@ def test_markdown_catalog(tmp_path):
     assert "## Game changers" in text and "Sandworm" in text and "Lucky Charm" in text
     for e in load_enhancements():
         assert f"| {e.name} |" in text
+
+
+# --- Synergies, charms, transformations ---------------------------------------
+
+from app.schemas.transformation import Transformation  # noqa: E402
+from app.services.content import load_transformations  # noqa: E402
+
+
+def test_transformations_name_real_items():
+    known = {e.id for e in load_enhancements()} | {t.id for t in load_trinkets()}
+    transformations = load_transformations()
+    assert len(transformations) >= 5
+    for t in transformations:
+        assert set(t.members) <= known and t.needs <= len(t.members)
+
+
+def test_synergy_partners_exist():
+    known = {e.id for e in load_enhancements()} | {t.id for t in load_trinkets()}
+    combos = [(e.id, s.partner) for e in load_enhancements() for s in e.synergies]
+    assert len(combos) >= 30
+    assert all(partner in known and partner != item for item, partner in combos)
+
+
+def test_transformation_needs_cannot_exceed_members():
+    with pytest.raises(ValidationError):
+        Transformation(id="x", name="X", family="f", members=["a", "b"], needs=3, description="d", status="planned")
+
+
+def test_charms_need_an_action_and_cannot_be_live_yet():
+    with pytest.raises(ValidationError):
+        Enhancement(id="c", name="C", description="d", kind="charm", status="planned")
+    charm = Enhancement(id="c", name="C", description="d", kind="charm", status="live", action="reroll_choices")
+    with pytest.raises(RegisterError):
+        check_enhancement(charm)
+
+
+def test_catalog_lists_synergies_and_transformations(tmp_path):
+    out = tmp_path / "catalog.md"
+    assert check_registers(["--markdown", str(out)]) == 0
+    text = out.read_text(encoding="utf-8")
+    assert "## Transformations" in text and "Magnetron" in text
+    assert "## Named synergies" in text and "Golden Shrapnel" in text
+
+
+def test_transformations_endpoint():
+    assert {t["id"] for t in client.get("/config/transformations").json()} >= {"magnetron", "wanderer"}

@@ -1,0 +1,87 @@
+# Synergy design: making items talk to each other
+
+The goal (inspired by roguelites like *The Binding of Isaac*): items shouldn't just add numbers, they
+should **change a different part of the same throw**, so two ordinary items combine into something
+nobody designed on purpose. This note explains the grammar behind the 50 synergy designs in register 1,
+the best combos, and what to build first. The full list lives in [`enhancements.md`](enhancements.md).
+
+## The grammar: six parts of a throw
+
+| Part | Question it answers | Examples |
+|---|---|---|
+| **Trajectory** | How does the hook travel? | Boomerang Line, Forked Line, Serpentine Line, Pinball Claw, Orbiting Pebbles, Chain Hook, Phase Hook, Gravity Well |
+| **Payload** | What happens the moment it grabs? | Blasting Cap, Frost Claw, Lodestone Core, Alchemist's Touch, Echo Grab, Static Charge, Prism Claw, Leech Line |
+| **Trigger** | What happens when loot reaches you? | Coin Fountain, Greedy Gut, Hot Streak, Tithe Shrine, Crit Cascade, Jackpot Bell, Scrap Baron |
+| **Familiar** | Who helps without being asked? | Prospector Bat, Rock Golem, Lucky Ferret, Mole Sapper, Firefly Swarm, Mimic Pup |
+| **Field** | How is the level itself different? | Underground River, Gold Rain Totem, Seismograph, Crystal Garden, Snake Charmer |
+| **Pact** | What would you give up for power? | Pact of Hunger, Glass, Shadows, the Deep, Echoes, Ash |
+
+Plus **charms** (one-shot consumables from chests and pots: Reroll Die, Vault Key, Sand of Time,
+Horseshoe, Strange Compass).
+
+Because each part is separate, they stack: a **Serpentine** line (trajectory) with **Blasting Cap**
+(payload) and **Coin Fountain** (trigger) is a sweeping wave that blows up rocks on every grab and
+sprays nuggets back into the field.
+
+## Three layers of "synergy"
+
+1. **Emergent:** items from different parts just work together, with no special code.
+   Example: Orbiting Pebbles + Lodestone Core + Featherweight means small gold sticks everywhere and
+   weighs nothing.
+2. **Named synergies** (54, in each item's `synergies`): specific pairs that do something extra and
+   get a name when they trigger, like *Golden Shrapnel* (Blasting Cap + Midas Claw: blasted rocks leave
+   gold dust) or *Round Trip* (Boomerang Line + Double Hook).
+3. **Transformations** (6, in `transformations.json`): own 3 items of one family and you transform,
+   with a new look and a big rule change.
+
+| Transformation | Family | Effect |
+|---|---|---|
+| Magnetron | magnet | Magnet works on all treasure; the hook leaves a pulling trail |
+| Demolitionist | boom | Explosions 30% bigger and leave 2 nuggets |
+| Beastmaster | beast | Creatures slower and worth double; familiars act twice as often |
+| Tycoon | greed | Every $1,000 in a level adds 2 s; the HUD turns gold |
+| Chronomancer | time | The timer pauses while reeling treasure |
+| Wanderer | path | Every trajectory you own applies to the same throw |
+
+## Ten combos worth building toward
+
+| Combo | Items | Why it's exciting |
+|---|---|---|
+| **Wyrm** | Pact of Hunger + Sandworm + Bore Drill | Two hook forms merged: a worm that tunnels through rock and never stops homing |
+| **Golden Singularity** | Pact of Hunger + Black Hole + Midas Claw | Everything sucked in turns to gold |
+| **Leviathan** | Pact of Hunger + Kraken + Sandworm | A tentacled worm that grabs everything in its path (and eats 30%) |
+| **Arcade Mode** | Pinball Claw + Ricochet Hook | Rocks *and* walls bounce; every bounce adds +10% |
+| **Event Horizon** | Forked Line + Black Hole | Two vacuum prongs clear whole pockets |
+| **Golden Shrapnel** | Blasting Cap + Midas Claw | Every grab blows up nearby rocks into gold dust |
+| **Cold Blooded** | Frost Claw + Snake Charmer | Snakes become a frozen, double-value crop |
+| **Great Work** | Alchemist's Touch + Philosopher's Stone | Nuggets transmute into $2,000 diamonds |
+| **Tentacle Jackpot** | Jackpot Bell + Kraken | 4-item hauls pay triple |
+| **Wanderer** | any 3 trajectories | A forked, serpentine, ricocheting boomerang |
+
+## Pacts are the spice
+
+Pacts are rare (from level 3, 30% as often as a normal card) and get their own card style. Each one
+breaks a core rule for a real cost: two hook forms at once (Pact of Hunger), rocks that cost money
+(Pact of Glass), explosions that hit gold (Pact of Ash). They are where runs get memorable.
+
+## What to build first: shared mechanics
+
+Most of the 50 designs reuse a handful of engine features. Building these unlocks many items at once:
+
+| Engine feature | Items it unlocks |
+|---|---|
+| **Mid-level spawns** (backend creates items, like crystal shards already do) | Coin Fountain, Echo Grab, Gold Rain Totem, Crystal Garden, Mimic Pup, Demolitionist, Gold Rain (active) |
+| **Composable trajectories** (the hook path as a stack of modifiers) | All 8 trajectories, Wanderer, Ricochet Hook |
+| **Grab events** (backend hook for "something was grabbed") | Blasting Cap, Alchemist's Touch, Leech Line, Static Charge, Prism Claw, Frost Claw |
+| **Familiar system** (small agents with a timer and a target) | All 6 familiars, Beastmaster, Mole Companion, Treasure Goblin |
+| **Item moves synced to the backend** | Mole Sapper, Firefly Swarm, Treasure Sense, Seismograph, Excavator, Shockwave |
+| **Charm slot** (one consumable, press C) | All 5 charms |
+| **Transformation tracker** (count family members, apply a rule change) | All 6 transformations |
+
+**Suggested order:**
+1. Grab events + mid-level spawns: cheap, and they unlock a dozen payloads and triggers.
+2. Composable trajectories: the biggest "Isaac" feeling.
+3. Transformations.
+4. Familiars, then pacts.
+
+Every step can be measured with the balance simulator before it ships.

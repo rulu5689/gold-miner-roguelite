@@ -22,7 +22,26 @@ Tag = Literal[
     "companion",
     "synergy",
     "structure",
+    # Synergy grammar: which part of a throw an item changes
+    "trajectory",  # how the hook travels
+    "payload",  # what happens when it grabs something
+    "trigger",  # what happens when loot reaches the miner
+    "familiar",  # a companion that acts on its own
+    "pact",  # a devil deal: real power for a real cost
+    "charm",  # a one-shot consumable
 ]
+
+
+class Synergy(BaseModel):
+    """A named combo: owning this item together with `partner` does something extra."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    #: Enhancement or trinket id.
+    partner: str
+    #: Short name for the combo, e.g. "Golden Shrapnel".
+    name: str
+    effect: str
 
 
 class Effects(BaseModel):
@@ -66,6 +85,7 @@ class Enhancement(BaseModel):
 
     passive: always-on once picked (e.g. Quick Reel). Uses `effects`.
     active:  the player triggers it during a level, `charges` times per level. Uses `action` + `params`.
+    charm:   a one-shot consumable found in chests and pots, used once whenever you like. Uses `action`.
     """
 
     model_config = ConfigDict(extra="forbid")
@@ -73,7 +93,7 @@ class Enhancement(BaseModel):
     id: str
     name: str
     description: str
-    kind: Literal["passive", "active"]
+    kind: Literal["passive", "active", "charm"]
     status: Status
     max_stacks: int = Field(default=1, ge=1)
     effects: Effects = Field(default_factory=Effects)
@@ -90,11 +110,15 @@ class Enhancement(BaseModel):
     #: Relative chance of being offered (1 = normal; lower = rarer).
     offer_weight: float = Field(default=1, gt=0)
     tags: list[Tag] = Field(default_factory=list)
+    #: Named combos with other items.
+    synergies: list[Synergy] = Field(default_factory=list)
     #: Free-text design notes (any language). Not shown in game.
     notes: str = ""
 
     @model_validator(mode="after")
     def check_kind(self) -> "Enhancement":
+        if self.kind == "charm" and self.action is None:
+            raise ValueError(f"{self.id}: charms need an `action`")
         if self.kind == "active" and (self.action is None or self.charges is None):
             raise ValueError(f"{self.id}: active enhancements need `action` and `charges`")
         if self.kind == "passive" and (self.action is not None or self.charges is not None or self.params):

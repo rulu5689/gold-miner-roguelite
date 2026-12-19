@@ -5,9 +5,10 @@ from typing import Literal
 from fastapi import APIRouter
 
 from app.schemas.mineral import Mineral
+from app.schemas.transformation import Transformation
 from app.schemas.trinket import Trinket
 from app.schemas.upgrade import Enhancement, Tag
-from app.services.content import load_enhancements, load_minerals, load_trinkets, load_upgrades
+from app.services.content import load_enhancements, load_minerals, load_transformations, load_trinkets, load_upgrades
 
 router = APIRouter(prefix="/config", tags=["config"])
 
@@ -41,3 +42,9 @@ def get_enhancements(
 def get_trinkets(status: Literal["planned", "live"] | None = None) -> list[Trinket]:
     """Register 2."""
     return [t for t in load_trinkets() if status is None or t.status == status]
+
+
+@router.get("/transformations", response_model=list[Transformation])
+def get_transformations() -> list[Transformation]:
+    """Register 3: own enough items of one family and you transform."""
+    return list(load_transformations())

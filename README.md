@@ -140,6 +140,8 @@ Any other action name (e.g. `magnet_pulse`, `reveal_values`) can be logged as `p
 
 Browse them through the API: `GET /config/enhancements?kind=active&status=planned&tag=game_changer`, `GET /config/trinkets`.
 
+**Synergy design:** [`docs/synergy-design.md`](docs/synergy-design.md) explains how items combine: every item changes one part of a throw (trajectory, payload, trigger, familiar, field or pact), pairs can have **named synergies** (`synergies` on an enhancement), and owning 3 items of a family triggers a **transformation** (register 3, `backend/app/data/transformations.json`; `GET /config/transformations`). Enhancements can also be **charms** (`kind: "charm"`): one-shot consumables, not built yet.
+
 **Readable catalog:** [`docs/enhancements.md`](docs/enhancements.md) lists every enhancement and trinket, game changers first, then live ones, then planned ideas by theme. It is generated, so edit the JSON and regenerate it:
 
 ```bash

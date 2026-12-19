@@ -10,7 +10,7 @@ from collections import Counter
 
 from pydantic import ValidationError
 
-from app.services.content import RegisterError, load_enhancements, load_trinkets
+from app.services.content import RegisterError, load_enhancements, load_transformations, load_trinkets
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -21,13 +21,14 @@ def main(argv: list[str] | None = None) -> int:
     try:
         enhancements = load_enhancements()
         trinkets = load_trinkets()
+        transformations = load_transformations()
     except (RegisterError, ValidationError) as exc:
         print(f"Register error:\n{exc}", file=sys.stderr)
         return 1
 
     if args.markdown:
         with open(args.markdown, "w", encoding="utf-8") as f:
-            f.write(catalog(enhancements, trinkets))
+            f.write(catalog(enhancements, trinkets, transformations))
         print(f"Wrote catalog of {len(enhancements)} enhancements and {len(trinkets)} trinkets to {args.markdown}")
         return 0
 
@@ -36,7 +37,7 @@ def main(argv: list[str] | None = None) -> int:
 
     shown = [e for e in enhancements if args.tag is None or args.tag in e.tags]
     print("Register 1 - enhancements" + (f" tagged {args.tag!r}" if args.tag else ""))
-    for kind in ("passive", "active"):
+    for kind in ("passive", "active", "charm"):
         print(f"\n  {kind.upper()}")
         for e in (e for e in shown if e.kind == kind):
             detail = effects(e) if kind == "passive" else f"action={e.action} charges={e.charges} {e.params or ''}".strip()
@@ -57,11 +58,18 @@ def main(argv: list[str] | None = None) -> int:
     for t in trinkets:
         print(f"    [{t.status:7}] {t.id:15} {t.name:15} {t.rarity:9} {effects(t)}")
 
-    print(f"\nOK: {len(enhancements)} enhancements, {len(trinkets)} trinkets")
+    print("\nRegister 3 - transformations")
+    for t in transformations:
+        print(f"    [{t.status:7}] {t.id:15} {t.name:15} {t.needs} of {len(t.members)}: {', '.join(t.members)}")
+    synergies = sum(len(e.synergies) for e in enhancements)
+    print(f"\nOK: {len(enhancements)} enhancements, {len(trinkets)} trinkets, {len(transformations)} transformations, {synergies} named synergies")
     return 0
 
 
-THEMES = ["hook", "economy", "time", "risk", "field", "crit", "control", "companion", "synergy", "structure"]
+THEMES = [
+    "trajectory", "payload", "trigger", "familiar", "pact", "charm",
+    "hook", "economy", "time", "risk", "field", "crit", "control", "companion", "synergy", "structure",
+]
 
 
 def _cell(text: str) -> str:
@@ -79,7 +87,7 @@ def _row(e) -> str:
             f"| {extra} | {_cell(e.notes)} |")
 
 
-def catalog(enhancements, trinkets) -> str:
+def catalog(enhancements, trinkets, transformations=()) -> str:
     """Markdown catalog of both registers (generated; edit the JSON files, not this)."""
     head = "| Name | Status | Kind | Max | Effect | Offer | Notes |\n|---|---|---|---|---|---|---|\n"
     out = [
@@ -104,6 +112,27 @@ def catalog(enhancements, trinkets) -> str:
     rest = [e for e in enhancements if e.id not in shown]
     if rest:
         out += ["## Planned: other\n", head + "\n".join(_row(e) for e in rest) + "\n"]
+    names = {e.id: e.name for e in enhancements} | {t.id: t.name for t in trinkets}
+    if transformations:
+        out += [
+            "## Transformations\n",
+            "Own enough different items of one family and you transform.\n",
+            "| Transformation | Family | Needs | Members | Effect | Notes |\n|---|---|---|---|---|---|\n"
+            + "\n".join(
+                f"| {t.name} | {t.family} | {t.needs} of {len(t.members)} | {', '.join(names.get(m, m) for m in t.members)} "
+                f"| {_cell(t.description)} | {_cell(t.notes)} |"
+                for t in transformations
+            ) + "\n",
+        ]
+    combos = [(e, s) for e in enhancements for s in e.synergies]
+    if combos:
+        out += [
+            "## Named synergies\n",
+            "Specific pairs that do something extra together.\n",
+            "| Combo | Items | Effect |\n|---|---|---|\n"
+            + "\n".join(f"| {s.name} | {e.name} + {names.get(s.partner, s.partner)} | {_cell(s.effect)} |" for e, s in combos)
+            + "\n",
+        ]
     out += [
         "## Trinkets\n",
         "| Name | Status | Rarity | Drop weight | Effect | Notes |\n|---|---|---|---|---|---|\n"

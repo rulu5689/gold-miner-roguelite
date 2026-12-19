@@ -15,6 +15,7 @@ from pydantic import TypeAdapter
 from app.engine.game_content import GameContent
 from app.engine.upgrade_engine import SUPPORTED_ACTIONS, SUPPORTED_EFFECTS, SUPPORTED_HOOK_FORMS
 from app.schemas.mineral import Mineral
+from app.schemas.transformation import Transformation
 from app.schemas.trinket import Trinket
 from app.schemas.upgrade import Enhancement
 
@@ -39,6 +40,8 @@ def check_enhancement(e: Enhancement) -> None:
     """Live entries must only use what the game supports today."""
     if e.status != "live":
         return
+    if e.kind == "charm":
+        raise RegisterError(f"{e.id}: charms cannot be live yet (no charm system)")
     if e.kind == "active":
         if e.action not in SUPPORTED_ACTIONS:
             raise RegisterError(f"{e.id}: action {e.action!r} is not implemented yet; keep it planned")
@@ -87,6 +90,26 @@ def load_trinkets() -> tuple[Trinket, ...]:
     entries = _load("trinkets.json", Trinket)
     for t in entries:
         check_trinket(t)
+    return entries
+
+
+@lru_cache
+def load_transformations() -> tuple[Transformation, ...]:
+    """Register 3: transformations. Members and synergy partners must name real items."""
+    entries = _load("transformations.json", Transformation)
+    known = {e.id for e in load_enhancements()} | {t.id for t in load_trinkets()}
+    for t in entries:
+        missing = sorted(set(t.members) - known)
+        if missing:
+            raise RegisterError(f"{t.id}: unknown members {missing}")
+        if t.status == "live":
+            raise RegisterError(f"{t.id}: transformations cannot be live yet (no transformation system)")
+    for e in load_enhancements():
+        for syn in e.synergies:
+            if syn.partner not in known:
+                raise RegisterError(f"{e.id}: synergy partner {syn.partner!r} is not a known item")
+            if syn.partner == e.id:
+                raise RegisterError(f"{e.id}: an item cannot synergize with itself")
     return entries
 
 
