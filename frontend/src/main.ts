@@ -10,7 +10,8 @@ const game = new Phaser.Game({
   parent: "game",
   width: GAME_WIDTH,
   height: GAME_HEIGHT,
-  backgroundColor: "#2b1d0e",
+  backgroundColor: "#0b0603",
+  antialias: true,
   scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
   scene: [BootScene, GameScene, LevelEndScene, UpgradeScene],
 });

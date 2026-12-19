@@ -11,8 +11,9 @@ from app.schemas.mineral import Mineral
 from app.schemas.run import FieldItem
 from app.schemas.upgrade import HookModifiers
 
-WORLD_WIDTH = 960
-WORLD_HEIGHT = 540
+#: World units shared with the frontend (frontend/src/config.ts and game/layout.ts).
+WORLD_WIDTH = 1440
+WORLD_HEIGHT = 810
 
 
 @dataclass(frozen=True)
@@ -24,7 +25,7 @@ class FieldArea:
 
 
 #: Underground area where items may be placed (below the miner).
-FIELD_AREA = FieldArea(left=30, top=140, right=WORLD_WIDTH - 30, bottom=WORLD_HEIGHT - 20)
+FIELD_AREA = FieldArea(left=40, top=215, right=WORLD_WIDTH - 40, bottom=WORLD_HEIGHT - 20)
 
 GAP = 6
 PLACEMENT_TRIES = 60

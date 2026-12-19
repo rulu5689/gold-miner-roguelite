@@ -49,7 +49,8 @@ def test_upgrade_effects_stack():
 
 def test_trinkets_count_once():
     m = mods({"magnetic_hook": 1}, ["magnet_ring"])
-    assert m.magnet_radius == 80
+    expected = content.upgrades_by_id["magnetic_hook"].effects.magnet_radius + content.trinkets_by_id["magnet_ring"].effects.magnet_radius
+    assert m.magnet_radius == expected
 
 
 def test_hook_forms_need_min_level():

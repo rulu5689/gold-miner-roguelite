@@ -12,9 +12,9 @@ from app.schemas.run import FieldItem
 LEVEL_DURATION_SECONDS = 60
 
 #: Share of the field's liftable value needed to pass: level 1 needs 55%, +4 points a level, at most 85%.
-QUOTA_SHARE_START = 0.55
-QUOTA_SHARE_STEP = 0.04
-QUOTA_SHARE_MAX = 0.85
+QUOTA_SHARE_START = 0.33
+QUOTA_SHARE_STEP = 0.025
+QUOTA_SHARE_MAX = 0.60
 
 #: Items heavier than a hook without upgrades can lift don't count toward the quota.
 BASE_MAX_LIFT = 10
@@ -35,12 +35,12 @@ def level_quota(items: Iterable[FieldItem], level: int) -> int:
 
 def min_field_value(level: int) -> int:
     """A field is topped up with gold until its liftable value reaches this, so quotas keep growing."""
-    return 700 + 300 * level
+    return 1600 + 700 * level
 
 
 def item_count(level: int) -> int:
-    """Fields keep growing until level 9 (30 items), so later quotas mean more work, not just a bigger share."""
-    return min(12 + 2 * level, 30)
+    """Fields keep growing until level 9 (62 items), so later quotas mean more work, not just a bigger share."""
+    return min(26 + 4 * level, 62)
 
 
 def rock_weight_mult(level: int) -> float:

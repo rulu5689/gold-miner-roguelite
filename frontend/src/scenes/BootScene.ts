@@ -1,9 +1,12 @@
 import Phaser from "phaser";
 import { fetchMinerals, fetchTrinkets, fetchUpgrades } from "../api/content";
-import { checkBackendHealth } from "../api/health";
-import { API_BASE_URL } from "../config";
 import { GameApi } from "../api/game";
+import { checkBackendHealth } from "../api/health";
+import { ART_SCALE, mineralTexture } from "../art/textures";
+import { API_BASE_URL } from "../config";
+import type { Mineral } from "../game/types";
 import { backendStatusLabel } from "../ui/statusText";
+import { backdrop, textStyle, titleStyle } from "../ui/style";
 
 export class BootScene extends Phaser.Scene {
   constructor() {
@@ -12,40 +15,41 @@ export class BootScene extends Phaser.Scene {
 
   create(): void {
     const { width, height } = this.scale;
+    backdrop(this, 0.45);
+    this.cameras.main.fadeIn(300, 0, 0, 0);
 
-    this.add
-      .text(width / 2, height / 2 - 80, "Gold Miner Roguelite", {
-        fontFamily: "Georgia, serif",
-        fontSize: "48px",
-        color: "#ffd34d",
-      })
-      .setOrigin(0.5);
+    const title = this.add.text(width / 2, height / 2 - 150, "Gold Miner", titleStyle(96)).setOrigin(0.5);
+    this.add.text(width / 2, height / 2 - 70, "ROGUELITE", textStyle(40, "#ffe0b2", { fontStyle: "bold", letterSpacing: 12 })).setOrigin(0.5);
+    this.tweens.add({ targets: title, y: title.y - 6, duration: 1600, yoyo: true, repeat: -1, ease: "Sine.inOut" });
 
-    this.add
-      .text(width / 2, height / 2 - 10, "Frontend running", { fontFamily: "monospace", fontSize: "20px", color: "#e8e0d0" })
-      .setOrigin(0.5);
-
-    const backendText = this.add
-      .text(width / 2, height / 2 + 25, backendStatusLabel("checking"), {
-        fontFamily: "monospace",
-        fontSize: "20px",
-        color: "#a0a0a0",
-      })
-      .setOrigin(0.5);
-
-    const prompt = this.add
-      .text(width / 2, height / 2 + 95, "", { fontFamily: "monospace", fontSize: "22px", color: "#ffffff" })
-      .setOrigin(0.5);
+    this.add.text(width / 2, height / 2 + 120, "Frontend running", textStyle(22, "#e8e0d0")).setOrigin(0.5);
+    const backendText = this.add.text(width / 2, height / 2 + 155, backendStatusLabel("checking"), textStyle(22, "#bdbdbd")).setOrigin(0.5);
+    const prompt = this.add.text(width / 2, height / 2 + 230, "", textStyle(30, "#ffffff", { fontStyle: "bold" })).setOrigin(0.5);
 
     void this.connect(backendText, prompt);
+  }
+
+  /** A row of treasure (and trouble) under the title, gently bobbing. */
+  private showcase(minerals: Mineral[]): void {
+    const { width, height } = this.scale;
+    const ids = ["gold_small", "gold_medium", "diamond", "gold_large", "ruby", "gold_chest", "rock_large", "tnt_barrel"];
+    const shown = ids.map((id) => minerals.find((m) => m.id === id)).filter((m): m is Mineral => m !== undefined);
+    const gap = 110;
+    shown.forEach((m, i) => {
+      const x = width / 2 + (i - (shown.length - 1) / 2) * gap;
+      const y = height / 2 + 30;
+      const img = this.add.image(x, y, mineralTexture(this, m, i)).setScale((1 / ART_SCALE) * 1.3).setAlpha(0);
+      this.tweens.add({ targets: img, alpha: 1, delay: i * 70, duration: 300 });
+      this.tweens.add({ targets: img, y: y - 8, duration: 1200 + i * 90, yoyo: true, repeat: -1, ease: "Sine.inOut" });
+    });
   }
 
   private async connect(backendText: Phaser.GameObjects.Text, prompt: Phaser.GameObjects.Text): Promise<void> {
     const status = await checkBackendHealth(API_BASE_URL);
     backendText.setText(backendStatusLabel(status));
-    backendText.setColor(status === "connected" ? "#6fdc6f" : "#ff6b6b");
+    backendText.setColor(status === "connected" ? "#a5d6a7" : "#ff8a80");
     if (status !== "connected") {
-      prompt.setText("Start the backend, then refresh this page").setColor("#ff6b6b");
+      prompt.setText("Start the backend, then refresh this page").setColor("#ff8a80");
       return;
     }
 
@@ -54,9 +58,10 @@ export class BootScene extends Phaser.Scene {
       this.registry.set("upgrades", await fetchUpgrades(API_BASE_URL));
       this.registry.set("trinkets", await fetchTrinkets(API_BASE_URL));
     } catch {
-      prompt.setText("Could not load game data from the backend").setColor("#ff6b6b");
+      prompt.setText("Could not load game data from the backend").setColor("#ff8a80");
       return;
     }
+    this.showcase(this.registry.get("minerals") as Mineral[]);
 
     prompt.setText("Press SPACE or click to start");
     this.tweens.add({ targets: prompt, alpha: 0.35, duration: 700, yoyo: true, repeat: -1 });
@@ -70,7 +75,7 @@ export class BootScene extends Phaser.Scene {
         this.scene.start("GameScene", await api.createRun());
       } catch {
         starting = false;
-        prompt.setText("Could not start a run. Is the backend running?").setColor("#ff6b6b");
+        prompt.setText("Could not start a run. Is the backend running?").setColor("#ff8a80");
       }
     };
     this.input.keyboard?.on("keydown-SPACE", start);

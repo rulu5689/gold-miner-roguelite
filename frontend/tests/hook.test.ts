@@ -91,7 +91,7 @@ describe("Hook.dropAll", () => {
   it("lets go of carried items but keeps reeling", () => {
     const hook = makeHook();
     hook.fire();
-    hook.update(0.5, [item("barrel", 480, 250, 1)]);
+    hook.update(0.3, [item("barrel", 480, 250, 1)]);
     expect(hook.carried).toHaveLength(1);
     hook.dropAll();
     expect(hook.carried).toEqual([]);
@@ -113,7 +113,7 @@ describe("Hook upgrades", () => {
   it("reports too-heavy items", () => {
     const hook = makeHook();
     hook.fire();
-    const events = hook.update(0.5, [item("giant", 480, 300, 16, 40)]);
+    const events = hook.update(0.3, [item("giant", 480, 300, 16, 40)]);
     expect(events.tooHeavy.map((i) => i.name)).toEqual(["giant"]);
     expect(hook.state).toBe("reeling");
   });

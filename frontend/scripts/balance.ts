@@ -15,11 +15,14 @@
 import { readFileSync } from "node:fs";
 import { Hook, type Grabbable } from "../src/entities/Hook";
 import { applyModifiers, DEFAULT_HOOK_PARAMS, type HookParams } from "../src/game/hookParams";
+import { GAME_HEIGHT, GAME_WIDTH } from "../src/config";
+import { HOOK_ORIGIN } from "../src/game/layout";
 import type { FieldItem, HookModifiers, Mineral } from "../src/game/types";
 
-const WIDTH = 960;
-const HEIGHT = 540;
-const ORIGIN = { x: WIDTH / 2, y: 82 };
+// Same world as the game (and the backend's level generator).
+const WIDTH = GAME_WIDTH;
+const HEIGHT = GAME_HEIGHT;
+const ORIGIN = HOOK_ORIGIN;
 const DT = 1 / 60;
 const CANDIDATES = 8;
 const CHEST_GOLD_SHARE = 0.6;

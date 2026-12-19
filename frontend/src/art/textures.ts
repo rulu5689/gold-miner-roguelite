@@ -1,0 +1,570 @@
+/**
+ * Procedural art: every texture is painted once with the Canvas 2D API (gradients, soft shadows,
+ * facets) and then reused as an image. No image files are needed.
+ *
+ * Textures are painted at ART_SCALE x size and shown at 1 / ART_SCALE, so they stay sharp when the
+ * canvas is scaled up to fit a large window.
+ */
+import type Phaser from "phaser";
+import { GAME_HEIGHT, GAME_WIDTH } from "../config";
+import { GROUND_Y } from "../game/layout";
+import type { Mineral } from "../game/types";
+
+export const ART_SCALE = 2;
+
+type Ctx = CanvasRenderingContext2D;
+
+// --- Small helpers ---------------------------------------------------------------------------
+
+function hashString(text: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 16777619);
+  return h >>> 0;
+}
+
+function seeded(seed: number): () => number {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = Math.imul(a ^ (a >>> 15), a | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/** Lighten (amount > 0) or darken (amount < 0) a #rrggbb color; returns rgb(). */
+function shade(hex: string, amount: number, alpha = 1): string {
+  const n = parseInt(hex.slice(1), 16);
+  const mix = (c: number) => Math.round(amount >= 0 ? c + (255 - c) * amount : c * (1 + amount));
+  return `rgba(${mix((n >> 16) & 255)}, ${mix((n >> 8) & 255)}, ${mix(n & 255)}, ${alpha})`;
+}
+
+function paint(scene: Phaser.Scene, key: string, width: number, height: number, draw: (ctx: Ctx) => void): void {
+  if (scene.textures.exists(key)) return;
+  const texture = scene.textures.createCanvas(key, Math.ceil(width), Math.ceil(height));
+  if (!texture) return;
+  draw(texture.getContext());
+  texture.refresh();
+}
+
+/** A rounded, irregular closed shape (nuggets, rocks). */
+function blobPath(cx: number, cy: number, r: number, rand: () => number, points: number, rough: number): Path2D {
+  const pts = Array.from({ length: points }, (_, i) => {
+    const a = (i / points) * Math.PI * 2 + rand() * 0.3;
+    const d = r * (1 - rough * rand());
+    return [cx + Math.cos(a) * d, cy + Math.sin(a) * d * 0.92] as const;
+  });
+  const path = new Path2D();
+  const mid = (i: number) => {
+    const [x1, y1] = pts[i % points];
+    const [x2, y2] = pts[(i + 1) % points];
+    return [(x1 + x2) / 2, (y1 + y2) / 2] as const;
+  };
+  const [sx, sy] = mid(0);
+  path.moveTo(sx, sy);
+  for (let i = 1; i <= points; i++) {
+    const [px, py] = pts[i % points];
+    const [mx, my] = mid(i);
+    path.quadraticCurveTo(px, py, mx, my);
+  }
+  path.closePath();
+  return path;
+}
+
+function withShadow(ctx: Ctx, r: number, draw: () => void): void {
+  ctx.save();
+  ctx.shadowColor = "rgba(20, 10, 0, 0.55)";
+  ctx.shadowBlur = r * 0.35;
+  ctx.shadowOffsetY = r * 0.18;
+  draw();
+  ctx.restore();
+}
+
+function polygon(cx: number, cy: number, r: number, sides: number, rotation: number): [number, number][] {
+  return Array.from({ length: sides }, (_, i) => {
+    const a = rotation + (i / sides) * Math.PI * 2;
+    return [cx + Math.cos(a) * r, cy + Math.sin(a) * r];
+  });
+}
+
+function fillPoly(ctx: Ctx, pts: [number, number][], style: string | CanvasGradient): void {
+  ctx.beginPath();
+  pts.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+  ctx.closePath();
+  ctx.fillStyle = style;
+  ctx.fill();
+}
+
+function sparkle(ctx: Ctx, x: number, y: number, size: number, alpha = 0.95): void {
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  const glow = ctx.createRadialGradient(x, y, 0, x, y, size);
+  glow.addColorStop(0, "rgba(255,255,255,0.9)");
+  glow.addColorStop(1, "rgba(255,255,255,0)");
+  ctx.fillStyle = glow;
+  ctx.fillRect(x - size, y - size, size * 2, size * 2);
+  ctx.fillStyle = "#ffffff";
+  ctx.beginPath();
+  ctx.moveTo(x, y - size);
+  ctx.quadraticCurveTo(x, y, x + size, y);
+  ctx.quadraticCurveTo(x, y, x, y + size);
+  ctx.quadraticCurveTo(x, y, x - size, y);
+  ctx.quadraticCurveTo(x, y, x, y - size);
+  ctx.fill();
+  ctx.restore();
+}
+
+// --- Items -----------------------------------------------------------------------------------
+
+const GOLD = "#f5c022";
+
+function drawNugget(ctx: Ctx, cx: number, cy: number, r: number, base: string, rand: () => number): void {
+  const path = blobPath(cx, cy, r, rand, 11, 0.2);
+  withShadow(ctx, r, () => {
+    ctx.fillStyle = shade(base, -0.35);
+    ctx.fill(path);
+  });
+  const body = ctx.createRadialGradient(cx - r * 0.35, cy - r * 0.4, r * 0.05, cx, cy, r * 1.1);
+  body.addColorStop(0, "#fff7cc");
+  body.addColorStop(0.3, shade(base, 0.35));
+  body.addColorStop(0.7, base);
+  body.addColorStop(1, shade(base, -0.45));
+  ctx.fillStyle = body;
+  ctx.fill(path);
+  // Bumps catch the light
+  ctx.save();
+  ctx.clip(path);
+  for (let i = 0; i < 6; i++) {
+    const bx = cx + (rand() - 0.5) * r * 1.3;
+    const by = cy + (rand() - 0.5) * r * 1.2;
+    const br = r * (0.18 + rand() * 0.2);
+    const bump = ctx.createRadialGradient(bx - br * 0.3, by - br * 0.3, 0, bx, by, br);
+    bump.addColorStop(0, shade(base, 0.55, 0.8));
+    bump.addColorStop(0.6, shade(base, 0.1, 0.25));
+    bump.addColorStop(1, shade(base, -0.4, 0.35));
+    ctx.fillStyle = bump;
+    ctx.beginPath();
+    ctx.arc(bx, by, br, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+  ctx.lineWidth = Math.max(1, r * 0.06);
+  ctx.strokeStyle = shade(base, -0.55, 0.7);
+  ctx.stroke(path);
+  ctx.save();
+  ctx.translate(cx - r * 0.38, cy - r * 0.42);
+  ctx.rotate(-0.6);
+  ctx.fillStyle = "rgba(255,255,255,0.75)";
+  ctx.beginPath();
+  ctx.ellipse(0, 0, r * 0.26, r * 0.12, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+}
+
+function drawRock(ctx: Ctx, cx: number, cy: number, r: number, base: string, rand: () => number): void {
+  const path = blobPath(cx, cy, r, rand, 9, 0.28);
+  withShadow(ctx, r, () => {
+    ctx.fillStyle = shade(base, -0.3);
+    ctx.fill(path);
+  });
+  const body = ctx.createLinearGradient(cx - r, cy - r, cx + r, cy + r);
+  body.addColorStop(0, shade(base, 0.35));
+  body.addColorStop(0.45, base);
+  body.addColorStop(1, shade(base, -0.5));
+  ctx.fillStyle = body;
+  ctx.fill(path);
+  ctx.save();
+  ctx.clip(path);
+  // Speckles and flat facets
+  for (let i = 0; i < Math.round(r * 1.2); i++) {
+    ctx.fillStyle = rand() < 0.5 ? shade(base, 0.4, 0.35) : shade(base, -0.5, 0.35);
+    ctx.beginPath();
+    ctx.arc(cx + (rand() - 0.5) * r * 2, cy + (rand() - 0.5) * r * 2, Math.max(0.8, r * 0.04 * (1 + rand())), 0, Math.PI * 2);
+    ctx.fill();
+  }
+  for (let i = 0; i < 3; i++) {
+    ctx.fillStyle = shade(base, 0.25, 0.18);
+    const fx = cx + (rand() - 0.6) * r;
+    const fy = cy + (rand() - 0.7) * r;
+    fillPoly(ctx, polygon(fx, fy, r * (0.25 + rand() * 0.2), 5, rand() * 6), shade(base, 0.25, 0.16));
+  }
+  // Cracks
+  ctx.strokeStyle = shade(base, -0.65, 0.8);
+  ctx.lineWidth = Math.max(1, r * 0.05);
+  for (let i = 0; i < 2; i++) {
+    let x = cx + (rand() - 0.5) * r * 0.8;
+    let y = cy + (rand() - 0.5) * r * 0.8;
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    for (let k = 0; k < 3; k++) {
+      x += (rand() - 0.5) * r * 0.6;
+      y += (rand() - 0.3) * r * 0.5;
+      ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+  }
+  ctx.restore();
+  ctx.lineWidth = Math.max(1, r * 0.06);
+  ctx.strokeStyle = shade(base, -0.6, 0.8);
+  ctx.stroke(path);
+}
+
+function drawGem(ctx: Ctx, cx: number, cy: number, r: number, base: string, sides: number): void {
+  const outer = polygon(cx, cy, r, sides, -Math.PI / 2);
+  const inner = polygon(cx, cy, r * 0.52, sides, -Math.PI / 2 + Math.PI / sides);
+  withShadow(ctx, r, () => fillPoly(ctx, outer, shade(base, -0.4)));
+  const body = ctx.createLinearGradient(cx - r, cy - r, cx + r, cy + r);
+  body.addColorStop(0, shade(base, 0.6));
+  body.addColorStop(0.5, base);
+  body.addColorStop(1, shade(base, -0.45));
+  fillPoly(ctx, outer, body);
+  // Crown facets: alternating light and dark triangles between the table and the girdle
+  for (let i = 0; i < sides; i++) {
+    const a = outer[i];
+    const b = outer[(i + 1) % sides];
+    const c = inner[i];
+    fillPoly(ctx, [a, b, c], i % 2 ? shade(base, 0.45, 0.55) : shade(base, -0.3, 0.45));
+    const d = inner[(i + sides - 1) % sides];
+    fillPoly(ctx, [a, c, d], i % 2 ? shade(base, -0.15, 0.4) : shade(base, 0.3, 0.45));
+  }
+  const table = ctx.createLinearGradient(cx - r * 0.5, cy - r * 0.5, cx + r * 0.5, cy + r * 0.5);
+  table.addColorStop(0, "rgba(255,255,255,0.85)");
+  table.addColorStop(1, shade(base, 0.2, 0.7));
+  fillPoly(ctx, inner, table);
+  ctx.strokeStyle = shade(base, 0.7, 0.9);
+  ctx.lineWidth = Math.max(1, r * 0.05);
+  ctx.beginPath();
+  outer.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+  ctx.closePath();
+  ctx.stroke();
+  sparkle(ctx, cx - r * 0.3, cy - r * 0.35, r * 0.55);
+}
+
+function drawChest(ctx: Ctx, cx: number, cy: number, r: number): void {
+  const w = r * 2.3;
+  const h = r * 1.75;
+  const x = cx - w / 2;
+  const y = cy - h / 2 + r * 0.1;
+  const lidH = h * 0.42;
+  withShadow(ctx, r, () => {
+    ctx.fillStyle = "#3e2410";
+    ctx.beginPath();
+    ctx.roundRect(x, y, w, h, r * 0.18);
+    ctx.fill();
+  });
+  // Box: wooden planks
+  const wood = ctx.createLinearGradient(x, y, x, y + h);
+  wood.addColorStop(0, "#9c6a35");
+  wood.addColorStop(1, "#5a3615");
+  ctx.fillStyle = wood;
+  ctx.beginPath();
+  ctx.roundRect(x, y + lidH, w, h - lidH, r * 0.12);
+  ctx.fill();
+  ctx.strokeStyle = "rgba(40,20,5,0.6)";
+  ctx.lineWidth = Math.max(1, r * 0.05);
+  for (let k = 1; k < 3; k++) {
+    const py = y + lidH + ((h - lidH) * k) / 3;
+    ctx.beginPath();
+    ctx.moveTo(x + 2, py);
+    ctx.lineTo(x + w - 2, py);
+    ctx.stroke();
+  }
+  // Lid: rounded top
+  const lid = ctx.createLinearGradient(x, y, x, y + lidH);
+  lid.addColorStop(0, "#c08548");
+  lid.addColorStop(1, "#7a4a1e");
+  ctx.fillStyle = lid;
+  ctx.beginPath();
+  ctx.moveTo(x, y + lidH);
+  ctx.lineTo(x, y + lidH * 0.45);
+  ctx.quadraticCurveTo(cx, y - lidH * 0.35, x + w, y + lidH * 0.45);
+  ctx.lineTo(x + w, y + lidH);
+  ctx.closePath();
+  ctx.fill();
+  // Gold bands and lock
+  const band = ctx.createLinearGradient(0, y, 0, y + h);
+  band.addColorStop(0, "#fff1a8");
+  band.addColorStop(0.5, GOLD);
+  band.addColorStop(1, "#a87400");
+  ctx.fillStyle = band;
+  const bw = w * 0.11;
+  for (const bx of [x + w * 0.12, x + w * 0.77]) ctx.fillRect(bx, y + lidH * 0.25, bw, h - lidH * 0.25);
+  ctx.fillRect(x, y + lidH - r * 0.08, w, r * 0.16);
+  ctx.fillStyle = band;
+  ctx.beginPath();
+  ctx.roundRect(cx - r * 0.25, y + lidH - r * 0.2, r * 0.5, r * 0.6, r * 0.08);
+  ctx.fill();
+  ctx.fillStyle = "#3b2410";
+  ctx.beginPath();
+  ctx.arc(cx, y + lidH + r * 0.05, r * 0.08, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillRect(cx - r * 0.03, y + lidH + r * 0.05, r * 0.06, r * 0.18);
+  sparkle(ctx, x + w * 0.85, y + lidH * 0.3, r * 0.35, 0.8);
+}
+
+function drawBarrel(ctx: Ctx, cx: number, cy: number, r: number, base: string): void {
+  const w = r * 1.7;
+  const h = r * 2.1;
+  const x = cx - w / 2;
+  const y = cy - h / 2 + r * 0.1;
+  const body = new Path2D();
+  body.moveTo(x + w * 0.1, y);
+  body.lineTo(x + w * 0.9, y);
+  body.quadraticCurveTo(x + w * 1.06, cy, x + w * 0.9, y + h);
+  body.lineTo(x + w * 0.1, y + h);
+  body.quadraticCurveTo(x - w * 0.06, cy, x + w * 0.1, y);
+  body.closePath();
+  withShadow(ctx, r, () => {
+    ctx.fillStyle = shade(base, -0.4);
+    ctx.fill(body);
+  });
+  const paintGrad = ctx.createLinearGradient(x, 0, x + w, 0);
+  paintGrad.addColorStop(0, shade(base, -0.45));
+  paintGrad.addColorStop(0.4, shade(base, 0.25));
+  paintGrad.addColorStop(1, shade(base, -0.5));
+  ctx.fillStyle = paintGrad;
+  ctx.fill(body);
+  ctx.save();
+  ctx.clip(body);
+  ctx.strokeStyle = shade(base, -0.55, 0.6);
+  ctx.lineWidth = Math.max(1, r * 0.04);
+  for (let k = 1; k < 5; k++) {
+    const sx = x + (w * k) / 5;
+    ctx.beginPath();
+    ctx.moveTo(sx, y);
+    ctx.quadraticCurveTo(sx + (sx - cx) * 0.15, cy, sx, y + h);
+    ctx.stroke();
+  }
+  // Metal hoops
+  for (const hy of [y + h * 0.16, y + h * 0.84]) {
+    const hoop = ctx.createLinearGradient(0, hy - r * 0.1, 0, hy + r * 0.1);
+    hoop.addColorStop(0, "#cfd8dc");
+    hoop.addColorStop(1, "#37474f");
+    ctx.fillStyle = hoop;
+    ctx.fillRect(x - 4, hy - r * 0.09, w + 8, r * 0.18);
+  }
+  ctx.restore();
+  // Label
+  ctx.fillStyle = "#fff3d6";
+  ctx.beginPath();
+  ctx.roundRect(x + w * 0.18, cy - r * 0.28, w * 0.64, r * 0.62, r * 0.08);
+  ctx.fill();
+  ctx.fillStyle = "#8e1b10";
+  ctx.font = `bold ${Math.round(r * 0.46)}px "Trebuchet MS", Verdana, sans-serif`;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText("TNT", cx, cy + r * 0.04);
+  // Fuse and spark
+  ctx.strokeStyle = "#5d4037";
+  ctx.lineWidth = Math.max(1.5, r * 0.08);
+  ctx.beginPath();
+  ctx.moveTo(cx + w * 0.15, y);
+  ctx.quadraticCurveTo(cx + w * 0.35, y - r * 0.35, cx + w * 0.2, y - r * 0.55);
+  ctx.stroke();
+  sparkle(ctx, cx + w * 0.2, y - r * 0.6, r * 0.32);
+}
+
+/** How many shape variants nuggets and rocks get, so a full field doesn't look copy-pasted. */
+export const SHAPE_VARIANTS = 3;
+
+/**
+ * Texture key for a mineral. `shape` picks one of SHAPE_VARIANTS outlines for nuggets and rocks;
+ * variant "gold" paints a rock as gold (Midas Claw).
+ */
+export function mineralTexture(scene: Phaser.Scene, mineral: Mineral, shape = 0, variant?: "gold"): string {
+  const irregular = mineral.shape === "circle";
+  const v = irregular ? shape % SHAPE_VARIANTS : 0;
+  const key = `mineral:${mineral.id}:${v}${variant ? `:${variant}` : ""}`;
+  const r = mineral.radius * ART_SCALE;
+  const size = Math.ceil(r * 3.2 + 16);
+  paint(scene, key, size, size, (ctx) => {
+    const c = size / 2;
+    const rand = seeded(hashString(`${mineral.id}:${v}`));
+    if (variant === "gold") return drawNugget(ctx, c, c, r, GOLD, seeded(hashString(`${mineral.id}:${v}`)));
+    switch (mineral.shape) {
+      case "diamond":
+        return drawGem(ctx, c, c, r * 1.25, mineral.color, 8);
+      case "ruby":
+        return drawGem(ctx, c, c, r * 1.2, mineral.color, 6);
+      case "chest":
+        return drawChest(ctx, c, c, r);
+      case "barrel":
+        return drawBarrel(ctx, c, c, r, mineral.color);
+      default:
+        return mineral.category === "rock" ? drawRock(ctx, c, c, r, mineral.color, rand) : drawNugget(ctx, c, c, r, mineral.color, rand);
+    }
+  });
+  return key;
+}
+
+// --- Scenery ---------------------------------------------------------------------------------
+
+/** Sky, hills, grass and layered soil, painted once at world size. */
+export function backgroundTexture(scene: Phaser.Scene): string {
+  const key = "scenery";
+  paint(scene, key, GAME_WIDTH, GAME_HEIGHT, (ctx) => {
+    const rand = seeded(12345);
+    const W = GAME_WIDTH;
+    const H = GAME_HEIGHT;
+    const G = GROUND_Y;
+
+    const sky = ctx.createLinearGradient(0, 0, 0, G);
+    sky.addColorStop(0, "#4f9bd9");
+    sky.addColorStop(0.65, "#9fd0f0");
+    sky.addColorStop(1, "#f5ddb0");
+    ctx.fillStyle = sky;
+    ctx.fillRect(0, 0, W, G);
+
+    // Sun with a soft halo
+    const sun = ctx.createRadialGradient(W * 0.82, 48, 6, W * 0.82, 48, 90);
+    sun.addColorStop(0, "rgba(255,250,220,1)");
+    sun.addColorStop(0.25, "rgba(255,236,170,0.9)");
+    sun.addColorStop(1, "rgba(255,236,170,0)");
+    ctx.fillStyle = sun;
+    ctx.fillRect(W * 0.82 - 90, 0, 180, 140);
+
+    // Clouds
+    for (let i = 0; i < 7; i++) {
+      const cx = rand() * W;
+      const cy = 18 + rand() * 50;
+      const s = 0.6 + rand() * 0.8;
+      ctx.fillStyle = "rgba(255,255,255,0.82)";
+      for (let k = 0; k < 5; k++) {
+        ctx.beginPath();
+        ctx.ellipse(cx + (k - 2) * 16 * s, cy + Math.sin(k * 1.7) * 4 * s, 22 * s, 11 * s, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    // Two layers of hills
+    const hills = (color: string, base: number, amp: number, freq: number, phase: number) => {
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.moveTo(0, G);
+      for (let x = 0; x <= W; x += 10) {
+        ctx.lineTo(x, base - amp * (0.5 + 0.5 * Math.sin(x * freq + phase)) - amp * 0.3 * Math.sin(x * freq * 2.7 + phase));
+      }
+      ctx.lineTo(W, G);
+      ctx.closePath();
+      ctx.fill();
+    };
+    hills("rgba(110,150,170,0.55)", G - 8, 42, 0.006, 1.3);
+    hills("rgba(96,140,84,0.85)", G - 2, 22, 0.011, 4.1);
+
+    // Soil
+    const soil = ctx.createLinearGradient(0, G, 0, H);
+    soil.addColorStop(0, "#8f6136");
+    soil.addColorStop(0.35, "#6d4527");
+    soil.addColorStop(1, "#33200f");
+    ctx.fillStyle = soil;
+    ctx.fillRect(0, G, W, H - G);
+
+    // Strata: wavy darker and lighter layers
+    for (let band = 0; band < 7; band++) {
+      const y0 = G + 40 + band * ((H - G - 40) / 7) + rand() * 20;
+      const thick = 10 + rand() * 26;
+      ctx.fillStyle = band % 2 ? "rgba(0,0,0,0.10)" : "rgba(255,220,170,0.06)";
+      ctx.beginPath();
+      for (let x = 0; x <= W; x += 12) ctx.lineTo(x, y0 + Math.sin(x * 0.01 + band) * 8 + Math.sin(x * 0.037 + band * 3) * 3);
+      for (let x = W; x >= 0; x -= 12) ctx.lineTo(x, y0 + thick + Math.sin(x * 0.012 + band * 2) * 7);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    // Pebbles
+    for (let i = 0; i < 520; i++) {
+      const x = rand() * W;
+      const y = G + 12 + rand() * (H - G - 12);
+      const r = 1 + rand() * 3.5;
+      ctx.fillStyle = rand() < 0.5 ? `rgba(40,25,12,${0.25 + rand() * 0.3})` : `rgba(200,170,130,${0.12 + rand() * 0.18})`;
+      ctx.beginPath();
+      ctx.ellipse(x, y, r * 1.3, r, rand() * 3, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Roots hanging from the surface
+    ctx.strokeStyle = "rgba(55,32,14,0.45)";
+    for (let i = 0; i < 16; i++) {
+      let x = rand() * W;
+      let y = G + 6;
+      ctx.lineWidth = 1 + rand() * 2;
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      for (let k = 0; k < 4; k++) {
+        const nx = x + (rand() - 0.5) * 30;
+        const ny = y + 8 + rand() * 16;
+        ctx.quadraticCurveTo(x + (rand() - 0.5) * 20, (y + ny) / 2, nx, ny);
+        x = nx;
+        y = ny;
+      }
+      ctx.stroke();
+    }
+
+    // Grass along the surface
+    const grass = ctx.createLinearGradient(0, G - 8, 0, G + 12);
+    grass.addColorStop(0, "#7cc35a");
+    grass.addColorStop(1, "#3f7a2e");
+    ctx.fillStyle = grass;
+    ctx.fillRect(0, G - 4, W, 14);
+    for (let x = 0; x < W; x += 4) {
+      const h = 4 + rand() * 9;
+      ctx.fillStyle = rand() < 0.5 ? "#5fa847" : "#8fd36a";
+      ctx.beginPath();
+      ctx.moveTo(x, G);
+      ctx.lineTo(x + 2, G - h);
+      ctx.lineTo(x + 4, G);
+      ctx.fill();
+    }
+    ctx.fillStyle = "rgba(30,15,5,0.35)";
+    ctx.fillRect(0, G + 9, W, 3);
+
+    // Darker toward the bottom corners
+    const vignette = ctx.createRadialGradient(W / 2, G, H * 0.3, W / 2, G, H * 1.05);
+    vignette.addColorStop(0, "rgba(0,0,0,0)");
+    vignette.addColorStop(1, "rgba(0,0,0,0.45)");
+    ctx.fillStyle = vignette;
+    ctx.fillRect(0, G + 12, W, H - G - 12);
+  });
+  return key;
+}
+
+// --- Effects and icons -----------------------------------------------------------------------
+
+export function effectTextures(scene: Phaser.Scene): void {
+  paint(scene, "fx:spark", 32, 32, (ctx) => sparkle(ctx, 16, 16, 15));
+  paint(scene, "fx:dust", 32, 32, (ctx) => {
+    const g = ctx.createRadialGradient(16, 16, 0, 16, 16, 16);
+    g.addColorStop(0, "rgba(255,255,255,0.9)");
+    g.addColorStop(1, "rgba(255,255,255,0)");
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, 32, 32);
+  });
+  paint(scene, "fx:coin", 40, 40, (ctx) => {
+    const g = ctx.createRadialGradient(15, 13, 2, 20, 20, 19);
+    g.addColorStop(0, "#fff6c4");
+    g.addColorStop(0.5, GOLD);
+    g.addColorStop(1, "#9c6a00");
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(20, 20, 18, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = "#7a5200";
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(20, 20, 12, 0, Math.PI * 2);
+    ctx.strokeStyle = "rgba(122,82,0,0.6)";
+    ctx.stroke();
+    ctx.fillStyle = "#7a5200";
+    ctx.font = 'bold 16px "Trebuchet MS", Verdana, sans-serif';
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText("$", 20, 21);
+  });
+}
+
+/** Paints everything that doesn't depend on backend data. Safe to call more than once. */
+export function prepareArt(scene: Phaser.Scene): void {
+  backgroundTexture(scene);
+  effectTextures(scene);
+}

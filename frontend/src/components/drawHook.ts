@@ -8,17 +8,40 @@ export interface HookPose {
   angle: number;
 }
 
-/** Default hook: thin rope and a two-pronged claw. */
+/** Default hook: a twisted rope and a steel claw with curved, shaded prongs. */
 export function drawClaw(g: Phaser.GameObjects.Graphics, h: HookPose): void {
-  g.lineStyle(2, 0x2a1d10).lineBetween(h.originX, h.originY, h.tipX, h.tipY);
-  const prong = 14;
-  const spread = 0.6;
-  g.lineStyle(4, 0x9e9e9e);
-  for (const side of [-1, 1]) {
-    const a = h.angle + side * spread;
-    g.lineBetween(h.tipX, h.tipY, h.tipX + Math.sin(a) * prong, h.tipY + Math.cos(a) * prong);
+  const dx = Math.sin(h.angle);
+  const dy = Math.cos(h.angle);
+  const nx = -dy;
+  const ny = dx;
+  const length = Math.hypot(h.tipX - h.originX, h.tipY - h.originY);
+
+  // Rope: dark core, light strand and diagonal twists
+  g.lineStyle(4, 0x4e342e).lineBetween(h.originX, h.originY, h.tipX, h.tipY);
+  g.lineStyle(1.5, 0xbcaaa4, 0.9).lineBetween(h.originX + nx, h.originY + ny, h.tipX + nx, h.tipY + ny);
+  g.lineStyle(1.5, 0x3e2723, 0.8);
+  for (let d = 4; d < length - 6; d += 7) {
+    const x = h.originX + dx * d;
+    const y = h.originY + dy * d;
+    g.lineBetween(x - nx * 2 - dx * 2, y - ny * 2 - dy * 2, x + nx * 2 + dx * 2, y + ny * 2 + dy * 2);
   }
-  g.fillStyle(0x616161).fillCircle(h.tipX, h.tipY, 4);
+
+  // Claw: two curved prongs (dark body, light edge), then a hub
+  const prong = 17;
+  for (const side of [-1, 1]) {
+    const out = h.angle + side * 0.75;
+    const mx = h.tipX + Math.sin(out) * prong * 0.6;
+    const my = h.tipY + Math.cos(out) * prong * 0.6;
+    const back = h.angle - side * 0.35;
+    const ex = mx + Math.sin(back) * prong * 0.65;
+    const ey = my + Math.cos(back) * prong * 0.65;
+    g.lineStyle(6, 0x37474f).lineBetween(h.tipX, h.tipY, mx, my).lineBetween(mx, my, ex, ey);
+    g.lineStyle(2, 0xcfd8dc).lineBetween(h.tipX, h.tipY, mx, my).lineBetween(mx, my, ex, ey);
+    g.fillStyle(0xeceff1).fillCircle(ex, ey, 2);
+  }
+  g.fillStyle(0x263238).fillCircle(h.tipX, h.tipY, 7);
+  g.fillStyle(0x90a4ae).fillCircle(h.tipX, h.tipY, 5);
+  g.fillStyle(0xffffff, 0.7).fillCircle(h.tipX - 1.5, h.tipY - 1.5, 1.8);
 }
 
 /** Midas Claw form: a gold chain and a gold claw that sparkles. */

@@ -25,14 +25,14 @@ After each level you pick 1 of 3 from all **live** enhancements in register 1, p
 
 | Upgrade | Effect per level | Max |
 |---|---|---|
-| Quick Reel | Reel speed +20% | 5 |
-| Magnetic Hook | Small gold within 50 px of the hook sticks to it (+50 px per level); the hook keeps going to what you aimed at | 3 |
+| Quick Reel | Reel speed +25% | 5 |
+| Magnetic Hook | Small gold within 65 px of the hook sticks to it (+65 px per level); the hook keeps going to what you aimed at | 3 |
 | Heavy Duty | Can lift extra-heavy items; heavy loads slow you less | 1 |
 | Double Hook | After grabbing a small item the hook keeps going and can grab one more small item; a bigger item stops it | 1 |
 | Precision | Hook shoots 5% slower, but grabs from 14 px further | 3 |
-| Lucky Strike | Critical hit chance +8% | 3 |
+| Lucky Strike | Critical hit chance +10% | 3 |
 | Overtime | Every level lasts 5 seconds longer | 3 |
-| Midas Touch | All items worth 8% more | 3 |
+| Midas Touch | All items worth 10% more | 3 |
 
 **Active** (uses per level = uses × levels owned)
 
@@ -48,11 +48,11 @@ After each level you pick 1 of 3 from all **live** enhancements in register 1, p
 
 | Form | Upside | Drawback | From level |
 |---|---|---|---|
-| Sandworm | Shoots 2.5× faster, reels 2× faster, homes in on treasure ahead of it | Eats 10% of every haul | 3 |
+| Sandworm | Shoots 2.5× faster, reels 2× faster, homes in on treasure ahead of it | Eats 18% of every haul | 3 |
 | Black Hole | Sucks in every liftable item within 50 px and carries up to 3 of any size | Rocks get sucked in too; shoots 30% slower, reels 20% slower | 4 |
 | Bore Drill | Shreds every rock it touches (boulders too) and keeps going | Shredded rocks earn nothing; shoots 10% slower | 3 |
 | Kraken Tentacle | Grabs everything in its path, up to 3 items of any size; strength +2 | Rocks in the path get grabbed too | 3 |
-| Midas Claw | Grabbed rocks turn to gold: they pay $18 per unit of weight (small $54, large $162, boulder $360) | Critical hits are disabled for the run (crit upgrades stop being offered) | 4 |
+| Midas Claw | Grabbed rocks turn to gold: they pay $24 per unit of weight (small $72, large $216, boulder $480) | Critical hits are disabled for the run (crit upgrades stop being offered) | 4 |
 
 The Black Hole never pulls TNT barrels. If it hits one directly, the barrel explodes but the hook keeps the rest of its load (rocks on the hook can be blown up).
 
@@ -65,7 +65,7 @@ Live trinkets in register 2 (`drop_weight` decides how often each drops):
 | Rarity | Trinkets |
 |---|---|
 | Common | Lucky Charm (crit +5%), Leather Gloves (reel +5%), Miner's Lamp (grab +4 px), Copper Coin (value +5%) |
-| Rare | Miner's Watch (+5 s per level), Magnet Ring (magnet 30 px), Iron Winch (strength +1) |
+| Rare | Miner's Watch (+5 s per level), Magnet Ring (magnet 45 px), Iron Winch (strength +1) |
 | Epic | Golden Gloves (reel +10%, value +10%) |
 | Legendary | Midas Crown (value +20%), Titan Winch (lift extra-heavy items, strength +2), Hourglass of Ages (+15 s per level) |
 
@@ -148,7 +148,18 @@ cd backend && source .venv/bin/activate && python -m app.registers --markdown ..
 
 **Planned entry notes** follow a pattern: `Needs:` the new mechanic it requires, `Balance:` the target and what keeps it in check.
 - Each level lasts **60 seconds**. Reach the target money to go to the next level; otherwise the run ends.
-- **Difficulty:** each level's quota is a share of the liftable value on its field: 55% on level 1, +4 points a level, up to 85%. Fields grow every level (up to 30 items), rocks get more common, and big gold and gems sit deeper. Targets are cumulative, so money above a target carries over to the next level.
+- **Difficulty:** each level's quota is a share of the liftable value on its field: 33% on level 1, +2.5 points a level, up to 60%. Fields are big (about 30 items on level 1, growing to 62), rocks get more common, and big gold and gems sit deeper. Targets are cumulative, so money above a target carries over to the next level.
+
+## Graphics
+
+All art is drawn in code; there are no image files.
+
+- `frontend/src/art/textures.ts` paints every item, the scenery and the particle sprites once with the Canvas 2D API (gradients, soft shadows, facets) and reuses them as images. Gold nuggets and rocks get 3 shape variants each.
+- `frontend/src/art/effects.ts`: dust, sparkles, explosions and coins flying to the money counter.
+- `frontend/src/components/miner.ts`: the miner and winch (the drum spins with the rope, the arm cranks while reeling). Hook forms are drawn in `components/drawHook.ts`.
+- `frontend/src/ui/`: the in-level HUD (`hud.ts`) and shared text and panel styles (`style.ts`).
+
+The world is 1440 × 810 game units (backend `level_engine.py` and frontend `config.ts` must agree); the canvas scales to fit the window.
 
 ## Roadmap
 
@@ -295,10 +306,10 @@ cd frontend && npm run balance -- balance-input.json human
 
 **Targets** (speed to quota compared with a plain hook, human mode): one stack of a passive ~1.08–1.15×; hook forms ~1.15–1.30× with a clear identity; trinkets: common ~1.04×, rare ~1.10×, epic ~1.18×, legendary ~1.3×.
 
-**Difficulty target** (human-mode bot, which still plays better than most people): the plain hook needs ~30 s on level 1 and ~40 s by level 4, then starts failing from level 5–6; a typical run stays at ~30–45 s through level 8. Latest run (16 seeds): plain hook 29 s → 42 s on levels 1–4, failing 10 of 16 seeds by level 6; typical run 26–44 s.
+**Difficulty target** (human-mode bot, which still plays better than most people): the plain hook needs ~30 s on level 1 and ~45 s by level 4, then starts failing from level 5–6; a typical run stays at ~30–45 s through level 7, and level 8 starts to bite. Latest run (16 seeds, 1440 × 810 world): plain hook 27 s → 49 s on levels 1–4, failing 11 of 16 seeds at level 6; typical run 27–44 s through level 7, 56 s on level 8.
 
 **Known gaps** (from the latest run):
-- Double Hook (0.98×) and Precision (1.04×) are below target and need a redesign rather than new numbers.
+- Double Hook (0.96×) and Precision (1.06×) are below target and need a redesign rather than new numbers.
 - Grab range is worth little to a careful player: a bigger grab range also snags rocks you aim past. A grab range that only applies to treasure would fix Precision, Miner's Lamp and Sharpened Claws.
 
 ## Tests
