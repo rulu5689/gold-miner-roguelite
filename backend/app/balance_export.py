@@ -80,7 +80,7 @@ def main() -> None:
         {
             "seed": seed,
             "level": level,
-            "quota": level_quota(items, level),
+            "quota": level_quota(items, level, content.minerals_by_id),
             "items": [i.model_dump() for i in items],
         }
         for seed in range(args.seeds)

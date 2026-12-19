@@ -85,3 +85,18 @@ def test_drill_endpoint():
     game_engine._recompute(state, game_content())
     res = client.post(f"/game/runs/{rid}/drill", json={"item_id": rock["id"]})
     assert res.status_code == 200 and res.json() == {"destroyed_ids": [rock["id"]]}
+
+
+def test_shatter_endpoint():
+    from app.schemas.run import FieldItem
+    from app.services import game_service
+
+    run = client.post("/game/runs", json={"seed": 3}).json()
+    rid = run["run_id"]
+    state = game_service.store.get(rid)
+    state.items.append(FieldItem(id=999, mineral_id="crystal_cluster", x=700, y=500, radius=20, weight=5, value=540))
+    state.next_item_id = 1000
+    res = client.post(f"/game/runs/{rid}/shatter", json={"item_id": 999})
+    assert res.status_code == 200
+    assert [s["id"] for s in res.json()["shards"]] == [1000, 1001, 1002]
+    assert client.post(f"/game/runs/{rid}/collect", json={"item_id": 1000}).status_code == 200

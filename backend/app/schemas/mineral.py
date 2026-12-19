@@ -2,9 +2,25 @@ from typing import Literal
 
 from pydantic import BaseModel, Field, model_validator
 
-MineralCategory = Literal["gold", "gem", "chest", "rock", "explosive"]
+#: creature = moving treasure; hazard = hooking it hurts (snake); crystal = shatters into shards; pot = coins.
+MineralCategory = Literal["gold", "gem", "chest", "rock", "explosive", "creature", "hazard", "crystal", "pot"]
 #: "small" items can share a throw with Double Hook; small gold is magnetic. "huge" needs Heavy Duty (by weight).
 MineralSize = Literal["small", "medium", "large", "huge"]
+
+
+class MotionSpec(BaseModel):
+    """How a creature moves: back and forth around its spawn point on a sine path.
+
+    Each spawned creature picks its sway, bob and speed from these ranges (seeded).
+    """
+
+    sway_min: float = Field(ge=0)
+    sway_max: float = Field(ge=0)
+    #: Vertical bob (px); a snake's S-curve, a scarab's zig-zag.
+    bob: float = Field(default=0, ge=0)
+    #: Speed of the back-and-forth, in radians per second of the sine phase.
+    speed_min: float = Field(gt=0)
+    speed_max: float = Field(gt=0)
 
 
 class Mineral(BaseModel):
@@ -14,7 +30,7 @@ class Mineral(BaseModel):
     name: str
     category: MineralCategory
     size: MineralSize
-    shape: Literal["circle", "diamond", "ruby", "chest", "barrel"]
+    shape: Literal["circle", "diamond", "ruby", "chest", "barrel", "mole", "mole_gem", "snake", "scarab", "crystal", "shard", "pot"]
     radius: float = Field(gt=0)
     weight: float = Field(gt=0)
     value: int = Field(ge=0)
@@ -26,6 +42,18 @@ class Mineral(BaseModel):
     explosion_radius: float | None = Field(default=None, gt=0)
     #: Collecting this item raises the run's critical-hit chance by this much.
     crit_bonus: float = Field(default=0, ge=0, le=1)
+    #: False for items that only appear from something else (crystal shards).
+    spawns: bool = True
+    #: How much of this item's value counts toward a level's quota (1 = all). Creatures are bonus money (0);
+    #: crystals take extra throws to cash in (0.5).
+    quota_weight: float = Field(default=1, ge=0, le=1)
+    #: Creatures and hazards move.
+    motion: MotionSpec | None = None
+    #: Hazards: seconds lost when the hook touches it.
+    bite_seconds: float | None = Field(default=None, gt=0)
+    #: Crystals: what they shatter into, and how many.
+    shatter_into: str | None = None
+    shatter_count: int = Field(default=0, ge=0)
 
     @model_validator(mode="after")
     def check_fields(self) -> "Mineral":
@@ -33,4 +61,8 @@ class Mineral(BaseModel):
             raise ValueError("value_max must be >= value")
         if (self.category == "explosive") != (self.explosion_radius is not None):
             raise ValueError("explosion_radius is required for explosives and only for explosives")
+        if (self.category == "hazard") != (self.bite_seconds is not None):
+            raise ValueError("bite_seconds is required for hazards and only for hazards")
+        if (self.category == "crystal") != (self.shatter_into is not None and self.shatter_count > 0):
+            raise ValueError("crystals need shatter_into and shatter_count, and only crystals have them")
         return self

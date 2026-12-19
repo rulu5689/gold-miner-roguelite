@@ -9,6 +9,8 @@ A browser-based, single-player Gold Miner game with roguelite upgrades.
 - The hook swings back and forth. Press **SPACE**, **↓** or **click/tap** to fire it.
 - Grab gold, diamonds and golden chests for money. Rocks are worth little and heavy items reel in slowly.
 - Hooking a **TNT barrel** blows it up and destroys the rocks around it (gold and gems are not affected).
+- **Creatures** move along their tunnels: moles, diamond moles and golden scarabs are treasure you have to time (lead them!). **Snakes** bite: the hook comes back empty and you lose 4 seconds.
+- Hooking a **crystal cluster** shatters it into 3 crystal shards that scatter nearby; collect them one by one (or all at once with the Black Hole, Kraken or Double Hook).
 - **Giant gold** and **boulders** are too heavy to lift until you have **Heavy Duty**.
 - After each level you pass, **choose 1 of 3 upgrades** (click a card or press 1/2/3). Upgrades stack.
 - **Critical hits**: each item you bring back has a chance to be worth double. Every **ruby** you collect adds +5% crit chance for the rest of the run.
@@ -49,9 +51,9 @@ After each level you pick 1 of 3 from all **live** enhancements in register 1, p
 | Form | Upside | Drawback | From level |
 |---|---|---|---|
 | Sandworm | Shoots 2.5× faster, reels 2× faster, homes in on treasure ahead of it | Eats 18% of every haul | 3 |
-| Black Hole | Sucks in every liftable item within 50 px and carries up to 3 of any size | Rocks get sucked in too; shoots 30% slower, reels 20% slower | 4 |
-| Bore Drill | Shreds every rock it touches (boulders too) and keeps going | Shredded rocks earn nothing; shoots 10% slower | 3 |
-| Kraken Tentacle | Grabs everything in its path, up to 3 items of any size; strength +2 | Rocks in the path get grabbed too | 3 |
+| Black Hole | Sucks in every liftable item within 40 px (creatures too) and carries up to 3 of any size | Rocks get sucked in too; shoots 45% slower, reels 20% slower | 4 |
+| Bore Drill | Shreds every rock it touches (boulders too) and keeps going | Shredded rocks earn nothing | 3 |
+| Kraken Tentacle | Grabs everything in its path, up to 3 items of any size; strength +1.5 | Rocks in the path get grabbed too | 3 |
 | Midas Claw | Grabbed rocks turn to gold: they pay $24 per unit of weight (small $72, large $216, boulder $480) | Critical hits are disabled for the run (crit upgrades stop being offered) | 4 |
 
 The Black Hole never pulls TNT barrels. If it hits one directly, the barrel explodes but the hook keeps the rest of its load (rocks on the hook can be blown up).
@@ -156,6 +158,7 @@ All art is drawn in code; there are no image files.
 
 - `frontend/src/art/textures.ts` paints every item, the scenery and the particle sprites once with the Canvas 2D API (gradients, soft shadows, facets) and reuses them as images. Gold nuggets and rocks get 3 shape variants each.
 - `frontend/src/art/effects.ts`: dust, sparkles, explosions and coins flying to the money counter.
+- `frontend/src/art/decor.ts`: each level's scenery (mine supports with lanterns, glowing mushrooms, crystal veins, cave nooks), seeded per level. Looks only.
 - `frontend/src/components/miner.ts`: the miner and winch (the drum spins with the rope, the arm cranks while reeling). Hook forms are drawn in `components/drawHook.ts`.
 - `frontend/src/ui/`: the in-level HUD (`hud.ts`) and shared text and panel styles (`style.ts`).
 
@@ -184,10 +187,16 @@ The world is 1440 × 810 game units (backend `level_engine.py` and frontend `con
 | Ruby | $500 | +5% crit chance for the run, from level 2 |
 | Golden chest | $100–$700 | Random gold (equipment in 0.5) |
 | Small / large rock | $20 / $60 | Heavy obstacles |
+| Clay pot | $20–$250 | Random coins, light |
+| Crystal cluster | 3 × $180 | Shatters into 3 shards when hooked, from level 2 |
+| Mole | $40 | Moves back and forth, from level 2 |
+| Diamond Mole | $650 | A mole carrying a diamond; rarer, from level 3 |
+| Golden Scarab | $500 | Small, fast, zig-zags; rare, from level 3 |
+| Snake | – | Bites: the hook comes back empty and you lose 4 s, from level 2 |
 | Boulder | $150 | Needs Heavy Duty, from level 3 |
 | TNT barrel | – | Explodes and destroys nearby rocks, from level 2 |
 
-All item data lives in `backend/app/data/minerals.json`.
+All item data lives in `backend/app/data/minerals.json`. Creatures have a `motion` range (sway, bob, speed); each spawned one picks its own path from the level seed, so the backend always knows where it is: x = x0 + sway·sin(speed·t + phase), y = y0 + bob·sin(2·speed·t + phase). `quota_weight` says how much of an item's value counts toward the level quota: creatures are bonus money (0), crystals take extra throws (0.5).
 
 ## Tech stack
 
@@ -260,6 +269,7 @@ Endpoints (full list at `/docs`):
 | `POST /game/runs/{id}/finish-level` | Time is up; returns pass/fail, the next level and 3 upgrade choices |
 | `POST /game/runs/{id}/upgrades` | Pick one of the offered upgrades `{"upgrade_id"}` |
 | `POST /game/runs/{id}/drill` | Bore Drill shredded rock `{"item_id"}` |
+| `POST /game/runs/{id}/shatter` | Hook hit crystal `{"item_id"}`; returns the shards it broke into |
 | `POST /game/runs/{id}/actives` | Use an active `{"enhancement_id", "item_ids"?, "x"?, "y"?}`; returns uses left and destroyed items |
 
 Runs are kept in memory, so restarting the backend ends any run in progress.
@@ -301,6 +311,7 @@ cd frontend && npm run balance -- balance-input.json human
 - Builds come from the registers automatically: every live passive (1 stack and max stacks), hook form and trinket, plus a **typical run** that takes one upgrade per level cleared.
 - The report ends with a **difficulty table**: seconds to reach the quota on each level for the plain hook and the typical run. Add `--difficulty-only` to the export to run just those two (fast), and `--levels 1-8 --seeds 16` for a wider sample.
 - A missed level counts as 90 s, so `speed` mixes "how fast" with "how often you fail". Check the `missed` column for survival upgrades: time bonuses barely change the speed but halve failed levels (Overtime x3, Hourglass).
+- Creatures move on their real paths and the bot leads them; snakes cost time; crystal shards are placed approximately.
 - Active enhancements are not simulated yet.
 - Add `--ready` to the export to also measure planned enhancements tagged `ready`, before they go live.
 

@@ -11,6 +11,7 @@ from app.schemas.run import (
     ItemRequest,
     LevelResult,
     RunState,
+    ShatterResponse,
     UseActiveRequest,
     UseActiveResponse,
 )
@@ -57,6 +58,12 @@ def finish_level(run_id: str) -> LevelResult:
 @router.post("/runs/{run_id}/upgrades", response_model=RunState)
 def choose_upgrade(run_id: str, body: ChooseUpgradeRequest) -> RunState:
     return _handle(game_service.choose_upgrade, run_id, body.upgrade_id)
+
+
+@router.post("/runs/{run_id}/shatter", response_model=ShatterResponse)
+def shatter(run_id: str, body: ItemRequest) -> ShatterResponse:
+    """The hook hit crystal `item_id`; returns the shards it broke into."""
+    return _handle(game_service.shatter, run_id, body.item_id)
 
 
 @router.post("/runs/{run_id}/drill", response_model=ExplodeResponse)

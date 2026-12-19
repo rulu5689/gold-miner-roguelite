@@ -364,6 +364,254 @@ function drawBarrel(ctx: Ctx, cx: number, cy: number, r: number, base: string): 
   sparkle(ctx, cx + w * 0.2, y - r * 0.6, r * 0.32);
 }
 
+// --- Creatures and new loot (all face right; the scene flips them) ----------------------------
+
+function drawMole(ctx: Ctx, cx: number, cy: number, r: number, withGem: boolean): void {
+  const bw = r * 1.15;
+  const bh = r * 0.82;
+  withShadow(ctx, r, () => {
+    ctx.fillStyle = "#3e2723";
+    ctx.beginPath();
+    ctx.ellipse(cx, cy + r * 0.1, bw, bh, 0, 0, Math.PI * 2);
+    ctx.fill();
+  });
+  // Tail and back feet
+  ctx.strokeStyle = "#f8bbd0";
+  ctx.lineWidth = Math.max(1.5, r * 0.08);
+  ctx.beginPath();
+  ctx.moveTo(cx - bw * 0.9, cy + r * 0.2);
+  ctx.quadraticCurveTo(cx - bw * 1.25, cy + r * 0.05, cx - bw * 1.3, cy + r * 0.35);
+  ctx.stroke();
+  ctx.fillStyle = "#f48fb1";
+  for (const fx of [-0.45, 0.35]) {
+    ctx.beginPath();
+    ctx.ellipse(cx + bw * fx, cy + bh * 0.95, r * 0.22, r * 0.12, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  // Furry body
+  const fur = ctx.createRadialGradient(cx - bw * 0.2, cy - bh * 0.5, r * 0.1, cx, cy + r * 0.1, bw * 1.1);
+  fur.addColorStop(0, "#a1887f");
+  fur.addColorStop(0.55, "#6d4c41");
+  fur.addColorStop(1, "#3e2723");
+  ctx.fillStyle = fur;
+  ctx.beginPath();
+  ctx.ellipse(cx, cy + r * 0.1, bw, bh, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = "rgba(255,255,255,0.12)";
+  ctx.lineWidth = 1;
+  for (let i = 0; i < 14; i++) {
+    const a = Math.PI * (1.1 + (i / 14) * 0.8);
+    ctx.beginPath();
+    ctx.moveTo(cx + Math.cos(a) * bw * 0.7, cy + r * 0.1 + Math.sin(a) * bh * 0.7);
+    ctx.lineTo(cx + Math.cos(a) * bw * 0.95, cy + r * 0.1 + Math.sin(a) * bh * 0.95);
+    ctx.stroke();
+  }
+  // Snout with a pink star nose, a sleepy eye, digging claws
+  ctx.fillStyle = "#8d6e63";
+  ctx.beginPath();
+  ctx.ellipse(cx + bw * 0.85, cy + r * 0.12, r * 0.42, r * 0.3, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = "#f06292";
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * Math.PI * 2;
+    ctx.beginPath();
+    ctx.ellipse(cx + bw * 1.18 + Math.cos(a) * r * 0.1, cy + r * 0.1 + Math.sin(a) * r * 0.1, r * 0.09, r * 0.05, a, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.fillStyle = "#1b0f0a";
+  ctx.beginPath();
+  ctx.ellipse(cx + bw * 0.55, cy - r * 0.15, r * 0.09, r * 0.05, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = "#ffccbc";
+  for (const fx of [0.55, 0.75]) {
+    ctx.beginPath();
+    ctx.ellipse(cx + bw * fx, cy + bh * 0.85, r * 0.2, r * 0.1, -0.4, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  if (withGem) drawGem(ctx, cx + bw * 0.35, cy - bh * 0.95, r * 0.5, "#9ff3ff", 8);
+}
+
+function drawSnake(ctx: Ctx, cx: number, cy: number, r: number, base: string): void {
+  const len = r * 2.6;
+  const amp = r * 0.45;
+  const pts: [number, number][] = [];
+  for (let i = 0; i <= 24; i++) {
+    const t = i / 24;
+    pts.push([cx - len / 2 + t * len, cy + Math.sin(t * Math.PI * 2.2) * amp * (0.4 + t * 0.6)]);
+  }
+  const body = (width: number, style: string | CanvasGradient) => {
+    ctx.strokeStyle = style;
+    ctx.lineWidth = width;
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+    ctx.beginPath();
+    pts.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+    ctx.stroke();
+  };
+  withShadow(ctx, r, () => body(r * 0.62, shade(base, -0.4)));
+  const skin = ctx.createLinearGradient(0, cy - amp - r * 0.3, 0, cy + amp + r * 0.3);
+  skin.addColorStop(0, shade(base, 0.35));
+  skin.addColorStop(0.5, base);
+  skin.addColorStop(1, shade(base, -0.4));
+  body(r * 0.55, skin);
+  // Diamond pattern along the back
+  ctx.fillStyle = shade(base, -0.5, 0.8);
+  for (let i = 2; i < pts.length - 2; i += 3) {
+    const [x, y] = pts[i];
+    ctx.beginPath();
+    ctx.moveTo(x - r * 0.14, y);
+    ctx.lineTo(x, y - r * 0.12);
+    ctx.lineTo(x + r * 0.14, y);
+    ctx.lineTo(x, y + r * 0.12);
+    ctx.fill();
+  }
+  // Head with eye and forked tongue
+  const [hx, hy] = pts[pts.length - 1];
+  ctx.fillStyle = shade(base, -0.15);
+  ctx.beginPath();
+  ctx.ellipse(hx + r * 0.12, hy, r * 0.42, r * 0.32, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = "#ffee58";
+  ctx.beginPath();
+  ctx.arc(hx + r * 0.22, hy - r * 0.1, r * 0.1, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = "#000";
+  ctx.fillRect(hx + r * 0.2, hy - r * 0.18, r * 0.04, r * 0.16);
+  ctx.strokeStyle = "#e53935";
+  ctx.lineWidth = Math.max(1, r * 0.06);
+  ctx.beginPath();
+  ctx.moveTo(hx + r * 0.5, hy + r * 0.05);
+  ctx.lineTo(hx + r * 0.78, hy + r * 0.05);
+  ctx.lineTo(hx + r * 0.92, hy - r * 0.06);
+  ctx.moveTo(hx + r * 0.78, hy + r * 0.05);
+  ctx.lineTo(hx + r * 0.92, hy + r * 0.16);
+  ctx.stroke();
+}
+
+function drawScarab(ctx: Ctx, cx: number, cy: number, r: number, base: string): void {
+  ctx.strokeStyle = "#3e2723";
+  ctx.lineWidth = Math.max(1.2, r * 0.1);
+  for (const side of [-1, 1]) {
+    for (let k = -1; k <= 1; k++) {
+      ctx.beginPath();
+      ctx.moveTo(cx + k * r * 0.45, cy + side * r * 0.5);
+      ctx.lineTo(cx + k * r * 0.6, cy + side * r * 1.0);
+      ctx.lineTo(cx + k * r * 0.4 + r * 0.25, cy + side * r * 1.15);
+      ctx.stroke();
+    }
+  }
+  withShadow(ctx, r, () => {
+    ctx.fillStyle = shade(base, -0.5);
+    ctx.beginPath();
+    ctx.ellipse(cx - r * 0.1, cy, r * 0.95, r * 0.72, 0, 0, Math.PI * 2);
+    ctx.fill();
+  });
+  const shell = ctx.createRadialGradient(cx - r * 0.4, cy - r * 0.35, r * 0.05, cx, cy, r * 1.1);
+  shell.addColorStop(0, "#fffde7");
+  shell.addColorStop(0.35, shade(base, 0.2));
+  shell.addColorStop(0.8, base);
+  shell.addColorStop(1, shade(base, -0.55));
+  ctx.fillStyle = shell;
+  ctx.beginPath();
+  ctx.ellipse(cx - r * 0.1, cy, r * 0.95, r * 0.72, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = shade(base, -0.6, 0.9);
+  ctx.lineWidth = Math.max(1, r * 0.07);
+  ctx.beginPath();
+  ctx.moveTo(cx - r * 1.0, cy);
+  ctx.lineTo(cx + r * 0.55, cy);
+  ctx.stroke();
+  ctx.fillStyle = "#4e342e";
+  ctx.beginPath();
+  ctx.ellipse(cx + r * 0.95, cy, r * 0.32, r * 0.36, 0, 0, Math.PI * 2);
+  ctx.fill();
+  sparkle(ctx, cx - r * 0.4, cy - r * 0.35, r * 0.5);
+}
+
+function drawCrystalPrism(ctx: Ctx, x: number, y: number, w: number, h: number, angle: number, base: string): void {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(angle);
+  const pts: [number, number][] = [[-w / 2, 0], [-w / 2, -h * 0.75], [0, -h], [w / 2, -h * 0.75], [w / 2, 0]];
+  const g = ctx.createLinearGradient(-w / 2, 0, w / 2, 0);
+  g.addColorStop(0, shade(base, 0.55));
+  g.addColorStop(0.45, base);
+  g.addColorStop(1, shade(base, -0.45));
+  fillPoly(ctx, pts, g);
+  fillPoly(ctx, [[0, -h], [w / 2, -h * 0.75], [w / 2, 0], [0, 0]], shade(base, -0.3, 0.35));
+  ctx.strokeStyle = shade(base, 0.7, 0.8);
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  pts.forEach(([px, py], i) => (i ? ctx.lineTo(px, py) : ctx.moveTo(px, py)));
+  ctx.stroke();
+  ctx.restore();
+}
+
+function drawCrystalCluster(ctx: Ctx, cx: number, cy: number, r: number, base: string): void {
+  withShadow(ctx, r, () => {
+    ctx.fillStyle = "#5d4037";
+    ctx.beginPath();
+    ctx.ellipse(cx, cy + r * 0.55, r * 0.95, r * 0.35, 0, 0, Math.PI * 2);
+    ctx.fill();
+  });
+  const by = cy + r * 0.55;
+  drawCrystalPrism(ctx, cx - r * 0.55, by, r * 0.42, r * 1.0, -0.55, base);
+  drawCrystalPrism(ctx, cx + r * 0.55, by, r * 0.42, r * 1.05, 0.5, base);
+  drawCrystalPrism(ctx, cx - r * 0.2, by, r * 0.5, r * 1.5, -0.15, base);
+  drawCrystalPrism(ctx, cx + r * 0.22, by, r * 0.46, r * 1.3, 0.2, base);
+  sparkle(ctx, cx - r * 0.25, cy - r * 0.7, r * 0.45);
+  const glow = ctx.createRadialGradient(cx, cy, 0, cx, cy, r * 1.4);
+  glow.addColorStop(0, shade(base, 0.3, 0.25));
+  glow.addColorStop(1, shade(base, 0.3, 0));
+  ctx.fillStyle = glow;
+  ctx.fillRect(cx - r * 1.4, cy - r * 1.4, r * 2.8, r * 2.8);
+}
+
+function drawPot(ctx: Ctx, cx: number, cy: number, r: number, base: string): void {
+  const body = new Path2D();
+  body.moveTo(cx - r * 0.45, cy - r * 0.75);
+  body.quadraticCurveTo(cx - r * 1.15, cy - r * 0.1, cx - r * 0.75, cy + r * 0.75);
+  body.quadraticCurveTo(cx, cy + r * 1.05, cx + r * 0.75, cy + r * 0.75);
+  body.quadraticCurveTo(cx + r * 1.15, cy - r * 0.1, cx + r * 0.45, cy - r * 0.75);
+  body.closePath();
+  withShadow(ctx, r, () => {
+    ctx.fillStyle = shade(base, -0.4);
+    ctx.fill(body);
+  });
+  const clay = ctx.createLinearGradient(cx - r, 0, cx + r, 0);
+  clay.addColorStop(0, shade(base, -0.35));
+  clay.addColorStop(0.4, shade(base, 0.25));
+  clay.addColorStop(1, shade(base, -0.5));
+  ctx.fillStyle = clay;
+  ctx.fill(body);
+  // Painted band
+  ctx.save();
+  ctx.clip(body);
+  ctx.fillStyle = shade(base, -0.55, 0.8);
+  ctx.fillRect(cx - r * 1.2, cy - r * 0.05, r * 2.4, r * 0.28);
+  ctx.fillStyle = "#ffe0b2";
+  for (let i = -3; i <= 3; i++) {
+    ctx.beginPath();
+    ctx.arc(cx + i * r * 0.3, cy + r * 0.09, r * 0.06, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+  // Rim with coins peeking out
+  ctx.fillStyle = shade(base, -0.2);
+  ctx.beginPath();
+  ctx.ellipse(cx, cy - r * 0.78, r * 0.55, r * 0.18, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = "#3e2010";
+  ctx.beginPath();
+  ctx.ellipse(cx, cy - r * 0.78, r * 0.4, r * 0.11, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = GOLD;
+  ctx.beginPath();
+  ctx.ellipse(cx - r * 0.1, cy - r * 0.82, r * 0.16, r * 0.07, 0.2, 0, Math.PI * 2);
+  ctx.fill();
+  sparkle(ctx, cx + r * 0.15, cy - r * 0.85, r * 0.3, 0.8);
+}
+
 /** How many shape variants nuggets and rocks get, so a full field doesn't look copy-pasted. */
 export const SHAPE_VARIANTS = 3;
 
@@ -376,7 +624,7 @@ export function mineralTexture(scene: Phaser.Scene, mineral: Mineral, shape = 0,
   const v = irregular ? shape % SHAPE_VARIANTS : 0;
   const key = `mineral:${mineral.id}:${v}${variant ? `:${variant}` : ""}`;
   const r = mineral.radius * ART_SCALE;
-  const size = Math.ceil(r * 3.2 + 16);
+  const size = Math.ceil(r * (mineral.shape === "snake" ? 5 : 3.2) + 16); // the snake is long
   paint(scene, key, size, size, (ctx) => {
     const c = size / 2;
     const rand = seeded(hashString(`${mineral.id}:${v}`));
@@ -390,6 +638,20 @@ export function mineralTexture(scene: Phaser.Scene, mineral: Mineral, shape = 0,
         return drawChest(ctx, c, c, r);
       case "barrel":
         return drawBarrel(ctx, c, c, r, mineral.color);
+      case "mole":
+        return drawMole(ctx, c, c, r, false);
+      case "mole_gem":
+        return drawMole(ctx, c, c, r, true);
+      case "snake":
+        return drawSnake(ctx, c, c, r, mineral.color);
+      case "scarab":
+        return drawScarab(ctx, c, c, r, mineral.color);
+      case "crystal":
+        return drawCrystalCluster(ctx, c, c, r, mineral.color);
+      case "shard":
+        return drawCrystalPrism(ctx, c, c + r * 0.9, r * 0.9, r * 2, 0.25, mineral.color);
+      case "pot":
+        return drawPot(ctx, c, c, r, mineral.color);
       default:
         return mineral.category === "rock" ? drawRock(ctx, c, c, r, mineral.color, rand) : drawNugget(ctx, c, c, r, mineral.color, rand);
     }

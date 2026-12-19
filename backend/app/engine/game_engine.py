@@ -9,7 +9,7 @@ from dataclasses import dataclass
 from app.core.rng import make_rng
 from app.engine.difficulty_engine import LEVEL_DURATION_SECONDS, level_quota
 from app.engine.game_content import GameContent
-from app.engine.level_engine import generate_level
+from app.engine.level_engine import generate_level, shatter_positions
 from app.engine.upgrade_engine import hook_modifiers, offer_upgrades, total_effects
 from app.schemas.run import FieldItem, RunState
 from app.schemas.trinket import Trinket
@@ -48,10 +48,11 @@ def new_run(run_id: str, seed: int, content: GameContent) -> RunState:
         seed=seed,
         level=1,
         money=0,
-        target=level_quota(items, 1),
+        target=level_quota(items, 1, content.minerals_by_id),
         time_limit=LEVEL_DURATION_SECONDS,
         status="playing",
         items=items,
+        next_item_id=len(items),
     )
     _recompute(run, content)
     _start_level(run, content)
@@ -62,8 +63,8 @@ def collect_item(run: RunState, item_id: int, content: GameContent) -> CollectRe
     """The hook brought an item back to the miner."""
     item = _find_item(run, item_id)
     mineral = content.minerals_by_id[item.mineral_id]
-    if mineral.category == "explosive":
-        raise GameRuleError("Explosives cannot be collected")
+    if mineral.category in ("explosive", "hazard", "crystal"):
+        raise GameRuleError(f"{mineral.name} cannot be collected")
     if item.weight > run.hook.max_lift_weight:
         raise GameRuleError("Item is too heavy to lift")
     run.items.remove(item)
@@ -103,6 +104,24 @@ def explode(run: RunState, item_id: int, content: GameContent) -> list[int]:
         raise GameRuleError("Item is not an explosive")
     run.items.remove(barrel)
     return _blast(run, barrel.x, barrel.y, mineral.explosion_radius, content)
+
+
+def shatter(run: RunState, item_id: int, content: GameContent) -> list[FieldItem]:
+    """The hook hit a crystal: it breaks into shards that scatter nearby. Returns the new shards."""
+    crystal = _find_item(run, item_id)
+    mineral = content.minerals_by_id[crystal.mineral_id]
+    if mineral.category != "crystal" or mineral.shatter_into is None:
+        raise GameRuleError("Item is not a crystal")
+    shard = content.minerals_by_id[mineral.shatter_into]
+    run.items.remove(crystal)
+    shards = []
+    for x, y in shatter_positions(run.seed, run.level, crystal, mineral.shatter_count):
+        shards.append(
+            FieldItem(id=run.next_item_id, mineral_id=shard.id, x=x, y=y, radius=shard.radius, weight=shard.weight, value=shard.value)
+        )
+        run.next_item_id += 1
+    run.items.extend(shards)
+    return shards
 
 
 def drill_item(run: RunState, item_id: int, content: GameContent) -> list[int]:
@@ -164,7 +183,8 @@ def finish_level(run: RunState, content: GameContent) -> bool:
     if passed:
         run.level += 1
         run.items = generate_level(run.seed, run.level, content.minerals)
-        run.target += level_quota(run.items, run.level)  # cumulative: surplus carries over
+        run.next_item_id = len(run.items)
+        run.target += level_quota(run.items, run.level, content.minerals_by_id)  # cumulative: surplus carries over
         run.upgrade_choices = offer_upgrades(
             run.seed, run.level, run.upgrades, content.upgrades, run.hook_form, run.crits_disabled
         )

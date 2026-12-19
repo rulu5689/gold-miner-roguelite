@@ -3,9 +3,9 @@
 export interface Mineral {
   id: string;
   name: string;
-  category: "gold" | "gem" | "chest" | "rock" | "explosive";
+  category: "gold" | "gem" | "chest" | "rock" | "explosive" | "creature" | "hazard" | "crystal" | "pot";
   size: "small" | "medium" | "large" | "huge";
-  shape: "circle" | "diamond" | "ruby" | "chest" | "barrel";
+  shape: "circle" | "diamond" | "ruby" | "chest" | "barrel" | "mole" | "mole_gem" | "snake" | "scarab" | "crystal" | "shard" | "pot";
   radius: number;
   weight: number;
   value: number;
@@ -15,6 +15,20 @@ export interface Mineral {
   min_level: number;
   explosion_radius: number | null;
   crit_bonus: number;
+  spawns: boolean;
+  motion: { sway_min: number; sway_max: number; bob: number; speed_min: number; speed_max: number } | null;
+  /** Hazards: seconds lost when the hook touches it. */
+  bite_seconds: number | null;
+  shatter_into: string | null;
+  shatter_count: number;
+}
+
+/** A creature's path (see game/motion.ts). */
+export interface Motion {
+  sway: number;
+  bob: number;
+  speed: number;
+  phase: number;
 }
 
 export interface Effects {
@@ -87,6 +101,7 @@ export interface FieldItem {
   radius: number;
   weight: number;
   value: number;
+  motion: Motion | null;
 }
 
 export interface RunState {

@@ -1,4 +1,4 @@
-import type { CollectResult, LevelResult, RunState, UseActiveResult } from "../game/types";
+import type { CollectResult, FieldItem, LevelResult, RunState, UseActiveResult } from "../game/types";
 import { requestJson } from "./client";
 
 const post = (body?: unknown): RequestInit => ({
@@ -27,6 +27,10 @@ export class GameApi {
 
   finishLevel(runId: string): Promise<LevelResult> {
     return requestJson(this.baseUrl, `/game/runs/${runId}/finish-level`, post(), this.fetchFn);
+  }
+
+  shatter(runId: string, itemId: number): Promise<{ shards: FieldItem[] }> {
+    return requestJson(this.baseUrl, `/game/runs/${runId}/shatter`, post({ item_id: itemId }), this.fetchFn);
   }
 
   drill(runId: string, itemId: number): Promise<{ destroyed_ids: number[] }> {

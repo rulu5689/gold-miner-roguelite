@@ -70,7 +70,7 @@ def test_finish_level_pass_and_fail():
     run.money = first_target
     assert game_engine.finish_level(run, content) is True
     assert run.level == 2 and run.items
-    assert run.target == first_target + level_quota(run.items, 2)  # cumulative
+    assert run.target == first_target + level_quota(run.items, 2, by_id)  # cumulative
     assert run.status == "choosing_upgrade" and len(run.upgrade_choices) == 3
     with pytest.raises(GameRuleError):  # must pick an upgrade before playing on
         game_engine.finish_level(run, content)
@@ -333,3 +333,50 @@ def test_midas_claw_stops_offering_crit_upgrades():
         assert not any("crit_chance" in u.effects.used_fields() for u in run.upgrade_choices)
         if run.upgrade_choices:
             game_engine.choose_upgrade(run, run.upgrade_choices[0].id, content)
+
+
+# --- Creatures, hazards, crystals --------------------------------------------
+
+
+def test_snakes_and_crystals_cannot_be_collected():
+    run = make_run([item(0, "snake", 300, 300), item(1, "crystal_cluster", 500, 300)])
+    for i in (0, 1):
+        with pytest.raises(GameRuleError):
+            game_engine.collect_item(run, i, content)
+    assert len(run.items) == 2
+
+
+def test_creatures_pay_like_treasure():
+    run = make_run([item(0, "mole", 300, 300), item(1, "mole_diamond", 500, 300)])
+    assert game_engine.collect_item(run, 0, content).value == by_id["mole"].value
+    assert game_engine.collect_item(run, 1, content).value == by_id["mole_diamond"].value
+
+
+def test_crystal_shatters_into_collectable_shards():
+    crystal = by_id["crystal_cluster"]
+    run = make_run([item(0, "crystal_cluster", 600, 500)])
+    run.next_item_id = 50
+    shards = game_engine.shatter(run, 0, content)
+    assert len(shards) == crystal.shatter_count
+    assert [s.id for s in shards] == [50, 51, 52] and run.next_item_id == 53
+    assert all(s.mineral_id == crystal.shatter_into for s in shards)
+    assert sum(s.value for s in shards) == crystal.value  # the cluster's value is what its shards pay
+    assert all(40 <= ((s.x - 600) ** 2 + (s.y - 500) ** 2) ** 0.5 <= 85 for s in shards)
+    for s in shards:
+        assert game_engine.collect_item(run, s.id, content).value == s.value
+    with pytest.raises(GameRuleError):
+        game_engine.shatter(run, 0, content)  # already gone
+
+
+def test_shatter_is_deterministic():
+    def shards():
+        run = make_run([item(0, "crystal_cluster", 600, 500)])
+        return [(s.x, s.y) for s in game_engine.shatter(run, 0, content)]
+
+    assert shards() == shards()
+
+
+def test_only_crystals_shatter():
+    run = make_run([item(0, "gold_small", 300, 300)])
+    with pytest.raises(GameRuleError):
+        game_engine.shatter(run, 0, content)

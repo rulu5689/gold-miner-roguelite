@@ -1,5 +1,6 @@
 import Phaser from "phaser";
 import type { GameApi } from "../api/game";
+import { decorTexture } from "../art/decor";
 import { Effects } from "../art/effects";
 import { ART_SCALE, backgroundTexture, effectTextures, mineralTexture } from "../art/textures";
 import { drawBlackHole, drawClaw, drawDrill, drawKraken, drawMidasClaw, drawSandworm } from "../components/drawHook";
@@ -9,6 +10,7 @@ import { Hook } from "../entities/Hook";
 import { ACTIVE_KEYS, canUseActive } from "../game/actives";
 import { applyModifiers, DEFAULT_HOOK_PARAMS } from "../game/hookParams";
 import { GROUND_Y, HOOK_ORIGIN } from "../game/layout";
+import { motionAt } from "../game/motion";
 import type { FieldItem, Mineral, RunState, Trinket, Upgrade } from "../game/types";
 import { ActiveButton, Hud } from "../ui/hud";
 import { panel, textStyle } from "../ui/style";
@@ -25,6 +27,8 @@ type HookItem = FieldItem & {
 /** Longest frame we simulate in one go (avoids huge jumps after a tab switch). */
 const MAX_FRAME_SECONDS = 0.1;
 const ITEM_DEPTH = 5;
+const CREATURE_DEPTH = 6;
+const TREASURE = new Set(["gold", "gem", "chest", "creature", "crystal", "pot"]);
 const HOOK_DEPTH = 11;
 
 /**
@@ -38,6 +42,10 @@ export class GameScene extends Phaser.Scene {
   private hook!: Hook<HookItem>;
   private field: HookItem[] = [];
   private sprites = new Map<number, Phaser.GameObjects.Image>();
+  /** Where each creature's path is centred (the backend's x, y). */
+  private homes = new Map<number, { x: number; y: number }>();
+  /** Seconds since the level started (drives creature paths). */
+  private clock = 0;
   private hookGraphics!: Phaser.GameObjects.Graphics;
   private miner!: Miner;
   private hud!: Hud;
@@ -61,6 +69,8 @@ export class GameScene extends Phaser.Scene {
     this.run = structuredClone(run);
     this.field = [];
     this.sprites.clear();
+    this.homes.clear();
+    this.clock = 0;
     this.timeLeft = run.time_limit;
     this.ended = false;
     this.reelBoostLeft = 0;
@@ -77,23 +87,14 @@ export class GameScene extends Phaser.Scene {
       .map((id) => this.upgradeDefs.get(id))
       .filter((u): u is Upgrade => u !== undefined)
       .slice(0, ACTIVE_KEYS.length);
-    this.field = this.run.items.map((item) => {
-      const m = this.mineral(item);
-      return {
-        ...item,
-        small: m.size === "small",
-        magnetic: m.size === "small" && m.category === "gold",
-        homingTarget: m.category === "gold" || m.category === "gem" || m.category === "chest",
-        vacuumable: m.category !== "explosive",
-        drillable: m.category === "rock",
-      };
-    });
+    this.field = this.run.items.map((item) => this.toHookItem(item));
 
     // Scenery: deeper levels get a little darker underground
     effectTextures(this);
     this.add.image(0, 0, backgroundTexture(this)).setOrigin(0);
     const gloom = Math.min(0.32, 0.04 * (this.run.level - 1));
     if (gloom > 0) this.add.rectangle(0, GROUND_Y + 12, GAME_WIDTH, GAME_HEIGHT - GROUND_Y, 0x0b0603, gloom).setOrigin(0);
+    this.add.image(0, 0, decorTexture(this, this.run.seed, this.run.level)).setOrigin(0);
     this.miner = new Miner(this, HOOK_ORIGIN.x, HOOK_ORIGIN.y, GROUND_Y);
 
     for (const item of this.field) this.sprites.set(item.id, this.makeSprite(item));
@@ -141,6 +142,9 @@ export class GameScene extends Phaser.Scene {
       if (this.reelBoostLeft <= 0) this.hook.reelBoost = 1;
     }
 
+    this.clock += dt;
+    this.moveCreatures();
+
     const { grabbed, delivered, tooHeavy, drilled } = this.hook.update(dt, this.field);
     for (const rock of drilled) this.shred(rock);
     if (tooHeavy.length > 0) this.popup("Too heavy!", "#ff8a80", this.hook.tipX, this.hook.tipY - 30);
@@ -149,6 +153,8 @@ export class GameScene extends Phaser.Scene {
       for (const item of grabbed) {
         const m = this.mineral(item);
         if (m.category === "explosive") this.detonate(item);
+        else if (m.category === "hazard") this.bite(item);
+        else if (m.category === "crystal") this.shatterCrystal(item);
         else {
           this.effects.dust(item.x, item.y, m.category === "rock" ? 0x9e9e9e : 0xc8a27a, 8);
           if (m.category === "rock" && this.run.hook_form === "midas_claw") this.goldify(item);
@@ -167,9 +173,71 @@ export class GameScene extends Phaser.Scene {
     return this.minerals.get(item.mineral_id)!;
   }
 
+  private toHookItem(item: FieldItem): HookItem {
+    const m = this.mineral(item);
+    if (item.motion) this.homes.set(item.id, { x: item.x, y: item.y });
+    return {
+      ...item,
+      small: m.size === "small",
+      magnetic: m.size === "small" && m.category === "gold",
+      homingTarget: TREASURE.has(m.category),
+      vacuumable: m.category !== "explosive" && m.category !== "hazard",
+      drillable: m.category === "rock",
+    };
+  }
+
   private makeSprite(item: FieldItem, variant?: "gold"): Phaser.GameObjects.Image {
     const key = mineralTexture(this, this.mineral(item), item.id, variant);
-    return this.add.image(item.x, item.y, key).setScale(1 / ART_SCALE).setDepth(ITEM_DEPTH);
+    return this.add.image(item.x, item.y, key).setScale(1 / ART_SCALE).setDepth(item.motion ? CREATURE_DEPTH : ITEM_DEPTH);
+  }
+
+  /** Creatures follow their paths (carried ones go where the hook takes them). */
+  private moveCreatures(): void {
+    for (const item of this.field) {
+      if (!item.motion) continue;
+      const home = this.homes.get(item.id);
+      if (!home) continue;
+      const pos = motionAt(home.x, home.y, item.motion, this.clock);
+      item.x = pos.x;
+      item.y = pos.y;
+      const sprite = this.sprites.get(item.id);
+      if (!sprite) continue;
+      sprite.setPosition(pos.x, pos.y).setFlipX(pos.vx < 0);
+      // A little life: snakes ripple, everything else bobs its step
+      const wobble = this.mineral(item).shape === "snake" ? Math.sin(this.clock * 9 + item.id) * 0.06 : Math.abs(Math.sin(this.clock * 8 + item.id)) * 0.05;
+      sprite.setScale((1 / ART_SCALE) * (1 + wobble), (1 / ART_SCALE) * (1 - wobble));
+    }
+  }
+
+  /** Snake: it bites, the hook yanks back empty, and the clock loses some seconds. */
+  private bite(snake: HookItem): void {
+    this.hook.drop([snake]);
+    this.field.push(snake);
+    this.hook.state = "reeling";
+    const seconds = this.mineral(snake).bite_seconds ?? 0;
+    this.timeLeft = Math.max(0, this.timeLeft - seconds);
+    this.popup(`Snake bite!  -${seconds}s`, "#ff8a80", this.hook.tipX, this.hook.tipY - 34, 28);
+    this.cameras.main.shake(160, 0.004);
+    const sprite = this.sprites.get(snake.id);
+    sprite?.setTint(0xff6e6e);
+    this.time.delayedCall(450, () => sprite?.clearTint());
+  }
+
+  /** Crystal: it shatters into shards that scatter nearby (the backend decides where). */
+  private shatterCrystal(crystal: HookItem): void {
+    this.hook.drop([crystal]);
+    this.removeSprite(crystal.id);
+    this.effects.dust(crystal.x, crystal.y, 0xb388ff, 14);
+    for (let i = 0; i < 5; i++) this.effects.sparkle(crystal.x + (Math.random() - 0.5) * 40, crystal.y + (Math.random() - 0.5) * 40);
+    void this.send(() => this.api.shatter(this.run.run_id, crystal.id)).then(({ shards }) => {
+      for (const shard of shards) {
+        const item = this.toHookItem(shard);
+        this.field.push(item);
+        const sprite = this.makeSprite(item).setPosition(crystal.x, crystal.y);
+        this.sprites.set(item.id, sprite);
+        this.tweens.add({ targets: sprite, x: item.x, y: item.y, duration: 320, ease: "Back.out" });
+      }
+    });
   }
 
   private twinkle(): void {

@@ -48,7 +48,15 @@ def test_targets():
     shares = [quota_share(n) for n in range(1, 12)]
     assert shares[0] == QUOTA_SHARE_START and shares == sorted(shares) and max(shares) <= QUOTA_SHARE_MAX
     items = generate_level(3, 4, minerals)
-    assert level_quota(items, 4) == round(liftable_value(items) * quota_share(4) / 10) * 10
+    by_id = {m.id: m for m in minerals}
+    assert level_quota(items, 4, by_id) == round(liftable_value(items, by_id) * quota_share(4) / 10) * 10
+
+
+def test_creatures_and_crystals_count_less_toward_the_quota():
+    by_id = {m.id: m for m in minerals}
+    assert by_id["mole_diamond"].quota_weight == 0 and by_id["golden_scarab"].quota_weight == 0
+    assert by_id["snake"].quota_weight == 0
+    assert 0 < by_id["crystal_cluster"].quota_weight < 1
 
 
 def test_valuable_items_are_deep():
@@ -65,3 +73,21 @@ def test_rocks_get_more_common():
         return sum(i.mineral_id.startswith("rock") or i.mineral_id == "boulder" for i in items) / len(items)
 
     assert rock_share(7) > rock_share(1)
+
+
+def test_creatures_move_inside_the_field():
+    moving = [i for seed in range(30) for i in generate_level(seed, 5, minerals) if i.motion]
+    assert moving, "expected creatures by level 5"
+    for i in moving:
+        assert FIELD_AREA.left <= i.x - i.motion.sway - i.radius and i.x + i.motion.sway + i.radius <= FIELD_AREA.right
+        assert FIELD_AREA.top <= i.y - i.motion.bob - i.radius and i.y + i.motion.bob + i.radius <= FIELD_AREA.bottom
+
+
+def test_shards_never_spawn_on_their_own():
+    for seed in range(20):
+        assert all(i.mineral_id != "crystal_shard" for i in generate_level(seed, 6, minerals))
+
+
+def test_creatures_wait_for_their_level():
+    early = {i.mineral_id for seed in range(30) for i in generate_level(seed, 1, minerals)}
+    assert not early & {"mole", "snake", "golden_scarab", "mole_diamond", "crystal_cluster"}

@@ -6,8 +6,20 @@ from app.schemas.trinket import Trinket
 from app.schemas.upgrade import Enhancement, HookModifiers
 
 
+class Motion(BaseModel):
+    """A creature's path: x = x0 + sway * sin(speed * t + phase), y = y0 + bob * sin(2 * speed * t + phase).
+
+    t is seconds since the level started. The frontend moves the creature; (x, y) stay the spawn point.
+    """
+
+    sway: float
+    bob: float
+    speed: float
+    phase: float
+
+
 class FieldItem(BaseModel):
-    """A concrete object placed in a level. Coordinates are in world units (960 x 540)."""
+    """A concrete object placed in a level. Coordinates are in world units (1440 x 810)."""
 
     id: int
     mineral_id: str
@@ -16,6 +28,7 @@ class FieldItem(BaseModel):
     radius: float
     weight: float
     value: int
+    motion: Motion | None = None
 
 
 class RunState(BaseModel):
@@ -57,6 +70,8 @@ class RunState(BaseModel):
     #: Current hook form, e.g. "sandworm" (None = normal hook).
     hook_form: str | None = None
 
+    #: Id for the next item created mid-level (crystal shards).
+    next_item_id: int = 0
     #: Offered after passing a level, while status is "choosing_upgrade".
     upgrade_choices: list[Enhancement] = Field(default_factory=list)
 
@@ -103,6 +118,11 @@ class UseActiveResponse(BaseModel):
     charges_left: int
     destroyed_ids: list[int] = Field(default_factory=list)
     gold_rush_items: int
+
+
+class ShatterResponse(BaseModel):
+    #: The shards that scattered from the crystal; they are now on the field.
+    shards: list[FieldItem]
 
 
 class ExplodeResponse(BaseModel):

@@ -7,7 +7,9 @@
  * For every throw the bot test-fires its most promising targets on a copy of the field and picks the
  * best money per second (including the wait for the swing to line up). Money follows the backend
  * rules, using expected values: crit = x(1 + chance), chests = 60% of their gold (40% are trinkets).
- * Active enhancements are not simulated.
+ * Creatures move on their real paths and the bot aims where they are (it doesn't lead them). Snakes
+ * bite (time lost); crystals shatter into shards around them (positions approximated; the backend
+ * picks the real ones). Active enhancements are not simulated.
  *
  * Skill (3rd argument): "human" (default) aims with a small random error and takes time to decide;
  * "perfect" aims exactly and instantly. The random draws are the same for every build.
@@ -17,6 +19,7 @@ import { Hook, type Grabbable } from "../src/entities/Hook";
 import { applyModifiers, DEFAULT_HOOK_PARAMS, type HookParams } from "../src/game/hookParams";
 import { GAME_HEIGHT, GAME_WIDTH } from "../src/config";
 import { HOOK_ORIGIN } from "../src/game/layout";
+import { motionAt } from "../src/game/motion";
 import type { FieldItem, HookModifiers, Mineral } from "../src/game/types";
 
 // Same world as the game (and the backend's level generator).
@@ -73,7 +76,10 @@ interface Input {
   builds: Build[];
   levels: Level[];
 }
-type SimItem = FieldItem & Grabbable & { mineral: Mineral };
+type SimItem = FieldItem & Grabbable & { mineral: Mineral; home?: { x: number; y: number } };
+/** A crystal is worth hitting for what its shards will pay later; the bot counts this share of it. */
+const CRYSTAL_TARGET_SHARE = 0.6;
+const TREASURE = new Set(["gold", "gem", "chest", "creature", "crystal", "pot"]);
 
 const input = JSON.parse(readFileSync(process.argv[2] ?? "balance-input.json", "utf-8")) as Input;
 const minerals = new Map(input.minerals.map((m) => [m.id, m]));
@@ -84,28 +90,65 @@ function toSimItems(items: FieldItem[]): SimItem[] {
     return {
       ...item,
       mineral: m,
+      home: item.motion ? { x: item.x, y: item.y } : undefined,
       small: m.size === "small",
       magnetic: m.size === "small" && m.category === "gold",
-      homingTarget: m.category === "gold" || m.category === "gem" || m.category === "chest",
-      vacuumable: m.category !== "explosive",
+      homingTarget: TREASURE.has(m.category),
+      vacuumable: m.category !== "explosive" && m.category !== "hazard",
       drillable: m.category === "rock",
     };
   });
 }
 
+function moveCreatures(items: SimItem[], clock: number): void {
+  for (const item of items) {
+    if (!item.motion || !item.home) continue;
+    const pos = motionAt(item.home.x, item.home.y, item.motion, clock);
+    item.x = pos.x;
+    item.y = pos.y;
+  }
+}
+
 /** Expected money for bringing `item` back (mirrors game_engine.collect_item). */
 function money(item: SimItem, run: RunEffects): number {
   const m = item.mineral;
-  if (m.category === "explosive") return 0;
+  if (m.category === "explosive" || m.category === "hazard" || m.category === "crystal") return 0;
   let base = m.category === "chest" ? item.value * CHEST_GOLD_SHARE : item.value;
   if (m.category === "rock" && run.rock_value_per_weight > 0) base = Math.max(base, run.rock_value_per_weight * item.weight);
   return base * (1 + run.value_mult) * (1 + run.crit_chance) * (1 - run.loot_eaten);
 }
 
-/** Advance one frame and apply field changes (grabs, drills, barrels). Returns money delivered. */
-function frame(hook: Hook<SimItem>, field: { items: SimItem[] }, run: RunEffects): number {
+/**
+ * Advance one frame at level time `clock` and apply field changes (grabs, drills, barrels, bites,
+ * shattering). Returns money delivered, seconds lost to bites, and the value of crystals shattered.
+ */
+function frame(
+  hook: Hook<SimItem>,
+  field: { items: SimItem[] },
+  run: RunEffects,
+  clock: number,
+): { money: number; penalty: number; shattered: number } {
+  moveCreatures(field.items, clock);
   const ev = hook.update(DT, field.items);
   const gone = new Set<SimItem>([...ev.grabbed, ...ev.drilled]);
+  let penalty = 0;
+  let shattered = 0;
+  const added: SimItem[] = [];
+  for (const snake of ev.grabbed.filter((i) => i.mineral.category === "hazard")) {
+    hook.drop([snake]);
+    gone.delete(snake); // it stays on the field
+    hook.state = "reeling";
+    penalty += snake.mineral.bite_seconds ?? 0;
+  }
+  for (const crystal of ev.grabbed.filter((i) => i.mineral.category === "crystal")) {
+    hook.drop([crystal]);
+    shattered += crystal.value;
+    const shard = minerals.get(crystal.mineral.shatter_into ?? "")!;
+    for (let k = 0; k < crystal.mineral.shatter_count; k++) {
+      const a = (k / crystal.mineral.shatter_count) * Math.PI * 2;
+      added.push(...toSimItems([{ id: -1 - k, mineral_id: shard.id, x: crystal.x + Math.cos(a) * 60, y: crystal.y + Math.sin(a) * 60, radius: shard.radius, weight: shard.weight, value: shard.value, motion: null }]));
+    }
+  }
   for (const barrel of ev.grabbed.filter((i) => i.mineral.category === "explosive")) {
     hook.drop([barrel]);
     const r = barrel.mineral.explosion_radius ?? 0;
@@ -115,11 +158,27 @@ function frame(hook: Hook<SimItem>, field: { items: SimItem[] }, run: RunEffects
     hook.drop(hook.carried.filter((c) => c.mineral.category === "rock" && Math.hypot(c.x - barrel.x, c.y - barrel.y) <= r + c.radius));
   }
   if (gone.size) field.items = field.items.filter((i) => !gone.has(i));
-  return ev.delivered.reduce((sum, i) => sum + money(i, run), 0);
+  if (added.length) field.items = [...field.items, ...added];
+  return { money: ev.delivered.reduce((sum, i) => sum + money(i, run), 0), penalty, shattered };
 }
 
 function angleTo(item: { x: number; y: number }): number {
   return Math.atan2(item.x - ORIGIN.x, item.y - ORIGIN.y);
+}
+
+/**
+ * Where to aim at `item`: for a creature, lead it to where it will be when the hook arrives
+ * (like a player would), given the wait for the swing and the hook's flight time.
+ */
+function aimAngle(item: SimItem, hook: Hook<SimItem>, p: HookParams, clock: number): number {
+  if (!item.motion || !item.home) return angleTo(item);
+  let angle = angleTo(item);
+  for (let k = 0; k < 3; k++) {
+    const wait = Math.min(3, waitFor(hook, angle, p));
+    const flight = Math.hypot(item.x - ORIGIN.x, item.y - ORIGIN.y) / p.shootSpeed;
+    angle = angleTo(motionAt(item.home.x, item.home.y, item.motion, clock + wait + REACTION + flight));
+  }
+  return angle;
 }
 
 /** Seconds until the swing passes `target` (from the hook's current swing phase). */
@@ -136,7 +195,7 @@ function waitFor(hook: Hook<SimItem>, target: number, p: HookParams): number {
 }
 
 /** Test-fire at `angle` on a copy of the field: money and seconds until the hook is back. */
-function trial(angle: number, field: SimItem[], p: HookParams, run: RunEffects): { money: number; time: number } {
+function trial(angle: number, field: SimItem[], p: HookParams, run: RunEffects, clock: number): { money: number; time: number } {
   const copy = { items: structuredClone(field) };
   const hook = new Hook<SimItem>(ORIGIN.x, ORIGIN.y, p, { width: WIDTH, height: HEIGHT });
   hook.angle = angle;
@@ -144,10 +203,16 @@ function trial(angle: number, field: SimItem[], p: HookParams, run: RunEffects):
   let gained = 0;
   let t = 0;
   while (hook.state !== "swinging" && t < 15) {
-    gained += frame(hook, copy, run);
-    t += DT;
+    const r = frame(hook, copy, run, clock + t);
+    gained += r.money + r.shattered * CRYSTAL_TARGET_SHARE;
+    t += DT + r.penalty;
   }
   return { money: gained, time: t };
+}
+
+/** What the bot thinks an item is worth aiming at (crystals count for their future shards). */
+function targetValue(item: SimItem, run: RunEffects): number {
+  return item.mineral.category === "crystal" ? item.value * CRYSTAL_TARGET_SHARE : money(item, run);
 }
 
 function playLevel(build: Build, level: Level): { money: number; throws: number; toQuota: number } {
@@ -165,15 +230,15 @@ function playLevel(build: Build, level: Level): { money: number; throws: number;
   while (t < run.time_limit) {
     // Shortlist by a rough value-per-distance score, then test-fire the shortlist.
     const shortlist = field.items
-      .filter((i) => Math.abs(angleTo(i)) <= p.maxAngle && money(i, run) > 0)
-      .map((i) => ({ i, score: money(i, run) / Math.hypot(i.x - ORIGIN.x, i.y - ORIGIN.y) }))
+      .filter((i) => Math.abs(angleTo(i)) <= p.maxAngle && targetValue(i, run) > 0)
+      .map((i) => ({ i, score: targetValue(i, run) / Math.hypot(i.x - ORIGIN.x, i.y - ORIGIN.y) }))
       .sort((a, b) => b.score - a.score)
       .slice(0, CANDIDATES);
     let best: { angle: number; rate: number } | null = null;
     for (const { i } of shortlist) {
-      const angle = angleTo(i);
+      const angle = aimAngle(i, hook, p, t);
       const wait = waitFor(hook, angle, p);
-      const result = trial(angle, field.items, p, run);
+      const result = trial(angle, field.items, p, run, t);
       if (result.money <= 0) continue;
       const rate = result.money / (wait + result.time);
       if (!best || rate > best.rate) best = { angle, rate };
@@ -184,6 +249,7 @@ function playLevel(build: Build, level: Level): { money: number; throws: number;
     let aimAt = best.angle;
     if (SKILL === "human") {
       for (let r = 0; r < REACTION && t < run.time_limit; r += DT) {
+        moveCreatures(field.items, t);
         hook.update(DT, field.items);
         t += DT;
       }
@@ -194,6 +260,7 @@ function playLevel(build: Build, level: Level): { money: number; throws: number;
     let prev = hook.angle - aimAt;
     let waited = 0;
     while (t < run.time_limit) {
+      moveCreatures(field.items, t);
       hook.update(DT, field.items);
       t += DT;
       waited += DT;
@@ -205,8 +272,9 @@ function playLevel(build: Build, level: Level): { money: number; throws: number;
     hook.fire();
     throws++;
     while (hook.state !== "swinging" && t < run.time_limit) {
-      earned += frame(hook, field, run);
-      t += DT;
+      const r = frame(hook, field, run, t);
+      earned += r.money;
+      t += DT + r.penalty;
       if (earned >= level.quota && toQuota === Infinity) toQuota = t;
     }
   }

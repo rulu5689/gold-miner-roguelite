@@ -9,6 +9,7 @@ from app.schemas.run import (
     ExplodeResponse,
     LevelResult,
     RunState,
+    ShatterResponse,
     UseActiveRequest,
     UseActiveResponse,
 )
@@ -49,6 +50,13 @@ def explode(run_id: str, item_id: int) -> ExplodeResponse:
     destroyed = game_engine.explode(run, item_id, game_content())
     store.save(run)
     return ExplodeResponse(destroyed_ids=destroyed)
+
+
+def shatter(run_id: str, item_id: int) -> ShatterResponse:
+    run = store.get(run_id)
+    shards = game_engine.shatter(run, item_id, game_content())
+    store.save(run)
+    return ShatterResponse(shards=shards)
 
 
 def drill(run_id: str, item_id: int) -> ExplodeResponse:
