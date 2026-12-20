@@ -60,6 +60,21 @@ The Black Hole never pulls TNT barrels. If it hits one directly, the barrel expl
 
 Double Hook adds +1 capacity to the Black Hole and the Kraken.
 
+**Trajectories** (they change how the hook travels, and they all stack on the same throw)
+
+| Trajectory | How it flies | From level |
+|---|---|---|
+| Boomerang Line | Flies 30% faster in a big loop back toward the surface, grabbing as it goes (up to 2 items of any size), then snaps home | 2 (rare) |
+| Serpentine Line | Weaves in a wave about 90 px wide, 25% faster to make up for the longer path; reels straight home | 1 |
+| Ricochet Hook | Bounces off the side and bottom walls once | 2 (rare) |
+| Pinball Claw | Bounces off rocks, barrels and snakes instead of grabbing them (up to 3 bounces) | 3 (rare) |
+| Gravity Well | Bends toward the heaviest liftable treasure nearby; strength +1.5 | 1 |
+| Chain Hook | After a grab, leaps to the nearest item within 90 px and grabs it too | 1 |
+| Orbiting Pebbles | A pebble circles the tip and snags small items without stopping the hook | 1 |
+| Phase Hook | Passes through rocks, barrels and snakes; shoots 10% slower | 4 (rare) |
+
+After any bounce the hook snaps toward the nearest treasure ahead, so bank shots find gold. Forked Line (two tips at once) is still planned.
+
 ## Trinkets
 
 Live trinkets in register 2 (`drop_weight` decides how often each drops):
@@ -114,6 +129,14 @@ Passive uses `effects`. Active uses `action` (a name such as `add_time`), `param
 | `max_lift_weight` | Heaviest liftable item | Yes |
 | `strength` | Heavy loads slow you less | Yes |
 | `homing` | Turn rate toward treasure ahead of the hook, rad/s | Yes |
+| `curve_radius` | Boomerang: the path curls with this radius, px | Yes |
+| `wave` | Serpentine: wave amplitude, radians | Yes |
+| `wall_bounces` | Bounces off the side and bottom walls | Yes |
+| `obstacle_bounces` | Bounces off rocks, barrels and snakes | Yes |
+| `gravity` | Turn rate toward heavy treasure, rad/s | Yes |
+| `chain_radius` | After a grab, leap to an item this close, px | Yes |
+| `orbiters` | Pebbles circling the tip | Yes |
+| `phase` | 1 = pass through rocks, barrels and snakes | Yes |
 | `vacuum_radius` | Pull every liftable item (any size) within this distance, px | Yes |
 | `drill` | 1 = shred rocks on contact and keep going | Yes |
 | `grab_any_size` | 1 = keep going after grabbing items of any size, up to capacity | Yes |
@@ -161,7 +184,9 @@ All art is drawn in code; there are no image files.
 - `frontend/src/art/textures.ts` paints every item, the scenery and the particle sprites once with the Canvas 2D API (gradients, soft shadows, facets) and reuses them as images. Gold nuggets and rocks get 3 shape variants each.
 - `frontend/src/art/effects.ts`: dust, sparkles, explosions and coins flying to the money counter.
 - `frontend/src/art/decor.ts`: each level's scenery (mine supports with lanterns, glowing mushrooms, crystal veins, cave nooks), seeded per level. Looks only.
-- `frontend/src/components/miner.ts`: the miner and winch (the drum spins with the rope, the arm cranks while reeling). Hook forms are drawn in `components/drawHook.ts`.
+- `frontend/src/components/miner.ts`: the miner and winch (the drum spins with the rope, the arm cranks while reeling). Hook forms are drawn in `components/drawHook.ts`, along the rope's real (possibly curved) path.
+
+The hook (`frontend/src/entities/Hook.ts`) flies along a path: its heading can be changed mid-flight by stacking trajectory modifiers (curve, wave, homing, gravity, wall and obstacle bounces, chain leaps), and reeling brings it back along that path (curves and waves pull taut and come straight home).
 - `frontend/src/ui/`: the in-level HUD (`hud.ts`) and shared text and panel styles (`style.ts`).
 
 The world is 1872 × 1053 game units (backend `level_engine.py` and frontend `config.ts` must agree); the canvas scales to fit the window. The HUD and menus are laid out in a fixed 1440 × 810 UI space scaled up by `UI_SCALE` (the HUD is one scaled container; menus zoom their camera), so zooming the world out never shrinks the text or buttons.
@@ -314,6 +339,7 @@ cd frontend && npm run balance -- balance-input.json human
 - The report ends with a **difficulty table**: seconds to reach the quota on each level for the plain hook and the typical run. Add `--difficulty-only` to the export to run just those two (fast), and `--levels 1-8 --seeds 16` for a wider sample.
 - A missed level counts as 90 s, so `speed` mixes "how fast" with "how often you fail". Check the `missed` column for survival upgrades: time bonuses barely change the speed but halve failed levels (Overtime x3, Hourglass).
 - Creatures move on their real paths and the bot leads them; snakes cost time; crystal shards are placed approximately.
+- For curving or bouncing hooks the bot also tries a fan of aim angles (bank shots, loops), not just straight at items. It can't see synergies yet (e.g. Serpentine + Black Hole).
 - Active enhancements are not simulated yet.
 - Add `--ready` to the export to also measure planned enhancements tagged `ready`, before they go live.
 

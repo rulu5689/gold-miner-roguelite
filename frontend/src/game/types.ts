@@ -46,6 +46,14 @@ export interface Effects {
   vacuum_radius: number;
   drill: number;
   grab_any_size: number;
+  curve_radius: number;
+  wave: number;
+  wall_bounces: number;
+  obstacle_bounces: number;
+  gravity: number;
+  chain_radius: number;
+  orbiters: number;
+  phase: number;
   loot_eaten: number;
   rock_value_per_weight: number;
   no_crit: number;
@@ -91,6 +99,14 @@ export interface HookModifiers {
   vacuum_radius: number;
   drill: number;
   grab_any_size: number;
+  curve_radius: number;
+  wave: number;
+  wall_bounces: number;
+  obstacle_bounces: number;
+  gravity: number;
+  chain_radius: number;
+  orbiters: number;
+  phase: number;
 }
 
 export interface FieldItem {

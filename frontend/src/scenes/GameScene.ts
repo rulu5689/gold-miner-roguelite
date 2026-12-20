@@ -3,7 +3,7 @@ import type { GameApi } from "../api/game";
 import { decorTexture } from "../art/decor";
 import { Effects } from "../art/effects";
 import { ART_SCALE, backgroundTexture, effectTextures, mineralTexture } from "../art/textures";
-import { drawBlackHole, drawClaw, drawDrill, drawKraken, drawMidasClaw, drawSandworm } from "../components/drawHook";
+import { drawBlackHole, drawClaw, drawDrill, drawKraken, drawMidasClaw, drawPebbles, drawSandworm, type HookPose } from "../components/drawHook";
 import { Miner } from "../components/miner";
 import { GAME_HEIGHT, GAME_WIDTH, UI_HEIGHT, UI_SCALE, UI_WIDTH } from "../config";
 import { Hook } from "../entities/Hook";
@@ -22,6 +22,7 @@ type HookItem = FieldItem & {
   homingTarget: boolean;
   vacuumable: boolean;
   drillable: boolean;
+  solid: boolean;
 };
 
 /** Longest frame we simulate in one go (avoids huge jumps after a tab switch). */
@@ -145,7 +146,11 @@ export class GameScene extends Phaser.Scene {
     this.clock += dt;
     this.moveCreatures();
 
-    const { grabbed, delivered, tooHeavy, drilled } = this.hook.update(dt, this.field);
+    const { grabbed, delivered, tooHeavy, drilled, bounced } = this.hook.update(dt, this.field);
+    for (const b of bounced) {
+      this.effects.sparkle(b.x, b.y);
+      this.effects.dust(b.x, b.y, 0xffe082, 5);
+    }
     for (const rock of drilled) this.shred(rock);
     if (tooHeavy.length > 0) this.popup("Too heavy!", "#ff8a80", this.hook.tipX, this.hook.tipY - 30);
     if (grabbed.length > 0) {
@@ -183,6 +188,7 @@ export class GameScene extends Phaser.Scene {
       homingTarget: TREASURE.has(m.category),
       vacuumable: m.category !== "explosive" && m.category !== "hazard",
       drillable: m.category === "rock",
+      solid: m.category === "rock" || m.category === "explosive" || m.category === "hazard",
     };
   }
 
@@ -447,14 +453,23 @@ export class GameScene extends Phaser.Scene {
 
   private drawHook(): void {
     const g = this.hookGraphics.clear();
-    const { tipX, tipY } = this.hook;
-    if (this.run.hook_form === "sandworm") drawSandworm(g, this.hook, this.time.now);
-    else if (this.run.hook_form === "bore_drill") drawDrill(g, this.hook, this.time.now);
-    else if (this.run.hook_form === "midas_claw") drawMidasClaw(g, this.hook, this.time.now);
-    else if (this.run.hook_form === "kraken") drawKraken(g, this.hook, this.time.now);
-    else if (this.run.hook_form === "black_hole")
-      drawBlackHole(g, this.hook, this.time.now, this.hook.params.vacuumRadius, this.hook.state === "shooting");
-    else drawClaw(g, this.hook);
+    const h = this.hook;
+    const { tipX, tipY } = h;
+    const pose: HookPose = {
+      originX: h.originX,
+      originY: h.originY,
+      tipX,
+      tipY,
+      angle: h.state === "swinging" ? h.angle : h.heading,
+      path: h.path,
+    };
+    if (this.run.hook_form === "sandworm") drawSandworm(g, pose, this.time.now);
+    else if (this.run.hook_form === "bore_drill") drawDrill(g, pose, this.time.now);
+    else if (this.run.hook_form === "midas_claw") drawMidasClaw(g, pose, this.time.now);
+    else if (this.run.hook_form === "kraken") drawKraken(g, pose, this.time.now);
+    else if (this.run.hook_form === "black_hole") drawBlackHole(g, pose, this.time.now, h.params.vacuumRadius, h.state === "shooting");
+    else drawClaw(g, pose);
+    drawPebbles(g, h.pebbles);
 
     // Magnetic Hook: show the pull range while the hook is out.
     if (this.hook.params.magnetRadius > 0 && this.hook.state === "shooting") {

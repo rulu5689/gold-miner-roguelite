@@ -17,6 +17,13 @@ export interface Grabbable {
   vacuumable: boolean;
   /** Bore Drill shreds this (rocks). */
   drillable: boolean;
+  /** Obstacles (rocks, barrels, snakes): Pinball Claw bounces off them, Phase Hook passes through them. */
+  solid: boolean;
+}
+
+export interface Point {
+  x: number;
+  y: number;
 }
 
 export interface HookEvents<T> {
@@ -28,6 +35,8 @@ export interface HookEvents<T> {
   tooHeavy: T[];
   /** Rocks the drill shredded (the caller should remove them from the field). */
   drilled: T[];
+  /** Where the hook bounced (walls or obstacles), for effects. */
+  bounced: Point[];
 }
 
 export interface Bounds {
@@ -39,23 +48,62 @@ export interface Bounds {
 const MAX_STEP = 1 / 480;
 /** Homing only locks onto treasure within this angle of where the hook is heading. */
 export const HOMING_CONE = 0.35;
+/** Gravity Well looks for heavy items within this angle and distance. */
+const GRAVITY_CONE = 0.6;
+const GRAVITY_RANGE = 320;
+/** After any bounce, the hook snaps toward the nearest treasure within this angle of its new course. */
+const BOUNCE_SEEK_CONE = 0.8;
+const BOUNCE_SEEK_RANGE = 420;
+/** Serpentine Line: distance between wave crests, px. */
+const WAVE_LENGTH = 280;
+/** Orbiting Pebbles: orbit radius and spin speed. */
+export const ORBIT_RADIUS = 30;
+const ORBIT_SPIN = 5;
+/** A point is added to the rope's path every this many px. */
+const TRAIL_SPACING = 6;
+/** Longest flight before the hook gives up and reels in. */
+const MAX_FLIGHT = 4000;
+
+const dirX = (heading: number) => Math.sin(heading);
+const dirY = (heading: number) => Math.cos(heading);
 
 /**
  * Hook state machine with no Phaser dependency.
- * Angle 0 points straight down; positive angles swing to the right.
+ *
+ * Angles: 0 points straight down, positive swings to the right. While swinging, the tip hangs
+ * `restLength` below the winch at `angle`. When fired, the tip flies along `heading`, which
+ * trajectory modifiers (curve, wave, homing, gravity, bounces, chain leaps) can change mid-flight;
+ * the rope follows the path it took, and reeling brings it back along that path.
  */
 export class Hook<T extends Grabbable> {
   state: HookState = "swinging";
+  /** Aim angle (the swing). */
   angle = 0;
+  /** Current travel direction while out. */
+  heading = 0;
+  /** Rope length: rest length plus how far the tip has flown along its path. */
   length: number;
   carried: T[] = [];
-  /** Items the magnet stuck to the hook: they ride along and don't use up capacity. */
-  private magnetized = new Set<T>();
   /** Temporary reel-speed multiplier (Turbo Reel). */
   reelBoost = 1;
+  /** Items the magnet stuck to the hook: they ride along and don't use up capacity. */
+  private magnetized = new Set<T>();
   private swingTime = 0;
-  /** Running clock, used to orbit loot around a black hole. */
+  /** Running clock (black-hole orbits, pebbles). */
   private clock = 0;
+
+  // Flight state
+  private pos: Point = { x: 0, y: 0 };
+  /** Path from the launch point to the tip (excluding the tip itself). */
+  private trail: Point[] = [];
+  /** Heading before the serpentine wave is added. */
+  private course = 0;
+  private flown = 0;
+  private curveSide = 1;
+  private wallBounces = 0;
+  private obstacleBounces = 0;
+  private chainTarget: T | null = null;
+  private chainUsed = false;
 
   constructor(
     readonly originX: number,
@@ -67,11 +115,26 @@ export class Hook<T extends Grabbable> {
   }
 
   get tipX(): number {
-    return this.originX + Math.sin(this.angle) * this.length;
+    return this.state === "swinging" ? this.originX + dirX(this.angle) * this.params.restLength : this.pos.x;
   }
 
   get tipY(): number {
-    return this.originY + Math.cos(this.angle) * this.length;
+    return this.state === "swinging" ? this.originY + dirY(this.angle) * this.params.restLength : this.pos.y;
+  }
+
+  /** The rope from the winch to the tip, for drawing. */
+  get path(): Point[] {
+    return [{ x: this.originX, y: this.originY }, ...(this.state === "swinging" ? [] : this.trail), { x: this.tipX, y: this.tipY }];
+  }
+
+  /** Orbiting Pebbles positions (empty when there are none or the hook isn't out). */
+  get pebbles(): Point[] {
+    const n = this.params.orbiters;
+    if (n <= 0 || this.state !== "shooting") return [];
+    return Array.from({ length: n }, (_, k) => {
+      const a = this.clock * ORBIT_SPIN + (k * Math.PI * 2) / n;
+      return { x: this.pos.x + Math.cos(a) * ORBIT_RADIUS, y: this.pos.y + Math.sin(a) * ORBIT_RADIUS };
+    });
   }
 
   /** Current reel-in speed; heavier loads are slower. */
@@ -81,10 +144,30 @@ export class Hook<T extends Grabbable> {
     return (reelSpeed * this.reelBoost * strength) / (strength + load);
   }
 
+  /** Black Hole: carries any size and keeps going until full. */
+  get vacuum(): boolean {
+    return this.params.vacuumRadius > 0;
+  }
+
+  /** Black Hole and Kraken carry several items of any size. */
+  get anySize(): boolean {
+    return this.vacuum || this.params.grabAnySize;
+  }
+
   /** Fire the hook. Only works while swinging. Returns whether it fired. */
   fire(): boolean {
     if (this.state !== "swinging") return false;
+    this.pos = { x: this.tipX, y: this.tipY }; // read before leaving "swinging" (tipX depends on the state)
     this.state = "shooting";
+    this.course = this.angle;
+    this.heading = this.angle;
+    this.trail = [{ ...this.pos }];
+    this.flown = 0;
+    this.curveSide = this.angle > 0 ? -1 : 1; // Boomerang curls back toward the middle
+    this.wallBounces = this.params.wallBounces;
+    this.obstacleBounces = this.params.obstacleBounces;
+    this.chainTarget = null;
+    this.chainUsed = false;
     return true;
   }
 
@@ -103,7 +186,7 @@ export class Hook<T extends Grabbable> {
   }
 
   update(dt: number, items: readonly T[]): HookEvents<T> {
-    const events: HookEvents<T> = { grabbed: [], delivered: [], tooHeavy: [], drilled: [] };
+    const events: HookEvents<T> = { grabbed: [], delivered: [], tooHeavy: [], drilled: [], bounced: [] };
     let remaining = dt;
     while (remaining > 0) {
       const step = Math.min(remaining, MAX_STEP);
@@ -113,16 +196,6 @@ export class Hook<T extends Grabbable> {
     return events;
   }
 
-  /** Black Hole: carries any size and keeps going until full. */
-  get vacuum(): boolean {
-    return this.params.vacuumRadius > 0;
-  }
-
-  /** Black Hole and Kraken carry several items of any size. */
-  get anySize(): boolean {
-    return this.vacuum || this.params.grabAnySize;
-  }
-
   private step(dt: number, items: readonly T[], events: HookEvents<T>): void {
     this.clock += dt;
     switch (this.state) {
@@ -130,53 +203,132 @@ export class Hook<T extends Grabbable> {
         this.swingTime += dt;
         this.angle = this.params.maxAngle * Math.sin(this.swingTime * this.params.swingSpeed);
         break;
-
       case "shooting":
-        if (this.params.homing > 0) this.steer(dt, items);
-        this.length += this.params.shootSpeed * dt;
-        this.checkGrabs(items, events);
-        if (this.state === "shooting" && this.isOutOfBounds()) this.state = "reeling";
+        this.fly(dt, items, events);
         break;
-
       case "reeling":
-        this.length -= this.currentReelSpeed * dt;
-        if (this.length <= this.params.restLength) {
-          this.length = this.params.restLength;
-          events.delivered.push(...this.carried);
-          this.carried = [];
-          this.magnetized.clear();
-          this.state = "swinging";
-        }
+        this.reel(dt, events);
         break;
     }
     this.positionCarried();
   }
 
-  /** Homing: turn a little toward the closest-in-angle treasure ahead of the hook. */
-  private steer(dt: number, items: readonly T[]): void {
-    let best: number | null = null;
-    for (const item of items) {
-      if (!item.homingTarget || this.carried.includes(item)) continue;
-      const dx = item.x - this.originX;
-      const dy = item.y - this.originY;
-      if (Math.hypot(dx, dy) <= this.length) continue; // already behind the tip
-      const diff = Math.atan2(dx, dy) - this.angle;
-      if (Math.abs(diff) <= HOMING_CONE && (best === null || Math.abs(diff) < Math.abs(best))) best = diff;
+  // --- Flying out ------------------------------------------------------------------------------
+
+  private fly(dt: number, items: readonly T[], events: HookEvents<T>): void {
+    const p = this.params;
+    // Steering: each trajectory nudges the course; they all stack.
+    if (this.chainTarget) {
+      this.course = Math.atan2(this.chainTarget.x - this.pos.x, this.chainTarget.y - this.pos.y);
+    } else {
+      if (p.curveRadius > 0) this.course += this.curveSide * (p.shootSpeed / p.curveRadius) * dt;
+      if (p.homing > 0) this.steerToward(dt, p.homing, this.homingTarget(items));
+      if (p.gravity > 0) this.steerToward(dt, p.gravity, this.gravityTarget(items));
     }
-    if (best === null) return;
-    const maxTurn = this.params.homing * dt;
-    this.angle += Math.max(-maxTurn, Math.min(maxTurn, best));
+    // Serpentine: a cosine on the heading makes the path weave evenly to both sides of the course.
+    this.heading = this.course + (p.wave > 0 ? p.wave * Math.cos((this.flown / WAVE_LENGTH) * Math.PI * 2) : 0);
+
+    const d = p.shootSpeed * dt;
+    this.pos = { x: this.pos.x + dirX(this.heading) * d, y: this.pos.y + dirY(this.heading) * d };
+    this.flown += d;
+    this.length = p.restLength + this.flown;
+    const last = this.trail[this.trail.length - 1];
+    if (Math.hypot(this.pos.x - last.x, this.pos.y - last.y) >= TRAIL_SPACING) this.trail.push({ ...this.pos });
+
+    const bouncesBefore = events.bounced.length;
+    this.checkGrabs(items, events);
+    if (this.state === "shooting") this.checkWalls(events);
+    if (events.bounced.length > bouncesBefore) this.seekAfterBounce(items);
   }
 
+  /** Bank shots find gold: after a bounce, aim at the nearest treasure ahead. */
+  private seekAfterBounce(items: readonly T[]): void {
+    const target = this.pickAhead(
+      items,
+      BOUNCE_SEEK_CONE,
+      BOUNCE_SEEK_RANGE,
+      (i) => i.homingTarget && !(this.params.phase && i.solid),
+      (i) => -Math.hypot(i.x - this.pos.x, i.y - this.pos.y),
+    );
+    if (target) this.course = Math.atan2(target.x - this.pos.x, target.y - this.pos.y);
+  }
+
+  /** Turn the course toward `target` by at most `rate * dt`. */
+  private steerToward(dt: number, rate: number, target: T | null): void {
+    if (!target) return;
+    let diff = Math.atan2(target.x - this.pos.x, target.y - this.pos.y) - this.course;
+    diff = Math.atan2(Math.sin(diff), Math.cos(diff)); // wrap to [-pi, pi]
+    const maxTurn = rate * dt;
+    this.course += Math.max(-maxTurn, Math.min(maxTurn, diff));
+  }
+
+  /** Homing: the treasure ahead that needs the smallest turn. */
+  private homingTarget(items: readonly T[]): T | null {
+    return this.pickAhead(items, HOMING_CONE, Infinity, (i) => i.homingTarget, (_i, diff) => -Math.abs(diff));
+  }
+
+  /** Gravity Well: the heaviest liftable item ahead and nearby. */
+  private gravityTarget(items: readonly T[]): T | null {
+    return this.pickAhead(items, GRAVITY_CONE, GRAVITY_RANGE, (i) => i.homingTarget && i.weight <= this.params.maxLiftWeight, (i) => i.weight);
+  }
+
+  private pickAhead(items: readonly T[], cone: number, range: number, ok: (i: T) => boolean, score: (i: T, diff: number) => number): T | null {
+    let best: T | null = null;
+    let bestScore = -Infinity;
+    for (const item of items) {
+      if (!ok(item) || this.carried.includes(item)) continue;
+      const dx = item.x - this.pos.x;
+      const dy = item.y - this.pos.y;
+      if (Math.hypot(dx, dy) > range) continue;
+      let diff = Math.atan2(dx, dy) - this.course;
+      diff = Math.atan2(Math.sin(diff), Math.cos(diff));
+      if (Math.abs(diff) > cone) continue;
+      const s = score(item, diff);
+      if (s > bestScore) {
+        bestScore = s;
+        best = item;
+      }
+    }
+    return best;
+  }
+
+  private checkWalls(events: HookEvents<T>): void {
+    const { width, height } = this.bounds;
+    const { x, y } = this.pos;
+    const hitSide = x < 0 || x > width;
+    const hitBottom = y > height;
+    if ((hitSide || hitBottom) && this.wallBounces > 0) {
+      // Ricochet: mirror the course off the wall.
+      this.wallBounces--;
+      this.course = hitSide ? -this.course : Math.PI - this.course;
+      this.pos = { x: Math.min(Math.max(x, 1), width - 1), y: Math.min(y, height - 1) };
+      events.bounced.push({ ...this.pos });
+      return;
+    }
+    // Out of the field, or back above the surface (a boomerang coming home): reel in.
+    if (hitSide || hitBottom || y < this.originY || this.flown > MAX_FLIGHT) this.state = "reeling";
+  }
+
+  // --- Grabbing --------------------------------------------------------------------------------
+
   private checkGrabs(items: readonly T[], events: HookEvents<T>): void {
+    const p = this.params;
     const free = (item: T) => !this.carried.includes(item) && !events.drilled.includes(item);
-    const distance = (item: T) => Math.hypot(item.x - this.tipX, item.y - this.tipY) - item.radius;
+    const ghosted = (item: T) => p.phase && item.solid;
+    const distance = (item: T, from: Point = this.pos) => Math.hypot(item.x - from.x, item.y - from.y) - item.radius;
 
     // Magnetic Hook: small gold nearby jumps onto the hook.
-    if (this.params.magnetRadius > 0) {
+    if (p.magnetRadius > 0) {
       for (const item of items) {
         if (this.state !== "shooting") return;
-        if (item.magnetic && free(item) && distance(item) <= this.params.magnetRadius) this.stick(item, events);
+        if (item.magnetic && free(item) && distance(item) <= p.magnetRadius) this.stick(item, events);
+      }
+    }
+
+    // Orbiting Pebbles: small items the pebbles touch stick to the hook.
+    for (const pebble of this.pebbles) {
+      for (const item of items) {
+        if (item.small && !item.solid && free(item) && distance(item, pebble) <= 6) this.stick(item, events);
       }
     }
 
@@ -184,39 +336,87 @@ export class Hook<T extends Grabbable> {
     if (this.vacuum) {
       for (const item of items) {
         if (this.state !== "shooting") return;
-        const liftable = item.weight <= this.params.maxLiftWeight;
-        if (item.vacuumable && liftable && free(item) && distance(item) <= this.params.vacuumRadius) this.grab(item, events);
+        const liftable = item.weight <= p.maxLiftWeight;
+        if (item.vacuumable && liftable && free(item) && !ghosted(item) && distance(item) <= p.vacuumRadius) this.grab(item, events);
       }
     }
 
-    const hit = items.find((item) => free(item) && distance(item) <= this.params.grabRadius);
+    const hit = items.find((item) => free(item) && !ghosted(item) && distance(item) <= p.grabRadius);
     if (!hit) return;
 
-    if (this.params.drill && hit.drillable) {
+    if (p.drill && hit.drillable) {
       // Bore Drill: shred the rock and keep going, however heavy it is.
       events.drilled.push(hit);
-    } else if (hit.weight > this.params.maxLiftWeight) {
+    } else if (hit.solid && this.obstacleBounces > 0) {
+      this.bounceOff(hit, events);
+    } else if (hit.weight > p.maxLiftWeight) {
       events.tooHeavy.push(hit);
       this.state = "reeling";
-    } else if (this.grabbedCount > 0 && !hit.small && !this.anySize) {
+    } else if (this.grabbedCount > 0 && !hit.small && !this.anySize && hit !== this.chainTarget) {
       // Double Hook: already carrying a small item, a bigger one just stops the hook.
       this.state = "reeling";
     } else {
-      this.grab(hit, events);
+      this.grab(hit, events, items);
     }
   }
 
-  /** Items grabbed on purpose (magnet pickups don't count). */
+  /** Pinball Claw: reflect off an obstacle's surface. */
+  private bounceOff(obstacle: T, events: HookEvents<T>): void {
+    this.obstacleBounces--;
+    const nx0 = this.pos.x - obstacle.x;
+    const ny0 = this.pos.y - obstacle.y;
+    const n = Math.hypot(nx0, ny0) || 1;
+    const nx = nx0 / n;
+    const ny = ny0 / n;
+    const dx = dirX(this.course);
+    const dy = dirY(this.course);
+    const dot = dx * nx + dy * ny;
+    this.course = Math.atan2(dx - 2 * dot * nx, dy - 2 * dot * ny);
+    const out = obstacle.radius + this.params.grabRadius + 1;
+    this.pos = { x: obstacle.x + nx * out, y: obstacle.y + ny * out };
+    events.bounced.push({ ...this.pos });
+  }
+
+  /** Items grabbed on purpose (magnet and pebble pickups don't count). */
   private get grabbedCount(): number {
     return this.carried.length - this.magnetized.size;
   }
 
-  private grab(item: T, events: HookEvents<T>): void {
+  private grab(item: T, events: HookEvents<T>, items: readonly T[] = []): void {
     this.carried.push(item);
     events.grabbed.push(item);
-    // Keep going only while carrying small items and there is room for more.
+    if (item === this.chainTarget) {
+      this.chainTarget = null;
+      this.state = "reeling";
+      return;
+    }
+    // Keep going only while carrying small items (or anything, for some forms) and there is room.
     const canTakeMore = (item.small || this.anySize) && this.grabbedCount < this.params.capacity;
-    if (!canTakeMore) this.state = "reeling";
+    if (canTakeMore) return;
+    // Chain Hook: leap once to the nearest item close by instead of reeling in.
+    const next = this.chainUsed || this.params.chainRadius <= 0 ? null : this.nearestFree(items, this.params.chainRadius, events);
+    if (next) {
+      this.chainTarget = next;
+      this.chainUsed = true;
+    } else {
+      this.state = "reeling";
+    }
+  }
+
+  private nearestFree(items: readonly T[], radius: number, events: HookEvents<T>): T | null {
+    let best: T | null = null;
+    let bestD = Infinity;
+    for (const item of items) {
+      if (this.carried.includes(item) || events.grabbed.includes(item) || events.drilled.includes(item)) continue;
+      if (this.params.phase && item.solid) continue;
+      if (item.weight > this.params.maxLiftWeight) continue;
+      const d = Math.hypot(item.x - this.pos.x, item.y - this.pos.y) - item.radius;
+      if (d <= radius && d < bestD) {
+        bestD = d;
+        best = item;
+      }
+    }
+    return best;
   }
 
   /** Magnet: the item sticks to the hook, which keeps going toward what it was aimed at. */
@@ -226,10 +426,37 @@ export class Hook<T extends Grabbable> {
     events.grabbed.push(item);
   }
 
-  private isOutOfBounds(): boolean {
-    const x = this.tipX;
-    const y = this.tipY;
-    return x < 0 || x > this.bounds.width || y > this.bounds.height;
+  // --- Reeling in ------------------------------------------------------------------------------
+
+  private reel(dt: number, events: HookEvents<T>): void {
+    let budget = this.currentReelSpeed * dt;
+    // Curves and waves pull taut and snap straight home; bounce paths retrace the way they came.
+    if (this.params.curveRadius > 0 || this.params.wave > 0) this.trail = this.trail.slice(0, 1);
+    while (budget > 0 && this.trail.length > 0) {
+      const target = this.trail[this.trail.length - 1];
+      const dx = target.x - this.pos.x;
+      const dy = target.y - this.pos.y;
+      const dist = Math.hypot(dx, dy);
+      if (dist > 0.0001) this.heading = Math.atan2(-dx, -dy); // carried items hang away from the winch
+      if (dist <= budget) {
+        this.pos = { ...target };
+        budget -= dist;
+        this.trail.pop();
+        this.flown = Math.max(0, this.flown - dist);
+      } else {
+        this.pos = { x: this.pos.x + (dx / dist) * budget, y: this.pos.y + (dy / dist) * budget };
+        this.flown = Math.max(0, this.flown - budget);
+        budget = 0;
+      }
+    }
+    this.length = this.params.restLength + this.flown;
+    if (this.trail.length === 0) {
+      this.length = this.params.restLength;
+      events.delivered.push(...this.carried);
+      this.carried = [];
+      this.magnetized.clear();
+      this.state = "swinging";
+    }
   }
 
   /** Carried items hang past the tip along the rope (or orbit it, for a black hole). */
@@ -243,8 +470,9 @@ export class Hook<T extends Grabbable> {
       });
       return;
     }
-    const dx = Math.sin(this.angle);
-    const dy = Math.cos(this.angle);
+    const h = this.state === "swinging" ? this.angle : this.heading;
+    const dx = dirX(h);
+    const dy = dirY(h);
     let offset = 0;
     for (const item of this.carried) {
       offset += item.radius;

@@ -96,6 +96,7 @@ function toSimItems(items: FieldItem[]): SimItem[] {
       homingTarget: TREASURE.has(m.category),
       vacuumable: m.category !== "explosive" && m.category !== "hazard",
       drillable: m.category === "rock",
+      solid: m.category === "rock" || m.category === "explosive" || m.category === "hazard",
     };
   });
 }
@@ -235,8 +236,12 @@ function playLevel(build: Build, level: Level): { money: number; throws: number;
       .sort((a, b) => b.score - a.score)
       .slice(0, CANDIDATES);
     let best: { angle: number; rate: number } | null = null;
-    for (const { i } of shortlist) {
-      const angle = aimAngle(i, hook, p, t);
+    // Curving or bouncing hooks rarely want to aim straight at an item: also try a fan of angles,
+    // like a player learning where their curve or bank shot lands.
+    const curved = p.curveRadius > 0 || p.wave > 0 || p.wallBounces > 0 || p.obstacleBounces > 0 || p.gravity > 0;
+    const fan = curved ? Array.from({ length: 23 }, (_, k) => -p.maxAngle * 0.95 + (k / 22) * p.maxAngle * 1.9) : [];
+    const candidates = [...shortlist.map(({ i }) => aimAngle(i, hook, p, t)), ...fan];
+    for (const angle of candidates) {
       const wait = waitFor(hook, angle, p);
       const result = trial(angle, field.items, p, run, t);
       if (result.money <= 0) continue;

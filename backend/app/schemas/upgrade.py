@@ -65,6 +65,23 @@ class Effects(BaseModel):
     drill: float = 0
     #: 1 = the hook keeps going after grabbing items of any size, up to capacity (Kraken).
     grab_any_size: float = 0
+    # Trajectories: how the hook travels (they stack)
+    #: Boomerang Line: the path curls with this radius, px (0 = straight).
+    curve_radius: float = 0
+    #: Serpentine Line: wave amplitude in radians (0 = straight).
+    wave: float = 0
+    #: Ricochet: bounces off the side and bottom walls.
+    wall_bounces: float = 0
+    #: Pinball Claw: bounces off rocks, barrels and snakes.
+    obstacle_bounces: float = 0
+    #: Gravity Well: turn rate (rad/s) toward heavy treasure.
+    gravity: float = 0
+    #: Chain Hook: after a grab, leap to the nearest item this close, px.
+    chain_radius: float = 0
+    #: Orbiting Pebbles: how many pebbles circle the tip.
+    orbiters: float = 0
+    #: Phase Hook: pass through rocks, barrels and snakes.
+    phase: float = 0
     # Run effects
     crit_chance: float = 0
     time_bonus: float = 0
@@ -149,3 +166,19 @@ class HookModifiers(BaseModel):
     drill: float = 0
     #: > 0: carries items of any size up to capacity.
     grab_any_size: float = 0
+    #: Boomerang Line: the path curls with this radius, px (0 = straight).
+    curve_radius: float = 0
+    #: Serpentine Line: wave amplitude in radians (0 = straight).
+    wave: float = 0
+    #: Ricochet: bounces off the side and bottom walls.
+    wall_bounces: float = 0
+    #: Pinball Claw: bounces off rocks, barrels and snakes.
+    obstacle_bounces: float = 0
+    #: Gravity Well: turn rate (rad/s) toward heavy treasure.
+    gravity: float = 0
+    #: Chain Hook: after a grab, leap to the nearest item this close, px.
+    chain_radius: float = 0
+    #: Orbiting Pebbles: how many pebbles circle the tip.
+    orbiters: float = 0
+    #: Phase Hook: pass through rocks, barrels and snakes.
+    phase: float = 0

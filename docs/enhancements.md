@@ -2,7 +2,7 @@
 
 Generated from `backend/app/data/enhancements.json` and `trinkets.json` by `python -m app.registers --markdown ../docs/enhancements.md`. Edit the JSON, then regenerate.
 
-18 live and 160 planned enhancements; 48 are game changers. Offer: `L3+` = offered from level 3; `rare (0.4)` = offered 40% as often as a normal pick.
+26 live and 152 planned enhancements; 48 are game changers. Offer: `L3+` = offered from level 3; `rare (0.4)` = offered 40% as often as a normal pick.
 
 ## Game changers
 
@@ -15,7 +15,7 @@ Ideas that change how the game plays, not just its numbers.
 | Black Hole | live | hook form | 1 | Your hook becomes a tiny black hole: everything within 35 px is sucked in (rocks too, up to 3 items), but it shoots 45% slower and reels 20% slower | L4+, rare (0.3) | 钩子形态。吸力不挑：石头也会被吸进来（代价）。不吸炸药桶，太重的物品也吸不动。和 Double Hook 叠加容量 |
 | Bore Drill | live | hook form | 1 | Your hook becomes a drill: tears straight through rocks and keeps going (shredded rocks earn nothing) | L3+, rare (0.4) | 钩子形态。碰到石头（包括巨石）直接粉碎，不给钱，钩子继续前进；后端 /drill 接口验证 |
 | Midas Claw | live | hook form | 1 | Everything the claw touches turns to gold: rocks are worth as much as gold of the same weight, but critical hits are disabled | L4+, rare (0.3) | 钩子形态。Rocks pay $24 per unit of weight (small $72, large $216, boulder $480; boulders still need Heavy Duty). Tuned with the simulator ($50 at launch)。整局禁用暴击；持有时不再出现暴击类升级 |
-| Ricochet Hook | planned | passive | 1 | The hook bounces off the side walls once instead of stopping, so you can bank shots off the edges | L2+ | Needs: wall reflection in Hook (angle mirror at x=0/x=width). Balance: no stat change; value is reach (corners behind rocks). Watch for infinite bounce paths. |
+| Ricochet Hook | live | passive | 1 | The hook bounces off the side and bottom walls once instead of stopping, and the bounce aims it at the nearest treasure | L2+ | Needs: wall reflection in Hook (angle mirror at x=0/x=width). Balance: no stat change; value is reach (corners behind rocks). Watch for infinite bounce paths. Live. Simulated: 1.04x. |
 | Harpoon Gun | planned | passive | 1 | No more swinging: aim the hook with the mouse or touch, but it shoots 20% slower | L3+, rare (0.4) | Needs: pointer-aim input mode that replaces the swing. Balance: huge accuracy gain, so the shoot penalty must stay; target ~1.25x in human mode. |
 | Twin Hooks | planned | passive | 1 | A second winch: fire one hook while the other is still reeling in | L5+, rare (0.25) | Needs: two Hook instances, second fire key, HUD for both. Balance: up to ~1.8x throughput, so both hooks reel 25% slower and it is offered from level 5, rarely. |
 | Mirror Hook | planned | passive | 1 | Every throw also fires a ghost hook mirrored across the middle; it grabs too | L4+, rare (0.3) | Needs: ghost Hook mirrored on angle; both deliver. Balance: ghost grabs only small and medium items, or this doubles income. |
@@ -45,10 +45,10 @@ Ideas that change how the game plays, not just its numbers.
 | Pickpocket Bird | planned | passive | 1 | Every 15 seconds a bird flies across the sky carrying a gem; hook it for $400 | L3+, rare (0.4) | Needs: flying target above the ground line + hook can aim upward a little. Balance: a skill shot; ~+$800 per level if you hit them all. |
 | Treasure Goblin | planned | passive | 1 | A goblin runs through the field with a sack; hook it to make it drop 4 gold nuggets | L3+, rare (0.4) | Needs: moving creature + drop spawn. Balance: once per level, ~+$300 and a fun chase. |
 | Mole Companion | planned | passive | 1 | A mole digs up the nearest small item every 8 seconds and brings it to you | L2+, rare (0.5) | Needs: companion AI + backend collect from the companion. Balance: ~7 small items per level (~$350); upgrades could make it faster. |
-| Boomerang Line | planned | passive | 1 | The hook flies out in a curve and swings back along a different arc, grabbing on the way out and on the way back (up to 2 items) | L2+, rare (0.6) | Needs: curved hook path (angle drifts over the throw, then a return arc) and a grab on the return leg. Balance: ~1.25x; the curve makes aiming harder, which is the cost. |
+| Boomerang Line | live | passive | 1 | The hook flies 30% faster in a big loop back toward the surface, grabbing as it goes (up to 2 items of any size), then snaps straight home | L2+, rare (0.6) | Needs: curved hook path (angle drifts over the throw, then a return arc) and a grab on the return leg. Balance: ~1.25x; the curve makes aiming harder, which is the cost. Live. Simulated: 1.28x. |
 | Forked Line | planned | passive | 1 | At full reach the hook splits into two prongs that sweep 40° outward and come back together | L3+, rare (0.5) | Needs: two tips after the split; each grabs one item. Balance: misses become near-hits; ~1.2x. |
-| Pinball Claw | planned | passive | 1 | Rocks and barrels bounce the hook instead of stopping it (up to 3 bounces); every bounce adds $10 to the haul | L3+, rare (0.5) | Needs: reflect the throw angle off a rock's surface normal. Conflicts with Bore Drill (the drill wins). Balance: turns rocky late levels into a fun trick-shot table. |
-| Phase Hook | planned | passive | 1 | The hook passes through rocks, snakes and barrels as if they weren't there; it still grabs treasure | L4+, rare (0.35) | Needs: collision filter by category. Conflicts with Bore Drill (pick one). Balance: removes the obstacle game; rare and from level 4. |
+| Pinball Claw | live | passive | 1 | Rocks, barrels and snakes bounce the hook instead of stopping it (up to 3 bounces per throw), and every bounce aims it at the nearest treasure | L3+, rare (0.5) | Needs: reflect the throw angle off a rock's surface normal. Conflicts with Bore Drill (the drill wins). Balance: turns rocky late levels into a fun trick-shot table. Live. Simulated: 1.03x. |
+| Phase Hook | live | passive | 1 | The hook passes through rocks, snakes and barrels as if they weren't there; it still grabs treasure | L4+, rare (0.35) | Needs: collision filter by category. Conflicts with Bore Drill (pick one). Balance: removes the obstacle game; rare and from level 4. Live. Simulated: 1.31x. |
 | Static Charge | planned | passive | 1 | Each grab stores a charge; at 5 charges your next throw unleashes chain lightning that pulls the 3 nearest treasures onto the hook | L2+, rare (0.6) | Needs: charge counter + a multi-grab burst. Balance: a big haul every 5 grabs; the HUD shows the charge. |
 | Greedy Gut | planned | passive | 1 | Every haul worth $400 or more permanently adds +1% to all values for the rest of the run | L2+, rare (0.6) | Needs: run-long stacking value_mult. Balance: weak early, can reach +30% by level 8; a snowball pick. |
 | Prospector Bat | planned | passive | 1 | A bat roosts on the winch and every 6 seconds flies down to fetch the nearest small item | L2+, rare (0.6) | Needs: familiar AI + backend collect by familiar. Balance: ~10 small items per level (~$500). |
@@ -76,15 +76,10 @@ Ideas that change how the game plays, not just its numbers.
 | Turbo Reel | live | active, 2/level | 2 | Reel speed x2 for 5 seconds |  | 适合抓到大金块后使用 |
 | Gold Rush | live | active, 1/level | 1 | The next 3 items you bring back are worth double |  | 按个数而不是秒数，规则由后端决定。和暴击同时触发时相乘（x4） |
 | Detonator | live | active, 1/level | 2 | Explode at the hook tip, destroying rocks within 100 px |  | 复用炸药桶的爆炸规则（只炸石头） |
-
-## Planned: trajectory
-
-| Name | Status | Kind | Max | Effect | Offer | Notes |
-|---|---|---|---|---|---|---|
-| Serpentine Line | planned | passive | 1 | The hook snakes along a wave, sweeping a band 90 px wide, but reaches 25% slower |  | Needs: sine offset across the throw direction. Balance: a wide band is great with anything that triggers on contact. |
-| Orbiting Pebbles | planned | passive | 1 | Two pebbles circle the hook tip at 30 px and grab small items they touch without stopping the hook |  | Needs: two moving grab points around the tip. Balance: like a mobile magnet that works on any small item. |
-| Chain Hook | planned | passive | 1 | After grabbing something, the hook leaps once to the nearest item within 90 px and grabs that too |  | Needs: a second grab target chosen after the first. Balance: rocks count too, so it is double-edged. |
-| Gravity Well | planned | passive | 1 | The hook's path bends toward the heaviest liftable item nearby |  | Needs: homing that weights targets by weight, not by angle. Balance: steers you into slow hauls on purpose. |
+| Serpentine Line | live | passive | 1 | The hook snakes along a wave, sweeping a band about 90 px wide, and flies 25% faster to make up for the longer path |  | Needs: sine offset across the throw direction. Balance: a wide band is great with anything that triggers on contact. Live. Simulated: 0.95x alone (its value is in combos the simulator can't see yet). |
+| Orbiting Pebbles | live | passive | 1 | Two pebbles circle the hook tip at 30 px and grab small items they touch without stopping the hook |  | Needs: two moving grab points around the tip. Balance: like a mobile magnet that works on any small item. Live. Simulated: 1.19x (1 pebble; 2 measured 1.30x). |
+| Chain Hook | live | passive | 1 | After grabbing something, the hook leaps once to the nearest item within 90 px and grabs that too |  | Needs: a second grab target chosen after the first. Balance: rocks count too, so it is double-edged. Live. Simulated: 1.19x. |
+| Gravity Well | live | passive | 1 | The hook's path bends toward the heaviest liftable item nearby, and heavy loads reel in faster (strength +1.5) |  | Needs: homing that weights targets by weight, not by angle. Balance: steers you into slow hauls on purpose. Live. Simulated: 1.09x. |
 
 ## Planned: payload
 

@@ -16,6 +16,7 @@ const item = (name: string, x: number, y: number, weight: number, radius = 12, e
   homingTarget: true,
   vacuumable: true,
   drillable: false,
+  solid: false,
   ...extra,
 });
 const smallGold = (name: string, x: number, y: number) => item(name, x, y, 1, 12, { small: true, magnetic: true });
@@ -155,6 +156,14 @@ describe("Hook upgrades", () => {
       vacuum_radius: 80,
       drill: 1,
       grab_any_size: 1,
+      curve_radius: 0,
+      wave: 0,
+      wall_bounces: 0,
+      obstacle_bounces: 0,
+      gravity: 0,
+      chain_radius: 0,
+      orbiters: 0,
+      phase: 0,
     });
     expect(params.reelSpeed).toBeCloseTo(DEFAULT_HOOK_PARAMS.reelSpeed * 1.2);
     expect(params.shootSpeed).toBeCloseTo(DEFAULT_HOOK_PARAMS.shootSpeed * 0.85);

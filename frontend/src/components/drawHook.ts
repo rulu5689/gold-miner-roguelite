@@ -1,29 +1,80 @@
 import type Phaser from "phaser";
 
+export interface Point {
+  x: number;
+  y: number;
+}
+
 export interface HookPose {
   originX: number;
   originY: number;
   tipX: number;
   tipY: number;
+  /** Direction the tip is facing (the swing angle, or the travel heading while out). */
   angle: number;
+  /** The rope from the winch to the tip; a straight line when omitted. */
+  path?: Point[];
+}
+
+interface Sample extends Point {
+  /** Direction along the rope (unit vector) and its normal. */
+  dx: number;
+  dy: number;
+  nx: number;
+  ny: number;
+  /** Distance from the winch, and the same as a share of the rope's length. */
+  d: number;
+  t: number;
+}
+
+function ropeOf(h: HookPose): Point[] {
+  return h.path && h.path.length >= 2 ? h.path : [{ x: h.originX, y: h.originY }, { x: h.tipX, y: h.tipY }];
+}
+
+function ropeLength(points: Point[]): number {
+  let len = 0;
+  for (let i = 1; i < points.length; i++) len += Math.hypot(points[i].x - points[i - 1].x, points[i].y - points[i - 1].y);
+  return len;
+}
+
+/** Points every `step` px along the rope (curved paths included), with direction and normal. */
+function samples(h: HookPose, step: number, from = 0, to = Infinity): Sample[] {
+  const pts = ropeOf(h);
+  const total = ropeLength(pts);
+  const out: Sample[] = [];
+  let seg = 1;
+  let segStart = 0;
+  for (let d = from; d <= Math.min(total, to); d += step) {
+    while (seg < pts.length - 1 && segStart + Math.hypot(pts[seg].x - pts[seg - 1].x, pts[seg].y - pts[seg - 1].y) < d) {
+      segStart += Math.hypot(pts[seg].x - pts[seg - 1].x, pts[seg].y - pts[seg - 1].y);
+      seg++;
+    }
+    const a = pts[seg - 1];
+    const b = pts[seg];
+    const len = Math.hypot(b.x - a.x, b.y - a.y) || 1;
+    const dx = (b.x - a.x) / len;
+    const dy = (b.y - a.y) / len;
+    const k = Math.min(1, Math.max(0, (d - segStart) / len));
+    out.push({ x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k, dx, dy, nx: -dy, ny: dx, d, t: total > 0 ? d / total : 1 });
+  }
+  return out;
+}
+
+function stroke(g: Phaser.GameObjects.Graphics, h: HookPose, width: number, color: number, alpha = 1, offset = 0): void {
+  const pts = ropeOf(h);
+  const shifted = offset ? samples(h, 6).map((s) => ({ x: s.x + s.nx * offset, y: s.y + s.ny * offset })) : pts;
+  g.lineStyle(width, color, alpha).strokePoints(shifted, false, false);
 }
 
 /** Default hook: a twisted rope and a steel claw with curved, shaded prongs. */
 export function drawClaw(g: Phaser.GameObjects.Graphics, h: HookPose): void {
-  const dx = Math.sin(h.angle);
-  const dy = Math.cos(h.angle);
-  const nx = -dy;
-  const ny = dx;
-  const length = Math.hypot(h.tipX - h.originX, h.tipY - h.originY);
-
-  // Rope: dark core, light strand and diagonal twists
-  g.lineStyle(4, 0x4e342e).lineBetween(h.originX, h.originY, h.tipX, h.tipY);
-  g.lineStyle(1.5, 0xbcaaa4, 0.9).lineBetween(h.originX + nx, h.originY + ny, h.tipX + nx, h.tipY + ny);
+  // Rope: dark core, light strand and diagonal twists, following the path
+  stroke(g, h, 4, 0x4e342e);
+  stroke(g, h, 1.5, 0xbcaaa4, 0.9, 1);
   g.lineStyle(1.5, 0x3e2723, 0.8);
-  for (let d = 4; d < length - 6; d += 7) {
-    const x = h.originX + dx * d;
-    const y = h.originY + dy * d;
-    g.lineBetween(x - nx * 2 - dx * 2, y - ny * 2 - dy * 2, x + nx * 2 + dx * 2, y + ny * 2 + dy * 2);
+  const all = samples(h, 7, 4);
+  for (const s of all.slice(0, -1)) {
+    g.lineBetween(s.x - s.nx * 2 - s.dx * 2, s.y - s.ny * 2 - s.dy * 2, s.x + s.nx * 2 + s.dx * 2, s.y + s.ny * 2 + s.dy * 2);
   }
 
   // Claw: two curved prongs (dark body, light edge), then a hub
@@ -46,8 +97,8 @@ export function drawClaw(g: Phaser.GameObjects.Graphics, h: HookPose): void {
 
 /** Midas Claw form: a gold chain and a gold claw that sparkles. */
 export function drawMidasClaw(g: Phaser.GameObjects.Graphics, h: HookPose, time: number): void {
-  g.lineStyle(3, 0xb8860b).lineBetween(h.originX, h.originY, h.tipX, h.tipY);
-  g.lineStyle(1, 0xffe082).lineBetween(h.originX, h.originY, h.tipX, h.tipY);
+  stroke(g, h, 3, 0xb8860b);
+  stroke(g, h, 1, 0xffe082);
   const prong = 17;
   const spread = 0.65;
   for (const side of [-1, 1]) {
@@ -73,8 +124,8 @@ export function drawMidasClaw(g: Phaser.GameObjects.Graphics, h: HookPose, time:
 
 /** Black Hole form: a dark energy tether and a swirling disc with a glowing ring. */
 export function drawBlackHole(g: Phaser.GameObjects.Graphics, h: HookPose, time: number, pullRadius: number, pulling: boolean): void {
-  g.lineStyle(3, 0x4a148c, 0.9).lineBetween(h.originX, h.originY, h.tipX, h.tipY);
-  g.lineStyle(1, 0xce93d8, 0.8).lineBetween(h.originX, h.originY, h.tipX, h.tipY);
+  stroke(g, h, 3, 0x4a148c, 0.9);
+  stroke(g, h, 1, 0xce93d8, 0.8);
 
   if (pulling) {
     // Pull range, with faint rings drifting inward
@@ -105,12 +156,12 @@ export function drawDrill(g: Phaser.GameObjects.Graphics, h: HookPose, time: num
   const dy = Math.cos(h.angle);
   const nx = -dy;
   const ny = dx;
-  const length = Math.hypot(h.tipX - h.originX, h.tipY - h.originY);
+  const total = ropeLength(ropeOf(h));
 
   // Chain: a line with small links
-  g.lineStyle(2, 0x607d8b).lineBetween(h.originX, h.originY, h.tipX, h.tipY);
+  stroke(g, h, 2, 0x607d8b);
   g.lineStyle(2, 0x90a4ae);
-  for (let d = 6; d < length - 14; d += 10) g.strokeCircle(h.originX + dx * d, h.originY + dy * d, 3);
+  for (const s of samples(h, 10, 6, total - 14)) g.strokeCircle(s.x, s.y, 3);
 
   // Bit: base collar behind the tip, cone point just past it
   const back = 14;
@@ -135,24 +186,18 @@ export function drawDrill(g: Phaser.GameObjects.Graphics, h: HookPose, time: num
 
 /** Kraken form: a tapering, wavy tentacle with suckers and a curled tip. */
 export function drawKraken(g: Phaser.GameObjects.Graphics, h: HookPose, time: number): void {
-  const dx = Math.sin(h.angle);
-  const dy = Math.cos(h.angle);
-  const nx = -dy;
-  const ny = dx;
-  const length = Math.hypot(h.tipX - h.originX, h.tipY - h.originY);
   const step = 6;
-  for (let d = 0; d <= length; d += step) {
-    const t = length > 0 ? d / length : 1;
-    const wave = Math.sin(d * 0.06 - time * 0.008) * 5 * t;
-    const x = h.originX + dx * d + nx * wave;
-    const y = h.originY + dy * d + ny * wave;
-    const w = 8 - 4 * t;
+  for (const s of samples(h, step)) {
+    const wave = Math.sin(s.d * 0.06 - time * 0.008) * 5 * s.t;
+    const x = s.x + s.nx * wave;
+    const y = s.y + s.ny * wave;
+    const w = 8 - 4 * s.t;
     g.fillStyle(0x8e3a59).fillCircle(x, y, w);
-    if (Math.round(d / step) % 2 === 0 && d > 10) {
-      g.fillStyle(0xf8bbd0).fillCircle(x + nx * (w - 1.5), y + ny * (w - 1.5), 1.8);
-    }
+    if (Math.round(s.d / step) % 2 === 0 && s.d > 10) g.fillStyle(0xf8bbd0).fillCircle(x + s.nx * (w - 1.5), y + s.ny * (w - 1.5), 1.8);
   }
   // Curled tip
+  const nx = -Math.cos(h.angle);
+  const ny = Math.sin(h.angle);
   g.lineStyle(4, 0x8e3a59);
   g.beginPath();
   g.arc(h.tipX + nx * 5, h.tipY + ny * 5, 6, h.angle, h.angle + Math.PI * 1.3);
@@ -161,21 +206,14 @@ export function drawKraken(g: Phaser.GameObjects.Graphics, h: HookPose, time: nu
 
 /** Sandworm form: a thick ringed body with a round toothed mouth at the tip. */
 export function drawSandworm(g: Phaser.GameObjects.Graphics, h: HookPose, time: number): void {
-  const dx = Math.sin(h.angle);
-  const dy = Math.cos(h.angle);
-  const length = Math.hypot(h.tipX - h.originX, h.tipY - h.originY);
-  const nx = -dy; // normal, for the body's width and wiggle
-  const ny = dx;
-
-  // Body: thick ringed segments that wiggle slightly
-  const step = 9;
-  for (let d = 0; d < length; d += step) {
-    const wiggle = Math.sin(d * 0.08 - time * 0.012) * Math.min(4, d * 0.05);
-    const x = h.originX + dx * d + nx * wiggle;
-    const y = h.originY + dy * d + ny * wiggle;
-    const width = 5 + Math.min(4, d * 0.04);
+  // Body: thick ringed segments that wiggle slightly, following the path
+  for (const s of samples(h, 9)) {
+    const wiggle = Math.sin(s.d * 0.08 - time * 0.012) * Math.min(4, s.d * 0.05);
+    const x = s.x + s.nx * wiggle;
+    const y = s.y + s.ny * wiggle;
+    const width = 5 + Math.min(4, s.d * 0.04);
     g.fillStyle(0xc9a46b).fillCircle(x, y, width);
-    g.lineStyle(1.5, 0x8a6a3c).lineBetween(x + nx * width, y + ny * width, x - nx * width, y - ny * width);
+    g.lineStyle(1.5, 0x8a6a3c).lineBetween(x + s.nx * width, y + s.ny * width, x - s.nx * width, y - s.ny * width);
   }
 
   // Mouth: open ring with teeth pointing inward
@@ -193,5 +231,14 @@ export function drawSandworm(g: Phaser.GameObjects.Graphics, h: HookPose, time: 
     const px = -Math.sin(a) * 2;
     const py = Math.cos(a) * 2;
     g.fillTriangle(ox + px, oy + py, ox - px, oy - py, ix, iy);
+  }
+}
+
+/** Orbiting Pebbles: little stones circling the tip. */
+export function drawPebbles(g: Phaser.GameObjects.Graphics, pebbles: Point[]): void {
+  for (const p of pebbles) {
+    g.fillStyle(0x000000, 0.3).fillCircle(p.x + 1, p.y + 2, 6);
+    g.fillStyle(0x9e9e9e).fillCircle(p.x, p.y, 6);
+    g.fillStyle(0xe0e0e0).fillCircle(p.x - 2, p.y - 2, 2.2);
   }
 }

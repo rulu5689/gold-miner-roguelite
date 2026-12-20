@@ -30,6 +30,23 @@ export interface HookParams {
   drill: boolean;
   /** Kraken: keeps going after grabbing items of any size, up to capacity. */
   grabAnySize: boolean;
+  // Trajectories (they stack)
+  /** Boomerang Line: the path curls with this radius, px (0 = straight). */
+  curveRadius: number;
+  /** Serpentine Line: wave amplitude in radians (0 = straight). */
+  wave: number;
+  /** Ricochet: bounces off the side and bottom walls. */
+  wallBounces: number;
+  /** Pinball Claw: bounces off rocks, barrels and snakes. */
+  obstacleBounces: number;
+  /** Gravity Well: turn rate (rad/s) toward heavy treasure. */
+  gravity: number;
+  /** Chain Hook: after a grab, leap to the nearest item this close, px. */
+  chainRadius: number;
+  /** Orbiting Pebbles: how many pebbles circle the tip. */
+  orbiters: number;
+  /** Phase Hook: pass through rocks, barrels and snakes. */
+  phase: boolean;
 }
 
 export const DEFAULT_HOOK_PARAMS: Readonly<HookParams> = {
@@ -47,6 +64,14 @@ export const DEFAULT_HOOK_PARAMS: Readonly<HookParams> = {
   vacuumRadius: 0,
   drill: false,
   grabAnySize: false,
+  curveRadius: 0,
+  wave: 0,
+  wallBounces: 0,
+  obstacleBounces: 0,
+  gravity: 0,
+  chainRadius: 0,
+  orbiters: 0,
+  phase: false,
 };
 
 /** Applies the backend's upgrade modifiers to the base hook numbers. */
@@ -64,5 +89,13 @@ export function applyModifiers(base: Readonly<HookParams>, mods: HookModifiers):
     vacuumRadius: mods.vacuum_radius,
     drill: mods.drill > 0,
     grabAnySize: mods.grab_any_size > 0,
+    curveRadius: mods.curve_radius,
+    wave: mods.wave,
+    wallBounces: mods.wall_bounces,
+    obstacleBounces: mods.obstacle_bounces,
+    gravity: mods.gravity,
+    chainRadius: mods.chain_radius,
+    orbiters: mods.orbiters,
+    phase: mods.phase > 0,
   };
 }
