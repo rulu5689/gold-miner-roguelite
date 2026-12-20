@@ -65,7 +65,7 @@ Double Hook adds +1 capacity to the Black Hole and the Kraken.
 | Trajectory | How it flies | From level |
 |---|---|---|
 | Boomerang Line | Flies 30% faster in a big loop back toward the surface, grabbing as it goes (up to 2 items of any size), then snaps home | 2 (rare) |
-| Serpentine Line | Weaves in a wave about 90 px wide, 25% faster to make up for the longer path; reels straight home | 1 |
+| Serpentine Line | Weaves in a wave about 90 px wide, 25% faster to make up for the longer path, and snaps at treasure on the line you aimed along; reels straight home | 1 |
 | Ricochet Hook | Bounces off the side and bottom walls once | 2 (rare) |
 | Pinball Claw | Bounces off rocks, barrels and snakes instead of grabbing them (up to 3 bounces) | 3 (rare) |
 | Gravity Well | Bends toward the heaviest liftable treasure nearby; strength +1.5 | 1 |
@@ -73,7 +73,7 @@ Double Hook adds +1 capacity to the Black Hole and the Kraken.
 | Orbiting Pebbles | A pebble circles the tip and snags small items without stopping the hook | 1 |
 | Phase Hook | Passes through rocks, barrels and snakes; shoots 10% slower | 4 (rare) |
 
-After any bounce the hook snaps toward the nearest treasure ahead, so bank shots find gold. Forked Line (two tips at once) is still planned.
+After any bounce the hook snaps toward the nearest treasure ahead, so bank shots find gold. Hooks that don't fly straight (Boomerang, Serpentine, Ricochet) show a dotted preview of their path while you aim. Forked Line (two tips at once) is still planned.
 
 **Payloads** (something extra happens when the hook grabs an item)
 

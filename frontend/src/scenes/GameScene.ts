@@ -911,6 +911,11 @@ export class GameScene extends Phaser.Scene {
     else if (this.run.hook_form === "black_hole") drawBlackHole(g, pose, this.time.now, h.params.vacuumRadius, h.state === "shooting");
     else drawClaw(g, pose);
     drawPebbles(g, h.pebbles);
+    // Curved, weaving or bouncing hooks: dotted preview of where this aim would go.
+    if (h.state === "swinging" && h.bends) {
+      const points = h.previewPath();
+      points.forEach((pt, i) => g.fillStyle(0xfff3d6, 0.55 * (1 - i / points.length)).fillCircle(pt.x, pt.y, 2.6));
+    }
     // Kraken lash: a thin tentacle reaches out, wraps the loot and yanks it back.
     for (const [id, pull] of this.pulls) {
       if (!pull.lash) continue;

@@ -98,6 +98,13 @@ export class Hook<T extends Grabbable> {
 
   // Flight state
   private pos: Point = { x: 0, y: 0 };
+  /**
+   * Serpentine: the point on the course line level with the tip. The weaving tip crosses the line
+   * you aimed along only now and then, so the serpent also snaps at treasure right on that line.
+   */
+  private axis: Point = { x: 0, y: 0 };
+  /** Serpentine: which way the first weave turns (toward the middle, so it never starts upward). */
+  private waveSide = 1;
   /** Path from the launch point to the tip (excluding the tip itself). */
   private trail: Point[] = [];
   /** Heading before the serpentine wave is added. */
@@ -169,12 +176,41 @@ export class Hook<T extends Grabbable> {
     this.trail = [{ ...this.pos }];
     this.flown = 0;
     this.curveSide = this.angle > 0 ? -1 : 1; // Boomerang curls back toward the middle
+    this.waveSide = this.angle > 0 ? -1 : 1;
+    this.axis = { ...this.pos };
     this.wallBounces = this.params.wallBounces;
     this.obstacleBounces = this.params.obstacleBounces;
     this.chainTarget = null;
     this.chainUsed = false;
     this.lashesLeft = LASHES_PER_THROW;
     return true;
+  }
+
+  /** Whether the hook's path isn't a straight line from the aim (curves, waves, wall bounces): worth previewing. */
+  get bends(): boolean {
+    const p = this.params;
+    return p.curveRadius > 0 || p.wave > 0 || p.wallBounces > 0;
+  }
+
+  /**
+   * Where a throw at the current aim would go on an empty field (curves, waves and wall bounces
+   * included; homing, gravity and obstacles depend on what's there). Points every `spacing` px.
+   */
+  previewPath(maxLength = 700, spacing = 16): Point[] {
+    const ghost = new Hook<T>(this.originX, this.originY, this.params, this.bounds);
+    ghost.angle = this.angle;
+    ghost.fire();
+    const points: Point[] = [];
+    const events: HookEvents<T> = { grabbed: [], delivered: [], tooHeavy: [], drilled: [], bounced: [], reached: [] };
+    let next = 0;
+    while (ghost.state === "shooting" && ghost.flown < maxLength) {
+      ghost.step(MAX_STEP, [], events);
+      if (ghost.flown >= next) {
+        points.push({ ...ghost.pos });
+        next += spacing;
+      }
+    }
+    return points;
   }
 
   /** Let go of everything carried (e.g. an exploding barrel). The hook keeps reeling in. */
@@ -238,6 +274,7 @@ export class Hook<T extends Grabbable> {
 
   private fly(dt: number, items: readonly T[], events: HookEvents<T>): void {
     const p = this.params;
+    const courseBefore = this.course;
     // Steering: each trajectory nudges the course; they all stack.
     if (this.chainTarget) {
       this.course = Math.atan2(this.chainTarget.x - this.pos.x, this.chainTarget.y - this.pos.y);
@@ -247,10 +284,14 @@ export class Hook<T extends Grabbable> {
       if (p.gravity > 0) this.steerToward(dt, p.gravity, this.gravityTarget(items));
     }
     // Serpentine: a cosine on the heading makes the path weave evenly to both sides of the course.
-    this.heading = this.course + (p.wave > 0 ? p.wave * Math.cos((this.flown / WAVE_LENGTH) * Math.PI * 2) : 0);
+    const weave = p.wave > 0 ? this.waveSide * p.wave * Math.cos((this.flown / WAVE_LENGTH) * Math.PI * 2) : 0;
+    this.heading = this.course + weave;
+    if (Math.abs(this.course - courseBefore) > 0.05) this.axis = { ...this.pos }; // a sharp turn starts a new line
 
     const d = p.shootSpeed * dt;
     this.pos = { x: this.pos.x + dirX(this.heading) * d, y: this.pos.y + dirY(this.heading) * d };
+    const along = d * Math.cos(weave);
+    this.axis = { x: this.axis.x + dirX(this.course) * along, y: this.axis.y + dirY(this.course) * along };
     this.flown += d;
     this.length = p.restLength + this.flown;
     const last = this.trail[this.trail.length - 1];
@@ -259,7 +300,10 @@ export class Hook<T extends Grabbable> {
     const bouncesBefore = events.bounced.length;
     this.checkGrabs(items, events);
     if (this.state === "shooting") this.checkWalls(events);
-    if (events.bounced.length > bouncesBefore) this.seekAfterBounce(items);
+    if (events.bounced.length > bouncesBefore) {
+      this.seekAfterBounce(items);
+      this.axis = { ...this.pos };
+    }
   }
 
   /** Bank shots find gold: after a bounce, aim at the nearest treasure ahead. */
@@ -375,7 +419,8 @@ export class Hook<T extends Grabbable> {
       }
     }
 
-    const hit = items.find((item) => free(item) && !ghosted(item) && distance(item) <= p.grabRadius);
+    const touching = (item: T) => distance(item) <= p.grabRadius || (p.wave > 0 && distance(item, this.axis) <= p.grabRadius);
+    const hit = items.find((item) => free(item) && !ghosted(item) && touching(item));
     if (!hit) return;
 
     if (p.drill && hit.drillable) {

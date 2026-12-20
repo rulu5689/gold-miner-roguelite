@@ -150,3 +150,77 @@ it("waves and curves reel straight home (the rope pulls taut)", () => {
   const after = Math.hypot(hook.tipX - launch.x, hook.tipY - launch.y);
   expect(before - after).toBeGreaterThan(DEFAULT_HOOK_PARAMS.reelSpeed / 60 - 1);
 });
+
+describe("aiming: you catch what you aim at", () => {
+  const shoot = (m: number) => DEFAULT_HOOK_PARAMS.shootSpeed * m;
+  const STRAIGHT_AIM: Record<string, Partial<HookParams>> = {
+    plain: {},
+    serpentine: { wave: 1.0, shootSpeed: shoot(1.25) },
+    ricochet: { wallBounces: 1 },
+    pinball: { obstacleBounces: 3 },
+    gravity: { gravity: 2.0 },
+    chain: { chainRadius: 90 },
+    pebbles: { orbiters: 1 },
+    phase: { phase: true },
+  };
+  const angles = [-64, -48, -32, -16, 0, 16, 32, 48, 64].map((d) => (d * Math.PI) / 180);
+
+  it("a small nugget right on the aim line is caught, at every angle and depth", () => {
+    for (const [name, params] of Object.entries(STRAIGHT_AIM)) {
+      for (const a of angles) {
+        for (const dist of [100, 170, 240, 310]) {
+          const tip = { x: ORIGIN.x + Math.sin(a) * DEFAULT_HOOK_PARAMS.restLength, y: ORIGIN.y + Math.cos(a) * DEFAULT_HOOK_PARAMS.restLength };
+          const x = tip.x + Math.sin(a) * dist;
+          const y = tip.y + Math.cos(a) * dist;
+          if (x < 20 || x > bounds.width - 20 || y > bounds.height - 20) continue;
+          const { delivered } = throwAt(makeHook(params), a, [item("aimed", x, y)]);
+          expect(delivered, `${name} at ${Math.round((a * 180) / Math.PI)} deg, ${dist} px`).toContain("aimed");
+        }
+      }
+    }
+  });
+
+  it("Serpentine's first weave turns toward the middle, so wide throws never pop back up", () => {
+    for (const deg of [-68, -62, 62, 68]) {
+      const { outbound } = throwAt(makeHook({ wave: 1.0 }), (deg * Math.PI) / 180, []);
+      expect(Math.min(...outbound.map((p) => p.y)), `${deg} deg`).toBeGreaterThan(ORIGIN.y);
+      expect(outbound.length, `${deg} deg`).toBeGreaterThan(10);
+    }
+  });
+
+  it("only hooks that bend get a path preview", () => {
+    expect(makeHook().bends).toBe(false);
+    expect(makeHook({ obstacleBounces: 3, gravity: 2 }).bends).toBe(false); // depend on the field
+    expect(makeHook({ wave: 1 }).bends).toBe(true);
+    expect(makeHook({ curveRadius: 340 }).bends).toBe(true);
+    expect(makeHook({ wallBounces: 1 }).bends).toBe(true);
+  });
+
+  it("the preview traces the real flight on an empty field", () => {
+    for (const params of [{ wave: 1 }, { curveRadius: 340 }, { wallBounces: 1 }]) {
+      for (const a of [-0.9, 0.4, 1.1]) {
+        const preview = Object.assign(makeHook(params), { angle: a }).previewPath(500);
+        // Fly the same throw for real, recording every sub-step
+        const real = Object.assign(makeHook(params), { angle: a });
+        real.fire();
+        const flight: Point[] = [];
+        for (let i = 0; i < 4000 && real.state === "shooting"; i++) {
+          flight.push({ x: real.tipX, y: real.tipY });
+          real.update(1 / 480, []);
+        }
+        expect(preview.length).toBeGreaterThan(5);
+        for (const p of preview) expect(Math.min(...flight.map((f) => Math.hypot(f.x - p.x, f.y - p.y)))).toBeLessThan(2); // within one sub-step
+      }
+    }
+  });
+
+  it("Boomerang: aim so the preview crosses a nugget, and the throw catches it", () => {
+    for (const a of [-1.0, -0.5, 0.3, 0.9]) {
+      const hook = makeHook({ curveRadius: 340, grabAnySize: true, capacity: 2 });
+      hook.angle = a;
+      const spot = hook.previewPath(600)[15];
+      const { delivered } = throwAt(makeHook({ curveRadius: 340, grabAnySize: true, capacity: 2 }), a, [item("seen", spot.x, spot.y)]);
+      expect(delivered, `aim ${a}`).toContain("seen");
+    }
+  });
+});
