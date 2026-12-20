@@ -1,5 +1,5 @@
 import Phaser from "phaser";
-import { fetchMinerals, fetchTrinkets, fetchUpgrades } from "../api/content";
+import { fetchMinerals, fetchTransformations, fetchTrinkets, fetchUpgrades } from "../api/content";
 import { GameApi } from "../api/game";
 import { checkBackendHealth } from "../api/health";
 import { ART_SCALE, mineralTexture } from "../art/textures";
@@ -58,6 +58,7 @@ export class BootScene extends Phaser.Scene {
       this.registry.set("minerals", await fetchMinerals(API_BASE_URL));
       this.registry.set("upgrades", await fetchUpgrades(API_BASE_URL));
       this.registry.set("trinkets", await fetchTrinkets(API_BASE_URL));
+      this.registry.set("transformations", await fetchTransformations(API_BASE_URL));
     } catch {
       prompt.setText("Could not load game data from the backend").setColor("#ff8a80");
       return;

@@ -5,13 +5,16 @@ from fastapi import APIRouter, HTTPException
 from app.engine.game_engine import GameRuleError
 from app.schemas.run import (
     ChooseUpgradeRequest,
+    CollectRequest,
     CollectResponse,
     CreateRunRequest,
     ExplodeResponse,
+    GrabResponse,
     ItemRequest,
     LevelResult,
     RunState,
     ShatterResponse,
+    SpawnResponse,
     UseActiveRequest,
     UseActiveResponse,
 )
@@ -40,9 +43,21 @@ def get_run(run_id: str) -> RunState:
     return _handle(game_service.get_run, run_id)
 
 
+@router.post("/runs/{run_id}/grab", response_model=GrabResponse)
+def grab(run_id: str, body: ItemRequest) -> GrabResponse:
+    """The hook grabbed item `item_id` (on-grab enhancements fire here)."""
+    return _handle(game_service.grab, run_id, body.item_id)
+
+
 @router.post("/runs/{run_id}/collect", response_model=CollectResponse)
-def collect(run_id: str, body: ItemRequest) -> CollectResponse:
-    return _handle(game_service.collect, run_id, body.item_id)
+def collect(run_id: str, body: CollectRequest) -> CollectResponse:
+    return _handle(game_service.collect, run_id, body.item_id, body.haul_size)
+
+
+@router.post("/runs/{run_id}/gold-rain", response_model=SpawnResponse)
+def gold_rain(run_id: str) -> SpawnResponse:
+    """Gold Rain Totem: nuggets fall into the field."""
+    return _handle(game_service.gold_rain, run_id)
 
 
 @router.post("/runs/{run_id}/explode", response_model=ExplodeResponse)

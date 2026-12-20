@@ -1,10 +1,11 @@
 import Phaser from "phaser";
 import type { GameApi } from "../api/game";
-import type { RunState, Upgrade } from "../game/types";
+import { familyProgress } from "../game/transformations";
+import type { RunState, Transformation, Upgrade } from "../game/types";
 import { backdrop, uiCamera, textStyle, titleStyle, UI_FONT } from "../ui/style";
 
 const CARD_W = 360;
-const CARD_H = 300;
+const CARD_H = 340;
 const GAP = 40;
 
 /** Card colors by kind: passive blue, active orange, hook form gold. */
@@ -45,9 +46,11 @@ export class UpgradeScene extends Phaser.Scene {
       }
     };
 
+    const transformations = (this.registry.get("transformations") as Transformation[] | undefined) ?? [];
     choices.forEach((upgrade, i) => {
       const x = (width - totalW) / 2 + i * (CARD_W + GAP);
-      this.drawCard(x, height / 2 - CARD_H / 2 + 50, i + 1, upgrade, run.upgrades[upgrade.id] ?? 0, () => void choose(upgrade), i);
+      const family = familyProgress(upgrade, run, transformations);
+      this.drawCard(x, height / 2 - CARD_H / 2 + 50, i + 1, upgrade, run.upgrades[upgrade.id] ?? 0, family, () => void choose(upgrade), i);
     });
 
     const keys = ["ONE", "TWO", "THREE"];
@@ -55,7 +58,7 @@ export class UpgradeScene extends Phaser.Scene {
     this.add.text(width / 2, height - 60, "Click a card or press 1 / 2 / 3", textStyle(22, "#d7ccc8")).setOrigin(0.5);
   }
 
-  private drawCard(x: number, y: number, key: number, upgrade: Upgrade, owned: number, onPick: () => void, index: number): void {
+  private drawCard(x: number, y: number, key: number, upgrade: Upgrade, owned: number, family: string[], onPick: () => void, index: number): void {
     const theme = cardTheme(upgrade);
     const card = this.add.container(x, y + 30).setAlpha(0);
     this.tweens.add({ targets: card, y, alpha: 1, delay: index * 90, duration: 320, ease: "Cubic.out" });
@@ -92,6 +95,11 @@ export class UpgradeScene extends Phaser.Scene {
       const uses = (upgrade.charges ?? 0) * (owned + 1);
       card.add(this.add.text(CARD_W / 2, CARD_H - 70, `${uses} use${uses > 1 ? "s" : ""} per level`, textStyle(18, "#ffab91")).setOrigin(0.5));
     }
+    family.forEach((line, k) => {
+      const ready = line.endsWith("TRANSFORM!");
+      const style = textStyle(17, ready ? "#ffd54f" : "#ce93d8", { fontStyle: ready ? "bold" : "normal" });
+      card.add(this.add.text(CARD_W / 2, CARD_H - 100 - k * 24, `★ ${line}`, style).setOrigin(0.5));
+    });
     const level = upgrade.max_stacks === 1 ? "New" : owned === 0 ? `New · max ${upgrade.max_stacks}` : `Lv ${owned} → ${owned + 1} / ${upgrade.max_stacks}`;
     card.add(this.add.text(CARD_W / 2, CARD_H - 36, level, textStyle(18, "#a5d6a7")).setOrigin(0.5));
 

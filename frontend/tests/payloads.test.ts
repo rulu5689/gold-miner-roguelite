@@ -1,0 +1,125 @@
+import { describe, expect, it } from "vitest";
+import { Hook, type Grabbable } from "../src/entities/Hook";
+import { DEFAULT_HOOK_PARAMS, type HookParams } from "../src/game/hookParams";
+import { familyProgress } from "../src/game/transformations";
+import type { Transformation, Upgrade } from "../src/game/types";
+
+type Item = Grabbable & { name: string };
+const bounds = { width: 960, height: 540 };
+const makeHook = (params: Partial<HookParams> = {}) => new Hook<Item>(480, 80, { ...DEFAULT_HOOK_PARAMS, ...params }, bounds);
+const item = (name: string, x: number, y: number, extra: Partial<Item> = {}): Item => ({
+  name,
+  x,
+  y,
+  radius: 12,
+  weight: 1,
+  small: false,
+  magnetic: false,
+  homingTarget: true,
+  vacuumable: true,
+  drillable: false,
+  solid: false,
+  ...extra,
+});
+const nugget = (name: string, x: number, y: number) => item(name, x, y, { small: true, magnetic: true });
+
+/** Fires straight down and runs until the hook is back. Returns the names delivered. */
+function throwDown(hook: Hook<Item>, items: Item[], onFrame?: (frame: number) => void): string[] {
+  hook.fire();
+  const delivered: Item[] = [];
+  for (let frame = 0; frame < 1800; frame++) {
+    onFrame?.(frame);
+    delivered.push(...hook.update(1 / 60, items).delivered);
+    if (hook.state === "swinging") break;
+  }
+  return delivered.map((i) => i.name).sort();
+}
+
+describe("Lodestone Core", () => {
+  // A nugget 40 px beside the path: too far to grab on the way down.
+  const field = () => [item("target", 480, 320), nugget("side", 520, 250)];
+
+  it("is off by default", () => {
+    expect(throwDown(makeHook(), field())).toEqual(["target"]);
+  });
+
+  it("the carried item pulls nearby nuggets on the way back", () => {
+    expect(throwDown(makeHook({ lodestoneRadius: 50 }), field())).toEqual(["side", "target"]);
+  });
+
+  it("does nothing on an empty throw", () => {
+    const items = [nugget("side", 520, 250)];
+    expect(throwDown(makeHook({ lodestoneRadius: 50 }), items)).toEqual([]);
+  });
+});
+
+describe("Magnetron (magnet on all treasure)", () => {
+  const field = () => [
+    item("target", 480, 420),
+    item("gem", 520, 250), // treasure beside the path, not small gold
+    item("rock", 440, 300, { homingTarget: false, solid: true }),
+    item("anvil", 440, 200, { weight: 99 }), // too heavy
+  ];
+
+  it("a normal magnet only takes small gold", () => {
+    expect(throwDown(makeHook({ magnetRadius: 50 }), field())).toEqual(["target"]);
+  });
+
+  it("pulls any liftable treasure, never rocks or things too heavy", () => {
+    expect(throwDown(makeHook({ magnetRadius: 50, magnetAll: true }), field())).toEqual(["gem", "target"]);
+  });
+});
+
+describe("Hook.attach (Static Charge lightning)", () => {
+  it("attaches items while the hook is out, and they are delivered", () => {
+    const hook = makeHook();
+    const bolt = [item("far1", 100, 400), item("far2", 800, 400)];
+    let attached = false;
+    const names = throwDown(hook, [item("target", 480, 300)], (frame) => {
+      if (frame === 5) attached = hook.attach(bolt);
+    });
+    expect(attached).toBe(true);
+    expect(names).toEqual(["far1", "far2", "target"]);
+  });
+
+  it("does nothing while swinging", () => {
+    expect(makeHook().attach([item("x", 100, 100)])).toBe(false);
+  });
+
+  it("attached items don't use up capacity", () => {
+    const hook = makeHook({ capacity: 1 });
+    const names = throwDown(hook, [nugget("a", 480, 200)], (frame) => {
+      if (frame === 2) hook.attach([item("bolt", 100, 400)]);
+    });
+    expect(names).toEqual(["a", "bolt"]);
+  });
+});
+
+describe("familyProgress", () => {
+  const magnetron = {
+    id: "magnetron",
+    name: "Magnetron",
+    family: "magnet",
+    members: ["magnetic_hook", "lodestone_core", "orbiting_pebbles", "magnet_ring"],
+    needs: 3,
+    description: "",
+    status: "live",
+  } as Transformation;
+  const planned = { ...magnetron, id: "beast", name: "Beastmaster", status: "planned" } as Transformation;
+  const card = (id: string) => ({ id }) as Upgrade;
+
+  it("counts upgrades and trinkets the run owns", () => {
+    expect(familyProgress(card("lodestone_core"), { upgrades: {}, trinkets: [] }, [magnetron])).toEqual(["Magnetron 0 → 1/3"]);
+    const run = { upgrades: { magnetic_hook: 1 }, trinkets: ["magnet_ring"] };
+    expect(familyProgress(card("lodestone_core"), run, [magnetron])).toEqual(["Magnetron 2 → 3/3  TRANSFORM!"]);
+  });
+
+  it("ignores owned cards, other families, planned and finished transformations", () => {
+    const run = { upgrades: { magnetic_hook: 1 }, trinkets: [] };
+    expect(familyProgress(card("magnetic_hook"), run, [magnetron])).toEqual([]);
+    expect(familyProgress(card("quick_reel"), run, [magnetron])).toEqual([]);
+    expect(familyProgress(card("lodestone_core"), run, [planned])).toEqual([]);
+    const done = { upgrades: { magnetic_hook: 1, lodestone_core: 1, orbiting_pebbles: 1 }, trinkets: [] };
+    expect(familyProgress(card("magnet_ring"), done, [magnetron])).toEqual([]);
+  });
+});

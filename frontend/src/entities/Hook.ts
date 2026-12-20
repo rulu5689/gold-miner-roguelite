@@ -179,6 +179,21 @@ export class Hook<T extends Grabbable> {
     return dropped;
   }
 
+  /**
+   * Stick items to the hook from outside (Static Charge lightning). They ride along without using
+   * capacity. Only works while the hook is out; returns whether they were attached.
+   */
+  attach(items: readonly T[]): boolean {
+    if (this.state === "swinging") return false;
+    for (const item of items) {
+      if (this.carried.includes(item)) continue;
+      this.carried.push(item);
+      this.magnetized.add(item);
+    }
+    this.positionCarried();
+    return true;
+  }
+
   /** Let go of specific carried items (e.g. blown up while on the hook). */
   drop(items: readonly T[]): void {
     this.carried = this.carried.filter((item) => !items.includes(item));
@@ -207,7 +222,7 @@ export class Hook<T extends Grabbable> {
         this.fly(dt, items, events);
         break;
       case "reeling":
-        this.reel(dt, events);
+        this.reel(dt, items, events);
         break;
     }
     this.positionCarried();
@@ -317,11 +332,11 @@ export class Hook<T extends Grabbable> {
     const ghosted = (item: T) => p.phase && item.solid;
     const distance = (item: T, from: Point = this.pos) => Math.hypot(item.x - from.x, item.y - from.y) - item.radius;
 
-    // Magnetic Hook: small gold nearby jumps onto the hook.
+    // Magnetic Hook: small gold nearby jumps onto the hook (Magnetron: any liftable treasure).
     if (p.magnetRadius > 0) {
       for (const item of items) {
         if (this.state !== "shooting") return;
-        if (item.magnetic && free(item) && distance(item) <= p.magnetRadius) this.stick(item, events);
+        if (this.isMagnetic(item) && free(item) && distance(item) <= p.magnetRadius) this.stick(item, events);
       }
     }
 
@@ -419,6 +434,11 @@ export class Hook<T extends Grabbable> {
     return best;
   }
 
+  private isMagnetic(item: T): boolean {
+    if (item.magnetic) return true;
+    return this.params.magnetAll && item.homingTarget && !item.solid && item.weight <= this.params.maxLiftWeight;
+  }
+
   /** Magnet: the item sticks to the hook, which keeps going toward what it was aimed at. */
   private stick(item: T, events: HookEvents<T>): void {
     this.carried.push(item);
@@ -428,7 +448,8 @@ export class Hook<T extends Grabbable> {
 
   // --- Reeling in ------------------------------------------------------------------------------
 
-  private reel(dt: number, events: HookEvents<T>): void {
+  private reel(dt: number, items: readonly T[], events: HookEvents<T>): void {
+    this.lodestone(items, events);
     let budget = this.currentReelSpeed * dt;
     // Curves and waves pull taut and snap straight home; bounce paths retrace the way they came.
     if (this.params.curveRadius > 0 || this.params.wave > 0) this.trail = this.trail.slice(0, 1);
@@ -456,6 +477,18 @@ export class Hook<T extends Grabbable> {
       this.carried = [];
       this.magnetized.clear();
       this.state = "swinging";
+    }
+  }
+
+  /** Lodestone Core: on the way back, carried items pull nearby small gold onto themselves. */
+  private lodestone(items: readonly T[], events: HookEvents<T>): void {
+    const r = this.params.lodestoneRadius;
+    if (r <= 0 || this.carried.length === 0) return;
+    const carriers = [...this.carried];
+    for (const item of items) {
+      if (!item.magnetic || this.carried.includes(item)) continue;
+      const near = carriers.some((c) => Math.hypot(item.x - c.x, item.y - c.y) - item.radius - c.radius <= r);
+      if (near) this.stick(item, events);
     }
   }
 

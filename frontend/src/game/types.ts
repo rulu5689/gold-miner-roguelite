@@ -57,6 +57,32 @@ export interface Effects {
   loot_eaten: number;
   rock_value_per_weight: number;
   no_crit: number;
+  // Run-level payloads and triggers (see backend app/schemas/upgrade.py)
+  blast_on_grab: number;
+  transmute_chance: number;
+  echo_chance: number;
+  time_per_grab: number;
+  static_charges: number;
+  prism_boost: number;
+  fountain_every: number;
+  fountain_count: number;
+  big_haul_bonus: number;
+  hot_streak: number;
+  tithe: number;
+  crit_refill: number;
+  knockout: number;
+  jackpot_mult: number;
+  scrap_baron: number;
+  heirloom_bonus: number;
+  gold_rain: number;
+  crystal_regrow: number;
+  mimic_rocks: number;
+  blast_mult: number;
+  blast_gold: number;
+  time_per_1000: number;
+  reel_pauses_timer: number;
+  lodestone_radius: number;
+  magnet_all: number;
 }
 
 export type ActiveAction = "destroy_carried" | "add_time" | "boost_reel" | "value_boost" | "explode_at_hook";
@@ -107,6 +133,20 @@ export interface HookModifiers {
   chain_radius: number;
   orbiters: number;
   phase: number;
+  lodestone_radius: number;
+  magnet_all: number;
+}
+
+/** A transformation from register 3: own `needs` of its members and you transform. */
+export interface Transformation {
+  id: string;
+  name: string;
+  family: string;
+  members: string[];
+  needs: number;
+  description: string;
+  status: "planned" | "live";
+  effects: Effects;
 }
 
 export interface FieldItem {
@@ -118,6 +158,8 @@ export interface FieldItem {
   weight: number;
   value: number;
   motion: Motion | null;
+  /** Crystal shards: the crystal they broke from. */
+  parent_id?: number | null;
 }
 
 export interface RunState {
@@ -142,6 +184,11 @@ export interface RunState {
   rock_value_per_weight: number;
   crits_disabled: boolean;
   hook_form: string | null;
+  effects: Effects;
+  /** Active transformations (register 3 ids). */
+  transformations: string[];
+  static_charge: number;
+  shrine: number;
   upgrade_choices: Upgrade[];
 }
 
@@ -154,6 +201,29 @@ export interface CollectResult {
   eaten: number;
   trinket: Trinket | null;
   hook: HookModifiers;
+  spawned: FieldItem[];
+  destroyed_ids: number[];
+  refilled: string | null;
+  hot: boolean;
+  bonus: number;
+  bonus_reason: string;
+  shrine: number;
+  transformations: string[];
+  effects: Effects;
+}
+
+export interface GrabResult {
+  item_id: number;
+  value: number;
+  transmuted: boolean;
+  echoed: boolean;
+  lightning: boolean;
+  static_charge: number;
+  time_bonus: number;
+  destroyed_ids: number[];
+  spawned: FieldItem[];
+  /** Item id -> new value (Prism Claw). JSON object keys are strings. */
+  boosted: Record<string, number>;
 }
 
 export interface UseActiveResult {
@@ -162,6 +232,7 @@ export interface UseActiveResult {
   params: Record<string, number>;
   charges_left: number;
   destroyed_ids: number[];
+  spawned: FieldItem[];
   gold_rush_items: number;
 }
 
@@ -170,4 +241,6 @@ export interface LevelResult {
   money: number;
   target: number;
   run: RunState;
+  shrine_trinket: Trinket | null;
+  heirloom: number;
 }

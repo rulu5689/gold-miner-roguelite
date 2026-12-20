@@ -1,4 +1,4 @@
-import type { CollectResult, FieldItem, LevelResult, RunState, UseActiveResult } from "../game/types";
+import type { CollectResult, FieldItem, GrabResult, LevelResult, RunState, UseActiveResult } from "../game/types";
 import { requestJson } from "./client";
 
 const post = (body?: unknown): RequestInit => ({
@@ -17,11 +17,22 @@ export class GameApi {
     return requestJson(this.baseUrl, "/game/runs", post(seed === undefined ? {} : { seed }), this.fetchFn);
   }
 
-  collect(runId: string, itemId: number): Promise<CollectResult> {
-    return requestJson(this.baseUrl, `/game/runs/${runId}/collect`, post({ item_id: itemId }), this.fetchFn);
+  /** The hook grabbed an item: on-grab enhancements fire. */
+  grab(runId: string, itemId: number): Promise<GrabResult> {
+    return requestJson(this.baseUrl, `/game/runs/${runId}/grab`, post({ item_id: itemId }), this.fetchFn);
   }
 
-  explode(runId: string, itemId: number): Promise<{ destroyed_ids: number[] }> {
+  /** `haulSize`: how many items the same throw brought back. */
+  collect(runId: string, itemId: number, haulSize = 1): Promise<CollectResult> {
+    return requestJson(this.baseUrl, `/game/runs/${runId}/collect`, post({ item_id: itemId, haul_size: haulSize }), this.fetchFn);
+  }
+
+  /** Gold Rain Totem: nuggets fall into the field. */
+  goldRain(runId: string): Promise<{ spawned: FieldItem[] }> {
+    return requestJson(this.baseUrl, `/game/runs/${runId}/gold-rain`, post(), this.fetchFn);
+  }
+
+  explode(runId: string, itemId: number): Promise<{ destroyed_ids: number[]; spawned: FieldItem[] }> {
     return requestJson(this.baseUrl, `/game/runs/${runId}/explode`, post({ item_id: itemId }), this.fetchFn);
   }
 

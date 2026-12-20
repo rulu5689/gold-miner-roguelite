@@ -30,6 +30,7 @@ export class Hud {
   private status: Phaser.GameObjects.Text;
   private upgrades: Phaser.GameObjects.Text;
   private trinkets: Phaser.GameObjects.Text;
+  private forms: Phaser.GameObjects.Text;
   private coin: Phaser.GameObjects.Image;
   private last = "";
 
@@ -52,6 +53,7 @@ export class Hud {
     this.timer = add(scene.add.graphics());
     this.crit = add(scene.add.text(rx + 20, 92, "", textStyle(16, "#ff8fb1")));
 
+    this.forms = add(scene.add.text(18, 136, "", textStyle(20, "#ffd54f", { fontStyle: "bold" })));
     this.status = add(scene.add.text(UI_WIDTH - 20, 136, "", textStyle(20, "#ffcc80", { fontStyle: "bold" })).setOrigin(1, 0));
     this.trinkets = add(scene.add.text(18, UI_HEIGHT - 36, "", textStyle(17, "#e1bee7")).setOrigin(0, 1));
     this.upgrades = add(scene.add.text(18, UI_HEIGHT - 12, "", textStyle(17, "#ffe0b2")).setOrigin(0, 1));
@@ -63,6 +65,11 @@ export class Hud {
 
   setTrinkets(text: string): void {
     this.trinkets.setText(text);
+  }
+
+  /** Active transformations, shown as gold badges under the money panel. */
+  setTransformations(names: string[]): void {
+    this.forms.setText(names.map((n) => `★ ${n}`).join("   "));
   }
 
   update(s: HudState): void {

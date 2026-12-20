@@ -1,30 +1,45 @@
-"""Run rules: collecting, crits, chests, explosions, actives, levels and upgrades. Pure, no FastAPI.
+"""Run rules: grabbing, collecting, crits, chests, explosions, actives, levels, upgrades and
+transformations. Pure, no FastAPI.
 
-Functions take the current RunState and mutate it in place.
+Functions take the current RunState and mutate it in place. Every random roll is seeded by the run
+seed, the level and what it is for, so a run replays exactly.
 """
 
 import math
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from app.core.rng import make_rng
 from app.engine.difficulty_engine import LEVEL_DURATION_SECONDS, level_quota
 from app.engine.game_content import GameContent
-from app.engine.level_engine import generate_level, shatter_positions
-from app.engine.upgrade_engine import hook_modifiers, offer_upgrades, total_effects
-from app.schemas.run import FieldItem, RunState
+from app.engine.level_engine import FIELD_AREA, WORLD_WIDTH, generate_level, shatter_positions
+from app.engine.upgrade_engine import active_transformations, hook_modifiers, offer_upgrades, total_effects
+from app.schemas.run import FieldItem, Motion, RunState
 from app.schemas.trinket import Trinket
 from app.schemas.upgrade import Enhancement
 
 #: Chance that a golden chest holds a trinket instead of gold.
 CHEST_TRINKET_CHANCE = 0.4
+#: The most a hook form may eat, so a haul is never worth nothing.
+MAX_LOOT_EATEN = 0.9
+#: Item categories that count as treasure (for streaks, Leech Line, ...).
+TREASURE = frozenset({"gold", "gem", "chest", "creature", "pot"})
+#: What spawned nuggets are.
+NUGGET = "gold_small"
+#: Mimic Pup's chest roll pays out like this chest.
+MIMIC_CHEST = "gold_chest"
+# Trigger thresholds
+BIG_HAUL = 400
+KNOCKOUT_HAUL = 300
+SHRINE_PRICE = 500
+SCRAP_PER_PAYOUT = 5
+SCRAP_PAYOUT = 250
+SCRAP_VALUE = 0.01
+GOLD_RAINS_PER_LEVEL = 3
+PRISM_TARGETS = 3
 
 
 class GameRuleError(ValueError):
     """The requested action is not allowed by the game rules."""
-
-
-#: The most a hook form may eat, so a haul is never worth nothing.
-MAX_LOOT_EATEN = 0.9
 
 
 @dataclass
@@ -33,12 +48,44 @@ class CollectResult:
     critical: bool
     trinket: Trinket | None = None
     eaten: int = 0
+    spawned: list[FieldItem] = field(default_factory=list)
+    destroyed: list[int] = field(default_factory=list)
+    refilled: str | None = None
+    hot: bool = False
+    bonus: int = 0
+    bonus_reason: str = ""
+
+
+@dataclass
+class GrabResult:
+    value: int
+    transmuted: bool = False
+    echoed: bool = False
+    lightning: bool = False
+    time_bonus: float = 0
+    destroyed: list[int] = field(default_factory=list)
+    spawned: list[FieldItem] = field(default_factory=list)
+    boosted: dict[int, int] = field(default_factory=dict)
+
+
+@dataclass
+class BlastResult:
+    destroyed: list[int]
+    spawned: list[FieldItem]
 
 
 @dataclass
 class ActiveResult:
     enhancement: Enhancement
     destroyed_ids: list[int]
+    spawned: list[FieldItem] = field(default_factory=list)
+
+
+@dataclass
+class LevelEnd:
+    passed: bool
+    shrine_trinket: Trinket | None = None
+    heirloom: float = 0
 
 
 def new_run(run_id: str, seed: int, content: GameContent) -> RunState:
@@ -59,8 +106,55 @@ def new_run(run_id: str, seed: int, content: GameContent) -> RunState:
     return run
 
 
-def collect_item(run: RunState, item_id: int, content: GameContent) -> CollectResult:
-    """The hook brought an item back to the miner."""
+# --- Grabbing (payloads) -------------------------------------------------------------------------
+
+
+def grab(run: RunState, item_id: int, content: GameContent) -> GrabResult:
+    """The hook grabbed an item (treasure or rock). Applies on-grab effects; the item stays on the field
+    until it is collected."""
+    item = _find_item(run, item_id)
+    mineral = content.minerals_by_id[item.mineral_id]
+    if mineral.category in ("explosive", "hazard", "crystal"):
+        raise GameRuleError(f"{mineral.name} has its own rule, not a grab")
+    e = run.effects
+    result = GrabResult(value=item.value)
+    treasure = mineral.category in TREASURE
+
+    if e.static_charges > 0:
+        run.static_charge += 1
+        if run.static_charge >= e.static_charges:
+            run.static_charge = 0
+            result.lightning = True
+    if treasure:
+        result.time_bonus = e.time_per_grab
+    if mineral.category == "gold" and e.transmute_chance > 0:
+        if make_rng(run.seed, run.level, "transmute", item.id).random() < e.transmute_chance:
+            item.value *= 3
+            result.transmuted = True
+    if e.echo_chance > 0 and make_rng(run.seed, run.level, "echo", item.id).random() < e.echo_chance:
+        motion = item.motion.model_copy(update={"phase": item.motion.phase + math.pi}) if item.motion else None
+        result.spawned += _spawn(run, content, item.mineral_id, [(item.x, item.y)], motion=motion, value=item.value)
+        result.echoed = True
+    if mineral.category == "gem" and e.prism_boost > 0:
+        nuggets = sorted(
+            (o for o in run.items if o is not item and content.minerals_by_id[o.mineral_id].category == "gold"),
+            key=lambda o: math.hypot(o.x - item.x, o.y - item.y),
+        )[:PRISM_TARGETS]
+        for o in nuggets:
+            o.value = round(o.value * (1 + e.prism_boost))
+            result.boosted[o.id] = o.value
+    if e.blast_on_grab > 0:
+        blast = _blast(run, item.x, item.y, e.blast_on_grab, content, keep=item)
+        result.destroyed, result.spawned = blast.destroyed, result.spawned + blast.spawned
+    result.value = item.value
+    return result
+
+
+# --- Collecting (triggers) -----------------------------------------------------------------------
+
+
+def collect_item(run: RunState, item_id: int, content: GameContent, haul_size: int = 1) -> CollectResult:
+    """The hook brought an item back to the miner. `haul_size` = items the same throw brought back."""
     item = _find_item(run, item_id)
     mineral = content.minerals_by_id[item.mineral_id]
     if mineral.category in ("explosive", "hazard", "crystal"):
@@ -68,36 +162,123 @@ def collect_item(run: RunState, item_id: int, content: GameContent) -> CollectRe
     if item.weight > run.hook.max_lift_weight:
         raise GameRuleError("Item is too heavy to lift")
     run.items.remove(item)
+    e = run.effects
+    result = CollectResult(value=0, critical=False)
+
+    # Streaks and rock-fed rules
+    if mineral.category in TREASURE:
+        run.streak += 1
+        result.hot = e.hot_streak > 0 and run.streak % int(e.hot_streak) == 0
+    elif mineral.category == "rock":
+        run.streak = 0
+        _feed_rock(run, item, content, result)
 
     if mineral.category == "chest":
         trinket = _roll_chest_trinket(run, item, content)
         if trinket:
             run.trinkets.append(trinket.id)
             _recompute(run, content)
-            return CollectResult(value=0, critical=False, trinket=trinket)
+            result.trinket = trinket
+            _after_haul(run, item, content, result)
+            return result
 
     base = item.value
     if mineral.category == "rock" and run.rock_value_per_weight > 0:
         base = max(base, round(run.rock_value_per_weight * item.weight))
     value = base * (1 + run.value_mult)
-    critical = make_rng(run.seed, run.level, "crit", item.id).random() < run.crit_chance
-    if critical:
+    result.critical = make_rng(run.seed, run.level, "crit", item.id).random() < run.crit_chance
+    if result.critical:
         value *= 2
     if run.gold_rush_items > 0:
         value *= run.gold_rush_mult
         run.gold_rush_items -= 1
-    eaten = round(value * run.loot_eaten)
-    value = round(value) - eaten
+    if haul_size >= 3 and e.jackpot_mult > 0:
+        value *= 1 + e.jackpot_mult
+    result.eaten = round(value * run.loot_eaten)
+    value = round(value) - result.eaten
+    if e.tithe > 0:
+        offering = round(value * e.tithe)
+        run.shrine += offering
+        value -= offering
     run.money += value
+    result.value = value
 
     if mineral.crit_bonus:
         run.crit_from_items += mineral.crit_bonus
         _recompute(run, content)
-    return CollectResult(value=value, critical=critical, eaten=eaten)
+    if value >= BIG_HAUL and e.big_haul_bonus > 0:
+        run.bonus_value_mult += e.big_haul_bonus
+        _recompute(run, content)
+    if result.critical and e.crit_refill > 0:
+        actives = sorted(run.active_charges)
+        if actives:
+            pick = make_rng(run.seed, run.level, "cascade", item.id).choice(actives)
+            run.active_charges[pick] += 1
+            result.refilled = pick
+    if value >= KNOCKOUT_HAUL and e.knockout > 0:
+        rocks = [o for o in run.items if content.minerals_by_id[o.mineral_id].category == "rock"]
+        if rocks:
+            target = min(rocks, key=lambda o: math.hypot(o.x - WORLD_WIDTH / 2, o.y - FIELD_AREA.top))
+            run.items.remove(target)
+            result.destroyed.append(target.id)
+    _after_haul(run, item, content, result)
+    return result
 
 
-def explode(run: RunState, item_id: int, content: GameContent) -> list[int]:
-    """The hook touched an explosive. Removes it and nearby rocks; returns destroyed rock ids."""
+def _feed_rock(run: RunState, rock: FieldItem, content: GameContent, result: CollectResult) -> None:
+    e = run.effects
+    if e.scrap_baron > 0:
+        run.scrap += 1
+        if run.scrap % SCRAP_PER_PAYOUT == 0:
+            run.money += SCRAP_PAYOUT
+            run.bonus_value_mult += SCRAP_VALUE
+            result.bonus += SCRAP_PAYOUT
+            result.bonus_reason = "Scrap Baron"
+            _recompute(run, content)
+    if e.mimic_rocks > 0:
+        run.rocks_fed += 1
+        if run.rocks_fed >= e.mimic_rocks:
+            run.rocks_fed = 0
+            rng = make_rng(run.seed, run.level, "mimic", rock.id)
+            available = [t for t in content.trinkets if t.id not in run.trinkets]
+            if available and rng.random() < CHEST_TRINKET_CHANCE:
+                trinket = rng.choices(available, weights=[t.drop_weight for t in available], k=1)[0]
+                run.trinkets.append(trinket.id)
+                result.trinket = trinket
+                _recompute(run, content)
+            else:
+                chest = content.minerals_by_id[MIMIC_CHEST]
+                gold = rng.randint(chest.value, chest.value_max or chest.value)
+                run.money += gold
+                result.bonus += gold
+                result.bonus_reason = "Mimic Pup"
+
+
+def _after_haul(run: RunState, item: FieldItem, content: GameContent, result: CollectResult) -> None:
+    """Fountains and regrowing crystals: things that happen after any haul."""
+    e = run.effects
+    run.hauls += 1
+    if e.fountain_every > 0 and run.hauls % int(e.fountain_every) == 0:
+        rng = make_rng(run.seed, run.level, "fountain", run.hauls)
+        spots = [
+            (rng.uniform(FIELD_AREA.left + 40, FIELD_AREA.right - 40), rng.uniform(FIELD_AREA.top + 10, FIELD_AREA.top + 130))
+            for _ in range(int(e.fountain_count))
+        ]
+        result.spawned += _spawn(run, content, NUGGET, spots)
+    if item.parent_id is not None and e.crystal_regrow > 0 and item.parent_id not in run.regrown:
+        if not any(o.parent_id == item.parent_id for o in run.items):
+            rng = make_rng(run.seed, run.level, "regrow", item.parent_id)
+            spot = (rng.uniform(FIELD_AREA.left + 60, FIELD_AREA.right - 60), rng.uniform(FIELD_AREA.top + 120, FIELD_AREA.bottom - 40))
+            grown = _spawn(run, content, "crystal_cluster", [spot])
+            run.regrown += [item.parent_id, grown[0].id]
+            result.spawned += grown
+
+
+# --- Explosions, crystals, drills ----------------------------------------------------------------
+
+
+def explode(run: RunState, item_id: int, content: GameContent) -> BlastResult:
+    """The hook touched an explosive. Removes it and nearby rocks."""
     barrel = _find_item(run, item_id)
     mineral = content.minerals_by_id[barrel.mineral_id]
     if mineral.category != "explosive" or mineral.explosion_radius is None:
@@ -112,16 +293,9 @@ def shatter(run: RunState, item_id: int, content: GameContent) -> list[FieldItem
     mineral = content.minerals_by_id[crystal.mineral_id]
     if mineral.category != "crystal" or mineral.shatter_into is None:
         raise GameRuleError("Item is not a crystal")
-    shard = content.minerals_by_id[mineral.shatter_into]
     run.items.remove(crystal)
-    shards = []
-    for x, y in shatter_positions(run.seed, run.level, crystal, mineral.shatter_count):
-        shards.append(
-            FieldItem(id=run.next_item_id, mineral_id=shard.id, x=x, y=y, radius=shard.radius, weight=shard.weight, value=shard.value)
-        )
-        run.next_item_id += 1
-    run.items.extend(shards)
-    return shards
+    spots = shatter_positions(run.seed, run.level, crystal, mineral.shatter_count)
+    return _spawn(run, content, mineral.shatter_into, spots, parent_id=crystal.id)
 
 
 def drill_item(run: RunState, item_id: int, content: GameContent) -> list[int]:
@@ -133,6 +307,25 @@ def drill_item(run: RunState, item_id: int, content: GameContent) -> list[int]:
         raise GameRuleError("Only rocks can be drilled")
     run.items.remove(item)
     return [item.id]
+
+
+def gold_rain(run: RunState, content: GameContent) -> list[FieldItem]:
+    """Gold Rain Totem: nuggets fall into the field (3 times a level at most)."""
+    _require_playing(run)
+    if run.effects.gold_rain <= 0:
+        raise GameRuleError("No Gold Rain Totem")
+    if run.rains >= GOLD_RAINS_PER_LEVEL:
+        raise GameRuleError("No more gold rain this level")
+    run.rains += 1
+    rng = make_rng(run.seed, run.level, "rain", run.rains)
+    spots = [
+        (rng.uniform(FIELD_AREA.left + 30, FIELD_AREA.right - 30), rng.uniform(FIELD_AREA.top + 20, FIELD_AREA.bottom - 30))
+        for _ in range(int(run.effects.gold_rain))
+    ]
+    return _spawn(run, content, NUGGET, spots)
+
+
+# --- Actives -------------------------------------------------------------------------------------
 
 
 def use_active(
@@ -151,7 +344,7 @@ def use_active(
     if run.active_charges.get(enhancement_id, 0) <= 0:
         raise GameRuleError(f"No uses of {enhancement.name} left this level")
 
-    destroyed: list[int] = []
+    result = ActiveResult(enhancement=enhancement, destroyed_ids=[])
     params = enhancement.params
     match enhancement.action:
         case "destroy_carried":
@@ -159,31 +352,50 @@ def use_active(
                 raise GameRuleError("The hook is not carrying anything")
             for item in [_find_item(run, i) for i in item_ids]:
                 run.items.remove(item)
-                destroyed.append(item.id)
+                result.destroyed_ids.append(item.id)
         case "value_boost":
             run.gold_rush_items += int(params["items"])
             run.gold_rush_mult = params["mult"]
         case "explode_at_hook":
             if x is None or y is None:
                 raise GameRuleError("Hook position is required")
-            destroyed = _blast(run, x, y, params["radius"], content)
+            blast = _blast(run, x, y, params["radius"], content)
+            result.destroyed_ids, result.spawned = blast.destroyed, blast.spawned
         case "add_time" | "boost_reel":
             pass  # Timer and reel speed live in the frontend; the backend only counts the use.
         case _:
             raise GameRuleError(f"Action {enhancement.action} is not implemented")
 
     run.active_charges[enhancement_id] -= 1
-    return ActiveResult(enhancement=enhancement, destroyed_ids=destroyed)
+    run.used_active = True
+    return result
 
 
-def finish_level(run: RunState, content: GameContent) -> bool:
-    """Time is up. If the target was reached, prepare the next level and offer upgrades; else end the run."""
+# --- Levels and upgrades -------------------------------------------------------------------------
+
+
+def finish_level(run: RunState, content: GameContent) -> LevelEnd:
+    """Time is up. If the target was reached, settle end-of-level rules, prepare the next level and offer
+    upgrades; else end the run."""
     _require_playing(run)
-    passed = run.money >= run.target
-    if passed:
+    end = LevelEnd(passed=run.money >= run.target)
+    if end.passed:
+        e = run.effects
+        if e.tithe > 0 and run.shrine >= SHRINE_PRICE:
+            available = [t for t in content.trinkets if t.id not in run.trinkets]
+            if available:
+                rng = make_rng(run.seed, run.level, "shrine")
+                end.shrine_trinket = rng.choices(available, weights=[t.drop_weight for t in available], k=1)[0]
+                run.trinkets.append(end.shrine_trinket.id)
+                run.shrine -= SHRINE_PRICE
+        if e.heirloom_bonus > 0 and not run.used_active:
+            run.bonus_value_mult += e.heirloom_bonus
+            end.heirloom = e.heirloom_bonus
+        _recompute(run, content)
         run.level += 1
         run.items = generate_level(run.seed, run.level, content.minerals)
         run.next_item_id = len(run.items)
+        run.regrown = []
         run.target += level_quota(run.items, run.level, content.minerals_by_id)  # cumulative: surplus carries over
         run.upgrade_choices = offer_upgrades(
             run.seed, run.level, run.upgrades, content.upgrades, run.hook_form, run.crits_disabled
@@ -195,7 +407,7 @@ def finish_level(run: RunState, content: GameContent) -> bool:
     else:
         run.status = "game_over"
         run.items = []
-    return passed
+    return end
 
 
 def choose_upgrade(run: RunState, upgrade_id: str, content: GameContent) -> None:
@@ -210,7 +422,7 @@ def choose_upgrade(run: RunState, upgrade_id: str, content: GameContent) -> None
 
 
 def _start_level(run: RunState, content: GameContent) -> None:
-    """Reset per-level state: active uses refill, Gold Rush ends."""
+    """Reset per-level state: active uses refill, Gold Rush ends, streaks and rains reset."""
     run.status = "playing"
     run.active_charges = {
         uid: (e.charges or 0) * stacks
@@ -219,16 +431,22 @@ def _start_level(run: RunState, content: GameContent) -> None:
     }
     run.gold_rush_items = 0
     run.gold_rush_mult = 1
+    run.streak = 0
+    run.rains = 0
+    run.used_active = False
 
 
 def _recompute(run: RunState, content: GameContent) -> None:
-    """Refresh everything derived from upgrades, trinkets and rubies."""
-    effects = total_effects(run.upgrades, content.upgrades_by_id, run.trinkets, content.trinkets_by_id)
+    """Refresh everything derived from upgrades, trinkets, transformations and run-long bonuses."""
+    forms = active_transformations(run.upgrades, run.trinkets, content.transformations)
+    run.transformations = [t.id for t in forms]
+    effects = total_effects(run.upgrades, content.upgrades_by_id, run.trinkets, content.trinkets_by_id, forms)
+    run.effects = effects
     run.hook = hook_modifiers(effects)
     run.crits_disabled = effects.no_crit > 0
     run.crit_chance = 0.0 if run.crits_disabled else min(1.0, run.crit_from_items + effects.crit_chance)
     run.rock_value_per_weight = effects.rock_value_per_weight
-    run.value_mult = effects.value_mult
+    run.value_mult = effects.value_mult + run.bonus_value_mult
     run.time_limit = LEVEL_DURATION_SECONDS + round(effects.time_bonus)
     run.loot_eaten = min(MAX_LOOT_EATEN, effects.loot_eaten)
     run.hook_form = next(
@@ -244,16 +462,66 @@ def _roll_chest_trinket(run: RunState, chest: FieldItem, content: GameContent) -
     return rng.choices(available, weights=[t.drop_weight for t in available], k=1)[0]
 
 
-def _blast(run: RunState, x: float, y: float, radius: float, content: GameContent) -> list[int]:
-    """Destroy every rock within `radius` of (x, y). Gold and gems are not affected."""
+def _blast(
+    run: RunState, x: float, y: float, radius: float, content: GameContent, keep: FieldItem | None = None
+) -> BlastResult:
+    """Destroy every rock within `radius` of (x, y) (gold and gems are safe). Demolitionist makes blasts
+    bigger, and blasts that destroy a rock leave nuggets behind (an empty blast leaves nothing, so
+    Blasting Cap can't print gold from thin air)."""
+    radius *= 1 + run.effects.blast_mult
     destroyed = [
         item
         for item in run.items
-        if content.minerals_by_id[item.mineral_id].category == "rock"
+        if item is not keep
+        and content.minerals_by_id[item.mineral_id].category == "rock"
         and math.hypot(item.x - x, item.y - y) <= radius + item.radius
     ]
     run.items = [item for item in run.items if item not in destroyed]
-    return [item.id for item in destroyed]
+    spawned: list[FieldItem] = []
+    if run.effects.blast_gold > 0 and destroyed:
+        rng = make_rng(run.seed, run.level, "blast", run.next_item_id)
+        spots = []
+        for _ in range(int(run.effects.blast_gold)):
+            a = rng.uniform(0, 2 * math.pi)
+            d = rng.uniform(15, 45)
+            spots.append(_clamp(x + math.cos(a) * d, y + math.sin(a) * d))
+        spawned = _spawn(run, content, NUGGET, spots)
+    return BlastResult(destroyed=[item.id for item in destroyed], spawned=spawned)
+
+
+def _clamp(x: float, y: float) -> tuple[float, float]:
+    return (min(max(x, FIELD_AREA.left + 10), FIELD_AREA.right - 10), min(max(y, FIELD_AREA.top + 10), FIELD_AREA.bottom - 10))
+
+
+def _spawn(
+    run: RunState,
+    content: GameContent,
+    mineral_id: str,
+    spots: list[tuple[float, float]],
+    parent_id: int | None = None,
+    motion: Motion | None = None,
+    value: int | None = None,
+) -> list[FieldItem]:
+    """Create new items mid-level (fresh ids)."""
+    m = content.minerals_by_id[mineral_id]
+    out = []
+    for x, y in spots:
+        out.append(
+            FieldItem(
+                id=run.next_item_id,
+                mineral_id=m.id,
+                x=x,
+                y=y,
+                radius=m.radius,
+                weight=m.weight,
+                value=m.value if value is None else value,
+                motion=motion,
+                parent_id=parent_id,
+            )
+        )
+        run.next_item_id += 1
+    run.items.extend(out)
+    return out
 
 
 def _require_playing(run: RunState) -> None:

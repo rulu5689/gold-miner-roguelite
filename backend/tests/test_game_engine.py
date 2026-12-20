@@ -51,7 +51,7 @@ def test_explosion_destroys_only_nearby_rocks():
             item(3, "rock_large", 800, 300),  # far: kept
         ]
     )
-    assert game_engine.explode(run, 0, content) == [1]
+    assert game_engine.explode(run, 0, content).destroyed == [1]
     assert [i.id for i in run.items] == [2, 3]
 
 
@@ -68,7 +68,7 @@ def test_finish_level_pass_and_fail():
     run = make_run([])
     first_target = run.target
     run.money = first_target
-    assert game_engine.finish_level(run, content) is True
+    assert game_engine.finish_level(run, content).passed is True
     assert run.level == 2 and run.items
     assert run.target == first_target + level_quota(run.items, 2, by_id)  # cumulative
     assert run.status == "choosing_upgrade" and len(run.upgrade_choices) == 3
@@ -76,7 +76,7 @@ def test_finish_level_pass_and_fail():
         game_engine.finish_level(run, content)
 
     game_engine.choose_upgrade(run, run.upgrade_choices[0].id, content)
-    assert game_engine.finish_level(run, content) is False
+    assert game_engine.finish_level(run, content).passed is False
     assert run.status == "game_over"
     with pytest.raises(GameRuleError):
         game_engine.finish_level(run, content)

@@ -2,7 +2,7 @@
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from app.schemas.upgrade import Status
+from app.schemas.upgrade import Effects, Status
 
 
 class Transformation(BaseModel):
@@ -18,6 +18,8 @@ class Transformation(BaseModel):
     needs: int = Field(default=3, ge=2)
     description: str
     status: Status
+    #: What the transformation does, as effects (added on top of everything else).
+    effects: Effects = Field(default_factory=Effects)
     #: Free-text design notes (any language). Not shown in game.
     notes: str = ""
 

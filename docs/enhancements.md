@@ -2,7 +2,7 @@
 
 Generated from `backend/app/data/enhancements.json` and `trinkets.json` by `python -m app.registers --markdown ../docs/enhancements.md`. Edit the JSON, then regenerate.
 
-26 live and 152 planned enhancements; 48 are game changers. Offer: `L3+` = offered from level 3; `rare (0.4)` = offered 40% as often as a normal pick.
+45 live and 133 planned enhancements; 48 are game changers. Offer: `L3+` = offered from level 3; `rare (0.4)` = offered 40% as often as a normal pick.
 
 ## Game changers
 
@@ -49,8 +49,8 @@ Ideas that change how the game plays, not just its numbers.
 | Forked Line | planned | passive | 1 | At full reach the hook splits into two prongs that sweep 40° outward and come back together | L3+, rare (0.5) | Needs: two tips after the split; each grabs one item. Balance: misses become near-hits; ~1.2x. |
 | Pinball Claw | live | passive | 1 | Rocks, barrels and snakes bounce the hook instead of stopping it (up to 3 bounces per throw), and every bounce aims it at the nearest treasure | L3+, rare (0.5) | Needs: reflect the throw angle off a rock's surface normal. Conflicts with Bore Drill (the drill wins). Balance: turns rocky late levels into a fun trick-shot table. Live. Simulated: 1.03x. |
 | Phase Hook | live | passive | 1 | The hook passes through rocks, snakes and barrels as if they weren't there; it still grabs treasure | L4+, rare (0.35) | Needs: collision filter by category. Conflicts with Bore Drill (pick one). Balance: removes the obstacle game; rare and from level 4. Live. Simulated: 1.31x. |
-| Static Charge | planned | passive | 1 | Each grab stores a charge; at 5 charges your next throw unleashes chain lightning that pulls the 3 nearest treasures onto the hook | L2+, rare (0.6) | Needs: charge counter + a multi-grab burst. Balance: a big haul every 5 grabs; the HUD shows the charge. |
-| Greedy Gut | planned | passive | 1 | Every haul worth $400 or more permanently adds +1% to all values for the rest of the run | L2+, rare (0.6) | Needs: run-long stacking value_mult. Balance: weak early, can reach +30% by level 8; a snowball pick. |
+| Static Charge | live | passive | 1 | Each grab stores a charge; at 5 charges your next throw unleashes chain lightning that pulls the 3 nearest treasures onto the hook | L2+, rare (0.6) | Balance: a big haul every 5 grabs; the HUD shows the charge. Live (the simulator does not model it). |
+| Greedy Gut | live | passive | 1 | Every haul worth $400 or more permanently adds +1% to all values for the rest of the run | L2+, rare (0.6) | Balance: weak early, can reach +30% by level 8; a snowball pick. Live (the simulator does not model it). |
 | Prospector Bat | planned | passive | 1 | A bat roosts on the winch and every 6 seconds flies down to fetch the nearest small item | L2+, rare (0.6) | Needs: familiar AI + backend collect by familiar. Balance: ~10 small items per level (~$500). |
 | Underground River | planned | passive | 1 | A river flows across the middle of every level: items in it drift and bob, and the hook moves 30% faster through the water | L3+, rare (0.4) | Needs: river band in generation + drifting items + hook speed zone. Balance: changes every level's layout. |
 | Pact of Hunger | planned | passive | 1 | You can own two hook forms at once and they merge, but every level is 8 seconds shorter | L3+, rare (0.3) | Needs: allow 2 forms + merged visuals. The headline pact: hybrid hook forms are the payoff. Balance: hybrids should feel broken; 8 s is ~13% of a level. |
@@ -80,33 +80,36 @@ Ideas that change how the game plays, not just its numbers.
 | Orbiting Pebbles | live | passive | 1 | Two pebbles circle the hook tip at 30 px and grab small items they touch without stopping the hook |  | Needs: two moving grab points around the tip. Balance: like a mobile magnet that works on any small item. Live. Simulated: 1.19x (1 pebble; 2 measured 1.30x). |
 | Chain Hook | live | passive | 1 | After grabbing something, the hook leaps once to the nearest item within 90 px and grabs that too |  | Needs: a second grab target chosen after the first. Balance: rocks count too, so it is double-edged. Live. Simulated: 1.19x. |
 | Gravity Well | live | passive | 1 | The hook's path bends toward the heaviest liftable item nearby, and heavy loads reel in faster (strength +1.5) |  | Needs: homing that weights targets by weight, not by angle. Balance: steers you into slow hauls on purpose. Live. Simulated: 1.09x. |
+| Blasting Cap | live | passive | 1 | Every grab sets off a small blast (45 px) that destroys rocks around the grabbed item |  | Balance: steady field clearing. Live (the simulator does not model it). |
+| Lodestone Core | live | passive | 1 | While reeling in, the grabbed item itself pulls small gold within 50 px onto it |  | Balance: a second chance at every nugget near the return path. Live (the simulator does not model it). |
+| Alchemist's Touch | live | passive | 1 | 15% of the gold nuggets you grab turn into a gem of the same size (worth 3x) |  | Balance: ~+10% on gold-heavy runs. Live (the simulator does not model it). |
+| Echo Grab | live | passive | 1 | 12% of grabs leave a copy of the item behind in the same spot |  | Balance: copies of crystals and creatures are where it gets wild. Live (the simulator does not model it). |
+| Leech Line | live | passive | 2 | Every treasure you grab adds 0.6 seconds to the clock |  | Balance: ~+8 s per level for an active player; survival, not speed. Live (the simulator does not model it). |
+| Prism Claw | live | passive | 1 | Grabbing a gem makes the 3 nearest gold nuggets shimmer: they're worth +50% this level |  | Balance: rewards gem-first routes. Live (the simulator does not model it). |
+| Coin Fountain | live | passive | 1 | Every 5th haul sprays 5 small gold nuggets back into the field near the surface |  | Balance: ~+$250 per fountain, and they land in easy reach. Live (the simulator does not model it). |
+| Hot Streak | live | passive | 1 | Three treasure hauls in a row make your next throw reel at triple speed |  | Balance: rewards accurate players; resets on any rock or miss. Live (the simulator does not model it). |
+| Tithe Shrine | live | passive | 1 | 10% of every haul goes to a shrine; at the end of the level, if it holds $500 or more, it gives you a random trinket (the money is spent) |  | Balance: trades ~10% income for a trinket every level or two. Live (the simulator does not model it). |
+| Crit Cascade | live | passive | 1 | A critical hit refills one use of a random active enhancement |  | Balance: only good with crit and actives; the bridge between them. Live (the simulator does not model it). |
+| Knockout Coin | live | passive | 1 | Hauls worth $300 or more fling a coin that knocks the nearest rock to the winch out of the field |  | Balance: a slow, steady field cleaner tied to good play. Live (the simulator does not model it). |
+| Mimic Pup | live | passive | 1 | A tiny chest mimic lives at the winch: every 3 rocks you bring back, it coughs up a golden chest roll (trinket or gold) |  | Balance: rocks become a currency. Live (the simulator does not model it). |
+| Gold Rain Totem | live | passive | 1 | Every 20 seconds, 2 small gold nuggets fall from the sky and settle into the field |  | Balance: ~+$300 per level. Live (the simulator does not model it). |
+| Crystal Garden | live | passive | 1 | When you collect a crystal's last shard, a new cluster grows somewhere else (once per crystal) |  | Balance: crystals pay ~1.5x over a level. Live (the simulator does not model it). |
+| Family Heirloom | live | passive | 1 | Every level you finish without using an active adds +5% to all values for the rest of the run |  | Balance: an anti-synergy with actives, on purpose. Live (the simulator does not model it). |
+| Jackpot Bell | live | passive | 1 | If a single throw brings back 3 or more items, the bell rings and the whole haul is worth double |  | Balance: only multi-grab builds trigger it; that's the point. Live (the simulator does not model it). |
+| Scrap Baron | live | passive | 1 | Rocks you bring back are melted into scrap: every 5 scrap pays $250 and adds +1% to all values |  | Balance: turns rocks from junk into a slow-burn investment. Live (the simulator does not model it). |
 
 ## Planned: payload
 
 | Name | Status | Kind | Max | Effect | Offer | Notes |
 |---|---|---|---|---|---|---|
-| Blasting Cap | planned | passive | 1 | Every grab sets off a small blast (45 px) that destroys rocks around the grabbed item |  | Needs: reuse the backend blast rule at the grab point (new /blast call with the item id). Balance: steady field clearing. |
 | Frost Claw | planned | passive | 1 | Grabbing anything freezes creatures within 150 px for 4 seconds; a frozen snake can be hooked safely and sells as snake skin ($60) |  | Needs: creature freeze state (frontend motion pause + backend flag so a frozen snake is collectable). Balance: turns the creature layer into an opportunity. |
-| Lodestone Core | planned | passive | 1 | While reeling in, the grabbed item itself pulls small gold within 50 px onto it |  | Needs: magnet that follows the carried item on the way back. Balance: a second chance at every nugget near the return path. |
-| Alchemist's Touch | planned | passive | 1 | 15% of the gold nuggets you grab turn into a gem of the same size (worth 3x) |  | Needs: backend transmute roll at grab time (seeded by item id). Balance: ~+10% on gold-heavy runs. |
-| Echo Grab | planned | passive | 1 | 12% of grabs leave a copy of the item behind in the same spot |  | Needs: backend spawns a duplicate item (like crystal shards). Balance: copies of crystals and creatures are where it gets wild. |
-| Leech Line | planned | passive | 2 | Every treasure you grab adds 0.6 seconds to the clock |  | Needs: time bonus on grab. Balance: ~+8 s per level for an active player; survival, not speed. |
-| Prism Claw | planned | passive | 1 | Grabbing a gem makes the 3 nearest gold nuggets shimmer: they're worth +50% this level |  | Needs: per-item value bonus that lasts the level. Balance: rewards gem-first routes. |
 
 ## Planned: trigger
 
 | Name | Status | Kind | Max | Effect | Offer | Notes |
 |---|---|---|---|---|---|---|
-| Coin Fountain | planned | passive | 1 | Every 5th haul sprays 5 small gold nuggets back into the field near the surface |  | Needs: backend mid-level spawns (like shards). Balance: ~+$250 per fountain, and they land in easy reach. |
-| Hot Streak | planned | passive | 1 | Three treasure hauls in a row make your next throw reel at triple speed |  | Needs: streak counter. Balance: rewards accurate players; resets on any rock or miss. |
 | Treasure Sense | planned | passive | 1 | Collecting a gem pulls every other gem on the field 40 px toward the surface |  | Needs: move items + backend position sync. Balance: gems get easier as the level goes on. |
-| Tithe Shrine | planned | passive | 1 | 10% of every haul goes to a shrine; at the end of the level, if it holds $500 or more, it gives you a random trinket (the money is spent) |  | Needs: per-level savings + trinket grant. Balance: trades ~10% income for a trinket every level or two. |
-| Crit Cascade | planned | passive | 1 | A critical hit refills one use of a random active enhancement |  | Needs: crit -> active charge refill. Balance: only good with crit and actives; the bridge between them. |
-| Knockout Coin | planned | passive | 1 | Hauls worth $300 or more fling a coin that knocks the nearest rock to the winch out of the field |  | Needs: backend removes one rock. Balance: a slow, steady field cleaner tied to good play. |
-| Family Heirloom | planned | passive | 1 | Every level you finish without using an active adds +5% to all values for the rest of the run |  | Needs: per-level flag + run-long value_mult. Balance: an anti-synergy with actives, on purpose. |
 | Mirror Nugget | planned | passive | 1 | Each level, one gold nugget is a Mirror Nugget: collecting it duplicates the next item you collect |  | Needs: marked item + one-shot duplicate. Balance: route around a big haul. |
-| Jackpot Bell | planned | passive | 1 | If a single throw brings back 3 or more items, the bell rings and the whole haul is worth double |  | Needs: per-throw item count. Balance: only multi-grab builds trigger it; that's the point. |
-| Scrap Baron | planned | passive | 1 | Rocks you bring back are melted into scrap: every 5 scrap pays $250 and adds +1% to all values |  | Needs: rock counter. Balance: turns rocks from junk into a slow-burn investment. |
 
 ## Planned: familiar
 
@@ -116,7 +119,6 @@ Ideas that change how the game plays, not just its numbers.
 | Lucky Ferret | planned | passive | 1 | A ferret chases the nearest creature underground; whatever it touches is stunned for 5 seconds |  | Needs: familiar pathing + creature stun. Balance: makes moving treasure catchable. |
 | Mole Sapper | planned | passive | 1 | A friendly mole digs under the most valuable item every 8 seconds and lifts it 80 px toward the surface |  | Needs: familiar + item move + backend sync. Balance: big gold drifts into reach over a level. |
 | Firefly Swarm | planned | passive | 1 | Fireflies hover over the 3 most valuable items on screen and slowly lift them (10 px per second) |  | Needs: familiar visuals + slow item move. Balance: information plus a gentle lift. |
-| Mimic Pup | planned | passive | 1 | A tiny chest mimic lives at the winch: every 3 rocks you bring back, it coughs up a golden chest roll (trinket or gold) |  | Needs: rock counter + chest roll. Balance: rocks become a currency. |
 
 ## Planned: pact
 
@@ -191,8 +193,6 @@ Ideas that change how the game plays, not just its numbers.
 | Appraise | planned | active, 1/level | 1 | For 8 seconds, every item shows its value and chests show what is inside |  | Needs: frontend value labels; chest outcome is already decided by the backend seed. Balance: info only. |
 | Double Down | planned | active, 1/level | 1 | Bet half your money this level: reach the target within 30 seconds to win it back double |  | Needs: wager state + timer check. Balance: pure gamble; offer only from level 3. |
 | Vault Breaker | planned | active, 1/level | 1 | Open every golden chest on the field right where it is |  | Needs: backend opens chests in place (trinket or gold). Balance: saves the trips; strong with Treasure Hunter. |
-| Gold Rain Totem | planned | passive | 1 | Every 20 seconds, 2 small gold nuggets fall from the sky and settle into the field |  | Needs: backend mid-level spawns + falling animation. Balance: ~+$300 per level. |
-| Crystal Garden | planned | passive | 1 | When you collect a crystal's last shard, a new cluster grows somewhere else (once per crystal) |  | Needs: backend regrow spawn. Balance: crystals pay ~1.5x over a level. |
 | Snake Charmer | planned | passive | 1 | Snakes stop biting; a hooked snake coils around the hook and sells for $80 |  | Needs: hazard -> creature switch for the run. Balance: removes a danger and adds income. |
 
 ## Planned: time
@@ -270,12 +270,12 @@ Own enough different items of one family and you transform.
 
 | Transformation | Family | Needs | Members | Effect | Notes |
 |---|---|---|---|---|---|
-| Magnetron | magnet | 3 of 6 | Magnetic Hook, Magnet Pulse, Magnetic Field, Lodestone Core, Orbiting Pebbles, Magnet Ring | The magnet works on all treasure (not just small gold), and the hook leaves a magnetic trail that keeps pulling for 1 second | Visual: blue sparks along the rope. The first transformation to build: magnet code already exists. |
-| Demolitionist | boom | 3 of 7 | Dynamite, Detonator, Blasting Cap, Demolition Expert, Unstable Ground, Pact of Ash, Pickaxe Throw | Every explosion is 30% bigger and leaves 2 small gold nuggets behind | Visual: the miner wears a hard hat with a fuse. Explosions are already backend-validated. |
+| Magnetron | magnet | 3 of 6 | Magnetic Hook, Magnet Pulse, Magnetic Field, Lodestone Core, Orbiting Pebbles, Magnet Ring | The magnet works on all treasure (not just small gold) and reaches 40 px further | Visual: blue sparks along the rope. The first transformation to build: magnet code already exists. |
+| Demolitionist | boom | 3 of 7 | Dynamite, Detonator, Blasting Cap, Demolition Expert, Unstable Ground, Pact of Ash, Pickaxe Throw | Every explosion is 30% bigger, and every blast that destroys a rock leaves 2 small gold nuggets behind | Visual: the miner wears a hard hat with a fuse. Explosions are already backend-validated. |
 | Beastmaster | beast | 3 of 8 | Prospector Bat, Rock Golem, Lucky Ferret, Mole Sapper, Firefly Swarm, Mimic Pup, Snake Charmer, Mole Companion | Creatures move 50% slower and pay double, and every familiar acts twice as often | Visual: an animal-skin hat. Needs the familiar system first. |
-| Tycoon | greed | 3 of 8 | Midas Touch, Greedy Gut, Tithe Shrine, Coin Fountain, Interest, Gold Rush, Jackpot Bell, Scrap Baron | Every $1,000 you earn in a level adds 2 seconds, and the HUD turns solid gold | Visual: top hat and monocle on the miner. Pure value, so balance with the simulator. |
+| Tycoon | greed | 3 of 8 | Midas Touch, Greedy Gut, Tithe Shrine, Coin Fountain, Interest, Gold Rush, Jackpot Bell, Scrap Baron | Every $1,000 you earn in a level adds 2 seconds to the clock | Visual: top hat and monocle on the miner. Pure value, so balance with the simulator. |
 | Chronomancer | time | 3 of 9 | Overtime, Time Freeze, Leech Line, Clock Stopper, Hourglass Sand, Sand of Time, Photo Finish, Miner's Watch, Hourglass of Ages | The timer pauses while the hook is reeling in treasure | Visual: the timer bar becomes a sand-glass. Strong: maybe only while reeling gems or big gold. |
-| Wanderer | path | 3 of 8 | Boomerang Line, Forked Line, Serpentine Line, Pinball Claw, Chain Hook, Phase Hook, Gravity Well, Ricochet Hook | Every trajectory you own applies to the same throw at once, and the hook gets one free extra bounce | The Isaac 'everything stacks' fantasy: a forked, serpentine, ricocheting boomerang. Needs a trajectory pipeline that composes. |
+| Wanderer | path | 3 of 8 | Boomerang Line, Forked Line, Serpentine Line, Pinball Claw, Chain Hook, Phase Hook, Gravity Well, Ricochet Hook | Every trajectory you own already stacks on the same throw; Wanderer adds one free wall bounce on top | The Isaac 'everything stacks' fantasy: a forked, serpentine, ricocheting boomerang. Needs a trajectory pipeline that composes. |
 
 ## Named synergies
 

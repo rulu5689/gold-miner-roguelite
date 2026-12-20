@@ -75,6 +75,49 @@ Double Hook adds +1 capacity to the Black Hole and the Kraken.
 
 After any bounce the hook snaps toward the nearest treasure ahead, so bank shots find gold. Forked Line (two tips at once) is still planned.
 
+**Payloads** (something extra happens when the hook grabs an item)
+
+| Payload | What happens |
+|---|---|
+| Blasting Cap | Every grab sets off a 45 px blast that destroys rocks around the grabbed item |
+| Alchemist's Touch | 15% of grabbed gold nuggets turn into a gem worth 3× |
+| Echo Grab | 12% of grabs leave a copy of the item in the same spot |
+| Leech Line | Every treasure grabbed adds 0.6 s to the clock (max 2) |
+| Static Charge | Every 5th grab fires chain lightning that pulls the 3 nearest treasures onto the hook |
+| Prism Claw | Grabbing a gem makes the 3 nearest gold nuggets worth +50% |
+| Lodestone Core | On the way back, carried items pull small gold within 50 px onto themselves |
+
+**Triggers** (something happens when you bring items back)
+
+| Trigger | What happens |
+|---|---|
+| Coin Fountain | Every 5th haul sprays 5 small nuggets back into the field near the surface |
+| Greedy Gut | Every haul worth $400+ adds +1% to all values for the rest of the run |
+| Hot Streak | 3 treasure hauls in a row: the next throw reels 3× faster (a rock resets the streak) |
+| Tithe Shrine | 10% of every haul goes to a shrine; at the end of a level with $500+ saved, it buys you a random trinket |
+| Crit Cascade | A critical hit refills one use of a random active |
+| Knockout Coin | Hauls worth $300+ knock the rock nearest the winch out of the field |
+| Jackpot Bell | A throw that brings back 3+ items pays double for every item in it |
+| Scrap Baron | Every 5 rocks you bring back pay $250 and add +1% to all values |
+| Family Heirloom | Every level you finish without using an active adds +5% to all values |
+| Gold Rain Totem | Every 20 s, 2 nuggets fall into the field (3 showers per level) |
+| Crystal Garden | Collecting a crystal's last shard grows a new crystal somewhere else (once per crystal) |
+| Mimic Pup | Every 3 rocks you bring back, it coughs up a golden chest roll (trinket or $100–700) |
+
+**Transformations** (own 3 different items of a family and you transform; the upgrade cards show your progress, e.g. "Magnetron 2 → 3/3")
+
+| Transformation | Family members (any 3) | Effect |
+|---|---|---|
+| Magnetron | Magnetic Hook, Lodestone Core, Orbiting Pebbles, Magnet Ring (trinket), ... | The magnet pulls any liftable treasure, not just small gold, and reaches 40 px further |
+| Demolitionist | Dynamite, Detonator, Blasting Cap, ... | Explosions are 30% bigger; every blast that destroys a rock leaves 2 nuggets behind |
+| Tycoon | Midas Touch, Greedy Gut, Tithe Shrine, Coin Fountain, Gold Rush, Jackpot Bell, Scrap Baron, ... | Every $1,000 earned in a level adds 2 s to the clock |
+| Chronomancer | Overtime, Time Freeze, Leech Line, Miner's Watch, Hourglass of Ages, ... | The timer stops while the hook is reeling in treasure |
+| Wanderer | Any 3 trajectories | One free wall bounce on every throw (trajectories already stack) |
+
+Family lists are in register 3 (`backend/app/data/transformations.json`); members that are still planned count once they go live. Beastmaster (needs familiars) is still planned.
+
+The balance simulator doesn't model payloads, triggers or transformations yet, so their numbers are design estimates, not measurements.
+
 ## Trinkets
 
 Live trinkets in register 2 (`drop_weight` decides how often each drops):
@@ -289,10 +332,13 @@ Endpoints (full list at `/docs`):
 | `GET /config/upgrades` | Upgrade pool used in game (live passive enhancements) |
 | `GET /config/enhancements` | Register 1, filter with `?kind=` and `?status=` |
 | `GET /config/trinkets` | Register 2, filter with `?status=` |
+| `GET /config/transformations` | Register 3 |
 | `POST /game/runs` | Start a run (optional `{"seed": 123}`); returns the run with level 1 generated |
 | `GET /game/runs/{id}` | Current run state |
-| `POST /game/runs/{id}/collect` | Hook brought item `{"item_id"}` back; returns money earned and whether it was a critical hit |
-| `POST /game/runs/{id}/explode` | Hook touched barrel `{"item_id"}`; returns destroyed rock ids |
+| `POST /game/runs/{id}/grab` | Hook grabbed item `{"item_id"}`; on-grab payloads answer (transmuted, echo copies, blasted rocks, time bonus, lightning) |
+| `POST /game/runs/{id}/collect` | Hook brought item `{"item_id", "haul_size"?}` back (`haul_size` = items in the same throw); returns money earned, crit, and what triggers did (spawned/destroyed items, refills, bonuses, transformations) |
+| `POST /game/runs/{id}/gold-rain` | Gold Rain Totem: returns the nuggets that fell |
+| `POST /game/runs/{id}/explode` | Hook touched barrel `{"item_id"}`; returns destroyed rock ids (and Demolitionist nuggets) |
 | `POST /game/runs/{id}/finish-level` | Time is up; returns pass/fail, the next level and 3 upgrade choices |
 | `POST /game/runs/{id}/upgrades` | Pick one of the offered upgrades `{"upgrade_id"}` |
 | `POST /game/runs/{id}/drill` | Bore Drill shredded rock `{"item_id"}` |

@@ -7,9 +7,11 @@ from app.engine import game_engine
 from app.schemas.run import (
     CollectResponse,
     ExplodeResponse,
+    GrabResponse,
     LevelResult,
     RunState,
     ShatterResponse,
+    SpawnResponse,
     UseActiveRequest,
     UseActiveResponse,
 )
@@ -29,9 +31,27 @@ def get_run(run_id: str) -> RunState:
     return store.get(run_id)
 
 
-def collect(run_id: str, item_id: int) -> CollectResponse:
+def grab(run_id: str, item_id: int) -> GrabResponse:
     run = store.get(run_id)
-    result = game_engine.collect_item(run, item_id, game_content())
+    result = game_engine.grab(run, item_id, game_content())
+    store.save(run)
+    return GrabResponse(
+        item_id=item_id,
+        value=result.value,
+        transmuted=result.transmuted,
+        echoed=result.echoed,
+        lightning=result.lightning,
+        static_charge=run.static_charge,
+        time_bonus=result.time_bonus,
+        destroyed_ids=result.destroyed,
+        spawned=result.spawned,
+        boosted=result.boosted,
+    )
+
+
+def collect(run_id: str, item_id: int, haul_size: int = 1) -> CollectResponse:
+    run = store.get(run_id)
+    result = game_engine.collect_item(run, item_id, game_content(), haul_size)
     store.save(run)
     return CollectResponse(
         value=result.value,
@@ -42,14 +62,30 @@ def collect(run_id: str, item_id: int) -> CollectResponse:
         eaten=result.eaten,
         trinket=result.trinket,
         hook=run.hook,
+        spawned=result.spawned,
+        destroyed_ids=result.destroyed,
+        refilled=result.refilled,
+        hot=result.hot,
+        bonus=result.bonus,
+        bonus_reason=result.bonus_reason,
+        shrine=run.shrine,
+        transformations=run.transformations,
+        effects=run.effects,
     )
+
+
+def gold_rain(run_id: str) -> SpawnResponse:
+    run = store.get(run_id)
+    spawned = game_engine.gold_rain(run, game_content())
+    store.save(run)
+    return SpawnResponse(spawned=spawned)
 
 
 def explode(run_id: str, item_id: int) -> ExplodeResponse:
     run = store.get(run_id)
-    destroyed = game_engine.explode(run, item_id, game_content())
+    blast = game_engine.explode(run, item_id, game_content())
     store.save(run)
-    return ExplodeResponse(destroyed_ids=destroyed)
+    return ExplodeResponse(destroyed_ids=blast.destroyed, spawned=blast.spawned)
 
 
 def shatter(run_id: str, item_id: int) -> ShatterResponse:
@@ -76,6 +112,7 @@ def use_active(run_id: str, body: UseActiveRequest) -> UseActiveResponse:
         params=result.enhancement.params,
         charges_left=run.active_charges[result.enhancement.id],
         destroyed_ids=result.destroyed_ids,
+        spawned=result.spawned,
         gold_rush_items=run.gold_rush_items,
     )
 
@@ -83,9 +120,11 @@ def use_active(run_id: str, body: UseActiveRequest) -> UseActiveResponse:
 def finish_level(run_id: str) -> LevelResult:
     run = store.get(run_id)
     money, target = run.money, run.target
-    passed = game_engine.finish_level(run, game_content())
+    end = game_engine.finish_level(run, game_content())
     store.save(run)
-    return LevelResult(passed=passed, money=money, target=target, run=run)
+    return LevelResult(
+        passed=end.passed, money=money, target=target, run=run, shrine_trinket=end.shrine_trinket, heirloom=end.heirloom
+    )
 
 
 def choose_upgrade(run_id: str, upgrade_id: str) -> RunState:

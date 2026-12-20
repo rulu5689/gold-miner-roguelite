@@ -615,11 +615,14 @@ function drawPot(ctx: Ctx, cx: number, cy: number, r: number, base: string): voi
 /** How many shape variants nuggets and rocks get, so a full field doesn't look copy-pasted. */
 export const SHAPE_VARIANTS = 3;
 
+/** Alchemist's Touch: what a transmuted nugget looks like. */
+const TRANSMUTED_GEM = "#4dd0e1";
+
 /**
  * Texture key for a mineral. `shape` picks one of SHAPE_VARIANTS outlines for nuggets and rocks;
- * variant "gold" paints a rock as gold (Midas Claw).
+ * variant "gold" paints it as gold (Midas Claw), "gem" as a cut gem (Alchemist's Touch).
  */
-export function mineralTexture(scene: Phaser.Scene, mineral: Mineral, shape = 0, variant?: "gold"): string {
+export function mineralTexture(scene: Phaser.Scene, mineral: Mineral, shape = 0, variant?: "gold" | "gem"): string {
   const irregular = mineral.shape === "circle";
   const v = irregular ? shape % SHAPE_VARIANTS : 0;
   const key = `mineral:${mineral.id}:${v}${variant ? `:${variant}` : ""}`;
@@ -629,6 +632,7 @@ export function mineralTexture(scene: Phaser.Scene, mineral: Mineral, shape = 0,
     const c = size / 2;
     const rand = seeded(hashString(`${mineral.id}:${v}`));
     if (variant === "gold") return drawNugget(ctx, c, c, r, GOLD, seeded(hashString(`${mineral.id}:${v}`)));
+    if (variant === "gem") return drawGem(ctx, c, c, r * 1.15, TRANSMUTED_GEM, 8);
     switch (mineral.shape) {
       case "diamond":
         return drawGem(ctx, c, c, r * 1.25, mineral.color, 8);

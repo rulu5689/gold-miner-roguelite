@@ -3,7 +3,7 @@ from typing import Literal
 from pydantic import BaseModel, Field
 
 from app.schemas.trinket import Trinket
-from app.schemas.upgrade import Enhancement, HookModifiers
+from app.schemas.upgrade import Effects, Enhancement, HookModifiers
 
 
 class Motion(BaseModel):
@@ -29,6 +29,8 @@ class FieldItem(BaseModel):
     weight: float
     value: int
     motion: Motion | None = None
+    #: Crystal shards remember the crystal they came from (Crystal Garden).
+    parent_id: int | None = None
 
 
 class RunState(BaseModel):
@@ -70,8 +72,25 @@ class RunState(BaseModel):
     #: Current hook form, e.g. "sandworm" (None = normal hook).
     hook_form: str | None = None
 
-    #: Id for the next item created mid-level (crystal shards).
+    #: Id for the next item created mid-level (crystal shards, fountains, echoes, ...).
     next_item_id: int = 0
+    #: Every effect the run has (upgrades + trinkets + transformations), summed.
+    effects: Effects = Field(default_factory=Effects)
+    #: Transformations currently active.
+    transformations: list[str] = Field(default_factory=list)
+    #: Value gained during the run (Greedy Gut, Scrap Baron, Family Heirloom).
+    bonus_value_mult: float = 0
+    # Counters for triggers
+    static_charge: int = 0
+    hauls: int = 0
+    streak: int = 0
+    shrine: int = 0
+    scrap: int = 0
+    rocks_fed: int = 0
+    rains: int = 0
+    used_active: bool = False
+    #: Crystals that already grew back (or grew from a regrowth), so they don't regrow again.
+    regrown: list[int] = Field(default_factory=list)
     #: Offered after passing a level, while status is "choosing_upgrade".
     upgrade_choices: list[Enhancement] = Field(default_factory=list)
 
@@ -84,6 +103,35 @@ class ItemRequest(BaseModel):
     item_id: int
 
 
+class CollectRequest(BaseModel):
+    item_id: int
+    #: How many items the same throw brought back (Jackpot Bell).
+    haul_size: int = Field(default=1, ge=1)
+
+
+class GrabResponse(BaseModel):
+    item_id: int
+    #: The grabbed item's value now (Alchemist's Touch may have changed it).
+    value: int
+    transmuted: bool = False
+    #: Echo Grab left a copy (it is in `spawned`).
+    echoed: bool = False
+    #: Static Charge fired: pull the 3 nearest treasures onto the hook.
+    lightning: bool = False
+    #: Static Charge counter after this grab.
+    static_charge: int = 0
+    #: Seconds to add to the clock (Leech Line).
+    time_bonus: float = 0
+    destroyed_ids: list[int] = Field(default_factory=list)
+    spawned: list[FieldItem] = Field(default_factory=list)
+    #: Items whose value changed (Prism Claw): item id -> new value.
+    boosted: dict[int, int] = Field(default_factory=dict)
+
+
+class SpawnResponse(BaseModel):
+    spawned: list[FieldItem]
+
+
 class CollectResponse(BaseModel):
     value: int
     money: int
@@ -92,10 +140,24 @@ class CollectResponse(BaseModel):
     gold_rush_items: int
     #: Money lost to the hook form (Sandworm eats part of the loot).
     eaten: int = 0
-    #: Set when a golden chest dropped a trinket (then value is 0).
+    #: Set when a golden chest (or the Mimic Pup) dropped a trinket.
     trinket: Trinket | None = None
     #: Current hook modifiers (changes when a trinket affects the hook).
     hook: HookModifiers
+    #: Items that appeared (Coin Fountain, Crystal Garden) and items removed (Knockout Coin).
+    spawned: list[FieldItem] = Field(default_factory=list)
+    destroyed_ids: list[int] = Field(default_factory=list)
+    #: Crit Cascade refilled this active.
+    refilled: str | None = None
+    #: Hot Streak: the next throw reels 3x faster.
+    hot: bool = False
+    #: Extra money paid on top of the haul (Scrap Baron, Mimic Pup gold) and what it was for.
+    bonus: int = 0
+    bonus_reason: str = ""
+    #: Money saved in the Tithe Shrine this level.
+    shrine: int = 0
+    transformations: list[str] = Field(default_factory=list)
+    effects: Effects = Field(default_factory=Effects)
 
 
 class ChooseUpgradeRequest(BaseModel):
@@ -117,6 +179,7 @@ class UseActiveResponse(BaseModel):
     params: dict[str, float]
     charges_left: int
     destroyed_ids: list[int] = Field(default_factory=list)
+    spawned: list[FieldItem] = Field(default_factory=list)
     gold_rush_items: int
 
 
@@ -127,6 +190,8 @@ class ShatterResponse(BaseModel):
 
 class ExplodeResponse(BaseModel):
     destroyed_ids: list[int]
+    #: Demolitionist: gold left behind by the blast.
+    spawned: list[FieldItem] = Field(default_factory=list)
 
 
 class LevelResult(BaseModel):
@@ -135,3 +200,7 @@ class LevelResult(BaseModel):
     target: int
     #: The run after the level: advanced to the next level if passed, game over otherwise.
     run: RunState
+    #: Tithe Shrine paid out this trinket.
+    shrine_trinket: Trinket | None = None
+    #: Family Heirloom grew (value added).
+    heirloom: float = 0

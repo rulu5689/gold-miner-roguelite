@@ -102,8 +102,9 @@ def load_transformations() -> tuple[Transformation, ...]:
         missing = sorted(set(t.members) - known)
         if missing:
             raise RegisterError(f"{t.id}: unknown members {missing}")
-        if t.status == "live":
-            raise RegisterError(f"{t.id}: transformations cannot be live yet (no transformation system)")
+        unsupported = t.effects.used_fields() - SUPPORTED_EFFECTS
+        if t.status == "live" and unsupported:
+            raise RegisterError(f"{t.id}: effects {sorted(unsupported)} are not supported yet; keep it planned")
     for e in load_enhancements():
         for syn in e.synergies:
             if syn.partner not in known:
@@ -126,4 +127,5 @@ def load_live_trinkets() -> tuple[Trinket, ...]:
 
 @lru_cache
 def game_content() -> GameContent:
-    return GameContent(load_minerals(), load_upgrades(), load_live_trinkets())
+    live = tuple(t for t in load_transformations() if t.status == "live")
+    return GameContent(load_minerals(), load_upgrades(), load_live_trinkets(), live)

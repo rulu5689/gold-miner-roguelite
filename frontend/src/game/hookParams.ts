@@ -47,6 +47,10 @@ export interface HookParams {
   orbiters: number;
   /** Phase Hook: pass through rocks, barrels and snakes. */
   phase: boolean;
+  /** Lodestone Core: while reeling, carried items pull small gold within this distance onto them (0 = off). */
+  lodestoneRadius: number;
+  /** Magnetron: the magnet pulls any liftable treasure, not just small gold. */
+  magnetAll: boolean;
 }
 
 export const DEFAULT_HOOK_PARAMS: Readonly<HookParams> = {
@@ -72,6 +76,8 @@ export const DEFAULT_HOOK_PARAMS: Readonly<HookParams> = {
   chainRadius: 0,
   orbiters: 0,
   phase: false,
+  lodestoneRadius: 0,
+  magnetAll: false,
 };
 
 /** Applies the backend's upgrade modifiers to the base hook numbers. */
@@ -97,5 +103,7 @@ export function applyModifiers(base: Readonly<HookParams>, mods: HookModifiers):
     chainRadius: mods.chain_radius,
     orbiters: mods.orbiters,
     phase: mods.phase > 0,
+    lodestoneRadius: mods.lodestone_radius ?? 0,
+    magnetAll: (mods.magnet_all ?? 0) > 0,
   };
 }

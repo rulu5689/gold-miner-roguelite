@@ -164,7 +164,10 @@ describe("Hook upgrades", () => {
       chain_radius: 0,
       orbiters: 0,
       phase: 0,
+      lodestone_radius: 40,
+      magnet_all: 1,
     });
+    expect([params.lodestoneRadius, params.magnetAll]).toEqual([40, true]);
     expect(params.reelSpeed).toBeCloseTo(DEFAULT_HOOK_PARAMS.reelSpeed * 1.2);
     expect(params.shootSpeed).toBeCloseTo(DEFAULT_HOOK_PARAMS.shootSpeed * 0.85);
     expect(params.grabRadius).toBe(DEFAULT_HOOK_PARAMS.grabRadius + 12);

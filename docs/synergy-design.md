@@ -34,14 +34,17 @@ sprays nuggets back into the field.
 3. **Transformations** (6, in `transformations.json`): own 3 items of one family and you transform,
    with a new look and a big rule change.
 
-| Transformation | Family | Effect |
-|---|---|---|
-| Magnetron | magnet | Magnet works on all treasure; the hook leaves a pulling trail |
-| Demolitionist | boom | Explosions 30% bigger and leave 2 nuggets |
-| Beastmaster | beast | Creatures slower and worth double; familiars act twice as often |
-| Tycoon | greed | Every $1,000 in a level adds 2 s; the HUD turns gold |
-| Chronomancer | time | The timer pauses while reeling treasure |
-| Wanderer | path | Every trajectory you own applies to the same throw |
+| Transformation | Family | Effect | Status |
+|---|---|---|---|
+| Magnetron | magnet | Magnet works on all liftable treasure and reaches 40 px further | live |
+| Demolitionist | boom | Explosions 30% bigger; blasts that destroy a rock leave 2 nuggets | live |
+| Beastmaster | beast | Creatures slower and worth double; familiars act twice as often | planned (needs familiars) |
+| Tycoon | greed | Every $1,000 in a level adds 2 s | live |
+| Chronomancer | time | The timer pauses while reeling treasure | live |
+| Wanderer | path | Trajectories already stack on one throw; adds a free wall bounce | live |
+
+Transformation effects are ordinary `effects` on the register 3 entry, added on top of everything
+else once the run owns `needs` different members (upgrades or trinkets).
 
 ## Ten combos worth building toward
 
@@ -70,18 +73,20 @@ Most of the 50 designs reuse a handful of engine features. Building these unlock
 
 | Engine feature | Items it unlocks |
 |---|---|
-| **Mid-level spawns** (backend creates items, like crystal shards already do) | Coin Fountain, Echo Grab, Gold Rain Totem, Crystal Garden, Mimic Pup, Demolitionist, Gold Rain (active) |
-| **Composable trajectories** (the hook path as a stack of modifiers) | All 8 trajectories, Wanderer, Ricochet Hook |
-| **Grab events** (backend hook for "something was grabbed") | Blasting Cap, Alchemist's Touch, Leech Line, Static Charge, Prism Claw, Frost Claw |
+| **Mid-level spawns** (backend creates items, like crystal shards already do) ✅ | Coin Fountain, Echo Grab, Gold Rain Totem, Crystal Garden, Mimic Pup, Demolitionist, Gold Rain (active) |
+| **Composable trajectories** (the hook path as a stack of modifiers) ✅ | All 8 trajectories, Wanderer, Ricochet Hook |
+| **Grab events** (`POST /game/runs/{id}/grab`) ✅ | Blasting Cap, Alchemist's Touch, Leech Line, Static Charge, Prism Claw, Frost Claw |
 | **Familiar system** (small agents with a timer and a target) | All 6 familiars, Beastmaster, Mole Companion, Treasure Goblin |
 | **Item moves synced to the backend** | Mole Sapper, Firefly Swarm, Treasure Sense, Seismograph, Excavator, Shockwave |
 | **Charm slot** (one consumable, press C) | All 5 charms |
-| **Transformation tracker** (count family members, apply a rule change) | All 6 transformations |
+| **Transformation tracker** (count family members, apply a rule change) ✅ | All 6 transformations |
 
 **Suggested order:**
-1. Grab events + mid-level spawns: cheap, and they unlock a dozen payloads and triggers.
-2. Composable trajectories: the biggest "Isaac" feeling.
-3. Transformations.
+1. ~~Grab events + mid-level spawns~~ (done: 19 payloads and triggers are live).
+2. ~~Composable trajectories~~ (done: 8 trajectories; Forked Line still planned).
+3. ~~Transformations~~ (done: 5 live).
 4. Familiars, then pacts.
+5. Named synergies (the pair bonuses are still descriptions only).
 
-Every step can be measured with the balance simulator before it ships.
+The balance simulator measures trajectories and hook forms. Payloads, triggers and transformations
+are economy rules it doesn't model yet; teaching it those is the next balance task.

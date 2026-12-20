@@ -7,13 +7,13 @@ export class LevelEndScene extends Phaser.Scene {
     super("LevelEndScene");
   }
 
-  create({ run, passed, money, target }: LevelResult): void {
+  create({ run, passed, money, target, shrine_trinket, heirloom }: LevelResult): void {
     const { width, height } = uiCamera(this);
     backdrop(this, 0.6);
     this.cameras.main.fadeIn(250, 0, 0, 0);
 
     const pw = 640;
-    const ph = 330;
+    const ph = 400;
     panel(this, width / 2 - pw / 2, height / 2 - ph / 2, pw, ph, 0.9);
 
     const heading = passed ? `Level ${run.level - 1} complete!` : "Game Over";
@@ -29,12 +29,14 @@ export class LevelEndScene extends Phaser.Scene {
     const by = height / 2 + 25;
     bar.fillStyle(0x000000, 0.5).fillRoundedRect(bx, by, 480, 18, 9);
     bar.fillStyle(passed ? 0x66bb6a : 0xef5350).fillRoundedRect(bx, by, Math.max(18, 480 * share), 18, 9);
-    if (passed && money > target) {
-      this.add.text(width / 2, by + 40, `+$${money - target} carried over`, textStyle(20, "#a5d6a7")).setOrigin(0.5);
-    }
+    const extras: { text: string; color: string }[] = [];
+    if (passed && money > target) extras.push({ text: `+$${money - target} carried over`, color: "#a5d6a7" });
+    if (shrine_trinket) extras.push({ text: `Tithe Shrine gave you ${shrine_trinket.name}!`, color: "#e1bee7" });
+    if (heirloom > 0) extras.push({ text: `Family Heirloom: +${Math.round(heirloom * 100)}% to all values`, color: "#ffe082" });
+    extras.forEach(({ text, color }, i) => this.add.text(width / 2, by + 40 + i * 26, text, textStyle(20, color)).setOrigin(0.5));
 
     const prompt = this.add
-      .text(width / 2, height / 2 + 120, passed ? "Press SPACE or click to continue" : "Press SPACE or click to try again", textStyle(24))
+      .text(width / 2, height / 2 + 168, passed ? "Press SPACE or click to continue" : "Press SPACE or click to try again", textStyle(24))
       .setOrigin(0.5);
     this.tweens.add({ targets: prompt, alpha: 0.35, duration: 700, yoyo: true, repeat: -1 });
 

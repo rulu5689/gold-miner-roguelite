@@ -92,6 +92,56 @@ class Effects(BaseModel):
     rock_value_per_weight: float = 0
     #: 1 = critical hits are disabled for the run.
     no_crit: float = 0
+    #: Blasting Cap: every grab blasts rocks within this radius of the grabbed item, px.
+    blast_on_grab: float = 0
+    #: Alchemist's Touch: chance a grabbed gold nugget becomes a gem (worth 3x).
+    transmute_chance: float = 0
+    #: Echo Grab: chance a grab leaves a copy of the item behind.
+    echo_chance: float = 0
+    #: Leech Line: seconds added per treasure grabbed.
+    time_per_grab: float = 0
+    #: Static Charge: grabs needed to unleash chain lightning (pulls 3 treasures onto the hook).
+    static_charges: float = 0
+    #: Prism Claw: grabbing a gem boosts the 3 nearest gold nuggets by this share.
+    prism_boost: float = 0
+    #: Coin Fountain: every this many hauls, small gold sprays back into the field.
+    fountain_every: float = 0
+    #: Coin Fountain: how many nuggets each fountain sprays.
+    fountain_count: float = 0
+    #: Greedy Gut: hauls worth $400+ add this much value for the rest of the run.
+    big_haul_bonus: float = 0
+    #: Hot Streak: this many treasure hauls in a row make the next throw reel 3x faster.
+    hot_streak: float = 0
+    #: Tithe Shrine: share of each haul set aside; $500 in the shrine buys a trinket at level end.
+    tithe: float = 0
+    #: Crit Cascade: 1 = a critical hit refills one use of a random active.
+    crit_refill: float = 0
+    #: Knockout Coin: 1 = hauls worth $300+ knock the rock nearest the winch out of the field.
+    knockout: float = 0
+    #: Jackpot Bell: a throw bringing back 3+ items is worth (1 + this) times as much.
+    jackpot_mult: float = 0
+    #: Scrap Baron: 1 = every 5 rocks brought back pay $250 and add 1% value.
+    scrap_baron: float = 0
+    #: Family Heirloom: value added for each level passed without using an active.
+    heirloom_bonus: float = 0
+    #: Gold Rain Totem: small gold nuggets that fall every 20 seconds (3 times a level).
+    gold_rain: float = 0
+    #: Crystal Garden: 1 = a crystal grows back once its last shard is collected.
+    crystal_regrow: float = 0
+    #: Mimic Pup: rocks brought back per chest roll (trinket or gold).
+    mimic_rocks: float = 0
+    #: Demolitionist: explosions this much bigger.
+    blast_mult: float = 0
+    #: Demolitionist: small gold nuggets each explosion leaves behind.
+    blast_gold: float = 0
+    #: Tycoon: seconds added for every $1,000 earned in a level.
+    time_per_1000: float = 0
+    #: Chronomancer: 1 = the timer pauses while reeling in treasure.
+    reel_pauses_timer: float = 0
+    #: Lodestone Core: while reeling, carried items pull small gold this close onto the hook, px.
+    lodestone_radius: float = 0
+    #: Magnetron: 1 = the magnet pulls every treasure, not just small gold.
+    magnet_all: float = 0
 
     def used_fields(self) -> set[str]:
         return {name for name in type(self).model_fields if getattr(self, name) != 0}
@@ -166,6 +216,10 @@ class HookModifiers(BaseModel):
     drill: float = 0
     #: > 0: carries items of any size up to capacity.
     grab_any_size: float = 0
+    #: Lodestone Core: while reeling, carried items pull small gold this close onto the hook, px.
+    lodestone_radius: float = 0
+    #: Magnetron: 1 = the magnet pulls every treasure, not just small gold.
+    magnet_all: float = 0
     #: Boomerang Line: the path curls with this radius, px (0 = straight).
     curve_radius: float = 0
     #: Serpentine Line: wave amplitude in radians (0 = straight).

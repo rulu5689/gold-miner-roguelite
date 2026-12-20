@@ -13,7 +13,24 @@ describe("GameApi", () => {
     expect(res).toEqual({ value: 50, money: 50 });
     expect(calls[0].url).toBe("http://api.test/game/runs/abc/collect");
     expect(calls[0].init?.method).toBe("POST");
-    expect(JSON.parse(calls[0].init?.body as string)).toEqual({ item_id: 7 });
+    expect(JSON.parse(calls[0].init?.body as string)).toEqual({ item_id: 7, haul_size: 1 });
+  });
+
+  it("sends the haul size, grabs and gold rain", async () => {
+    const calls: { url: string; body: unknown }[] = [];
+    const fakeFetch = (async (url: string, init?: RequestInit) => {
+      calls.push({ url, body: init?.body ? JSON.parse(init.body as string) : undefined });
+      return { ok: true, json: async () => ({}) } as Response;
+    }) as typeof fetch;
+    const api = new GameApi("http://api.test", fakeFetch);
+    await api.collect("abc", 7, 3);
+    await api.grab("abc", 8);
+    await api.goldRain("abc");
+    expect(calls).toEqual([
+      { url: "http://api.test/game/runs/abc/collect", body: { item_id: 7, haul_size: 3 } },
+      { url: "http://api.test/game/runs/abc/grab", body: { item_id: 8 } },
+      { url: "http://api.test/game/runs/abc/gold-rain", body: undefined },
+    ]);
   });
 
   it("throws on an error response", async () => {

@@ -3,6 +3,7 @@
 from collections.abc import Mapping, Sequence
 
 from app.core.rng import make_rng
+from app.schemas.transformation import Transformation
 from app.schemas.trinket import Trinket
 from app.schemas.upgrade import Effects, Enhancement, HookModifiers
 
@@ -16,6 +17,29 @@ SUPPORTED_EFFECTS = frozenset(HookModifiers.model_fields) | {
     "loot_eaten",
     "rock_value_per_weight",
     "no_crit",
+    "blast_on_grab",
+    "transmute_chance",
+    "echo_chance",
+    "time_per_grab",
+    "static_charges",
+    "prism_boost",
+    "fountain_every",
+    "fountain_count",
+    "big_haul_bonus",
+    "hot_streak",
+    "tithe",
+    "crit_refill",
+    "knockout",
+    "jackpot_mult",
+    "scrap_baron",
+    "heirloom_bonus",
+    "gold_rain",
+    "crystal_regrow",
+    "mimic_rocks",
+    "blast_mult",
+    "blast_gold",
+    "time_per_1000",
+    "reel_pauses_timer",
 }
 
 #: Hook forms the frontend can draw and the engine supports.
@@ -66,12 +90,22 @@ def total_effects(
     upgrades_by_id: Mapping[str, Enhancement],
     owned_trinkets: Sequence[str] = (),
     trinkets_by_id: Mapping[str, Trinket] | None = None,
+    transformations: Sequence[Transformation] = (),
 ) -> Effects:
-    """Sum of all effects: each enhancement counts once per stack, each trinket once."""
+    """Sum of all effects: each enhancement once per stack, each trinket and active transformation once."""
     sources: list[tuple[Effects, int]] = [(upgrades_by_id[i].effects, n) for i, n in owned_upgrades.items()]
     sources += [(trinkets_by_id[i].effects, 1) for i in owned_trinkets] if trinkets_by_id else []
+    sources += [(t.effects, 1) for t in transformations]
     totals = {field: sum(getattr(effects, field) * n for effects, n in sources) for field in SUPPORTED_EFFECTS}
     return Effects(**totals)
+
+
+def active_transformations(
+    owned_upgrades: Mapping[str, int], owned_trinkets: Sequence[str], transformations: Sequence[Transformation]
+) -> list[Transformation]:
+    """Transformations whose family you own enough different members of."""
+    owned = set(owned_upgrades) | set(owned_trinkets)
+    return [t for t in transformations if len(owned & set(t.members)) >= t.needs]
 
 
 def hook_modifiers(effects: Effects) -> HookModifiers:
