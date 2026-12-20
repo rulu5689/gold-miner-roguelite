@@ -364,7 +364,7 @@ Runs are kept in memory, so restarting the backend ends any run in progress.
 
 Check it: <http://localhost:8001/health> returns `{"status":"ok"}`. API docs: <http://localhost:8001/docs>.
 
-CORS allows `http://localhost:5173` and `http://127.0.0.1:5173` by default.
+CORS allows `http://localhost:5180` and `http://127.0.0.1:5180` by default.
 Override with a comma-separated `CORS_ORIGINS` environment variable.
 
 ## Frontend setup and start
@@ -377,7 +377,7 @@ npm install
 npm run dev
 ```
 
-Open <http://localhost:5173>. You should see **Gold Miner Roguelite**, **Frontend running**
+Open <http://localhost:5180>. You should see **Gold Miner Roguelite**, **Frontend running**
 and, when the backend is up, **Backend connected** (otherwise "Backend not connected").
 
 The backend URL defaults to `http://localhost:8001`. To change it, copy
