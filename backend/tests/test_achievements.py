@@ -80,3 +80,16 @@ def test_frontend_tracker_knows_the_same_stats():
     assert block, "STATS table not found in frontend/src/game/achievements.ts"
     frontend = dict(re.findall(r"(\w+):\s*\"(sum|max|distinct)\"", block.group(1)))
     assert frontend == STATS
+
+
+def test_thirty_live_achievements_in_every_category():
+    live = [a for a in load_achievements() if a.status == "live"]
+    assert len(live) == 30
+    assert {a.category for a in live} == {"progress", "skill", "build", "fun"}
+
+
+def test_rewards_name_the_trinket_they_unlock():
+    by_id = {a.id: a for a in load_achievements()}
+    for t in load_trinkets():
+        if t.unlocked_by:
+            assert t.name in by_id[t.unlocked_by].reward, f"{t.unlocked_by} should say it unlocks {t.name}"

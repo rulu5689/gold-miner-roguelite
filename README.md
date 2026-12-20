@@ -133,6 +133,18 @@ Trinket and upgrade effects add up. Time bonuses apply from the next level; ever
 
 Upgrade data lives in register 1, `backend/app/data/enhancements.json` (see **Registers** below).
 
+## Pause menu, achievements and the collection
+
+Press **Esc** in a level to pause: Resume, Items, Achievements, Options, Quit to title. On the title screen, **I** opens Items and **A** opens Achievements.
+
+- **Items:** every live enhancement, trinket and transformation. Items you've owned in any run are revealed; the rest show as ???. A gold border marks what you own this run, and locked trinkets say which achievement unlocks them.
+- **Achievements:** 30 of them in four groups (Progress, Skill, Builds, Odd Jobs), with progress bars. Some are hidden until unlocked. An unlock shows a toast over whatever screen you're on.
+- **Options:** screen shake, reduced particles, the controls, and reset progress.
+
+Four trinkets start **locked** and only drop from chests once their achievement is unlocked: Midas Crown (Big Haul: one haul worth $1,000), Golden Gloves (Deep Pockets: $20,000 in a run), Hourglass of Ages (Into the Dark: reach level 6) and Titan Winch (Rock Bottom: 8 rocks in one level).
+
+Progress (unlocks, lifetime stats, items found, settings) is saved in your browser's local storage, so it stays on that browser only; the planned SQLite save will move it to the backend. Achievements are register 4 (`backend/app/data/achievements.json`): each one watches a stat (`backend/app/schemas/achievement.py` lists them) over a level, a run or a lifetime, so most new achievements are a JSON entry. The frontend counts the stats in `frontend/src/game/achievements.ts`.
+
 ## Registers: logging enhancements and trinkets
 
 Two JSON files are the place to log ideas. Add an entry, then run the check.
@@ -335,7 +347,8 @@ Endpoints (full list at `/docs`):
 | `GET /config/enhancements` | Register 1, filter with `?kind=` and `?status=` |
 | `GET /config/trinkets` | Register 2, filter with `?status=` |
 | `GET /config/transformations` | Register 3 |
-| `POST /game/runs` | Start a run (optional `{"seed": 123}`); returns the run with level 1 generated |
+| `GET /config/achievements` | Register 4, filter with `?status=` |
+| `POST /game/runs` | Start a run (optional `{"seed": 123, "achievements": [...]}`; unlocked achievements add trinkets to the drop pool); returns the run with level 1 generated |
 | `GET /game/runs/{id}` | Current run state |
 | `POST /game/runs/{id}/grab` | Hook grabbed item `{"item_id"}`; on-grab payloads answer (transmuted, echo copies, blasted rocks, time bonus, lightning) |
 | `POST /game/runs/{id}/collect` | Hook brought item `{"item_id", "haul_size"?}` back (`haul_size` = items in the same throw); returns money earned, crit, and what triggers did (spawned/destroyed items, refills, bonuses, transformations) |

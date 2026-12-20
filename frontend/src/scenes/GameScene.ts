@@ -6,7 +6,7 @@ import { ART_SCALE, backgroundTexture, effectTextures, mineralTexture } from "..
 import { drawBlackHole, drawClaw, drawDrill, drawKraken, drawLash, drawMidasClaw, drawPebbles, drawSandworm, type HookPose } from "../components/drawHook";
 import { Miner } from "../components/miner";
 import { GAME_HEIGHT, GAME_WIDTH, UI_HEIGHT, UI_SCALE, UI_WIDTH } from "../config";
-import { Hook } from "../entities/Hook";
+import { Hook, type HookState } from "../entities/Hook";
 import type { AchievementTracker } from "../game/achievements";
 import { ACTIVE_KEYS, canUseActive } from "../game/actives";
 import { applyModifiers, DEFAULT_HOOK_PARAMS } from "../game/hookParams";
@@ -98,6 +98,7 @@ export class GameScene extends Phaser.Scene {
   /** Achievements: counts what happens in play (see game/achievements.ts). */
   private tracker!: AchievementTracker;
   private throwBounces = 0;
+  private lastHookState: HookState = "swinging";
   /** Set once the level's target is reached (for "time left" achievements). */
   private targetReached = false;
   private timeLeft = 0;
@@ -130,6 +131,7 @@ export class GameScene extends Phaser.Scene {
     this.tycoonPaid = 0;
     this.gone = new Set();
     this.throwBounces = 0;
+    this.lastHookState = "swinging";
     this.targetReached = false;
     this.activeButtons = [];
     this.requests = Promise.resolve();
@@ -174,14 +176,7 @@ export class GameScene extends Phaser.Scene {
     // Treasure twinkles now and then
     this.time.addEvent({ delay: 180, loop: true, callback: () => this.twinkle() });
 
-    const fire = () => {
-      if (!this.hook.fire()) return;
-      this.tracker.add("throws");
-      this.throwBounces = 0;
-      if (!this.hotNext) return;
-      this.hotNext = false;
-      this.hotThrow = true;
-    };
+    const fire = () => this.hook.fire();
     this.input.keyboard?.on("keydown-ESC", () => this.pause());
     this.input.keyboard?.on("keydown-SPACE", fire);
     this.input.keyboard?.on("keydown-DOWN", fire);
@@ -217,6 +212,9 @@ export class GameScene extends Phaser.Scene {
     this.moveCreatures();
 
     const { grabbed, delivered, tooHeavy, drilled, bounced, reached } = this.hook.update(dt, this.field);
+    // Input can fire the hook between frames, so compare with where last frame ended.
+    if (this.lastHookState === "swinging" && this.hook.state !== "swinging") this.onThrow();
+    this.lastHookState = this.hook.state;
     this.startPulls(grabbed, reached);
     if (bounced.length > 0) {
       this.throwBounces += bounced.length;
@@ -255,6 +253,16 @@ export class GameScene extends Phaser.Scene {
     this.miner.update(dt, this.hook.state, this.reelStrain());
     this.updateHud();
     this.drawHook();
+  }
+
+  /** A throw started (however the hook was fired): count it, and spend a Hot Streak on it. */
+  private onThrow(): void {
+    this.tracker.add("throws");
+    this.throwBounces = 0;
+    if (this.hotNext) {
+      this.hotNext = false;
+      this.hotThrow = true;
+    }
   }
 
   /** Remember where newly grabbed sprites were, so they fly onto the hook instead of jumping. */
