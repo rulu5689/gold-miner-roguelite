@@ -1,10 +1,13 @@
 import Phaser from "phaser";
-import { fetchMinerals, fetchTransformations, fetchTrinkets, fetchUpgrades } from "../api/content";
+import { fetchAchievements, fetchMinerals, fetchTransformations, fetchTrinkets, fetchUpgrades } from "../api/content";
 import { GameApi } from "../api/game";
 import { checkBackendHealth } from "../api/health";
 import { ART_SCALE, mineralTexture } from "../art/textures";
 import { API_BASE_URL } from "../config";
+import { AchievementTracker } from "../game/achievements";
+import { loadProfile, saveProfile } from "../game/profile";
 import type { Mineral } from "../game/types";
+import type { ToastScene } from "./ToastScene";
 import { backendStatusLabel } from "../ui/statusText";
 import { backdrop, uiCamera, textStyle, titleStyle } from "../ui/style";
 import { UI_HEIGHT, UI_WIDTH } from "../config";
@@ -59,6 +62,13 @@ export class BootScene extends Phaser.Scene {
       this.registry.set("upgrades", await fetchUpgrades(API_BASE_URL));
       this.registry.set("trinkets", await fetchTrinkets(API_BASE_URL));
       this.registry.set("transformations", await fetchTransformations(API_BASE_URL));
+      if (!this.registry.get("tracker")) {
+        // One tracker for the whole session; the profile (unlocks, lifetime stats) lives in browser storage.
+        const toasts = () => this.scene.get("ToastScene") as ToastScene;
+        const tracker = new AchievementTracker(await fetchAchievements(API_BASE_URL), loadProfile(), (p) => saveProfile(p), (a) => toasts().show(a));
+        this.registry.set("tracker", tracker);
+      }
+      if (!this.scene.isActive("ToastScene")) this.scene.launch("ToastScene");
     } catch {
       prompt.setText("Could not load game data from the backend").setColor("#ff8a80");
       return;
@@ -66,6 +76,15 @@ export class BootScene extends Phaser.Scene {
     this.showcase(this.registry.get("minerals") as Mineral[]);
 
     prompt.setText("Press SPACE or click to start");
+    const tracker = this.registry.get("tracker") as AchievementTracker;
+    const hint = `I  Items      A  Achievements ${tracker.unlockedIds().length}/${tracker.definitions.length}      Esc  pause in game`;
+    this.add.text(UI_WIDTH / 2, UI_HEIGHT - 50, hint, textStyle(20, "#d7ccc8")).setOrigin(0.5);
+    const openCollection = (view: "items" | "achievements") => {
+      this.scene.pause();
+      this.scene.launch("PauseScene", { view });
+    };
+    this.input.keyboard?.on("keydown-I", () => openCollection("items"));
+    this.input.keyboard?.on("keydown-A", () => openCollection("achievements"));
     this.tweens.add({ targets: prompt, alpha: 0.35, duration: 700, yoyo: true, repeat: -1 });
     const api = new GameApi(API_BASE_URL);
     this.registry.set("api", api);
@@ -74,7 +93,9 @@ export class BootScene extends Phaser.Scene {
       if (starting) return;
       starting = true;
       try {
-        this.scene.start("GameScene", await api.createRun());
+        const run = await api.createRun(undefined, tracker.unlockedIds());
+        tracker.startRun();
+        this.scene.start("GameScene", run);
       } catch {
         starting = false;
         prompt.setText("Could not start a run. Is the backend running?").setColor("#ff8a80");

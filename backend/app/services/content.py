@@ -1,8 +1,10 @@
 """Loads data-driven game content (JSON files in app/data).
 
-The two registers:
-  enhancements.json  active / passive enhancements (live ones are the upgrade pool)
-  trinkets.json      trinkets (equipment from golden chests)
+The registers:
+  enhancements.json     active / passive enhancements (live ones are the upgrade pool)
+  trinkets.json         trinkets (equipment from golden chests)
+  transformations.json  transformations (own enough of a family and you transform)
+  achievements.json     achievements (goals that persist between runs; some unlock trinkets)
 Entries with status "planned" are logged ideas only; the game uses "live" entries.
 """
 
@@ -14,6 +16,7 @@ from pydantic import TypeAdapter
 
 from app.engine.game_content import GameContent
 from app.engine.upgrade_engine import SUPPORTED_ACTIONS, SUPPORTED_EFFECTS, SUPPORTED_HOOK_FORMS
+from app.schemas.achievement import Achievement
 from app.schemas.mineral import Mineral
 from app.schemas.transformation import Transformation
 from app.schemas.trinket import Trinket
@@ -115,6 +118,22 @@ def load_transformations() -> tuple[Transformation, ...]:
 
 
 @lru_cache
+def load_achievements() -> tuple[Achievement, ...]:
+    """Register 4: achievements. Trinkets they unlock must name a real achievement."""
+    entries = _load("achievements.json", Achievement)
+    by_id = {a.id: a for a in entries}
+    for t in load_trinkets():
+        if t.unlocked_by is None:
+            continue
+        a = by_id.get(t.unlocked_by)
+        if a is None:
+            raise RegisterError(f"{t.id}: unlocked_by {t.unlocked_by!r} is not a known achievement")
+        if t.status == "live" and a.status != "live":
+            raise RegisterError(f"{t.id}: unlocked by {a.id!r}, which is still planned, so it could never drop")
+    return entries
+
+
+@lru_cache
 def load_upgrades() -> tuple[Enhancement, ...]:
     """The pool offered after each level: live enhancements (passive and active)."""
     return tuple(e for e in load_enhancements() if e.status == "live")
@@ -127,5 +146,6 @@ def load_live_trinkets() -> tuple[Trinket, ...]:
 
 @lru_cache
 def game_content() -> GameContent:
+    load_achievements()  # validates trinket unlocks
     live = tuple(t for t in load_transformations() if t.status == "live")
     return GameContent(load_minerals(), load_upgrades(), load_live_trinkets(), live)

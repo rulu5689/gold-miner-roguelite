@@ -13,8 +13,9 @@ export class GameApi {
     private readonly fetchFn: typeof fetch = fetch,
   ) {}
 
-  createRun(seed?: number): Promise<RunState> {
-    return requestJson(this.baseUrl, "/game/runs", post(seed === undefined ? {} : { seed }), this.fetchFn);
+  /** `achievements`: ids the player has unlocked (they add trinkets to the drop pool). */
+  createRun(seed?: number, achievements: string[] = []): Promise<RunState> {
+    return requestJson(this.baseUrl, "/game/runs", post(seed === undefined ? { achievements } : { seed, achievements }), this.fetchFn);
   }
 
   /** The hook grabbed an item: on-grab enhancements fire. */

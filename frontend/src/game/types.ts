@@ -112,6 +112,24 @@ export interface Trinket {
   description: string;
   rarity: "common" | "rare" | "epic" | "legendary";
   effects: Effects;
+  /** Achievement that adds this trinket to the drop pool (null = always in it). */
+  unlocked_by: string | null;
+}
+
+/** An achievement from register 4 (see game/achievements.ts for how stats are counted). */
+export interface Achievement {
+  id: string;
+  name: string;
+  description: string;
+  category: "progress" | "skill" | "build" | "fun";
+  status: "planned" | "live";
+  stat: string;
+  scope: "level" | "run" | "lifetime";
+  goal: number;
+  compare: "at_least" | "at_most";
+  when: "any" | "level_passed";
+  hidden: boolean;
+  reward: string;
 }
 
 export interface HookModifiers {
@@ -166,6 +184,8 @@ export interface FieldItem {
 
 export interface RunState {
   run_id: string;
+  /** Achievements unlocked when the run started. */
+  unlocked: string[];
   seed: number;
   level: number;
   money: number;

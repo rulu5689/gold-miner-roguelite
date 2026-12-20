@@ -15,14 +15,17 @@ from app.schemas.run import (
     UseActiveRequest,
     UseActiveResponse,
 )
-from app.services.content import game_content
+from app.services.content import game_content, load_achievements
 from app.services.run_store import InMemoryRunStore
 
 store = InMemoryRunStore()
 
 
-def create_run(seed: int | None = None) -> RunState:
-    run = game_engine.new_run(uuid.uuid4().hex, seed if seed is not None else secrets.randbelow(2**31), game_content())
+def create_run(seed: int | None = None, achievements: list[str] | None = None) -> RunState:
+    seed = seed if seed is not None else secrets.randbelow(2**31)
+    known = {a.id for a in load_achievements() if a.status == "live"}
+    unlocked = [a for a in achievements or [] if a in known]  # ignore ids the server doesn't know
+    run = game_engine.new_run(uuid.uuid4().hex, seed, game_content(), unlocked)
     store.save(run)
     return run
 

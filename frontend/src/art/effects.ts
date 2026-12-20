@@ -2,13 +2,22 @@ import Phaser from "phaser";
 
 const DEPTH = 15;
 
+/** What the effects need from the player's settings (read live, so changes apply at once). */
+export interface EffectSettings {
+  screenShake: boolean;
+  effects: "full" | "reduced";
+}
+
 /** Particle effects shared by the game scene. Textures come from art/textures.ts (effectTextures). */
 export class Effects {
   private dustEmitter: Phaser.GameObjects.Particles.ParticleEmitter;
   private sparkEmitter: Phaser.GameObjects.Particles.ParticleEmitter;
   private fireEmitter: Phaser.GameObjects.Particles.ParticleEmitter;
 
-  constructor(private scene: Phaser.Scene) {
+  constructor(
+    private scene: Phaser.Scene,
+    private settings: EffectSettings = { screenShake: true, effects: "full" },
+  ) {
     this.dustEmitter = scene.add.particles(0, 0, "fx:dust", {
       emitting: false,
       speed: { min: 40, max: 160 },
@@ -42,7 +51,7 @@ export class Effects {
   /** Dirt puff, e.g. when the hook grabs something. */
   dust(x: number, y: number, tint = 0xc8a27a, count = 10): void {
     this.dustEmitter.setParticleTint(tint);
-    this.dustEmitter.explode(count, x, y);
+    this.dustEmitter.explode(this.count(count), x, y);
   }
 
   /** A single twinkle on treasure. */
@@ -56,9 +65,19 @@ export class Effects {
     this.scene.tweens.add({ targets: flash, scale: 1.8, alpha: 0, duration: 260, onComplete: () => flash.destroy() });
     const ring = this.scene.add.circle(x, y, radius, 0, 0).setStrokeStyle(4, 0xffcc80, 0.9).setDepth(DEPTH + 2).setScale(0.2);
     this.scene.tweens.add({ targets: ring, scale: 1, alpha: 0, duration: 420, ease: "Cubic.out", onComplete: () => ring.destroy() });
-    this.fireEmitter.explode(Math.round(18 + radius / 4), x, y);
+    this.fireEmitter.explode(this.count(Math.round(18 + radius / 4)), x, y);
     this.dust(x, y, 0x5d4037, 16);
-    this.scene.cameras.main.shake(220, 0.007);
+    this.shake(220, 0.007);
+  }
+
+  /** Camera shake, unless the player turned it off. */
+  shake(ms: number, intensity: number): void {
+    if (this.settings.screenShake) this.scene.cameras.main.shake(ms, intensity);
+  }
+
+  /** Particle count after the "reduced effects" setting. */
+  private count(n: number): number {
+    return this.settings.effects === "reduced" ? Math.max(1, Math.round(n * 0.35)) : n;
   }
 
   /** Coins fly from (x, y) to the HUD; `onArrive` runs when the first one lands. */

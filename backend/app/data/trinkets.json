@@ -28,7 +28,7 @@
    "description": "+1 use per level for every active enhancement",
    "notes": "需要先做主动强化系统"},
 
-  {"id": "midas_crown",   "name": "Midas Crown",   "rarity": "legendary", "status": "live", "drop_weight": 1,
+  {"id": "midas_crown",   "name": "Midas Crown",   "rarity": "legendary", "status": "live", "drop_weight": 1, "unlocked_by": "big_haul",
    "description": "All items are worth 20% more", "effects": {"value_mult": 0.2}},
   {"id": "titan_winch",   "name": "Titan Winch",   "rarity": "legendary", "status": "live", "drop_weight": 1,
    "description": "Lift extra-heavy items, and heavy loads slow you much less",

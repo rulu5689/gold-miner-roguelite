@@ -10,7 +10,7 @@ from collections import Counter
 
 from pydantic import ValidationError
 
-from app.services.content import RegisterError, load_enhancements, load_transformations, load_trinkets
+from app.services.content import RegisterError, load_achievements, load_enhancements, load_transformations, load_trinkets
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -22,6 +22,7 @@ def main(argv: list[str] | None = None) -> int:
         enhancements = load_enhancements()
         trinkets = load_trinkets()
         transformations = load_transformations()
+        achievements = load_achievements()
     except (RegisterError, ValidationError) as exc:
         print(f"Register error:\n{exc}", file=sys.stderr)
         return 1
@@ -62,7 +63,11 @@ def main(argv: list[str] | None = None) -> int:
     for t in transformations:
         print(f"    [{t.status:7}] {t.id:15} {t.name:15} {t.needs} of {len(t.members)}: {', '.join(t.members)}")
     synergies = sum(len(e.synergies) for e in enhancements)
-    print(f"\nOK: {len(enhancements)} enhancements, {len(trinkets)} trinkets, {len(transformations)} transformations, {synergies} named synergies")
+    print("\nRegister 4 - achievements")
+    for a in achievements:
+        rule = f"{a.stat} {'>=' if a.compare == 'at_least' else '<='} {a.goal:g} per {a.scope}"
+        print(f"    [{a.status:7}] {a.id:22} {a.name:24} {a.category:8} {rule}")
+    print(f"\nOK: {len(enhancements)} enhancements, {len(trinkets)} trinkets, {len(transformations)} transformations, {synergies} named synergies, {len(achievements)} achievements")
     return 0
 
 

@@ -7,6 +7,7 @@ import { drawBlackHole, drawClaw, drawDrill, drawKraken, drawLash, drawMidasClaw
 import { Miner } from "../components/miner";
 import { GAME_HEIGHT, GAME_WIDTH, UI_HEIGHT, UI_SCALE, UI_WIDTH } from "../config";
 import { Hook } from "../entities/Hook";
+import type { AchievementTracker } from "../game/achievements";
 import { ACTIVE_KEYS, canUseActive } from "../game/actives";
 import { applyModifiers, DEFAULT_HOOK_PARAMS } from "../game/hookParams";
 import { GROUND_Y, HOOK_ORIGIN } from "../game/layout";
@@ -94,6 +95,11 @@ export class GameScene extends Phaser.Scene {
   /** Items the backend removed (blasts, knockouts): never collect them. */
   private gone = new Set<number>();
   private lightning!: Phaser.GameObjects.Graphics;
+  /** Achievements: counts what happens in play (see game/achievements.ts). */
+  private tracker!: AchievementTracker;
+  private throwBounces = 0;
+  /** Set once the level's target is reached (for "time left" achievements). */
+  private targetReached = false;
   private timeLeft = 0;
   private ended = false;
   /** Backend calls run one after another, so "finish level" always comes after the last collect. */
@@ -123,6 +129,8 @@ export class GameScene extends Phaser.Scene {
     this.levelStartMoney = run.money;
     this.tycoonPaid = 0;
     this.gone = new Set();
+    this.throwBounces = 0;
+    this.targetReached = false;
     this.activeButtons = [];
     this.requests = Promise.resolve();
   }
@@ -152,7 +160,8 @@ export class GameScene extends Phaser.Scene {
     const params = applyModifiers(DEFAULT_HOOK_PARAMS, this.run.hook);
     this.hook = new Hook<HookItem>(HOOK_ORIGIN.x, HOOK_ORIGIN.y, params, { width: GAME_WIDTH, height: GAME_HEIGHT });
     this.hookGraphics = this.add.graphics().setDepth(HOOK_DEPTH);
-    this.effects = new Effects(this);
+    this.tracker = this.registry.get("tracker") as AchievementTracker;
+    this.effects = new Effects(this, this.tracker.profile.settings);
     this.lightning = this.add.graphics().setDepth(HOOK_DEPTH + 1);
 
     this.hud = new Hud(this);
@@ -160,15 +169,20 @@ export class GameScene extends Phaser.Scene {
     this.hud.setTrinkets(this.trinketSummary());
     this.hud.setTransformations(this.transformationNames());
     this.createActiveButtons();
+    this.trackLevelStart();
 
     // Treasure twinkles now and then
     this.time.addEvent({ delay: 180, loop: true, callback: () => this.twinkle() });
 
     const fire = () => {
-      if (!this.hook.fire() || !this.hotNext) return;
+      if (!this.hook.fire()) return;
+      this.tracker.add("throws");
+      this.throwBounces = 0;
+      if (!this.hotNext) return;
       this.hotNext = false;
       this.hotThrow = true;
     };
+    this.input.keyboard?.on("keydown-ESC", () => this.pause());
     this.input.keyboard?.on("keydown-SPACE", fire);
     this.input.keyboard?.on("keydown-DOWN", fire);
     // Clicking an active button must not also fire the hook.
@@ -204,6 +218,10 @@ export class GameScene extends Phaser.Scene {
 
     const { grabbed, delivered, tooHeavy, drilled, bounced, reached } = this.hook.update(dt, this.field);
     this.startPulls(grabbed, reached);
+    if (bounced.length > 0) {
+      this.throwBounces += bounced.length;
+      this.tracker.best("bounces_in_throw", this.throwBounces);
+    }
     for (const b of bounced) {
       this.effects.sparkle(b.x, b.y);
       this.effects.dust(b.x, b.y, 0xffe082, 5);
@@ -225,6 +243,10 @@ export class GameScene extends Phaser.Scene {
       }
     }
     this.moveCarried(dt);
+    if (delivered.length > 0) {
+      this.tracker.best("haul_size", delivered.length);
+      if (delivered.length >= 3 && this.run.effects.jackpot_mult > 0) this.tracker.add("jackpots");
+    }
     for (const item of delivered) this.collect(item, delivered.length);
 
     // The claw snaps shut on a load and opens wide as it flies out.
@@ -346,7 +368,8 @@ export class GameScene extends Phaser.Scene {
     const seconds = this.mineral(snake).bite_seconds ?? 0;
     this.timeLeft = Math.max(0, this.timeLeft - seconds);
     this.popup(`Snake bite!  -${seconds}s`, "#ff8a80", this.hook.tipX, this.hook.tipY - 34, 28);
-    this.cameras.main.shake(160, 0.004);
+    this.effects.shake(160, 0.004);
+    this.tracker.add("snake_bites");
     this.miner.flinch();
     const sprite = this.sprites.get(snake.id);
     sprite?.setTint(0xff6e6e);
@@ -357,6 +380,7 @@ export class GameScene extends Phaser.Scene {
   private shatterCrystal(crystal: HookItem): void {
     this.hook.drop([crystal]);
     this.removeSprite(crystal.id);
+    this.tracker.add("crystals");
     this.effects.dust(crystal.x, crystal.y, 0xb388ff, 14);
     for (let i = 0; i < 5; i++) this.effects.sparkle(crystal.x + (Math.random() - 0.5) * 40, crystal.y + (Math.random() - 0.5) * 40);
     void this.send(() => this.api.shatter(this.run.run_id, crystal.id)).then(({ shards }) => {
@@ -410,6 +434,7 @@ export class GameScene extends Phaser.Scene {
     if (res.destroyed_ids.length > 0 || res.spawned.length > 0 || this.run.effects.blast_on_grab > 0) {
       this.effects.explosion(item.x, item.y, this.run.effects.blast_on_grab * (1 + this.run.effects.blast_mult));
       this.removeDestroyed(res.destroyed_ids);
+      this.tracker.best("blast_rocks", res.destroyed_ids.length);
     }
     for (const [id, value] of Object.entries(res.boosted)) this.shimmer(Number(id), value);
     if (res.spawned.length > 0) this.spawnItems(res.spawned, "pop");
@@ -464,6 +489,7 @@ export class GameScene extends Phaser.Scene {
     this.hook.attach(targets);
     this.field = this.field.filter((i) => !targets.includes(i));
     this.popup("Chain lightning!", "#b3e5fc", tipX, tipY - 40, 26);
+    this.tracker.add("lightning");
   }
 
   // --- Collecting -----------------------------------------------------------------------------
@@ -472,7 +498,11 @@ export class GameScene extends Phaser.Scene {
     this.swallow(item.id);
     if (this.gone.has(item.id)) return;
     void this.send(() => (this.gone.has(item.id) ? Promise.resolve(null) : this.api.collect(this.run.run_id, item.id, haulSize))).then(
-      (res) => res && this.applyCollect(res, haulSize),
+      (res) => {
+        if (!res) return;
+        this.trackHaul(item, res);
+        this.applyCollect(res, haulSize);
+      },
     );
   }
 
@@ -496,6 +526,7 @@ export class GameScene extends Phaser.Scene {
       this.run.money = res.money;
       this.hud.pulseMoney();
       this.checkTycoon();
+      this.checkTargetReached();
     };
     let y = GROUND_Y - 55;
     if (res.trinket) {
@@ -630,8 +661,10 @@ export class GameScene extends Phaser.Scene {
     this.removeSprite(barrel.id);
     const radius = (this.mineral(barrel).explosion_radius ?? 0) * (1 + this.run.effects.blast_mult);
     this.effects.explosion(barrel.x, barrel.y, radius);
+    this.tracker.add("barrels");
     void this.send(() => this.api.explode(this.run.run_id, barrel.id)).then(({ destroyed_ids, spawned }) => {
       this.removeDestroyed(destroyed_ids);
+      this.tracker.best("blast_rocks", destroyed_ids.length);
       this.spawnItems(spawned, "fly", barrel);
     });
   }
@@ -723,6 +756,7 @@ export class GameScene extends Phaser.Scene {
       this.run.gold_rush_items = res.gold_rush_items;
       this.run.gold_rush_mult = res.params.mult ?? this.run.gold_rush_mult;
       if (res.destroyed_ids.length > 0) this.removeDestroyed(res.destroyed_ids);
+      if (res.action === "explode_at_hook") this.tracker.best("blast_rocks", res.destroyed_ids.length);
       if (res.spawned.length > 0) this.spawnItems(res.spawned, "fly", { x: body.x ?? HOOK_ORIGIN.x, y: body.y ?? HOOK_ORIGIN.y });
     });
   }
@@ -731,9 +765,65 @@ export class GameScene extends Phaser.Scene {
     this.ended = true;
     this.updateHud();
     void this.send(() => this.api.finishLevel(this.run.run_id)).then((result) => {
+      if (result.passed) {
+        this.tracker.best("level_reached", result.run.level);
+        this.tracker.levelPassed();
+      } else {
+        this.tracker.flush();
+      }
       this.cameras.main.fadeOut(250, 0, 0, 0);
       this.cameras.main.once("camerafadeoutcomplete", () => this.scene.start("LevelEndScene", result));
     });
+  }
+
+  // --- Achievements and the pause menu ----------------------------------------------------------
+
+  /** What a level starts with: level reached, trinkets, transformations, hook form, items owned. */
+  private trackLevelStart(): void {
+    const t = this.tracker;
+    t.startLevel();
+    t.best("level_reached", this.run.level);
+    t.best("trinkets_held", this.run.trinkets.length);
+    t.best("transformations_active", this.run.transformations.length);
+    this.run.transformations.forEach((id) => t.see("transformations_seen", id));
+    if (this.run.hook_form) t.see("hook_forms", this.run.hook_form);
+    t.discover([...Object.keys(this.run.upgrades), ...this.run.trinkets]);
+    this.checkTargetReached(); // a big surplus can already cover this level's target
+  }
+
+  /** Stats for one collected item (called with the backend's answer). */
+  private trackHaul(item: FieldItem, res: CollectResult): void {
+    const t = this.tracker;
+    const category = this.mineral(item).category;
+    if (category === "rock") t.add("rocks_collected");
+    else t.add("treasure_collected");
+    if (item.mineral_id === "diamond") t.add("diamonds");
+    if (category === "creature") t.add("creatures");
+    if (category === "pot") t.add("pots");
+    if (category === "chest") t.add("chests");
+    if (res.critical) t.add("crits");
+    t.add("money_earned", res.value + res.bonus);
+    t.best("haul_value", res.value);
+    if (res.trinket) {
+      t.best("trinkets_held", this.run.trinkets.length + 1);
+      t.discover([res.trinket.id]);
+    }
+    t.best("transformations_active", res.transformations.length);
+    res.transformations.forEach((id) => t.see("transformations_seen", id));
+  }
+
+  /** The first time money reaches the target this level, note the time left. */
+  private checkTargetReached(): void {
+    if (this.targetReached || this.run.money < this.run.target) return;
+    this.targetReached = true;
+    this.tracker.best("time_left", Math.max(0, this.timeLeft));
+  }
+
+  private pause(): void {
+    if (this.ended || !this.scene.isActive()) return;
+    this.tracker.flush();
+    this.scene.pause();
+    this.scene.launch("PauseScene", { run: this.run });
   }
 
   private removeSprite(id: number): void {

@@ -88,7 +88,7 @@ class LevelEnd:
     heirloom: float = 0
 
 
-def new_run(run_id: str, seed: int, content: GameContent) -> RunState:
+def new_run(run_id: str, seed: int, content: GameContent, unlocked: list[str] | tuple[str, ...] = ()) -> RunState:
     items = generate_level(seed, 1, content.minerals)
     run = RunState(
         run_id=run_id,
@@ -100,6 +100,7 @@ def new_run(run_id: str, seed: int, content: GameContent) -> RunState:
         status="playing",
         items=items,
         next_item_id=len(items),
+        unlocked=sorted(set(unlocked)),
     )
     _recompute(run, content)
     _start_level(run, content)
@@ -240,7 +241,7 @@ def _feed_rock(run: RunState, rock: FieldItem, content: GameContent, result: Col
         if run.rocks_fed >= e.mimic_rocks:
             run.rocks_fed = 0
             rng = make_rng(run.seed, run.level, "mimic", rock.id)
-            available = [t for t in content.trinkets if t.id not in run.trinkets]
+            available = trinket_pool(run, content)
             if available and rng.random() < CHEST_TRINKET_CHANCE:
                 trinket = rng.choices(available, weights=[t.drop_weight for t in available], k=1)[0]
                 run.trinkets.append(trinket.id)
@@ -382,7 +383,7 @@ def finish_level(run: RunState, content: GameContent) -> LevelEnd:
     if end.passed:
         e = run.effects
         if e.tithe > 0 and run.shrine >= SHRINE_PRICE:
-            available = [t for t in content.trinkets if t.id not in run.trinkets]
+            available = trinket_pool(run, content)
             if available:
                 rng = make_rng(run.seed, run.level, "shrine")
                 end.shrine_trinket = rng.choices(available, weights=[t.drop_weight for t in available], k=1)[0]
@@ -455,7 +456,7 @@ def _recompute(run: RunState, content: GameContent) -> None:
 
 
 def _roll_chest_trinket(run: RunState, chest: FieldItem, content: GameContent) -> Trinket | None:
-    available = [t for t in content.trinkets if t.id not in run.trinkets]
+    available = trinket_pool(run, content)
     rng = make_rng(run.seed, run.level, "chest", chest.id)
     if not available or rng.random() >= CHEST_TRINKET_CHANCE:
         return None
@@ -487,6 +488,15 @@ def _blast(
             spots.append(_clamp(x + math.cos(a) * d, y + math.sin(a) * d))
         spawned = _spawn(run, content, NUGGET, spots)
     return BlastResult(destroyed=[item.id for item in destroyed], spawned=spawned)
+
+
+def trinket_pool(run: RunState, content: GameContent) -> list[Trinket]:
+    """Trinkets that can still drop: not owned yet, and unlocked (some need an achievement)."""
+    return [
+        t
+        for t in content.trinkets
+        if t.id not in run.trinkets and (t.unlocked_by is None or t.unlocked_by in run.unlocked)
+    ]
 
 
 def _clamp(x: float, y: float) -> tuple[float, float]:

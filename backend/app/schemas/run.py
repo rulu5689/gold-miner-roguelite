@@ -34,6 +34,8 @@ class FieldItem(BaseModel):
 
 
 class RunState(BaseModel):
+    #: Achievements unlocked when the run started (they widen the trinket pool).
+    unlocked: list[str] = Field(default_factory=list)
     """Full, serializable state of one run."""
 
     run_id: str
@@ -97,6 +99,8 @@ class RunState(BaseModel):
 
 class CreateRunRequest(BaseModel):
     seed: int | None = Field(default=None, ge=0)
+    #: Achievements the player has unlocked (they add trinkets to the drop pool).
+    achievements: list[str] = Field(default_factory=list, max_length=500)
 
 
 class ItemRequest(BaseModel):

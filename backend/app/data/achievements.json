@@ -1,0 +1,10 @@
+[
+  {"id": "first_nugget", "name": "First Nugget", "category": "progress", "status": "live",
+   "description": "Bring back your first treasure", "stat": "treasure_collected", "scope": "lifetime", "goal": 1},
+  {"id": "bullseye", "name": "Bullseye", "category": "skill", "status": "live",
+   "description": "Pass a level in 5 throws or fewer", "stat": "throws", "scope": "level", "goal": 5,
+   "compare": "at_most", "when": "level_passed"},
+  {"id": "big_haul", "name": "Big Haul", "category": "skill", "status": "live",
+   "description": "Bring back a single haul worth $1,000 or more", "stat": "haul_value", "scope": "level", "goal": 1000,
+   "reward": "Unlocks the Midas Crown trinket"}
+]

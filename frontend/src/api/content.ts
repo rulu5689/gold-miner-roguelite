@@ -1,4 +1,4 @@
-import type { Mineral, Transformation, Trinket, Upgrade } from "../game/types";
+import type { Achievement, Mineral, Transformation, Trinket, Upgrade } from "../game/types";
 import { requestJson } from "./client";
 
 export const fetchMinerals = (baseUrl: string, fetchFn?: typeof fetch) =>
@@ -14,3 +14,7 @@ export const fetchTrinkets = (baseUrl: string, fetchFn?: typeof fetch) =>
 /** Register 3 (all transformations; only live ones work in game). */
 export const fetchTransformations = (baseUrl: string, fetchFn?: typeof fetch) =>
   requestJson<Transformation[]>(baseUrl, "/config/transformations", {}, fetchFn);
+
+/** Register 4: live achievements. */
+export const fetchAchievements = (baseUrl: string, fetchFn?: typeof fetch) =>
+  requestJson<Achievement[]>(baseUrl, "/config/achievements?status=live", {}, fetchFn);

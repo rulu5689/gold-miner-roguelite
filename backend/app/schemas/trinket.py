@@ -18,5 +18,7 @@ class Trinket(BaseModel):
     effects: Effects = Field(default_factory=Effects)
     #: Relative chance of dropping from a golden chest (higher = more common).
     drop_weight: float = Field(default=1, gt=0)
+    #: Achievement that adds this trinket to the drop pool (None = always in it).
+    unlocked_by: str | None = None
     #: Free-text design notes (any language). Not shown in game.
     notes: str = ""

@@ -1,0 +1,59 @@
+import Phaser from "phaser";
+import type { Achievement } from "../game/types";
+import { trophy } from "../ui/menu";
+import { panel, textStyle, uiCamera } from "../ui/style";
+import { UI_WIDTH } from "../config";
+
+const HOLD_MS = 2600;
+
+/** Always-on-top overlay that announces unlocked achievements, one at a time, over any scene. */
+export class ToastScene extends Phaser.Scene {
+  private queue: Achievement[] = [];
+  private showing = false;
+
+  constructor() {
+    super("ToastScene");
+  }
+
+  create(): void {
+    uiCamera(this);
+    this.queue = [];
+    this.showing = false;
+  }
+
+  show(a: Achievement): void {
+    this.queue.push(a);
+    if (!this.showing) this.next();
+  }
+
+  private next(): void {
+    const a = this.queue.shift();
+    if (!a) {
+      this.showing = false;
+      return;
+    }
+    this.showing = true;
+    const w = 520;
+    const h = a.reward ? 96 : 80;
+    const box = this.add.container(UI_WIDTH / 2 - w / 2, -h - 20);
+    box.add(panel(this, 0, 0, w, h, 0.95));
+    const g = this.add.graphics();
+    trophy(g, 46, h / 2, 40, true);
+    box.add(g);
+    box.add(this.add.text(86, 12, "ACHIEVEMENT UNLOCKED", textStyle(14, "#ffe0b2", { fontStyle: "bold", letterSpacing: 3 })));
+    box.add(this.add.text(86, 32, a.name, textStyle(24, "#ffd54f", { fontStyle: "bold" })));
+    if (a.reward) box.add(this.add.text(86, 64, `★ ${a.reward}`, textStyle(15, "#e1bee7")));
+    this.tweens.add({ targets: box, y: 18, duration: 320, ease: "Back.out" });
+    this.tweens.add({
+      targets: box,
+      y: -h - 20,
+      delay: HOLD_MS,
+      duration: 260,
+      ease: "Quad.in",
+      onComplete: () => {
+        box.destroy();
+        this.next();
+      },
+    });
+  }
+}
