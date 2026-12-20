@@ -10,6 +10,9 @@ export class Miner {
   private body: Phaser.GameObjects.Container;
   private drumAngle = 0;
   private time = 0;
+  /** Extra offsets driven by tweens: a hop when cheering, a shake when flinching. */
+  private hop = { y: 0 };
+  private shake = { x: 0 };
   private readonly drumR = 17;
 
   constructor(
@@ -37,16 +40,31 @@ export class Miner {
     this.update(0, "swinging");
   }
 
-  /** Call every frame with the hook's state. */
-  update(dt: number, state: "swinging" | "shooting" | "reeling"): void {
+  /** A happy hop (big haul, trinket). */
+  cheer(): void {
+    this.scene.tweens.add({ targets: this.hop, y: 14, duration: 140, yoyo: true, repeat: 1, ease: "Quad.out" });
+  }
+
+  /** A startled jolt (snake bite). */
+  flinch(): void {
+    this.scene.tweens.add({ targets: this.shake, x: { from: -5, to: 5 }, duration: 50, yoyo: true, repeat: 3, onComplete: () => (this.shake.x = 0) });
+  }
+
+  /**
+   * Call every frame with the hook's state. `strain` (0..1) is how heavy the load is: the crank
+   * turns slower and the miner heaves harder.
+   */
+  update(dt: number, state: "swinging" | "shooting" | "reeling", strain = 0): void {
     this.time += dt;
     if (state === "shooting") this.drumAngle += dt * 9;
-    if (state === "reeling") this.drumAngle -= dt * 7;
+    if (state === "reeling") this.drumAngle -= dt * 7 * (1 - 0.7 * strain);
     this.drum.setRotation(this.drumAngle);
 
-    // Idle bob; leaning into the crank while reeling
-    const bob = state === "reeling" ? Math.sin(this.time * 14) * 1.5 : Math.sin(this.time * 2.5) * 1;
-    this.body.setY(this.drumY + 26 + bob);
+    // Idle bob; heaving on the crank while reeling (bigger, slower heaves for heavy loads)
+    const bob = state === "reeling" ? Math.sin(this.time * (14 - 7 * strain)) * (1.5 + 3 * strain) : Math.sin(this.time * 2.5) * 1;
+    this.body.setY(this.drumY + 26 + bob - this.hop.y);
+    this.body.setX(this.x - 54 + this.shake.x);
+    this.body.setRotation(-0.12 * strain);
 
     // Arm from the shoulder to the crank handle on the drum
     const handle = { x: this.x + Math.cos(this.drumAngle) * (this.drumR + 6), y: this.drumY + Math.sin(this.drumAngle) * (this.drumR + 6) };

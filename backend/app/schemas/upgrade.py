@@ -142,6 +142,8 @@ class Effects(BaseModel):
     lodestone_radius: float = 0
     #: Magnetron: 1 = the magnet pulls every treasure, not just small gold.
     magnet_all: float = 0
+    #: Kraken: once a throw, small loot within this many px of the tip gets lashed onto the hook (0 = off).
+    reach: float = 0
 
     def used_fields(self) -> set[str]:
         return {name for name in type(self).model_fields if getattr(self, name) != 0}
@@ -220,6 +222,8 @@ class HookModifiers(BaseModel):
     lodestone_radius: float = 0
     #: Magnetron: 1 = the magnet pulls every treasure, not just small gold.
     magnet_all: float = 0
+    #: Kraken: once a throw, small loot within this many px of the tip gets lashed onto the hook (0 = off).
+    reach: float = 0
     #: Boomerang Line: the path curls with this radius, px (0 = straight).
     curve_radius: float = 0
     #: Serpentine Line: wave amplitude in radians (0 = straight).

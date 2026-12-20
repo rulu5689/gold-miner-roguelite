@@ -3,7 +3,7 @@ import type { GameApi } from "../api/game";
 import { decorTexture } from "../art/decor";
 import { Effects } from "../art/effects";
 import { ART_SCALE, backgroundTexture, effectTextures, mineralTexture } from "../art/textures";
-import { drawBlackHole, drawClaw, drawDrill, drawKraken, drawMidasClaw, drawPebbles, drawSandworm, type HookPose } from "../components/drawHook";
+import { drawBlackHole, drawClaw, drawDrill, drawKraken, drawLash, drawMidasClaw, drawPebbles, drawSandworm, type HookPose } from "../components/drawHook";
 import { Miner } from "../components/miner";
 import { GAME_HEIGHT, GAME_WIDTH, UI_HEIGHT, UI_SCALE, UI_WIDTH } from "../config";
 import { Hook } from "../entities/Hook";
@@ -31,6 +31,12 @@ const ITEM_DEPTH = 5;
 const CREATURE_DEPTH = 6;
 const TREASURE = new Set(["gold", "gem", "chest", "creature", "crystal", "pot"]);
 const HOOK_DEPTH = 11;
+/** Items grabbed from a distance fly onto the hook over this many seconds (instead of teleporting). */
+const PULL_SECONDS = 0.16;
+/** Kraken lash: the tentacle reaches out for this long before it yanks the loot back. */
+const LASH_EXTEND = 0.07;
+/** Hauls worth at least this make the miner cheer. */
+const CHEER_VALUE = 300;
 /** Hot Streak: reel speed multiplier for the hot throw. */
 const HOT_REEL = 3;
 /** Gold Rain Totem: seconds between showers (the backend caps showers per level). */
@@ -58,6 +64,10 @@ export class GameScene extends Phaser.Scene {
   private homes = new Map<number, { x: number; y: number }>();
   /** Seconds since the level started (drives creature paths). */
   private clock = 0;
+  /** Sprites flying onto the hook: where they started, seconds so far, and whether a lash grabbed them. */
+  private pulls = new Map<number, { x: number; y: number; t: number; lash: boolean }>();
+  /** Claw grip: 0 open, 1 shut (eased toward a target every frame). */
+  private clawGrip = 0.55;
   private hookGraphics!: Phaser.GameObjects.Graphics;
   private miner!: Miner;
   private hud!: Hud;
@@ -98,6 +108,8 @@ export class GameScene extends Phaser.Scene {
     this.field = [];
     this.sprites.clear();
     this.homes.clear();
+    this.pulls.clear();
+    this.clawGrip = 0.55;
     this.clock = 0;
     this.timeLeft = run.time_limit;
     this.ended = false;
@@ -190,7 +202,8 @@ export class GameScene extends Phaser.Scene {
     this.clock += dt;
     this.moveCreatures();
 
-    const { grabbed, delivered, tooHeavy, drilled, bounced } = this.hook.update(dt, this.field);
+    const { grabbed, delivered, tooHeavy, drilled, bounced, reached } = this.hook.update(dt, this.field);
+    this.startPulls(grabbed, reached);
     for (const b of bounced) {
       this.effects.sparkle(b.x, b.y);
       this.effects.dust(b.x, b.y, 0xffe082, 5);
@@ -211,12 +224,77 @@ export class GameScene extends Phaser.Scene {
         }
       }
     }
-    for (const item of this.hook.carried) this.sprites.get(item.id)?.setPosition(item.x, item.y);
+    this.moveCarried(dt);
     for (const item of delivered) this.collect(item, delivered.length);
 
-    this.miner.update(dt, this.hook.state);
+    // The claw snaps shut on a load and opens wide as it flies out.
+    const grip = this.hook.carried.length > 0 ? 1 : this.hook.state === "shooting" ? 0 : 0.55;
+    this.clawGrip += (grip - this.clawGrip) * Math.min(1, dt * (grip > this.clawGrip ? 35 : 9));
+    this.miner.update(dt, this.hook.state, this.reelStrain());
     this.updateHud();
     this.drawHook();
+  }
+
+  /** Remember where newly grabbed sprites were, so they fly onto the hook instead of jumping. */
+  private startPulls(items: readonly HookItem[], lashed: readonly HookItem[]): void {
+    for (const item of items) {
+      const sprite = this.sprites.get(item.id);
+      if (!sprite || Math.hypot(sprite.x - item.x, sprite.y - item.y) < 6) continue;
+      this.pulls.set(item.id, { x: sprite.x, y: sprite.y, t: 0, lash: lashed.includes(item) });
+    }
+  }
+
+  /** Carried sprites follow the hook: pulled in, swinging on the rope, creatures wriggling. */
+  private moveCarried(dt: number): void {
+    const now = this.time.now;
+    this.hook.carried.forEach((item, i) => {
+      const sprite = this.sprites.get(item.id);
+      if (!sprite) return;
+      let { x, y } = item;
+      const pull = this.pulls.get(item.id);
+      if (pull) {
+        pull.t += dt;
+        const k = Phaser.Math.Clamp((pull.t - (pull.lash ? LASH_EXTEND : 0)) / PULL_SECONDS, 0, 1);
+        const e = k * k; // accelerate into the hook
+        x = pull.x + (item.x - pull.x) * e;
+        y = pull.y + (item.y - pull.y) * e;
+        if (k >= 1) this.pulls.delete(item.id);
+      }
+      sprite.setPosition(x, y);
+      if (item.motion) {
+        // Caught creatures struggle
+        const w = Math.sin(now * 0.03 + item.id) * 0.08;
+        sprite.setRotation(Math.sin(now * 0.022 + item.id) * 0.4).setScale((1 / ART_SCALE) * (1 + w), (1 / ART_SCALE) * (1 - w));
+      } else {
+        // Loot sways a little on the rope, more when the hook moves
+        const sway = this.hook.state === "swinging" ? 0.04 : 0.12;
+        sprite.setRotation(Math.sin(now * 0.009 + i * 1.7) * sway);
+      }
+    });
+  }
+
+  /** How hard the miner is cranking: 0 = empty hook, near 1 = a very heavy load. */
+  private reelStrain(): number {
+    if (this.hook.state !== "reeling") return 0;
+    const free = this.hook.params.reelSpeed * this.hook.reelBoost;
+    return Phaser.Math.Clamp(1 - this.hook.currentReelSpeed / Math.max(1, free), 0, 1);
+  }
+
+  /** Collected items shrink into the winch instead of vanishing. */
+  private swallow(id: number): void {
+    const sprite = this.sprites.get(id);
+    this.pulls.delete(id);
+    if (!sprite) return;
+    this.sprites.delete(id);
+    this.tweens.add({
+      targets: sprite,
+      x: HOOK_ORIGIN.x,
+      y: HOOK_ORIGIN.y + 4,
+      scale: 0,
+      duration: 170,
+      ease: "Quad.in",
+      onComplete: () => sprite.destroy(),
+    });
   }
 
   private mineral(item: FieldItem): Mineral {
@@ -253,7 +331,7 @@ export class GameScene extends Phaser.Scene {
       item.y = pos.y;
       const sprite = this.sprites.get(item.id);
       if (!sprite) continue;
-      sprite.setPosition(pos.x, pos.y).setFlipX(pos.vx < 0);
+      sprite.setPosition(pos.x, pos.y).setFlipX(pos.vx < 0).setRotation(0);
       // A little life: snakes ripple, everything else bobs its step
       const wobble = this.mineral(item).shape === "snake" ? Math.sin(this.clock * 9 + item.id) * 0.06 : Math.abs(Math.sin(this.clock * 8 + item.id)) * 0.05;
       sprite.setScale((1 / ART_SCALE) * (1 + wobble), (1 / ART_SCALE) * (1 - wobble));
@@ -269,6 +347,7 @@ export class GameScene extends Phaser.Scene {
     this.timeLeft = Math.max(0, this.timeLeft - seconds);
     this.popup(`Snake bite!  -${seconds}s`, "#ff8a80", this.hook.tipX, this.hook.tipY - 34, 28);
     this.cameras.main.shake(160, 0.004);
+    this.miner.flinch();
     const sprite = this.sprites.get(snake.id);
     sprite?.setTint(0xff6e6e);
     this.time.delayedCall(450, () => sprite?.clearTint());
@@ -378,6 +457,10 @@ export class GameScene extends Phaser.Scene {
     }
     this.lightning.setAlpha(1);
     this.tweens.add({ targets: this.lightning, alpha: 0, duration: 350, onComplete: () => this.lightning.clear() });
+    for (const t of targets) {
+      const sprite = this.sprites.get(t.id);
+      if (sprite) this.pulls.set(t.id, { x: sprite.x, y: sprite.y, t: 0, lash: false });
+    }
     this.hook.attach(targets);
     this.field = this.field.filter((i) => !targets.includes(i));
     this.popup("Chain lightning!", "#b3e5fc", tipX, tipY - 40, 26);
@@ -386,7 +469,7 @@ export class GameScene extends Phaser.Scene {
   // --- Collecting -----------------------------------------------------------------------------
 
   private collect(item: FieldItem, haulSize: number): void {
-    this.removeSprite(item.id);
+    this.swallow(item.id);
     if (this.gone.has(item.id)) return;
     void this.send(() => (this.gone.has(item.id) ? Promise.resolve(null) : this.api.collect(this.run.run_id, item.id, haulSize))).then(
       (res) => res && this.applyCollect(res, haulSize),
@@ -451,6 +534,7 @@ export class GameScene extends Phaser.Scene {
       this.popup("Coin Fountain!", "#ffe082", HOOK_ORIGIN.x, GROUND_Y + 50, 24);
     }
 
+    if (res.value >= CHEER_VALUE || res.trinket) this.miner.cheer();
     if (res.value > 0) {
       const coins = Math.min(10, Math.max(2, Math.round(res.value / 60)));
       this.effects.coins(HOOK_ORIGIN.x, HOOK_ORIGIN.y, this.hud.coinTarget, coins, arrive);
@@ -720,6 +804,7 @@ export class GameScene extends Phaser.Scene {
       tipY,
       angle: h.state === "swinging" ? h.angle : h.heading,
       path: h.path,
+      grip: this.clawGrip,
     };
     if (this.run.hook_form === "sandworm") drawSandworm(g, pose, this.time.now);
     else if (this.run.hook_form === "bore_drill") drawDrill(g, pose, this.time.now);
@@ -728,6 +813,15 @@ export class GameScene extends Phaser.Scene {
     else if (this.run.hook_form === "black_hole") drawBlackHole(g, pose, this.time.now, h.params.vacuumRadius, h.state === "shooting");
     else drawClaw(g, pose);
     drawPebbles(g, h.pebbles);
+    // Kraken lash: a thin tentacle reaches out, wraps the loot and yanks it back.
+    for (const [id, pull] of this.pulls) {
+      if (!pull.lash) continue;
+      const sprite = this.sprites.get(id);
+      if (!sprite) continue;
+      const reach = Math.min(1, pull.t / LASH_EXTEND);
+      const to = pull.t < LASH_EXTEND ? { x: tipX + (pull.x - tipX) * reach, y: tipY + (pull.y - tipY) * reach } : { x: sprite.x, y: sprite.y };
+      drawLash(g, { x: tipX, y: tipY }, to, this.time.now, pull.t < LASH_EXTEND ? 1 : 0.4);
+    }
 
     // Magnetic Hook: show the pull range while the hook is out.
     if (this.hook.params.magnetRadius > 0 && this.hook.state === "shooting") {

@@ -123,3 +123,36 @@ describe("familyProgress", () => {
     expect(familyProgress(card("magnet_ring"), done, [magnetron])).toEqual([]);
   });
 });
+
+describe("Kraken reach (tentacle lash)", () => {
+  const kraken = (extra: Partial<HookParams> = {}) => makeHook({ grabAnySize: true, capacity: 3, strength: 3, reach: 28, ...extra });
+  // Target straight down. "near" and "big" are 20 px (edge to path) away: inside reach, but only small
+  // loot is lashed. "far" is 48 px away, and rocks are never lashed.
+  const field = () => [
+    item("target", 480, 400),
+    nugget("near", 512, 250),
+    item("big", 448, 300, { radius: 12 }),
+    item("rock", 512, 330, { small: true, solid: true, homingTarget: false }),
+    nugget("far", 540, 200),
+  ];
+
+  it("lashes small loot close to the path that the hook would otherwise miss", () => {
+    expect(throwDown(kraken({ reach: 0 }), field())).toEqual(["target"]);
+    expect(throwDown(kraken(), field())).toEqual(["near", "target"]);
+  });
+
+  it("reports lashed items so the scene can animate them", () => {
+    const hook = kraken();
+    const items = field();
+    hook.fire();
+    const reached: string[] = [];
+    for (let f = 0; f < 600 && hook.state !== "swinging"; f++) reached.push(...hook.update(1 / 60, items).reached.map((i) => i.name));
+    expect(reached).toEqual(["near"]);
+  });
+
+  it("lashes once per throw, and the lash counts toward capacity", () => {
+    const items = () => [nugget("a", 505, 150), nugget("b", 455, 200), item("target", 480, 400)];
+    expect(throwDown(kraken(), items())).toEqual(["a", "target"]);
+    expect(throwDown(kraken({ capacity: 1 }), items())).toEqual(["a"]);
+  });
+});

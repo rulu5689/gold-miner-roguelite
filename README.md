@@ -53,7 +53,7 @@ After each level you pick 1 of 3 from all **live** enhancements in register 1, p
 | Sandworm | Shoots 2.5× faster, reels 2× faster, homes in on treasure ahead of it | Eats 22% of every haul | 3 |
 | Black Hole | Sucks in every liftable item within 35 px (creatures too) and carries up to 3 of any size | Rocks get sucked in too; shoots 45% slower, reels 20% slower | 4 |
 | Bore Drill | Shreds every rock it touches (boulders too) and keeps going | Shredded rocks earn nothing | 3 |
-| Kraken Tentacle | Grabs everything in its path, up to 3 items of any size; strength +1 | Rocks in the path get grabbed too | 3 |
+| Kraken Tentacle | Grabs everything in its path, up to 3 items of any size; once a throw lashes out to snatch a small item up to 12 px from the tip (simulated: 1.41×); strength +1 | Rocks in the path get grabbed too | 3 |
 | Midas Claw | Grabbed rocks turn to gold: they pay $24 per unit of weight (small $72, large $216, boulder $480) | Critical hits are disabled for the run (crit upgrades stop being offered) | 4 |
 
 The Black Hole never pulls TNT barrels. If it hits one directly, the barrel explodes but the hook keeps the rest of its load (rocks on the hook can be blown up).
@@ -228,6 +228,8 @@ All art is drawn in code; there are no image files.
 - `frontend/src/art/effects.ts`: dust, sparkles, explosions and coins flying to the money counter.
 - `frontend/src/art/decor.ts`: each level's scenery (mine supports with lanterns, glowing mushrooms, crystal veins, cave nooks), seeded per level. Looks only.
 - `frontend/src/components/miner.ts`: the miner and winch (the drum spins with the rope, the arm cranks while reeling). Hook forms are drawn in `components/drawHook.ts`, along the rope's real (possibly curved) path.
+
+**Animation:** items grabbed from a distance (magnet, Black Hole, pebbles, Lodestone, lightning, Kraken lash) fly onto the hook instead of jumping; the claw opens wide as it flies out and snaps shut on a load; carried loot sways on the rope and caught creatures struggle; collected items shrink into the winch; the miner heaves harder on heavy loads, hops on big hauls and flinches at snake bites; the money counter rolls up and the timer swells on every tick in the last 10 seconds.
 
 The hook (`frontend/src/entities/Hook.ts`) flies along a path: its heading can be changed mid-flight by stacking trajectory modifiers (curve, wave, homing, gravity, wall and obstacle bounces, chain leaps), and reeling brings it back along that path (curves and waves pull taut and come straight home).
 - `frontend/src/ui/`: the in-level HUD (`hud.ts`) and shared text and panel styles (`style.ts`).

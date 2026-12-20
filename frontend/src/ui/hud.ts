@@ -33,6 +33,8 @@ export class Hud {
   private forms: Phaser.GameObjects.Text;
   private coin: Phaser.GameObjects.Image;
   private last = "";
+  /** The money shown, rolling toward the real amount. */
+  private shownMoney = 0;
 
   constructor(private scene: Phaser.Scene) {
     this.root = scene.add.container(0, 0).setScale(UI_SCALE).setDepth(DEPTH);
@@ -73,11 +75,21 @@ export class Hud {
   }
 
   update(s: HudState): void {
-    const key = `${s.money}|${s.target}|${s.level}|${Math.ceil(s.timeLeft * 4)}|${s.critLine}|${s.status}`;
+    // Money rolls up instead of jumping (and snaps if it ever goes down, e.g. a new run).
+    const dt = this.scene.game.loop.delta / 1000;
+    if (s.money < this.shownMoney || s.money - this.shownMoney < 1) this.shownMoney = s.money;
+    else this.shownMoney += Math.max(1, (s.money - this.shownMoney) * Math.min(1, dt * 9));
+    const shown = Math.round(this.shownMoney);
+
+    // Last 10 seconds: the timer swells on every tick.
+    const frac = s.timeLeft - Math.floor(s.timeLeft);
+    this.time.setScale(s.timeLeft > 0 && s.timeLeft <= 10 ? 1 + 0.3 * Math.max(0, frac - 0.6) / 0.4 : 1);
+
+    const key = `${shown}|${s.target}|${s.level}|${Math.ceil(s.timeLeft * 4)}|${s.critLine}|${s.status}`;
     if (key === this.last) return;
     this.last = key;
 
-    this.money.setText(`$${s.money}`);
+    this.money.setText(`$${shown}`);
     const reached = s.money >= s.target;
     this.target.setText(reached ? `Target $${s.target}  ✓` : `Target $${s.target}`).setColor(reached ? "#a5d6a7" : "#f3e5c0");
     const share = Math.min(1, s.money / Math.max(1, s.target));

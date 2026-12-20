@@ -51,6 +51,8 @@ export interface HookParams {
   lodestoneRadius: number;
   /** Magnetron: the magnet pulls any liftable treasure, not just small gold. */
   magnetAll: boolean;
+  /** Kraken: once a throw, small loot within this many px of the tip gets lashed onto the hook (0 = off). */
+  reach: number;
 }
 
 export const DEFAULT_HOOK_PARAMS: Readonly<HookParams> = {
@@ -78,6 +80,7 @@ export const DEFAULT_HOOK_PARAMS: Readonly<HookParams> = {
   phase: false,
   lodestoneRadius: 0,
   magnetAll: false,
+  reach: 0,
 };
 
 /** Applies the backend's upgrade modifiers to the base hook numbers. */
@@ -105,5 +108,6 @@ export function applyModifiers(base: Readonly<HookParams>, mods: HookModifiers):
     phase: mods.phase > 0,
     lodestoneRadius: mods.lodestone_radius ?? 0,
     magnetAll: (mods.magnet_all ?? 0) > 0,
+    reach: mods.reach ?? 0,
   };
 }

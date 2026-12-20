@@ -37,6 +37,8 @@ export interface HookEvents<T> {
   drilled: T[];
   /** Where the hook bounced (walls or obstacles), for effects. */
   bounced: Point[];
+  /** Small loot the Kraken lashed out at and grabbed (also in `grabbed`), for the lash animation. */
+  reached: T[];
 }
 
 export interface Bounds {
@@ -61,6 +63,8 @@ export const ORBIT_RADIUS = 30;
 const ORBIT_SPIN = 5;
 /** A point is added to the rope's path every this many px. */
 const TRAIL_SPACING = 6;
+/** Kraken: how many times per throw the tentacle lashes out at nearby loot. */
+export const LASHES_PER_THROW = 1;
 /** Longest flight before the hook gives up and reels in. */
 const MAX_FLIGHT = 4000;
 
@@ -104,6 +108,7 @@ export class Hook<T extends Grabbable> {
   private obstacleBounces = 0;
   private chainTarget: T | null = null;
   private chainUsed = false;
+  private lashesLeft = 0;
 
   constructor(
     readonly originX: number,
@@ -168,6 +173,7 @@ export class Hook<T extends Grabbable> {
     this.obstacleBounces = this.params.obstacleBounces;
     this.chainTarget = null;
     this.chainUsed = false;
+    this.lashesLeft = LASHES_PER_THROW;
     return true;
   }
 
@@ -201,7 +207,7 @@ export class Hook<T extends Grabbable> {
   }
 
   update(dt: number, items: readonly T[]): HookEvents<T> {
-    const events: HookEvents<T> = { grabbed: [], delivered: [], tooHeavy: [], drilled: [], bounced: [] };
+    const events: HookEvents<T> = { grabbed: [], delivered: [], tooHeavy: [], drilled: [], bounced: [], reached: [] };
     let remaining = dt;
     while (remaining > 0) {
       const step = Math.min(remaining, MAX_STEP);
@@ -353,6 +359,19 @@ export class Hook<T extends Grabbable> {
         if (this.state !== "shooting") return;
         const liftable = item.weight <= p.maxLiftWeight;
         if (item.vacuumable && liftable && free(item) && !ghosted(item) && distance(item) <= p.vacuumRadius) this.grab(item, events);
+      }
+    }
+
+    // Kraken: once a throw, the tentacle lashes out at small loot close to the tip (it counts as a grab).
+    if (p.reach > 0 && this.lashesLeft > 0) {
+      for (const item of items) {
+        if (this.state !== "shooting") return;
+        if (this.lashesLeft <= 0) break;
+        if (!item.small || item.solid || !free(item) || ghosted(item) || item.weight > p.maxLiftWeight) continue;
+        if (distance(item) > p.reach) continue;
+        this.lashesLeft--;
+        events.reached.push(item);
+        this.grab(item, events, items);
       }
     }
 

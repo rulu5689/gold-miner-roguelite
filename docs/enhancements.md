@@ -11,7 +11,7 @@ Ideas that change how the game plays, not just its numbers.
 | Name | Status | Kind | Max | Effect | Offer | Notes |
 |---|---|---|---|---|---|---|
 | Sandworm | live | hook form | 1 | Your hook becomes a giant sandworm: shoots 2.5x faster, reels 2x faster and homes in on treasure, but eats 22% of every haul | L3+, rare (0.4) | 钩子形态（每局只能有一种）。homing = 每秒最多转 0.5 弧度，只追前方 ±20° 内的金子/宝石/宝箱 |
-| Kraken Tentacle | live | hook form | 1 | Your hook becomes a tentacle: grabs everything in its path, up to 3 items of any size (rocks too), and hauls heavy loads with ease | L3+, rare (0.4) | 钩子形态。抓到任何大小的物品都继续前进，直到抓满 3 个（有 Double Hook 时 4 个） |
+| Kraken Tentacle | live | hook form | 1 | Your hook becomes a tentacle: grabs everything in its path, up to 3 items of any size (rocks too), once a throw lashes out to snatch a small item up to 12 px away, and hauls heavy loads with ease | L3+, rare (0.4) | 钩子形态。抓到任何大小的物品都继续前进，直到抓满 3 个（有 Double Hook 时 4 个） |
 | Black Hole | live | hook form | 1 | Your hook becomes a tiny black hole: everything within 35 px is sucked in (rocks too, up to 3 items), but it shoots 45% slower and reels 20% slower | L4+, rare (0.3) | 钩子形态。吸力不挑：石头也会被吸进来（代价）。不吸炸药桶，太重的物品也吸不动。和 Double Hook 叠加容量 |
 | Bore Drill | live | hook form | 1 | Your hook becomes a drill: tears straight through rocks and keeps going (shredded rocks earn nothing) | L3+, rare (0.4) | 钩子形态。碰到石头（包括巨石）直接粉碎，不给钱，钩子继续前进；后端 /drill 接口验证 |
 | Midas Claw | live | hook form | 1 | Everything the claw touches turns to gold: rocks are worth as much as gold of the same weight, but critical hits are disabled | L4+, rare (0.3) | 钩子形态。Rocks pay $24 per unit of weight (small $72, large $216, boulder $480; boulders still need Heavy Duty). Tuned with the simulator ($50 at launch)。整局禁用暴击；持有时不再出现暴击类升级 |

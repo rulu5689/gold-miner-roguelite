@@ -83,6 +83,7 @@ export interface Effects {
   reel_pauses_timer: number;
   lodestone_radius: number;
   magnet_all: number;
+  reach: number;
 }
 
 export type ActiveAction = "destroy_carried" | "add_time" | "boost_reel" | "value_boost" | "explode_at_hook";
@@ -135,6 +136,7 @@ export interface HookModifiers {
   phase: number;
   lodestone_radius: number;
   magnet_all: number;
+  reach: number;
 }
 
 /** A transformation from register 3: own `needs` of its members and you transform. */

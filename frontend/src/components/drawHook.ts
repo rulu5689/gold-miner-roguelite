@@ -14,7 +14,12 @@ export interface HookPose {
   angle: number;
   /** The rope from the winch to the tip; a straight line when omitted. */
   path?: Point[];
+  /** Claw: 0 = wide open (flying out), 1 = shut on a load. */
+  grip?: number;
 }
+
+/** Claw grip when none is given (resting). */
+const DEFAULT_GRIP = 0.55;
 
 interface Sample extends Point {
   /** Direction along the rope (unit vector) and its normal. */
@@ -79,11 +84,12 @@ export function drawClaw(g: Phaser.GameObjects.Graphics, h: HookPose): void {
 
   // Claw: two curved prongs (dark body, light edge), then a hub
   const prong = 17;
+  const grip = h.grip ?? DEFAULT_GRIP;
   for (const side of [-1, 1]) {
-    const out = h.angle + side * 0.75;
+    const out = h.angle + side * (1.0 - 0.45 * grip);
     const mx = h.tipX + Math.sin(out) * prong * 0.6;
     const my = h.tipY + Math.cos(out) * prong * 0.6;
-    const back = h.angle - side * 0.35;
+    const back = h.angle - side * (0.1 + 0.45 * grip);
     const ex = mx + Math.sin(back) * prong * 0.65;
     const ey = my + Math.cos(back) * prong * 0.65;
     g.lineStyle(6, 0x37474f).lineBetween(h.tipX, h.tipY, mx, my).lineBetween(mx, my, ex, ey);
@@ -100,7 +106,7 @@ export function drawMidasClaw(g: Phaser.GameObjects.Graphics, h: HookPose, time:
   stroke(g, h, 3, 0xb8860b);
   stroke(g, h, 1, 0xffe082);
   const prong = 17;
-  const spread = 0.65;
+  const spread = 0.92 - 0.5 * (h.grip ?? DEFAULT_GRIP);
   for (const side of [-1, 1]) {
     const a = h.angle + side * spread;
     const ex = h.tipX + Math.sin(a) * prong;
@@ -202,6 +208,29 @@ export function drawKraken(g: Phaser.GameObjects.Graphics, h: HookPose, time: nu
   g.beginPath();
   g.arc(h.tipX + nx * 5, h.tipY + ny * 5, 6, h.angle, h.angle + Math.PI * 1.3);
   g.strokePath();
+}
+
+/**
+ * Kraken lash: a thin tentacle whipping from the tip to `to`. `wiggle` fades the wave out as it
+ * pulls taut; suckers line the inner side.
+ */
+export function drawLash(g: Phaser.GameObjects.Graphics, from: Point, to: Point, time: number, wiggle = 1): void {
+  const len = Math.hypot(to.x - from.x, to.y - from.y);
+  if (len < 2) return;
+  const dx = (to.x - from.x) / len;
+  const dy = (to.y - from.y) / len;
+  const steps = Math.max(3, Math.ceil(len / 4));
+  for (let i = 0; i <= steps; i++) {
+    const t = i / steps;
+    const wave = Math.sin(t * Math.PI) * Math.sin(t * 9 - time * 0.03) * 4 * wiggle;
+    const x = from.x + dx * len * t - dy * wave;
+    const y = from.y + dy * len * t + dx * wave;
+    const w = 4.5 - 3 * t;
+    g.fillStyle(0x8e3a59).fillCircle(x, y, w);
+    if (i % 2 === 0 && i > 0 && i < steps) g.fillStyle(0xf8bbd0).fillCircle(x + dy * (w - 1), y - dx * (w - 1), 1.2);
+  }
+  // Curled tip wrapped around the loot
+  g.lineStyle(2.5, 0x8e3a59).strokeCircle(to.x, to.y, 5);
 }
 
 /** Sandworm form: a thick ringed body with a round toothed mouth at the tip. */
