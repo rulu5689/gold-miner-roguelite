@@ -11,7 +11,8 @@ from dataclasses import dataclass, field
 from app.core.rng import make_rng
 from app.engine.difficulty_engine import LEVEL_DURATION_SECONDS
 from app.engine.game_content import GameContent
-from app.engine.level_engine import FIELD_AREA, WORLD_WIDTH, LevelLayout, build_level, into_reach, shatter_positions
+from app.engine.level_engine import FIELD_AREA, WORLD_WIDTH, LevelLayout, build_level, into_reach, pick_archetype, shatter_positions
+from app.engine.typical import typical_upgrades
 from app.engine.upgrade_engine import active_transformations, hook_modifiers, offer_upgrades, total_effects
 from app.schemas.run import FieldItem, Motion, RunState
 from app.schemas.trinket import Trinket
@@ -102,6 +103,52 @@ def new_run(run_id: str, seed: int, content: GameContent, unlocked: list[str] | 
         items=items,
         next_item_id=len(items),
         unlocked=sorted(set(unlocked)),
+    )
+    _set_theme(run, layout)
+    _recompute(run, content)
+    _start_level(run, content)
+    return run
+
+
+def new_practice_run(
+    run_id: str,
+    seed: int,
+    content: GameContent,
+    level: int,
+    archetype_id: str | None = None,
+    build: str = "typical",
+    unlocked: list[str] | tuple[str, ...] = (),
+) -> RunState:
+    """A run that plays one chosen level: money and target as if you'd reached it, a pre-tested
+    field (of the chosen theme when the pool has one), and optionally the typical build."""
+    plan = _plan(content)
+    design = content.design
+    archetype = None
+    if archetype_id:
+        archetype = next((a for a in design.archetypes if a.id == archetype_id), None) if design else None
+        if archetype is None:
+            raise GameRuleError(f"Unknown theme {archetype_id!r}")
+        if archetype.min_level > level:
+            raise GameRuleError(f"{archetype.name} starts at level {archetype.min_level}")
+    pool = plan.seed_pool.get(level, [])
+    if archetype and design:
+        pool = [s for s in pool if pick_archetype(s, level, design.archetypes) == archetype]
+    rng = make_rng(seed, "practice", level)
+    fs = rng.choice(pool) if pool else seed
+    layout = build_level(fs, level, content.minerals, plan.field_value(level), plan.tolerance, design=design, archetype=archetype)
+    run = RunState(
+        run_id=run_id,
+        seed=seed,
+        level=level,
+        money=plan.target(level - 1),
+        target=plan.target(level),
+        time_limit=LEVEL_DURATION_SECONDS,
+        status="playing",
+        items=layout.items,
+        next_item_id=len(layout.items),
+        unlocked=sorted(set(unlocked)),
+        practice=True,
+        upgrades=typical_upgrades(level) if build == "typical" else {},
     )
     _set_theme(run, layout)
     _recompute(run, content)
@@ -382,6 +429,10 @@ def finish_level(run: RunState, content: GameContent) -> LevelEnd:
     upgrades; else end the run."""
     _require_playing(run)
     end = LevelEnd(passed=run.money >= run.target)
+    if run.practice:  # one level only
+        run.status = "game_over"
+        run.items = []
+        return end
     if end.passed:
         e = run.effects
         if e.tithe > 0 and run.shrine >= SHRINE_PRICE:

@@ -133,13 +133,21 @@ Trinket and upgrade effects add up. Time bonuses apply from the next level; ever
 
 Upgrade data lives in register 1, `backend/app/data/enhancements.json` (see **Registers** below).
 
+## Practice
+
+Press **P** on the title screen to play any level (1–15) on its own: pick the level, a theme (or Any) and whether you start with the upgrades a typical run has by then or a plain hook. You get a pre-tested field (of that theme when the pool has one) and the same quota as in a run. Practice doesn't count toward achievements. Afterwards, Space practices again and Esc goes back to the title. Handy for trying a level and saying whether it's too hard, too easy or doesn't make sense.
+
+## Sound
+
+Every sound is synthesised in code with Web Audio (`frontend/src/audio/`), like the art: no audio files. Throws whoosh, the winch clicks while reeling (lower and louder with heavy loads), grabs clunk (rocks thud), coins ding when the money lands (brighter for bigger hauls), crits chime, big hauls and jackpots get a fanfare, plus explosions, snake hisses, shattering crystals, bounces, chain lightning, transformations, achievements, the last-10-seconds tick and level jingles. Background music is a seeded groove in A minor pentatonic (`audio/music.ts`), new for every level, that gets busier in the last 10 seconds and ducks under the pause menu. Volume, music and sound effects levels are in Options. Sound starts after your first click or key press (browsers require it).
+
 ## Pause menu, achievements and the collection
 
 Press **Esc** in a level to pause: Resume, Items, Achievements, Options, Quit to title. On the title screen, **I** opens Items and **A** opens Achievements.
 
 - **Items:** every live enhancement, trinket and transformation. Items you've owned in any run are revealed; the rest show as ???. A gold border marks what you own this run, and locked trinkets say which achievement unlocks them.
 - **Achievements:** 30 of them in four groups (Progress, Skill, Builds, Odd Jobs), with progress bars. Some are hidden until unlocked. An unlock shows a toast over whatever screen you're on.
-- **Options:** screen shake, reduced particles, the controls, and reset progress.
+- **Options:** volume, music and sound effects levels (Left/Right), screen shake, reduced particles, the controls, and reset progress.
 
 Four trinkets start **locked** and only drop from chests once their achievement is unlocked: Midas Crown (Big Haul: one haul worth $1,000), Golden Gloves (Deep Pockets: $20,000 in a run), Hourglass of Ages (Into the Dark: reach level 6) and Titan Winch (Rock Bottom: 8 rocks in one level).
 
@@ -357,7 +365,8 @@ Endpoints (full list at `/docs`):
 | `GET /config/transformations` | Register 3 |
 | `GET /config/achievements` | Register 4, filter with `?status=` |
 | `GET /config/levels` | The level plan: fixed quota and field richness per level |
-| `POST /game/runs` | Start a run (optional `{"seed": 123, "achievements": [...]}`; unlocked achievements add trinkets to the drop pool); returns the run with level 1 generated |
+| `GET /config/themes` | Level themes |
+| `POST /game/runs` | Start a run (optional `{"seed": 123, "achievements": [...]}`; unlocked achievements add trinkets to the drop pool); returns the run with level 1 generated. Add `"practice": {"level": 6, "archetype": "rockfall", "build": "typical" or "none"}` to play one chosen level |
 | `GET /game/runs/{id}` | Current run state |
 | `POST /game/runs/{id}/grab` | Hook grabbed item `{"item_id"}`; on-grab payloads answer (transmuted, echo copies, blasted rocks, time bonus, lightning) |
 | `POST /game/runs/{id}/collect` | Hook brought item `{"item_id", "haul_size"?}` back (`haul_size` = items in the same throw); returns money earned, crit, and what triggers did (spawned/destroyed items, refills, bonuses, transformations) |

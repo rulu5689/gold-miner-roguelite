@@ -1,4 +1,5 @@
 import type Phaser from "phaser";
+import { sound } from "../audio/sound";
 import { textStyle } from "./style";
 
 /** A wide menu button: wooden plate, gold rim when focused. Lives inside `parent`. */
@@ -18,11 +19,16 @@ export class MenuButton {
     text: string,
     readonly onPress: () => void,
     size = 26,
+    /** Left / Right arrows on a focused button (volume sliders). */
+    readonly onAdjust?: (dir: -1 | 1) => void,
   ) {
     this.bg = scene.add.graphics();
     this.label = scene.add.text(x + w / 2, y + h / 2, text, textStyle(size, "#fff3d6", { fontStyle: "bold" })).setOrigin(0.5);
     this.zone = scene.add.zone(x, y, w, h).setOrigin(0).setInteractive({ useHandCursor: true });
-    this.zone.on("pointerdown", onPress);
+    this.zone.on("pointerdown", () => {
+      sound.click();
+      onPress();
+    });
     parent.add([this.bg, this.label, this.zone]);
     this.paint();
   }
@@ -63,13 +69,20 @@ export class ButtonList {
     buttons.forEach((b, i) => b.zone.on("pointerover", () => this.focus(i)));
     this.focus(0);
     this.onKey = (e: KeyboardEvent) => {
-      if (e.key === "ArrowDown" || e.key === "ArrowUp") this.focus((this.index + (e.key === "ArrowDown" ? 1 : -1) + buttons.length) % buttons.length);
-      else if (e.key === "Enter" || e.key === " ") buttons[this.index]?.onPress();
+      if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+        this.focus((this.index + (e.key === "ArrowDown" ? 1 : -1) + buttons.length) % buttons.length);
+      } else if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+        buttons[this.index]?.onAdjust?.(e.key === "ArrowRight" ? 1 : -1);
+      } else if (e.key === "Enter" || e.key === " ") {
+        sound.click();
+        buttons[this.index]?.onPress();
+      }
     };
     scene.input.keyboard?.on("keydown", this.onKey);
   }
 
   focus(i: number): void {
+    if (i !== this.index) sound.hover();
     this.index = i;
     this.buttons.forEach((b, k) => b.setFocus(k === i));
   }
@@ -98,7 +111,10 @@ export function tabs(
     g.lineStyle(2, i === active ? 0xffe082 : 0x8d6e63).strokeRoundedRect(cx, y, w, 38, 19);
     text.setPosition(cx + w / 2, y + 19).setOrigin(0.5);
     const zone = scene.add.zone(cx, y, w, 38).setOrigin(0).setInteractive({ useHandCursor: true });
-    zone.on("pointerdown", () => onPick(i));
+    zone.on("pointerdown", () => {
+      sound.click();
+      onPick(i);
+    });
     parent.add([g, text, zone]);
     cx += w + 10;
   });

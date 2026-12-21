@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { AchievementTracker } from "../src/game/achievements";
-import { loadProfile, newProfile, PROFILE_KEY, saveProfile, type KeyValueStore } from "../src/game/profile";
+import { DEFAULT_SETTINGS, loadProfile, newProfile, PROFILE_KEY, saveProfile, type KeyValueStore } from "../src/game/profile";
 import type { Achievement } from "../src/game/types";
 
 const def = (id: string, extra: Partial<Achievement>): Achievement => ({
@@ -136,7 +136,7 @@ describe("profile storage", () => {
     store.data.set(PROFILE_KEY, JSON.stringify({ version: 1, achievements: { a: "x", b: 5 }, settings: { effects: "weird" } }));
     const p = loadProfile(store);
     expect(p.achievements).toEqual({ b: 5 });
-    expect(p.settings).toEqual({ screenShake: true, effects: "full" });
+    expect(p.settings).toEqual(DEFAULT_SETTINGS);
   });
 
   it("works without storage, and when storage throws", () => {

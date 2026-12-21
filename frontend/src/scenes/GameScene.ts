@@ -7,6 +7,7 @@ import { drawBlackHole, drawClaw, drawDrill, drawKraken, drawLash, drawMidasClaw
 import { Miner } from "../components/miner";
 import { GAME_HEIGHT, GAME_WIDTH, UI_HEIGHT, UI_SCALE, UI_WIDTH } from "../config";
 import { Hook, type HookState } from "../entities/Hook";
+import { sound } from "../audio/sound";
 import type { AchievementTracker } from "../game/achievements";
 import { ACTIVE_KEYS, canUseActive } from "../game/actives";
 import { applyModifiers, DEFAULT_HOOK_PARAMS } from "../game/hookParams";
@@ -65,6 +66,9 @@ export class GameScene extends Phaser.Scene {
   private homes = new Map<number, { x: number; y: number }>();
   /** Seconds since the level started (drives creature paths). */
   private clock = 0;
+  /** Sound: px reeled since the last winch click, and the last whole second ticked. */
+  private reeled = 0;
+  private lastTick = 0;
   /** Sprites flying onto the hook: where they started, seconds so far, and whether a lash grabbed them. */
   private pulls = new Map<number, { x: number; y: number; t: number; lash: boolean }>();
   /** Claw grip: 0 open, 1 shut (eased toward a target every frame). */
@@ -163,6 +167,7 @@ export class GameScene extends Phaser.Scene {
     this.hook = new Hook<HookItem>(HOOK_ORIGIN.x, HOOK_ORIGIN.y, params, { width: GAME_WIDTH, height: GAME_HEIGHT });
     this.hookGraphics = this.add.graphics().setDepth(HOOK_DEPTH);
     this.tracker = this.registry.get("tracker") as AchievementTracker;
+    this.tracker.paused = this.run.practice; // practice doesn't count toward achievements
     this.effects = new Effects(this, this.tracker.profile.settings);
     this.lightning = this.add.graphics().setDepth(HOOK_DEPTH + 1);
 
@@ -170,7 +175,7 @@ export class GameScene extends Phaser.Scene {
     this.hud.setUpgrades(this.upgradeSummary());
     this.hud.setTrinkets(this.trinketSummary());
     this.hud.setTransformations(this.transformationNames());
-    this.hud.setTheme(this.run.archetype_name);
+    this.hud.setTheme(this.run.practice ? `${this.run.archetype_name} · Practice` : this.run.archetype_name);
     this.createActiveButtons();
     this.introduceLevel();
     this.trackLevelStart();
@@ -189,6 +194,9 @@ export class GameScene extends Phaser.Scene {
     this.actives.forEach((_, i) => this.input.keyboard?.on(`keydown-${ACTIVE_KEYS[i]}`, () => this.useActive(i)));
 
     this.cameras.main.fadeIn(300, 0, 0, 0);
+    sound.startMusic(this.run.seed * 31 + this.run.level);
+    this.reeled = 0;
+    this.lastTick = Math.ceil(this.timeLeft);
     this.updateHud();
     this.drawHook();
   }
@@ -198,6 +206,12 @@ export class GameScene extends Phaser.Scene {
     const dt = Math.min(deltaMs / 1000, MAX_FRAME_SECONDS);
 
     if (!this.timerPaused) this.timeLeft -= dt;
+    const whole = Math.ceil(this.timeLeft);
+    if (whole !== this.lastTick) {
+      this.lastTick = whole;
+      if (whole <= 10 && whole > 0) sound.tick(whole <= 5);
+      sound.setIntensity(whole <= 10 ? 1 : 0);
+    }
     if (this.timeLeft <= 0) {
       this.timeLeft = 0;
       this.endLevel();
@@ -222,12 +236,23 @@ export class GameScene extends Phaser.Scene {
       this.throwBounces += bounced.length;
       this.tracker.best("bounces_in_throw", this.throwBounces);
     }
+    if (bounced.length > 0) sound.bounce();
+    if (this.hook.state === "reeling") {
+      this.reeled += this.hook.currentReelSpeed * dt;
+      if (this.reeled >= 34) {
+        this.reeled = 0;
+        sound.reelTick(this.reelStrain());
+      }
+    }
     for (const b of bounced) {
       this.effects.sparkle(b.x, b.y);
       this.effects.dust(b.x, b.y, 0xffe082, 5);
     }
     for (const rock of drilled) this.shred(rock);
-    if (tooHeavy.length > 0) this.popup("Too heavy!", "#ff8a80", this.hook.tipX, this.hook.tipY - 30);
+    if (tooHeavy.length > 0) {
+      this.popup("Too heavy!", "#ff8a80", this.hook.tipX, this.hook.tipY - 30);
+      sound.tooHeavy();
+    }
     if (grabbed.length > 0) {
       this.field = this.field.filter((item) => !grabbed.includes(item));
       for (const item of grabbed) {
@@ -238,6 +263,7 @@ export class GameScene extends Phaser.Scene {
         else {
           this.effects.dust(item.x, item.y, m.category === "rock" ? 0x9e9e9e : 0xc8a27a, 8);
           if (m.category === "rock" && this.run.hook_form === "midas_claw") this.goldify(item);
+          sound.grab(m.category === "rock" ? "rock" : item.motion ? "creature" : "treasure");
           this.grab(item);
         }
       }
@@ -259,6 +285,7 @@ export class GameScene extends Phaser.Scene {
 
   /** A throw started (however the hook was fired): count it, and spend a Hot Streak on it. */
   private onThrow(): void {
+    sound.throwHook();
     this.tracker.add("throws");
     this.throwBounces = 0;
     if (this.hotNext) {
@@ -379,6 +406,7 @@ export class GameScene extends Phaser.Scene {
     this.timeLeft = Math.max(0, this.timeLeft - seconds);
     this.popup(`Snake bite!  -${seconds}s`, "#ff8a80", this.hook.tipX, this.hook.tipY - 34, 28);
     this.effects.shake(160, 0.004);
+    sound.bite();
     this.tracker.add("snake_bites");
     this.miner.flinch();
     const sprite = this.sprites.get(snake.id);
@@ -391,6 +419,7 @@ export class GameScene extends Phaser.Scene {
     this.hook.drop([crystal]);
     this.removeSprite(crystal.id);
     this.tracker.add("crystals");
+    sound.shatter();
     this.effects.dust(crystal.x, crystal.y, 0xb388ff, 14);
     for (let i = 0; i < 5; i++) this.effects.sparkle(crystal.x + (Math.random() - 0.5) * 40, crystal.y + (Math.random() - 0.5) * 40);
     void this.send(() => this.api.shatter(this.run.run_id, crystal.id)).then(({ shards }) => {
@@ -449,6 +478,7 @@ export class GameScene extends Phaser.Scene {
     for (const [id, value] of Object.entries(res.boosted)) this.shimmer(Number(id), value);
     if (res.spawned.length > 0) this.spawnItems(res.spawned, "pop");
     if (res.echoed) this.popup("Echo!", "#b3e5fc", item.x, item.y - 30, 22);
+    if (res.transmuted || res.echoed || Object.keys(res.boosted).length > 0) sound.sparkle();
     if (res.lightning) this.pendingLightning = true;
   }
 
@@ -500,6 +530,7 @@ export class GameScene extends Phaser.Scene {
     this.field = this.field.filter((i) => !targets.includes(i));
     this.popup("Chain lightning!", "#b3e5fc", tipX, tipY - 40, 26);
     this.tracker.add("lightning");
+    sound.zap();
   }
 
   // --- Collecting -----------------------------------------------------------------------------
@@ -533,6 +564,7 @@ export class GameScene extends Phaser.Scene {
     }
 
     const arrive = () => {
+      if (res.value > 0) sound.coin(res.value);
       this.run.money = res.money;
       this.hud.pulseMoney();
       this.checkTycoon();
@@ -549,6 +581,8 @@ export class GameScene extends Phaser.Scene {
     if (!res.trinket || res.value > 0) {
       const eaten = res.eaten > 0 ? `  (worm ate $${res.eaten})` : "";
       const jackpot = haulSize >= 3 && res.effects.jackpot_mult > 0 ? "JACKPOT!  " : "";
+      if (jackpot || res.value >= CHEER_VALUE * 2) sound.fanfare();
+      if (res.critical) sound.crit();
       if (res.critical) this.popup(`${jackpot}CRITICAL x2!  +$${res.value}${eaten}`, "#ff80ab", HOOK_ORIGIN.x + 50, y, 30);
       else this.popup(`${jackpot}+$${res.value}${eaten}`, jackpot ? "#ffd54f" : "#b9f6ca", HOOK_ORIGIN.x + 50, y, jackpot ? 32 : 28);
       y -= 36;
@@ -563,6 +597,7 @@ export class GameScene extends Phaser.Scene {
       y -= 30;
     }
     if (res.hot) {
+      sound.power();
       this.hotNext = true;
       this.popup("Hot streak! Next throw x3 reel", "#ff9e80", HOOK_ORIGIN.x, y, 24);
     }
@@ -624,6 +659,7 @@ export class GameScene extends Phaser.Scene {
 
   /** Put new items on the field: they pop in, fly out from the winch, or fall from the sky. */
   private spawnItems(items: FieldItem[], style: "pop" | "fly" | "fall", from = { x: HOOK_ORIGIN.x, y: HOOK_ORIGIN.y }): void {
+    if (items.length > 0 && style !== "pop") sound.sparkle();
     for (const spawned of items) {
       const item = this.toHookItem(spawned);
       this.field.push(item);
@@ -652,6 +688,7 @@ export class GameScene extends Phaser.Scene {
 
   /** The level number, its theme and a line about it, fading out over the first seconds. */
   private introduceLevel(): void {
+    this.time.delayedCall(250, () => sound.levelStart());
     const box = this.add.container(GAME_WIDTH / 2, GAME_HEIGHT * 0.42).setDepth(38).setScale(UI_SCALE).setAlpha(0);
     box.add(this.add.text(0, -34, `Level ${this.run.level}`, textStyle(26, "#ffe0b2", { fontStyle: "bold", letterSpacing: 4 })).setOrigin(0.5));
     if (this.run.archetype_name) {
@@ -664,6 +701,7 @@ export class GameScene extends Phaser.Scene {
 
   /** Big banner when a transformation kicks in mid-level. */
   private banner(id: string): void {
+    sound.transformation();
     const t = this.transformationDefs.get(id);
     const cx = GAME_WIDTH / 2;
     const cy = GAME_HEIGHT * 0.36;
@@ -743,6 +781,7 @@ export class GameScene extends Phaser.Scene {
     const charges = this.run.active_charges[active.id] ?? 0;
     if (charges <= 0 || !canUseActive(active.action, this.hook.state, this.hook.carried.length)) return;
     this.run.active_charges[active.id] = charges - 1;
+    sound.power();
 
     const body: { enhancement_id: string; item_ids?: number[]; x?: number; y?: number } = { enhancement_id: active.id };
     const p = active.params;
@@ -785,6 +824,7 @@ export class GameScene extends Phaser.Scene {
 
   private endLevel(): void {
     this.ended = true;
+    sound.stopMusic();
     this.updateHud();
     void this.send(() => this.api.finishLevel(this.run.run_id)).then((result) => {
       if (result.passed) {

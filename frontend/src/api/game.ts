@@ -1,4 +1,4 @@
-import type { CollectResult, FieldItem, GrabResult, LevelResult, RunState, UseActiveResult } from "../game/types";
+import type { CollectResult, FieldItem, GrabResult, LevelResult, PracticeRequest, RunState, UseActiveResult } from "../game/types";
 import { requestJson } from "./client";
 
 const post = (body?: unknown): RequestInit => ({
@@ -13,9 +13,15 @@ export class GameApi {
     private readonly fetchFn: typeof fetch = fetch,
   ) {}
 
-  /** `achievements`: ids the player has unlocked (they add trinkets to the drop pool). */
-  createRun(seed?: number, achievements: string[] = []): Promise<RunState> {
-    return requestJson(this.baseUrl, "/game/runs", post(seed === undefined ? { achievements } : { seed, achievements }), this.fetchFn);
+  /**
+   * `achievements`: ids the player has unlocked (they add trinkets to the drop pool).
+   * `practice`: play one chosen level instead of a full run.
+   */
+  createRun(seed?: number, achievements: string[] = [], practice?: PracticeRequest): Promise<RunState> {
+    const body: Record<string, unknown> = { achievements };
+    if (seed !== undefined) body.seed = seed;
+    if (practice) body.practice = practice;
+    return requestJson(this.baseUrl, "/game/runs", post(body), this.fetchFn);
   }
 
   /** The hook grabbed an item: on-grab enhancements fire. */

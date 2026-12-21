@@ -1,0 +1,290 @@
+import { barNotes, midiToHz, STEP_SECONDS, STEPS_PER_BAR } from "./music";
+
+/**
+ * All the game's sound, synthesised with Web Audio (no audio files, like the art). Effects are short
+ * oscillator and noise envelopes; music is scheduled from music.ts. Uses the AudioContext Phaser
+ * already unlocks on the first click or key press (attach it in BootScene). Without one (tests,
+ * old browsers) every call does nothing.
+ */
+
+export interface Volumes {
+  /** 0..1 each. */
+  master: number;
+  music: number;
+  sfx: number;
+}
+
+type Bus = "sfx" | "music";
+/** How loud music sits under the effects at the same slider value. */
+const MUSIC_LEVEL = 0.32;
+const LOOKAHEAD = 0.25;
+
+class Sound {
+  private ctx: AudioContext | null = null;
+  private master!: GainNode;
+  private sfxBus!: GainNode;
+  private musicBus!: GainNode;
+  private noiseBuffer!: AudioBuffer;
+  private volumes: Volumes = { master: 0.8, music: 0.5, sfx: 0.8 };
+  private ducked = false;
+  // Music state
+  private songSeed = 0;
+  private intensity: 0 | 1 = 0;
+  private nextBarTime = 0;
+  private bar = 0;
+  private timer: ReturnType<typeof setInterval> | null = null;
+
+  /** Use this AudioContext (Phaser's). Safe to call more than once. */
+  attach(ctx: AudioContext | undefined | null): void {
+    if (!ctx || this.ctx === ctx) return;
+    this.ctx = ctx;
+    this.master = ctx.createGain();
+    this.master.connect(ctx.destination);
+    this.sfxBus = ctx.createGain();
+    this.sfxBus.connect(this.master);
+    this.musicBus = ctx.createGain();
+    this.musicBus.connect(this.master);
+    this.noiseBuffer = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
+    const data = this.noiseBuffer.getChannelData(0);
+    for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+    this.applyVolumes();
+  }
+
+  setVolumes(v: Volumes): void {
+    this.volumes = { ...v };
+    this.applyVolumes();
+  }
+
+  /** Quieter music behind menus. */
+  duck(on: boolean): void {
+    this.ducked = on;
+    this.applyVolumes();
+  }
+
+  private applyVolumes(): void {
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime;
+    this.master.gain.setTargetAtTime(this.volumes.master, t, 0.03);
+    this.sfxBus.gain.setTargetAtTime(this.volumes.sfx, t, 0.03);
+    this.musicBus.gain.setTargetAtTime(this.volumes.music * MUSIC_LEVEL * (this.ducked ? 0.35 : 1), t, 0.08);
+  }
+
+  private get ready(): boolean {
+    return this.ctx !== null && this.ctx.state === "running";
+  }
+
+  // --- Building blocks ---------------------------------------------------------------------------
+
+  /** One oscillator note with a quick attack and exponential decay; `to` slides the pitch. */
+  private tone(
+    freq: number,
+    dur: number,
+    opts: { type?: OscillatorType; gain?: number; to?: number; at?: number; attack?: number; bus?: Bus; filter?: number } = {},
+  ): void {
+    if (!this.ready) return;
+    const ctx = this.ctx!;
+    const start = ctx.currentTime + (opts.at ?? 0);
+    const osc = ctx.createOscillator();
+    osc.type = opts.type ?? "sine";
+    osc.frequency.setValueAtTime(freq, start);
+    if (opts.to) osc.frequency.exponentialRampToValueAtTime(opts.to, start + dur);
+    const env = ctx.createGain();
+    const peak = opts.gain ?? 0.3;
+    env.gain.setValueAtTime(0.0001, start);
+    env.gain.exponentialRampToValueAtTime(peak, start + (opts.attack ?? 0.005));
+    env.gain.exponentialRampToValueAtTime(0.0001, start + dur);
+    let node: AudioNode = osc;
+    if (opts.filter) {
+      const lp = ctx.createBiquadFilter();
+      lp.type = "lowpass";
+      lp.frequency.value = opts.filter;
+      osc.connect(lp);
+      node = lp;
+    }
+    node.connect(env).connect(opts.bus === "music" ? this.musicBus : this.sfxBus);
+    osc.start(start);
+    osc.stop(start + dur + 0.05);
+  }
+
+  /** A burst of filtered noise; `to` sweeps the filter. */
+  private noise(
+    dur: number,
+    opts: { type?: BiquadFilterType; freq?: number; to?: number; q?: number; gain?: number; at?: number; bus?: Bus; attack?: number } = {},
+  ): void {
+    if (!this.ready) return;
+    const ctx = this.ctx!;
+    const start = ctx.currentTime + (opts.at ?? 0);
+    const src = ctx.createBufferSource();
+    src.buffer = this.noiseBuffer;
+    const filter = ctx.createBiquadFilter();
+    filter.type = opts.type ?? "bandpass";
+    filter.frequency.setValueAtTime(opts.freq ?? 1000, start);
+    if (opts.to) filter.frequency.exponentialRampToValueAtTime(opts.to, start + dur);
+    filter.Q.value = opts.q ?? 1;
+    const env = ctx.createGain();
+    env.gain.setValueAtTime(0.0001, start);
+    env.gain.exponentialRampToValueAtTime(opts.gain ?? 0.3, start + (opts.attack ?? 0.005));
+    env.gain.exponentialRampToValueAtTime(0.0001, start + dur);
+    src.connect(filter).connect(env).connect(opts.bus === "music" ? this.musicBus : this.sfxBus);
+    src.start(start, Math.random() * 0.5);
+    src.stop(start + dur + 0.05);
+  }
+
+  // --- Effects -----------------------------------------------------------------------------------
+
+  /** The hook flies out: a whoosh. */
+  throwHook(): void {
+    this.noise(0.28, { freq: 600, to: 2400, q: 1.5, gain: 0.16, attack: 0.04 });
+    this.tone(320, 0.12, { type: "triangle", gain: 0.06, to: 520 });
+  }
+
+  /** One click of the winch while reeling; heavier loads click lower and louder. */
+  reelTick(strain: number): void {
+    this.noise(0.03, { freq: 2600 - 1500 * strain, q: 6, gain: 0.05 + 0.06 * strain });
+  }
+
+  /** The hook catches something. */
+  grab(kind: "treasure" | "rock" | "creature"): void {
+    if (kind === "rock") {
+      this.tone(110, 0.16, { type: "triangle", gain: 0.3, to: 70 });
+      this.noise(0.1, { type: "lowpass", freq: 700, gain: 0.18 });
+    } else {
+      this.tone(180, 0.1, { type: "triangle", gain: 0.25, to: 120 });
+      this.tone(kind === "creature" ? 900 : 1320, 0.12, { type: "sine", gain: 0.08, at: 0.02 });
+      if (kind === "creature") this.tone(700, 0.12, { type: "square", gain: 0.04, to: 1100, at: 0.04, filter: 2000 });
+    }
+  }
+
+  /** Money in: a coin ding, brighter for bigger hauls. */
+  coin(value: number): void {
+    const lift = Math.min(1, value / 800);
+    this.tone(1568 + 400 * lift, 0.09, { type: "square", gain: 0.06, filter: 4000 });
+    this.tone(2093 + 500 * lift, 0.2, { type: "square", gain: 0.05, at: 0.07, filter: 4500 });
+  }
+
+  /** A big haul or jackpot: a quick rising arpeggio. */
+  fanfare(notes = [72, 76, 79, 84]): void {
+    notes.forEach((m, i) => this.tone(midiToHz(m), 0.22, { type: "square", gain: 0.07, at: i * 0.07, filter: 3500 }));
+  }
+
+  crit(): void {
+    this.tone(2637, 0.3, { type: "sine", gain: 0.1 });
+    this.tone(3520, 0.35, { type: "sine", gain: 0.07, at: 0.05 });
+  }
+
+  explosion(): void {
+    this.noise(0.9, { type: "lowpass", freq: 1800, to: 120, gain: 0.55, attack: 0.002 });
+    this.tone(90, 0.6, { type: "sine", gain: 0.5, to: 35 });
+  }
+
+  /** Snake bite: a hiss and a sharp drop. */
+  bite(): void {
+    this.noise(0.35, { type: "highpass", freq: 4000, gain: 0.18, attack: 0.02 });
+    this.tone(700, 0.25, { type: "sawtooth", gain: 0.08, to: 180, filter: 1800 });
+  }
+
+  /** A crystal shatters: a shower of glassy pings. */
+  shatter(): void {
+    for (let i = 0; i < 6; i++) this.tone(2200 + Math.random() * 2600, 0.25, { gain: 0.05, at: i * 0.035 });
+    this.noise(0.15, { type: "highpass", freq: 5000, gain: 0.1 });
+  }
+
+  tooHeavy(): void {
+    this.tone(140, 0.25, { type: "square", gain: 0.08, to: 90, filter: 600 });
+  }
+
+  /** Bounces off a wall or rock: a little boing. */
+  bounce(): void {
+    this.tone(300, 0.18, { type: "sine", gain: 0.14, to: 620 });
+  }
+
+  /** Chain lightning: a crackling zap. */
+  zap(): void {
+    this.tone(1800, 0.22, { type: "sawtooth", gain: 0.07, to: 200, filter: 5000 });
+    this.noise(0.25, { type: "bandpass", freq: 3000, q: 0.7, gain: 0.14 });
+  }
+
+  /** Something appears (fountain, rain, echo). */
+  sparkle(): void {
+    this.tone(1760, 0.12, { gain: 0.05 });
+    this.tone(2637, 0.16, { gain: 0.04, at: 0.06 });
+  }
+
+  /** Active enhancement used. */
+  power(): void {
+    this.tone(440, 0.25, { type: "triangle", gain: 0.12, to: 880 });
+  }
+
+  transformation(): void {
+    [60, 64, 67, 72, 76].forEach((m, i) => this.tone(midiToHz(m), 0.6, { type: "triangle", gain: 0.09, at: i * 0.06 }));
+    this.noise(0.8, { type: "bandpass", freq: 800, to: 6000, q: 0.8, gain: 0.06, attack: 0.3 });
+  }
+
+  achievement(): void {
+    this.fanfare([76, 79, 84]);
+    this.tone(midiToHz(88), 0.5, { type: "sine", gain: 0.06, at: 0.22 });
+  }
+
+  /** Last seconds of the level: a wooden tick (higher in the last 5). */
+  tick(urgent: boolean): void {
+    this.tone(urgent ? 1400 : 1000, 0.05, { type: "square", gain: 0.05, filter: 3000 });
+  }
+
+  levelStart(): void {
+    this.tone(midiToHz(64), 0.15, { type: "triangle", gain: 0.12 });
+    this.tone(midiToHz(71), 0.3, { type: "triangle", gain: 0.12, at: 0.12 });
+  }
+
+  levelPassed(): void {
+    this.fanfare([67, 72, 76, 79, 84]);
+  }
+
+  gameOver(): void {
+    [64, 60, 57, 52].forEach((m, i) => this.tone(midiToHz(m), 0.35, { type: "triangle", gain: 0.12, at: i * 0.16 }));
+  }
+
+  click(): void {
+    this.tone(880, 0.05, { type: "triangle", gain: 0.08 });
+  }
+
+  hover(): void {
+    this.tone(1200, 0.03, { type: "sine", gain: 0.025 });
+  }
+
+  // --- Music -------------------------------------------------------------------------------------
+
+  startMusic(seed: number): void {
+    this.stopMusic();
+    this.songSeed = seed;
+    this.intensity = 0;
+    this.bar = 0;
+    if (!this.ctx) return;
+    this.nextBarTime = this.ctx.currentTime + 0.1;
+    this.timer = setInterval(() => this.schedule(), 60);
+  }
+
+  setIntensity(level: 0 | 1): void {
+    this.intensity = level;
+  }
+
+  stopMusic(): void {
+    if (this.timer) clearInterval(this.timer);
+    this.timer = null;
+  }
+
+  private schedule(): void {
+    if (!this.ctx || this.ctx.state !== "running") return;
+    while (this.nextBarTime < this.ctx.currentTime + LOOKAHEAD) {
+      const at = this.nextBarTime - this.ctx.currentTime;
+      const { bass, lead, hats } = barNotes(this.songSeed, this.bar, this.intensity);
+      for (const n of bass) this.tone(midiToHz(n.midi), n.len * STEP_SECONDS, { type: "triangle", gain: 0.5, at: at + n.step * STEP_SECONDS, bus: "music", filter: 900 });
+      for (const n of lead) this.tone(midiToHz(n.midi), n.len * STEP_SECONDS * 0.9, { type: "square", gain: 0.12, at: at + n.step * STEP_SECONDS, bus: "music", filter: 2200 });
+      for (const h of hats) this.noise(0.035, { type: "highpass", freq: 7000, gain: 0.12, at: at + h * STEP_SECONDS, bus: "music" });
+      this.nextBarTime += STEPS_PER_BAR * STEP_SECONDS;
+      this.bar++;
+    }
+  }
+}
+
+/** The game's one sound engine. */
+export const sound = new Sound();

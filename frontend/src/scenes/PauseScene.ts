@@ -1,4 +1,5 @@
 import Phaser from "phaser";
+import { sound } from "../audio/sound";
 import { UI_HEIGHT, UI_WIDTH } from "../config";
 import type { AchievementTracker } from "../game/achievements";
 import { newProfile, saveProfile, type Profile } from "../game/profile";
@@ -44,6 +45,7 @@ export class PauseScene extends Phaser.Scene {
     uiCamera(this);
     this.add.rectangle(0, 0, UI_WIDTH, UI_HEIGHT, 0x0b0603, 0.85).setOrigin(0).setInteractive(); // swallow clicks
     this.layer = this.add.container(0, 0);
+    sound.duck(true);
     this.input.keyboard?.on("keydown-ESC", () => (this.view === "menu" || this.data_.view === this.view ? this.close() : this.show("menu")));
     this.show(this.data_.view ?? "menu");
   }
@@ -103,25 +105,52 @@ export class PauseScene extends Phaser.Scene {
   private options(): void {
     const cx = UI_WIDTH / 2;
     const s = this.profile.settings;
-    this.layer.add(panel(this, cx - 380, 70, 760, 680, 0.92));
-    this.layer.add(this.add.text(cx, 125, "Options", titleStyle(54)).setOrigin(0.5));
-    const save = () => saveProfile(this.profile);
-    const shake = new MenuButton(this, this.layer, cx - 300, 180, 600, 54, "", () => {
+    this.layer.add(panel(this, cx - 560, 60, 1120, 700, 0.92));
+    this.layer.add(this.add.text(cx, 112, "Options", titleStyle(54)).setOrigin(0.5));
+    const save = () => {
+      saveProfile(this.profile);
+      sound.setVolumes({ master: s.masterVolume, music: s.musicVolume, sfx: s.sfxVolume });
+    };
+    const left = cx - 530;
+    const w = 520;
+    const row = (i: number) => 170 + i * 64;
+
+    // Volume: Left/Right in 10% steps; Enter or click cycles up and wraps to 0 after 100%
+    const volume = (i: number, label: string, key: "masterVolume" | "musicVolume" | "sfxVolume") => {
+      const text = () => `${label}:  ◀  ${Math.round(s[key] * 100)}%  ▶`;
+      const set = (v: number) => {
+        s[key] = Math.round(Math.max(0, Math.min(1, v)) * 10) / 10;
+        save();
+        button.setText(text());
+      };
+      const cycle = () => set(s[key] >= 1 ? 0 : s[key] + 0.1);
+      const step = (dir: -1 | 1) => {
+        set(s[key] + dir * 0.1);
+        sound.click();
+      };
+      const button = new MenuButton(this, this.layer, left, row(i), w, 52, text(), cycle, 22, step);
+      return button;
+    };
+    const master = volume(0, "Volume", "masterVolume");
+    const music = volume(1, "Music", "musicVolume");
+    const sfx = volume(2, "Sound effects", "sfxVolume");
+
+    const shakeText = () => `Screen shake:  ${s.screenShake ? "On" : "Off"}`;
+    const shake = new MenuButton(this, this.layer, left, row(3), w, 52, shakeText(), () => {
       s.screenShake = !s.screenShake;
       save();
-      shake.setText(`Screen shake:  ${s.screenShake ? "On" : "Off"}`);
+      shake.setText(shakeText());
     }, 22);
-    shake.setText(`Screen shake:  ${s.screenShake ? "On" : "Off"}`);
-    const fx = new MenuButton(this, this.layer, cx - 300, 246, 600, 54, "", () => {
+    const fxText = () => `Particle effects:  ${s.effects === "full" ? "Full" : "Reduced"}`;
+    const fx = new MenuButton(this, this.layer, left, row(4), w, 52, fxText(), () => {
       s.effects = s.effects === "full" ? "reduced" : "full";
       save();
-      fx.setText(`Particle effects:  ${s.effects === "full" ? "Full" : "Reduced"}`);
+      fx.setText(fxText());
     }, 22);
-    fx.setText(`Particle effects:  ${s.effects === "full" ? "Full" : "Reduced"}`);
-    const reset = new MenuButton(this, this.layer, cx - 300, 312, 600, 54, "Reset all progress", () => {
+    const reset = new MenuButton(this, this.layer, left, row(5), w, 52, "Reset all progress", () => {
       if (!this.resetArmed) {
         this.resetArmed = true;
-        reset.setText("Really erase achievements and items? Press again");
+        reset.setText("Really erase achievements and items? Again");
         return;
       }
       Object.assign(this.profile, { ...newProfile(), settings: this.profile.settings });
@@ -129,15 +158,16 @@ export class PauseScene extends Phaser.Scene {
       reset.setText("Progress erased");
       this.resetArmed = false;
     }, 22);
+    this.layer.add(this.add.text(left + w / 2, row(6) + 14, "Up/Down to choose, Left/Right to change volume", textStyle(15, "#a1887f")).setOrigin(0.5, 0));
 
-    this.layer.add(this.add.text(cx, 404, "Controls", textStyle(28, "#ffe082", { fontStyle: "bold" })).setOrigin(0.5));
+    const rx = cx + 40;
+    this.layer.add(this.add.text(rx + 230, 170, "Controls", textStyle(28, "#ffe082", { fontStyle: "bold" })).setOrigin(0.5, 0));
     CONTROLS.forEach(([keys, what], i) => {
-      this.layer.add(this.add.text(cx - 40, 450 + i * 38, keys, textStyle(20, "#ffe0b2", { fontStyle: "bold" })).setOrigin(1, 0.5));
-      this.layer.add(this.add.text(cx, 450 + i * 38, what, textStyle(20, "#f3e5c0")).setOrigin(0, 0.5));
+      this.layer.add(this.add.text(rx, 230 + i * 70, keys, textStyle(20, "#ffe0b2", { fontStyle: "bold" })));
+      this.layer.add(this.add.text(rx, 258 + i * 70, what, textStyle(18, "#f3e5c0")));
     });
-    this.layer.add(this.add.text(cx, 610, "Sound options will appear here once the game has sound.", textStyle(16, "#a1887f")).setOrigin(0.5));
-    const back = new MenuButton(this, this.layer, cx - 150, 660, 300, 54, "Back", () => this.back());
-    this.list = new ButtonList(this, [shake, fx, reset, back]);
+    const back = new MenuButton(this, this.layer, cx - 150, 680, 300, 54, "Back", () => this.back());
+    this.list = new ButtonList(this, [master, music, sfx, shake, fx, reset, back]);
   }
 
   private confirmQuit(): void {
@@ -162,12 +192,15 @@ export class PauseScene extends Phaser.Scene {
 
   private close(): void {
     this.list?.destroy();
+    sound.duck(false);
     this.scene.stop();
     this.scene.resume(this.data_.run ? "GameScene" : "BootScene");
   }
 
   private quitToTitle(): void {
     this.list?.destroy();
+    sound.duck(false);
+    sound.stopMusic();
     this.tracker.flush();
     this.scene.stop("GameScene");
     this.scene.stop();

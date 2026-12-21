@@ -1,5 +1,7 @@
 import Phaser from "phaser";
-import type { LevelResult } from "../game/types";
+import { sound } from "../audio/sound";
+import { levelQuota } from "../game/practice";
+import type { LevelPlan, LevelResult } from "../game/types";
 import { backdrop, uiCamera, panel, textStyle, titleStyle } from "../ui/style";
 
 export class LevelEndScene extends Phaser.Scene {
@@ -11,19 +13,34 @@ export class LevelEndScene extends Phaser.Scene {
     const { width, height } = uiCamera(this);
     backdrop(this, 0.6);
     this.cameras.main.fadeIn(250, 0, 0, 0);
+    if (passed) sound.levelPassed();
+    else sound.gameOver();
 
     const pw = 640;
     const ph = 400;
     panel(this, width / 2 - pw / 2, height / 2 - ph / 2, pw, ph, 0.9);
 
-    const heading = passed ? `Level ${run.level - 1} complete!` : "Game Over";
+    const heading = run.practice
+      ? passed
+        ? `Level ${run.level}: passed!`
+        : `Level ${run.level}: not this time`
+      : passed
+        ? `Level ${run.level - 1} complete!`
+        : "Game Over";
     const title = this.add.text(width / 2, height / 2 - 100, heading, titleStyle(58, passed ? "#ffd54f" : "#ff8a80")).setOrigin(0.5).setScale(0.6);
     this.tweens.add({ targets: title, scale: 1, duration: 350, ease: "Back.out" });
 
-    this.add.text(width / 2, height / 2 - 20, `$${money}  of  $${target}`, textStyle(34, "#fff3d6", { fontStyle: "bold" })).setOrigin(0.5);
+    // Practice: just this level (earned vs its quota); a run: the cumulative money vs target.
+    const plan = this.registry.get("levels") as LevelPlan | undefined;
+    const quota = run.practice && plan ? levelQuota(plan, run.level) : 0;
+    const shown = quota ? { have: money - (target - quota), need: quota } : { have: money, need: target };
+    const fmt = (n: number) => `$${Math.max(0, n).toLocaleString("en-US")}`;
+    this.add
+      .text(width / 2, height / 2 - 20, `${fmt(shown.have)}  of  ${fmt(shown.need)}${quota ? "  this level" : ""}`, textStyle(34, "#fff3d6", { fontStyle: "bold" }))
+      .setOrigin(0.5);
 
     // How far past (or short of) the target the level ended
-    const share = Math.min(1, money / Math.max(1, target));
+    const share = Math.min(1, Math.max(0, shown.have) / Math.max(1, shown.need));
     const bar = this.add.graphics();
     const bx = width / 2 - 240;
     const by = height / 2 + 25;
@@ -36,7 +53,12 @@ export class LevelEndScene extends Phaser.Scene {
     extras.forEach(({ text, color }, i) => this.add.text(width / 2, by + 40 + i * 26, text, textStyle(20, color)).setOrigin(0.5));
 
     const prompt = this.add
-      .text(width / 2, height / 2 + 168, passed ? "Press SPACE or click to continue" : "Press SPACE or click to try again", textStyle(24))
+      .text(
+        width / 2,
+        height / 2 + 168,
+        run.practice ? "SPACE or click: practice again    ·    Esc: title" : passed ? "Press SPACE or click to continue" : "Press SPACE or click to try again",
+        textStyle(24),
+      )
       .setOrigin(0.5);
     this.tweens.add({ targets: prompt, alpha: 0.35, duration: 700, yoyo: true, repeat: -1 });
 
@@ -44,12 +66,14 @@ export class LevelEndScene extends Phaser.Scene {
     const next = () => {
       if (done) return;
       done = true;
-      if (passed) this.scene.start(run.status === "choosing_upgrade" ? "UpgradeScene" : "GameScene", run);
+      if (run.practice) this.scene.start("PracticeScene");
+      else if (passed) this.scene.start(run.status === "choosing_upgrade" ? "UpgradeScene" : "GameScene", run);
       else this.scene.start("BootScene");
     };
     // Short delay so a key held at the end of the level doesn't skip this screen.
     this.time.delayedCall(400, () => {
       this.input.keyboard?.once("keydown-SPACE", next);
+      if (run.practice) this.input.keyboard?.once("keydown-ESC", () => this.scene.start("BootScene"));
       this.input.once("pointerdown", next);
     });
   }

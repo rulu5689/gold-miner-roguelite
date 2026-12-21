@@ -121,6 +121,7 @@ def build_level(
     tolerance: float = 0.06,
     area: FieldArea = FIELD_AREA,
     design: LevelDesign | None = None,
+    archetype: Archetype | None = None,
 ) -> LevelLayout:
     """A seeded field for `level`.
 
@@ -135,7 +136,8 @@ def build_level(
         return LevelLayout(items=[])
 
     by_id = {m.id: m for m in minerals}
-    archetype = pick_archetype(seed, level, design.archetypes) if design else None
+    if archetype is None and design:
+        archetype = pick_archetype(seed, level, design.archetypes)
     mult = archetype.spawn_mult if archetype else {}
     weights = [
         m.spawn_weight * (rock_weight_mult(level) if m.category == "rock" else 1) * mult.get(m.category, 1) for m in pool

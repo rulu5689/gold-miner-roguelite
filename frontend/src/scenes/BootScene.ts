@@ -1,9 +1,10 @@
 import Phaser from "phaser";
-import { fetchAchievements, fetchMinerals, fetchTransformations, fetchTrinkets, fetchUpgrades } from "../api/content";
+import { fetchAchievements, fetchLevelPlan, fetchMinerals, fetchThemes, fetchTransformations, fetchTrinkets, fetchUpgrades } from "../api/content";
 import { GameApi } from "../api/game";
 import { checkBackendHealth } from "../api/health";
 import { ART_SCALE, mineralTexture } from "../art/textures";
 import { API_BASE_URL } from "../config";
+import { sound } from "../audio/sound";
 import { AchievementTracker } from "../game/achievements";
 import { loadProfile, saveProfile } from "../game/profile";
 import type { Mineral } from "../game/types";
@@ -62,6 +63,8 @@ export class BootScene extends Phaser.Scene {
       this.registry.set("upgrades", await fetchUpgrades(API_BASE_URL));
       this.registry.set("trinkets", await fetchTrinkets(API_BASE_URL));
       this.registry.set("transformations", await fetchTransformations(API_BASE_URL));
+      this.registry.set("themes", await fetchThemes(API_BASE_URL));
+      this.registry.set("levels", await fetchLevelPlan(API_BASE_URL));
       if (!this.registry.get("tracker")) {
         // One tracker for the whole session; the profile (unlocks, lifetime stats) lives in browser storage.
         const toasts = () => this.scene.get("ToastScene") as ToastScene;
@@ -69,6 +72,10 @@ export class BootScene extends Phaser.Scene {
         this.registry.set("tracker", tracker);
       }
       if (!this.scene.isActive("ToastScene")) this.scene.launch("ToastScene");
+      // Sound uses Phaser's AudioContext, which Phaser unlocks on the first click or key press.
+      const settings = (this.registry.get("tracker") as AchievementTracker).profile.settings;
+      sound.attach("context" in this.sound ? (this.sound as Phaser.Sound.WebAudioSoundManager).context : null);
+      sound.setVolumes({ master: settings.masterVolume, music: settings.musicVolume, sfx: settings.sfxVolume });
     } catch {
       prompt.setText("Could not load game data from the backend").setColor("#ff8a80");
       return;
@@ -76,8 +83,9 @@ export class BootScene extends Phaser.Scene {
     this.showcase(this.registry.get("minerals") as Mineral[]);
 
     prompt.setText("Press SPACE or click to start");
+    const api = new GameApi(API_BASE_URL);
     const tracker = this.registry.get("tracker") as AchievementTracker;
-    const hint = `I  Items      A  Achievements ${tracker.unlockedIds().length}/${tracker.definitions.length}      Esc  pause in game`;
+    const hint = `P  Practice a level      I  Items      A  Achievements ${tracker.unlockedIds().length}/${tracker.definitions.length}      Esc  pause in game`;
     this.add.text(UI_WIDTH / 2, UI_HEIGHT - 50, hint, textStyle(20, "#d7ccc8")).setOrigin(0.5);
     const openCollection = (view: "items" | "achievements") => {
       this.scene.pause();
@@ -85,8 +93,11 @@ export class BootScene extends Phaser.Scene {
     };
     this.input.keyboard?.on("keydown-I", () => openCollection("items"));
     this.input.keyboard?.on("keydown-A", () => openCollection("achievements"));
+    this.input.keyboard?.on("keydown-P", () => {
+      this.registry.set("api", api);
+      this.scene.start("PracticeScene");
+    });
     this.tweens.add({ targets: prompt, alpha: 0.35, duration: 700, yoyo: true, repeat: -1 });
-    const api = new GameApi(API_BASE_URL);
     this.registry.set("api", api);
     let starting = false;
     const start = async () => {

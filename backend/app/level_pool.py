@@ -26,7 +26,8 @@ import math
 from collections import defaultdict
 from pathlib import Path
 
-from app.balance_export import describe, typical_upgrades
+from app.balance_export import describe
+from app.engine.typical import typical_upgrades
 from app.engine.game_engine import new_level
 from app.engine.level_engine import pick_archetype
 from app.services.content import DATA_DIR, game_content

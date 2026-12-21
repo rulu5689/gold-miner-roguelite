@@ -1,0 +1,110 @@
+import Phaser from "phaser";
+import type { GameApi } from "../api/game";
+import { sound } from "../audio/sound";
+import { UI_WIDTH } from "../config";
+import type { AchievementTracker } from "../game/achievements";
+import { DEFAULT_PRACTICE, levelQuota, MAX_LEVEL, themesFor, type PracticeChoice } from "../game/practice";
+import type { LevelPlan, Theme } from "../game/types";
+import { ButtonList, MenuButton } from "../ui/menu";
+import { backdrop, panel, textStyle, titleStyle, uiCamera } from "../ui/style";
+
+/**
+ * Practice: pick a level, a theme and a build, and play that one level on a pre-tested field.
+ * Practice doesn't count toward achievements.
+ */
+export class PracticeScene extends Phaser.Scene {
+  private choice: PracticeChoice = { ...DEFAULT_PRACTICE };
+  private list: ButtonList | null = null;
+  private starting = false;
+
+  constructor() {
+    super("PracticeScene");
+  }
+
+  create(): void {
+    this.starting = false;
+    this.choice = { ...((this.registry.get("practiceChoice") as PracticeChoice | undefined) ?? DEFAULT_PRACTICE) };
+    const { width } = uiCamera(this);
+    backdrop(this, 0.7);
+    this.cameras.main.fadeIn(200, 0, 0, 0);
+    const themes = (this.registry.get("themes") as Theme[] | undefined) ?? [];
+    const plan = this.registry.get("levels") as LevelPlan | undefined;
+    const cx = width / 2;
+
+    panel(this, cx - 420, 70, 840, 660, 0.92);
+    this.add.text(cx, 128, "Practice a level", titleStyle(54)).setOrigin(0.5);
+    this.add.text(cx, 178, "Try any level on a pre-tested field. Doesn't count toward achievements.", textStyle(18, "#d7ccc8")).setOrigin(0.5);
+    const layer = this.add.container(0, 0);
+    const info = this.add.text(cx, 470, "", textStyle(19, "#f3e5c0", { align: "center", wordWrap: { width: 720 } })).setOrigin(0.5, 0);
+
+    const themeName = (id: string) => (id ? (themes.find((t) => t.id === id)?.name ?? id) : "Any");
+    const label = {
+      level: () => `Level:  ◀  ${this.choice.level}  ▶`,
+      theme: () => `Theme:  ◀  ${themeName(this.choice.theme)}  ▶`,
+      build: () => `Upgrades:  ◀  ${this.choice.build === "typical" ? "Typical for this level" : "None (plain hook)"}  ▶`,
+    };
+    const refresh = () => {
+      const options = themesFor(themes, this.choice.level);
+      if (!options.includes(this.choice.theme)) this.choice.theme = "";
+      levelBtn.setText(label.level());
+      themeBtn.setText(label.theme());
+      buildBtn.setText(label.build());
+      const t = themes.find((x) => x.id === this.choice.theme);
+      const quota = plan ? `Earn $${levelQuota(plan, this.choice.level).toLocaleString("en-US")} in 60 seconds.` : "";
+      const about = t ? `${t.name}: ${t.blurb}` : "Theme: whatever the field rolls.";
+      const build = this.choice.build === "typical" ? "You start with the upgrades a typical run has by now." : "You start with a plain hook.";
+      info.setText(`${quota}\n${about}\n${build}`);
+      this.registry.set("practiceChoice", { ...this.choice });
+    };
+    const levelStep = (dir: -1 | 1) => {
+      this.choice.level = ((this.choice.level - 1 + dir + MAX_LEVEL) % MAX_LEVEL) + 1;
+      sound.click();
+      refresh();
+    };
+    const themeStep = (dir: -1 | 1) => {
+      const options = themesFor(themes, this.choice.level);
+      this.choice.theme = options[(options.indexOf(this.choice.theme) + dir + options.length) % options.length];
+      sound.click();
+      refresh();
+    };
+    const buildStep = () => {
+      this.choice.build = this.choice.build === "typical" ? "none" : "typical";
+      sound.click();
+      refresh();
+    };
+    const levelBtn = new MenuButton(this, layer, cx - 330, 220, 660, 56, "", () => levelStep(1), 24, levelStep);
+    const themeBtn = new MenuButton(this, layer, cx - 330, 290, 660, 56, "", () => themeStep(1), 24, themeStep);
+    const buildBtn = new MenuButton(this, layer, cx - 330, 360, 660, 56, "", buildStep, 24, buildStep);
+    const start = new MenuButton(this, layer, cx - 330, 600, 320, 60, "Play", () => void this.start(), 26);
+    const back = new MenuButton(this, layer, cx + 10, 600, 320, 60, "Back", () => this.leave(), 26);
+    this.add.text(cx, 690, "Up/Down to choose  ·  Left/Right to change  ·  Enter to play  ·  Esc to go back", textStyle(15, "#a1887f")).setOrigin(0.5);
+    this.list = new ButtonList(this, [levelBtn, themeBtn, buildBtn, start, back]);
+    this.list.focus(3);
+    this.input.keyboard?.on("keydown-ESC", () => this.leave());
+    refresh();
+  }
+
+  private leave(): void {
+    this.list?.destroy();
+    this.scene.start("BootScene");
+  }
+
+  private async start(): Promise<void> {
+    if (this.starting) return;
+    this.starting = true;
+    const api = this.registry.get("api") as GameApi;
+    const tracker = this.registry.get("tracker") as AchievementTracker;
+    try {
+      const run = await api.createRun(undefined, tracker.unlockedIds(), {
+        level: this.choice.level,
+        archetype: this.choice.theme || null,
+        build: this.choice.build,
+      });
+      this.list?.destroy();
+      this.scene.start("GameScene", run);
+    } catch {
+      this.starting = false;
+      this.add.text(UI_WIDTH / 2, 560, "Could not reach the backend.", textStyle(20, "#ff8a80")).setOrigin(0.5);
+    }
+  }
+}

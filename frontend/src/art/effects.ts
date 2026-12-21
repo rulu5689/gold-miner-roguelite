@@ -1,4 +1,5 @@
 import Phaser from "phaser";
+import { sound } from "../audio/sound";
 
 const DEPTH = 15;
 
@@ -68,6 +69,7 @@ export class Effects {
     this.fireEmitter.explode(this.count(Math.round(18 + radius / 4)), x, y);
     this.dust(x, y, 0x5d4037, 16);
     this.shake(220, 0.007);
+    sound.explosion();
   }
 
   /** Camera shake, unless the player turned it off. */

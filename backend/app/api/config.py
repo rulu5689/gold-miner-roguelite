@@ -5,6 +5,7 @@ from typing import Literal
 from fastapi import APIRouter
 
 from app.schemas.achievement import Achievement
+from app.schemas.level_design import Archetype
 from app.schemas.level_plan import LevelPlan
 from app.schemas.mineral import Mineral
 from app.schemas.transformation import Transformation
@@ -13,6 +14,7 @@ from app.schemas.upgrade import Enhancement, Tag
 from app.services.content import (
     load_achievements,
     load_enhancements,
+    load_level_design,
     load_level_plan,
     load_minerals,
     load_transformations,
@@ -70,3 +72,9 @@ def get_achievements(status: Literal["planned", "live"] | None = None) -> list[A
 def get_levels() -> LevelPlan:
     """The fixed quota and field richness of every level."""
     return load_level_plan()
+
+
+@router.get("/themes", response_model=list[Archetype])
+def get_themes() -> list[Archetype]:
+    """Level themes (for the practice menu)."""
+    return list(load_level_design().archetypes)

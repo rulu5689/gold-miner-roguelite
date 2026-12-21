@@ -1,4 +1,4 @@
-import type { Achievement, Mineral, Transformation, Trinket, Upgrade } from "../game/types";
+import type { Achievement, LevelPlan, Mineral, Theme, Transformation, Trinket, Upgrade } from "../game/types";
 import { requestJson } from "./client";
 
 export const fetchMinerals = (baseUrl: string, fetchFn?: typeof fetch) =>
@@ -18,3 +18,9 @@ export const fetchTransformations = (baseUrl: string, fetchFn?: typeof fetch) =>
 /** Register 4: live achievements. */
 export const fetchAchievements = (baseUrl: string, fetchFn?: typeof fetch) =>
   requestJson<Achievement[]>(baseUrl, "/config/achievements?status=live", {}, fetchFn);
+
+/** Level themes (for the practice menu). */
+export const fetchThemes = (baseUrl: string, fetchFn?: typeof fetch) => requestJson<Theme[]>(baseUrl, "/config/themes", {}, fetchFn);
+
+/** Fixed quotas per level. */
+export const fetchLevelPlan = (baseUrl: string, fetchFn?: typeof fetch) => requestJson<LevelPlan>(baseUrl, "/config/levels", {}, fetchFn);

@@ -10,6 +10,10 @@ export interface Settings {
   screenShake: boolean;
   /** "reduced" cuts particle counts for slower machines or calmer play. */
   effects: "full" | "reduced";
+  /** Volumes, 0..1. */
+  masterVolume: number;
+  musicVolume: number;
+  sfxVolume: number;
 }
 
 export interface Profile {
@@ -35,7 +39,7 @@ export interface KeyValueStore {
 }
 
 export const PROFILE_KEY = "gold-miner-roguelite:profile";
-export const DEFAULT_SETTINGS: Readonly<Settings> = { screenShake: true, effects: "full" };
+export const DEFAULT_SETTINGS: Readonly<Settings> = { screenShake: true, effects: "full", masterVolume: 0.8, musicVolume: 0.5, sfxVolume: 0.8 };
 
 export function newProfile(): Profile {
   return { version: 1, achievements: {}, lifetime: {}, seen: {}, records: {}, discovered: [], settings: { ...DEFAULT_SETTINGS } };
@@ -53,6 +57,8 @@ export function browserStore(): KeyValueStore | null {
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 const numbers = (v: unknown): Record<string, number> =>
   isRecord(v) ? Object.fromEntries(Object.entries(v).filter((e): e is [string, number] => typeof e[1] === "number")) : {};
+
+const volume = (v: unknown, fallback: number): number => (typeof v === "number" && v >= 0 && v <= 1 ? v : fallback);
 
 /** Load the profile; anything missing or malformed falls back to defaults. */
 export function loadProfile(store: KeyValueStore | null = browserStore()): Profile {
@@ -79,6 +85,9 @@ export function loadProfile(store: KeyValueStore | null = browserStore()): Profi
     settings: {
       screenShake: typeof settings.screenShake === "boolean" ? settings.screenShake : DEFAULT_SETTINGS.screenShake,
       effects: settings.effects === "reduced" ? "reduced" : "full",
+      masterVolume: volume(settings.masterVolume, DEFAULT_SETTINGS.masterVolume),
+      musicVolume: volume(settings.musicVolume, DEFAULT_SETTINGS.musicVolume),
+      sfxVolume: volume(settings.sfxVolume, DEFAULT_SETTINGS.sfxVolume),
     },
   };
 }

@@ -34,6 +34,8 @@ class FieldItem(BaseModel):
 
 
 class RunState(BaseModel):
+    #: A practice run: one chosen level, then it's over (no achievements).
+    practice: bool = False
     #: This level's theme (see app/data/setpieces.json): id, name and a one-line description.
     archetype: str = ""
     archetype_name: str = ""
@@ -101,8 +103,20 @@ class RunState(BaseModel):
     upgrade_choices: list[Enhancement] = Field(default_factory=list)
 
 
+class PracticeRequest(BaseModel):
+    """Start on any level, to try it out (doesn't count toward achievements)."""
+
+    level: int = Field(ge=1, le=30)
+    #: A theme id (app/data/setpieces.json), or None for any.
+    archetype: str | None = None
+    #: "typical": start with the upgrades a typical run has by this level; "none": a plain hook.
+    build: Literal["typical", "none"] = "typical"
+
+
 class CreateRunRequest(BaseModel):
     seed: int | None = Field(default=None, ge=0)
+    #: Play one chosen level instead of a full run.
+    practice: PracticeRequest | None = None
     #: Achievements the player has unlocked (they add trinkets to the drop pool).
     achievements: list[str] = Field(default_factory=list, max_length=500)
 

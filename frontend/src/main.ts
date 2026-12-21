@@ -4,6 +4,7 @@ import { BootScene } from "./scenes/BootScene";
 import { GameScene } from "./scenes/GameScene";
 import { LevelEndScene } from "./scenes/LevelEndScene";
 import { PauseScene } from "./scenes/PauseScene";
+import { PracticeScene } from "./scenes/PracticeScene";
 import { ToastScene } from "./scenes/ToastScene";
 import { UpgradeScene } from "./scenes/UpgradeScene";
 
@@ -16,7 +17,7 @@ const game = new Phaser.Game({
   antialias: true,
   scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
   // ToastScene last so achievement toasts draw over everything, the pause menu included.
-  scene: [BootScene, GameScene, LevelEndScene, UpgradeScene, PauseScene, ToastScene],
+  scene: [BootScene, GameScene, LevelEndScene, UpgradeScene, PracticeScene, PauseScene, ToastScene],
 });
 
 // Development only: lets you inspect the game from the browser console (window.game).

@@ -1,4 +1,5 @@
 import Phaser from "phaser";
+import { sound } from "../audio/sound";
 import type { Achievement } from "../game/types";
 import { trophy } from "../ui/menu";
 import { panel, textStyle, uiCamera } from "../ui/style";
@@ -33,6 +34,7 @@ export class ToastScene extends Phaser.Scene {
       return;
     }
     this.showing = true;
+    sound.achievement();
     const w = 520;
     const h = a.reward ? 96 : 80;
     const box = this.add.container(UI_WIDTH / 2 - w / 2, -h - 20);

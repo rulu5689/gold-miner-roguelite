@@ -12,24 +12,10 @@ import json
 
 from app.engine.difficulty_engine import LEVEL_DURATION_SECONDS
 from app.engine.game_engine import new_field
+from app.engine.typical import typical_upgrades
 from app.engine.upgrade_engine import hook_modifiers, total_effects
 from app.engine.game_content import GameContent
 from app.services.content import game_content, load_enhancements
-
-
-#: A plausible pick order for a run that takes one upgrade after every level it clears.
-TYPICAL_PICKS = [
-    "quick_reel", "midas_touch", "magnetic_hook", "lucky_strike", "quick_reel",
-    "heavy_duty", "midas_touch", "overtime", "quick_reel", "lucky_strike",
-]
-
-
-def typical_upgrades(level: int) -> dict[str, int]:
-    """Upgrades a typical run owns when it reaches `level` (one pick per level cleared)."""
-    owned: dict[str, int] = {}
-    for pick in TYPICAL_PICKS[: level - 1]:
-        owned[pick] = owned.get(pick, 0) + 1
-    return owned
 
 
 def builds(content) -> list[dict]:

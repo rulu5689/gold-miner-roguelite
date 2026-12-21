@@ -1,5 +1,6 @@
 import Phaser from "phaser";
 import type { GameApi } from "../api/game";
+import { sound } from "../audio/sound";
 import { familyProgress } from "../game/transformations";
 import type { RunState, Transformation, Upgrade } from "../game/types";
 import { backdrop, uiCamera, textStyle, titleStyle, UI_FONT } from "../ui/style";
@@ -38,6 +39,7 @@ export class UpgradeScene extends Phaser.Scene {
     const choose = async (upgrade: Upgrade) => {
       if (this.choosing) return;
       this.choosing = true;
+      sound.fanfare([72, 79]);
       try {
         this.scene.start("GameScene", await api.chooseUpgrade(run.run_id, upgrade.id));
       } catch {

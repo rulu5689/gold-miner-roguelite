@@ -184,6 +184,8 @@ export interface FieldItem {
 
 export interface RunState {
   run_id: string;
+  /** A practice run: one chosen level (doesn't count toward achievements). */
+  practice: boolean;
   /** This level's theme (backend app/data/setpieces.json): id, name, one-line description. */
   archetype: string;
   archetype_name: string;
@@ -269,4 +271,26 @@ export interface LevelResult {
   run: RunState;
   shrine_trinket: Trinket | null;
   heirloom: number;
+}
+
+/** A level theme (backend app/data/setpieces.json archetypes). */
+export interface Theme {
+  id: string;
+  name: string;
+  blurb: string;
+  min_level: number;
+}
+
+/** The level plan (backend app/data/levels.json): fixed quotas per level. */
+export interface LevelPlan {
+  levels: { level: number; quota: number; abundance: number; target_seconds: number }[];
+  quota_growth: number;
+  field_growth: number;
+  tolerance: number;
+}
+
+export interface PracticeRequest {
+  level: number;
+  archetype: string | null;
+  build: "typical" | "none";
 }

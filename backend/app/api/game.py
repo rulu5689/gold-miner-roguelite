@@ -35,7 +35,8 @@ def _handle(fn, *args):
 
 @router.post("/runs", response_model=RunState, status_code=201)
 def create_run(body: CreateRunRequest | None = None) -> RunState:
-    return game_service.create_run(body.seed if body else None, body.achievements if body else None)
+    body = body or CreateRunRequest()
+    return _handle(game_service.create_run, body.seed, body.achievements, body.practice)
 
 
 @router.get("/runs/{run_id}", response_model=RunState)

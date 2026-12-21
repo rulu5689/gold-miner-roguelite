@@ -65,6 +65,8 @@ export class AchievementTracker {
   private level = new Tally();
   private run = new Tally();
   private readonly live: Achievement[];
+  /** While true (practice runs) nothing is counted or unlocked. */
+  paused = false;
 
   constructor(
     defs: readonly Achievement[],
@@ -80,6 +82,7 @@ export class AchievementTracker {
   }
 
   startRun(): void {
+    this.paused = false;
     this.run = new Tally();
     this.level = new Tally();
     this.add("runs_started");
@@ -92,7 +95,7 @@ export class AchievementTracker {
 
   /** Count something ("sum" stats). */
   add(stat: Stat, n = 1): void {
-    if (n <= 0) return;
+    if (n <= 0 || this.paused) return;
     for (const t of [this.level, this.run]) t.values.set(stat, t.get(stat) + n);
     this.profile.lifetime[stat] = (this.profile.lifetime[stat] ?? 0) + n;
     this.changed(stat);
@@ -100,6 +103,7 @@ export class AchievementTracker {
 
   /** Report a value; the best one counts ("max" stats). */
   best(stat: Stat, value: number): void {
+    if (this.paused) return;
     for (const t of [this.level, this.run]) t.values.set(stat, Math.max(t.get(stat), value));
     this.profile.lifetime[stat] = Math.max(this.profile.lifetime[stat] ?? 0, value);
     this.changed(stat);
@@ -107,6 +111,7 @@ export class AchievementTracker {
 
   /** Report an id; different ids count ("distinct" stats). */
   see(stat: Stat, id: string): void {
+    if (this.paused) return;
     for (const t of [this.level, this.run]) {
       const set = t.sets.get(stat) ?? new Set<string>();
       set.add(id);
@@ -119,11 +124,13 @@ export class AchievementTracker {
 
   /** Remember items the player has owned (for the Items screen). */
   discover(ids: Iterable<string>): void {
+    if (this.paused) return;
     for (const id of ids) if (!this.profile.discovered.includes(id)) this.profile.discovered.push(id);
   }
 
   /** A level was passed: check end-of-level achievements, then save. */
   levelPassed(): void {
+    if (this.paused) return;
     for (const a of this.live) {
       if (a.when === "level_passed" && !this.isUnlocked(a.id) && this.met(a, this.tally(a.scope).get(a.stat))) this.unlock(a);
     }
