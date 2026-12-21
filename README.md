@@ -82,7 +82,7 @@ After any bounce the hook snaps toward the nearest treasure ahead, so bank shots
 | Blasting Cap | Every grab sets off a 45 px blast that destroys rocks around the grabbed item |
 | Alchemist's Touch | 15% of grabbed gold nuggets turn into a gem worth 3× |
 | Echo Grab | 12% of grabs leave a copy of the item in the same spot |
-| Leech Line | Every treasure grabbed adds 1.5 s to the clock (gems 3 s), up to 20 s a level |
+| Leech Line | Every treasure grabbed adds 0.6 s to the clock (max 2) |
 | Static Charge | Every 5th grab fires chain lightning that pulls the 3 nearest treasures onto the hook |
 | Prism Claw | Grabbing a gem makes the 3 nearest gold nuggets worth +50% |
 | Lodestone Core | On the way back, the carried item pulls one small nugget within 30 px onto itself |
@@ -93,7 +93,7 @@ After any bounce the hook snaps toward the nearest treasure ahead, so bank shots
 |---|---|
 | Coin Fountain | Every 5th haul sprays 5 small nuggets back into the field near the surface |
 | Greedy Gut | Every haul worth $400+ adds +1% to all values for the rest of the run (up to +25%) |
-| Hot Streak | 2 treasure hauls in a row put you on a hot streak: reel 2× faster and hauls worth +10%, until you bring back a rock |
+| Hot Streak | 3 treasure hauls in a row: the next throw reels 3× faster (a rock resets the streak) |
 | Tithe Shrine | 10% of every haul goes to a shrine; at the end of a level with $500+ saved, it buys you a random trinket |
 | Crit Cascade | A critical hit refills one use of a random active |
 | Knockout Coin | Hauls worth $300+ knock the rock nearest the winch out of the field |

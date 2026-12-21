@@ -36,8 +36,6 @@ class FieldItem(BaseModel):
 class RunState(BaseModel):
     #: Run-long value bonus earned so far from Greedy Gut and Family Heirloom (each is capped).
     greedy_total: float = 0
-    #: Seconds Leech Line has added this level (capped).
-    leech_time: float = 0
     heirloom_total: float = 0
     #: A practice run: one chosen level, then it's over (no achievements).
     practice: bool = False
@@ -176,10 +174,8 @@ class CollectResponse(BaseModel):
     destroyed_ids: list[int] = Field(default_factory=list)
     #: Crit Cascade refilled this active.
     refilled: str | None = None
-    #: Hot Streak: you're on a streak (reel faster, hauls worth more) until a rock comes up.
+    #: Hot Streak: the next throw reels 3x faster.
     hot: bool = False
-    #: Treasure hauls in a row so far this level (a rock resets it).
-    streak: int = 0
     #: Extra money paid on top of the haul (Scrap Baron, Mimic Pup gold) and what it was for.
     bonus: int = 0
     bonus_reason: str = ""

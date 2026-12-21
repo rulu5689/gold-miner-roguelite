@@ -75,7 +75,6 @@ def collect(run_id: str, item_id: int, haul_size: int = 1) -> CollectResponse:
         destroyed_ids=result.destroyed,
         refilled=result.refilled,
         hot=result.hot,
-        streak=run.streak,
         bonus=result.bonus,
         bonus_reason=result.bonus_reason,
         shrine=run.shrine,
