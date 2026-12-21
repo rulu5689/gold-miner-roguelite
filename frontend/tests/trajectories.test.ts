@@ -103,14 +103,18 @@ describe("trajectories", () => {
 
   it("Orbiting Pebbles snag small items beside the path", () => {
     const items = () => [item("beside", 505, 300)];
-    expect(throwAt(makeHook({ orbiters: 2 }), 0, items()).delivered).toEqual(["beside"]);
+    expect(throwAt(makeHook({ orbiters: 2, stickCapacity: 2 }), 0, items()).delivered).toEqual(["beside"]);
     expect(throwAt(makeHook(), 0, items()).delivered).toEqual([]);
   });
 
-  it("Gravity Well bends toward heavy treasure", () => {
-    const heavy = () => [item("heavy", 480 + Math.tan(0.3) * 300, 380, { weight: 8, radius: 14, small: false })];
-    expect(throwAt(makeHook({ gravity: 2.0 }), 0, heavy()).delivered).toEqual(["heavy"]);
-    expect(throwAt(makeHook(), 0, heavy()).delivered).toEqual([]);
+  it("Gravity Well bends gently toward heavy treasure nearby", () => {
+    // A little off the aim line: the well finds it, a plain hook misses
+    const slightly = () => [item("heavy", 480 + Math.tan(0.15) * 300, 380, { weight: 8, radius: 14, small: false })];
+    expect(throwAt(makeHook({ gravity: 1.0 }), 0, slightly()).delivered).toEqual(["heavy"]);
+    expect(throwAt(makeHook(), 0, slightly()).delivered).toEqual([]);
+    // Far off the line (17 degrees): too far for the gentler well
+    const far = () => [item("heavy", 480 + Math.tan(0.3) * 300, 380, { weight: 8, radius: 14, small: false })];
+    expect(throwAt(makeHook({ gravity: 1.0 }), 0, far()).delivered).toEqual([]);
   });
 
   it("trajectories stack: a serpentine boomerang still comes home", () => {
@@ -160,7 +164,7 @@ describe("aiming: you catch what you aim at", () => {
     pinball: { obstacleBounces: 3 },
     gravity: { gravity: 2.0 },
     chain: { chainRadius: 90 },
-    pebbles: { orbiters: 1 },
+    pebbles: { orbiters: 1, stickCapacity: 2 },
     phase: { phase: true },
   };
   const angles = [-64, -48, -32, -16, 0, 16, 32, 48, 64].map((d) => (d * Math.PI) / 180);

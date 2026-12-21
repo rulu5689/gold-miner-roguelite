@@ -49,8 +49,10 @@ export interface HookParams {
   phase: boolean;
   /** Lodestone Core: while reeling, carried items pull small gold within this distance onto them (0 = off). */
   lodestoneRadius: number;
-  /** Magnetron: the magnet pulls any liftable treasure, not just small gold. */
+  /** Magnetron: the magnet pulls treasure up to medium size, not just small gold. */
   magnetAll: boolean;
+  /** How many items magnets, pebbles and the lodestone may stick to the hook per throw. */
+  stickCapacity: number;
   /** Kraken: once a throw, small loot within this many px of the tip gets lashed onto the hook (0 = off). */
   reach: number;
 }
@@ -80,6 +82,7 @@ export const DEFAULT_HOOK_PARAMS: Readonly<HookParams> = {
   phase: false,
   lodestoneRadius: 0,
   magnetAll: false,
+  stickCapacity: 0,
   reach: 0,
 };
 
@@ -108,6 +111,7 @@ export function applyModifiers(base: Readonly<HookParams>, mods: HookModifiers):
     phase: mods.phase > 0,
     lodestoneRadius: mods.lodestone_radius ?? 0,
     magnetAll: (mods.magnet_all ?? 0) > 0,
+    stickCapacity: mods.stick_capacity ?? 0,
     reach: mods.reach ?? 0,
   };
 }

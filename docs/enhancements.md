@@ -50,7 +50,7 @@ Ideas that change how the game plays, not just its numbers.
 | Pinball Claw | live | passive | 1 | Rocks, barrels and snakes bounce the hook instead of stopping it (up to 3 bounces per throw), and every bounce aims it at the nearest treasure | L3+, rare (0.5) | Needs: reflect the throw angle off a rock's surface normal. Conflicts with Bore Drill (the drill wins). Balance: turns rocky late levels into a fun trick-shot table. Live. Simulated: 1.03x. |
 | Phase Hook | live | passive | 1 | The hook passes through rocks, snakes and barrels as if they weren't there; it still grabs treasure | L4+, rare (0.35) | Needs: collision filter by category. Conflicts with Bore Drill (pick one). Balance: removes the obstacle game; rare and from level 4. Live. Simulated: 1.31x. |
 | Static Charge | live | passive | 1 | Each grab stores a charge; at 5 charges your next throw unleashes chain lightning that pulls the 3 nearest treasures onto the hook | L2+, rare (0.6) | Balance: a big haul every 5 grabs; the HUD shows the charge. Live (the simulator does not model it). |
-| Greedy Gut | live | passive | 1 | Every haul worth $400 or more permanently adds +1% to all values for the rest of the run | L2+, rare (0.6) | Balance: weak early, can reach +30% by level 8; a snowball pick. Live (the simulator does not model it). |
+| Greedy Gut | live | passive | 1 | Every haul worth $400 or more permanently adds +1% to all values for the rest of the run (up to +25%) | L2+, rare (0.6) | Balance: weak early, can reach +30% by level 8; a snowball pick. Live (the simulator does not model it). |
 | Prospector Bat | planned | passive | 1 | A bat roosts on the winch and every 6 seconds flies down to fetch the nearest small item | L2+, rare (0.6) | Needs: familiar AI + backend collect by familiar. Balance: ~10 small items per level (~$500). |
 | Underground River | planned | passive | 1 | A river flows across the middle of every level: items in it drift and bob, and the hook moves 30% faster through the water | L3+, rare (0.4) | Needs: river band in generation + drifting items + hook speed zone. Balance: changes every level's layout. |
 | Pact of Hunger | planned | passive | 1 | You can own two hook forms at once and they merge, but every level is 8 seconds shorter | L3+, rare (0.3) | Needs: allow 2 forms + merged visuals. The headline pact: hybrid hook forms are the payoff. Balance: hybrids should feel broken; 8 s is ~13% of a level. |
@@ -64,7 +64,7 @@ Ideas that change how the game plays, not just its numbers.
 | Name | Status | Kind | Max | Effect | Offer | Notes |
 |---|---|---|---|---|---|---|
 | Quick Reel | live | passive | 5 | Reel speed +25% |  |  |
-| Magnetic Hook | live | passive | 3 | Small gold near the hook is pulled in |  |  |
+| Magnetic Hook | live | passive | 3 | Small gold near the hook sticks to it (65 px, up to 2 items a throw per level) |  |  |
 | Heavy Duty | live | passive | 1 | Lift extra-heavy items; heavy loads slow you less |  |  |
 | Double Hook | live | passive | 1 | Grab two small items in one throw |  |  |
 | Precision | live | passive | 3 | Hook shoots 5% slower, but grabs from much further |  |  |
@@ -77,11 +77,11 @@ Ideas that change how the game plays, not just its numbers.
 | Gold Rush | live | active, 1/level | 1 | The next 3 items you bring back are worth double |  | 按个数而不是秒数，规则由后端决定。和暴击同时触发时相乘（x4） |
 | Detonator | live | active, 1/level | 2 | Explode at the hook tip, destroying rocks within 100 px |  | 复用炸药桶的爆炸规则（只炸石头） |
 | Serpentine Line | live | passive | 1 | The hook snakes along a wave, sweeping a band about 90 px wide, and flies 25% faster to make up for the longer path |  | Needs: sine offset across the throw direction. Balance: a wide band is great with anything that triggers on contact. Live. The weave alone left gaps on the aim line (42% of small nuggets aimed at were missed), so it also snaps at treasure on the line you aimed along. Simulated: 1.05x (was 0.95x). |
-| Orbiting Pebbles | live | passive | 1 | Two pebbles circle the hook tip at 30 px and grab small items they touch without stopping the hook |  | Needs: two moving grab points around the tip. Balance: like a mobile magnet that works on any small item. Live. Simulated: 1.19x (1 pebble; 2 measured 1.30x). |
+| Orbiting Pebbles | live | passive | 1 | Two pebbles circle the hook tip at 30 px and grab small items they touch (up to 2 a throw) without stopping the hook |  | Needs: two moving grab points around the tip. Balance: like a mobile magnet that works on any small item. Live. Simulated: 1.19x (1 pebble; 2 measured 1.30x). |
 | Chain Hook | live | passive | 1 | After grabbing something, the hook leaps once to the nearest item within 90 px and grabs that too |  | Needs: a second grab target chosen after the first. Balance: rocks count too, so it is double-edged. Live. Simulated: 1.19x. |
-| Gravity Well | live | passive | 1 | The hook's path bends toward the heaviest liftable item nearby, and heavy loads reel in faster (strength +1.5) |  | Needs: homing that weights targets by weight, not by angle. Balance: steers you into slow hauls on purpose. Live. Simulated: 1.09x. |
+| Gravity Well | live | passive | 1 | The hook's path bends gently toward the heaviest liftable item within 220 px, and heavy loads reel in faster (strength +1.5) |  | Needs: homing that weights targets by weight, not by angle. Balance: steers you into slow hauls on purpose. Live. Simulated: 1.09x. |
 | Blasting Cap | live | passive | 1 | Every grab sets off a small blast (45 px) that destroys rocks around the grabbed item |  | Balance: steady field clearing. Live (the simulator does not model it). |
-| Lodestone Core | live | passive | 1 | While reeling in, the grabbed item itself pulls small gold within 50 px onto it |  | Balance: a second chance at every nugget near the return path. Live (the simulator does not model it). |
+| Lodestone Core | live | passive | 1 | While reeling in, the grabbed item pulls one small nugget within 30 px onto it each throw |  | Was 50 px and unlimited: with Magnetron it snowballed (every carried item became a magnet). Now 1 item a throw, shared with the magnet limit. |
 | Alchemist's Touch | live | passive | 1 | 15% of the gold nuggets you grab turn into a gem of the same size (worth 3x) |  | Balance: ~+10% on gold-heavy runs. Live (the simulator does not model it). |
 | Echo Grab | live | passive | 1 | 12% of grabs leave a copy of the item behind in the same spot |  | Balance: copies of crystals and creatures are where it gets wild. Live (the simulator does not model it). |
 | Leech Line | live | passive | 2 | Every treasure you grab adds 0.6 seconds to the clock |  | Balance: ~+8 s per level for an active player; survival, not speed. Live (the simulator does not model it). |
@@ -94,7 +94,7 @@ Ideas that change how the game plays, not just its numbers.
 | Mimic Pup | live | passive | 1 | A tiny chest mimic lives at the winch: every 3 rocks you bring back, it coughs up a golden chest roll (trinket or gold) |  | Balance: rocks become a currency. Live (the simulator does not model it). |
 | Gold Rain Totem | live | passive | 1 | Every 20 seconds, 2 small gold nuggets fall from the sky and settle into the field |  | Balance: ~+$300 per level. Live (the simulator does not model it). |
 | Crystal Garden | live | passive | 1 | When you collect a crystal's last shard, a new cluster grows somewhere else (once per crystal) |  | Balance: crystals pay ~1.5x over a level. Live (the simulator does not model it). |
-| Family Heirloom | live | passive | 1 | Every level you finish without using an active adds +5% to all values for the rest of the run |  | Balance: an anti-synergy with actives, on purpose. Live (the simulator does not model it). |
+| Family Heirloom | live | passive | 1 | Every level you finish without using an active adds +5% to all values for the rest of the run (up to +30%) |  | Balance: an anti-synergy with actives, on purpose. Live (the simulator does not model it). |
 | Jackpot Bell | live | passive | 1 | If a single throw brings back 3 or more items, the bell rings and the whole haul is worth double |  | Balance: only multi-grab builds trigger it; that's the point. Live (the simulator does not model it). |
 | Scrap Baron | live | passive | 1 | Rocks you bring back are melted into scrap: every 5 scrap pays $250 and adds +1% to all values |  | Balance: turns rocks from junk into a slow-burn investment. Live (the simulator does not model it). |
 
@@ -270,7 +270,7 @@ Own enough different items of one family and you transform.
 
 | Transformation | Family | Needs | Members | Effect | Notes |
 |---|---|---|---|---|---|
-| Magnetron | magnet | 3 of 6 | Magnetic Hook, Magnet Pulse, Magnetic Field, Lodestone Core, Orbiting Pebbles, Magnet Ring | The magnet works on all treasure (not just small gold) and reaches 40 px further | Visual: blue sparks along the rope. The first transformation to build: magnet code already exists. |
+| Magnetron | magnet | 3 of 6 | Magnetic Hook, Magnet Pulse, Magnetic Field, Lodestone Core, Orbiting Pebbles, Magnet Ring | The magnet pulls treasure up to medium size (not just small gold), reaches 40 px further and holds 2 more items | Visual: blue sparks along the rope. The first transformation to build: magnet code already exists. |
 | Demolitionist | boom | 3 of 7 | Dynamite, Detonator, Blasting Cap, Demolition Expert, Unstable Ground, Pact of Ash, Pickaxe Throw | Every explosion is 30% bigger, and every blast that destroys a rock leaves 2 small gold nuggets behind | Visual: the miner wears a hard hat with a fuse. Explosions are already backend-validated. |
 | Beastmaster | beast | 3 of 8 | Prospector Bat, Rock Golem, Lucky Ferret, Mole Sapper, Firefly Swarm, Mimic Pup, Snake Charmer, Mole Companion | Creatures move 50% slower and pay double, and every familiar acts twice as often | Visual: an animal-skin hat. Needs the familiar system first. |
 | Tycoon | greed | 3 of 8 | Midas Touch, Greedy Gut, Tithe Shrine, Coin Fountain, Interest, Gold Rush, Jackpot Bell, Scrap Baron | Every $1,000 you earn in a level adds 2 seconds to the clock | Visual: top hat and monocle on the miner. Pure value, so balance with the simulator. |
@@ -347,7 +347,7 @@ Specific pairs that do something extra together.
 | Miner's Lamp | live | common | 10 | Grab range +4 px |  |
 | Copper Coin | live | common | 10 | All items are worth 5% more |  |
 | Miner's Watch | live | rare | 5 | Every level lasts 5 seconds longer |  |
-| Magnet Ring | live | rare | 5 | Small gold within 45 px of the hook is pulled in | 和 Magnetic Hook 叠加范围 |
+| Magnet Ring | live | rare | 5 | Small gold within 45 px of the hook is pulled in (1 item a throw) | 和 Magnetic Hook 叠加范围 |
 | Iron Winch | live | rare | 5 | Heavy loads slow you less |  |
 | Gem Pouch | planned | rare | 5 | Diamonds and rubies are worth 25% more | 需要新效果：按物品类别加价值（category = gem） |
 | Golden Gloves | live | epic | 2 | Reel speed +10%, all items worth 10% more |  |

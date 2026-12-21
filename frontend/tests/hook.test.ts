@@ -122,7 +122,7 @@ describe("Hook upgrades", () => {
   it("Magnetic Hook pulls in small gold that is off the hook's path", () => {
     const off = () => smallGold("off", 520, 300); // 40px to the side of a straight-down throw
     expect(fireAndDeliver(makeHook(), [off()]).delivered).toEqual([]);
-    expect(fireAndDeliver(makeHook({ magnetRadius: 50 }), [off()]).delivered.map((i) => i.name)).toEqual(["off"]);
+    expect(fireAndDeliver(makeHook({ magnetRadius: 50, stickCapacity: 2 }), [off()]).delivered.map((i) => i.name)).toEqual(["off"]);
   });
 
   it("Double Hook grabs two small items in one throw", () => {
@@ -149,6 +149,7 @@ describe("Hook upgrades", () => {
       shoot_speed_mult: 0.85,
       grab_radius: 12,
       magnet_radius: 50,
+      stick_capacity: 2,
       capacity: 2,
       max_lift_weight: 30,
       strength: 3,
@@ -287,13 +288,13 @@ describe("Hook any-size grabs (Kraken)", () => {
 describe("Magnet pickups", () => {
   it("ride along and the hook still reaches what it was aimed at", () => {
     const items = [smallGold("side", 515, 200), item("big", 480, 400, 8, 30)];
-    const names = fireAndDeliver(makeHook({ magnetRadius: 50 }), items).delivered.map((i) => i.name);
+    const names = fireAndDeliver(makeHook({ magnetRadius: 50, stickCapacity: 4 }), items).delivered.map((i) => i.name);
     expect(names.sort()).toEqual(["big", "side"]);
   });
 
   it("don't use up Double Hook capacity", () => {
     const items = [smallGold("side", 515, 180), smallGold("a", 480, 280), smallGold("b", 480, 380)];
-    const names = fireAndDeliver(makeHook({ magnetRadius: 50, capacity: 2 }), items).delivered.map((i) => i.name);
+    const names = fireAndDeliver(makeHook({ magnetRadius: 50, capacity: 2, stickCapacity: 4 }), items).delivered.map((i) => i.name);
     expect(names.sort()).toEqual(["a", "b", "side"]);
   });
 });

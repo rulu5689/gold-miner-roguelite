@@ -36,6 +36,7 @@ export interface Effects {
   shoot_speed_mult: number;
   grab_radius: number;
   magnet_radius: number;
+  stick_capacity: number;
   capacity: number;
   max_lift_weight: number;
   strength: number;
@@ -137,6 +138,7 @@ export interface HookModifiers {
   shoot_speed_mult: number;
   grab_radius: number;
   magnet_radius: number;
+  stick_capacity: number;
   capacity: number;
   max_lift_weight: number;
   strength: number;

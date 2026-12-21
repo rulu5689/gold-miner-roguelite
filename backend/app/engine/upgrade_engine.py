@@ -108,8 +108,17 @@ def active_transformations(
     return [t for t in transformations if len(owned & set(t.members)) >= t.needs]
 
 
+#: However many magnet sources stack, the pull reaches at most this far (px)...
+MAX_MAGNET_RADIUS = 100
+#: ...and sticks at most this many items to the hook per throw (magnet, pebbles, lodestone).
+MAX_STICK_CAPACITY = 4
+
+
 def hook_modifiers(effects: Effects) -> HookModifiers:
     mods = HookModifiers()
     for field in HookModifiers.model_fields:
         setattr(mods, field, getattr(mods, field) + getattr(effects, field))
+    # Magnets stack, but only so far: past this, one throw would sweep a quarter of the field.
+    mods.magnet_radius = min(mods.magnet_radius, MAX_MAGNET_RADIUS)
+    mods.stick_capacity = min(mods.stick_capacity, MAX_STICK_CAPACITY)
     return mods

@@ -11,7 +11,7 @@
   {"id": "miners_watch",  "name": "Miner's Watch", "rarity": "rare",   "status": "live", "drop_weight": 5,
    "description": "Every level lasts 5 seconds longer", "effects": {"time_bonus": 5}},
   {"id": "magnet_ring",   "name": "Magnet Ring",   "rarity": "rare",   "status": "live", "drop_weight": 5,
-   "description": "Small gold within 45 px of the hook is pulled in", "effects": {"magnet_radius": 45},
+   "description": "Small gold within 45 px of the hook is pulled in (1 item a throw)", "effects": {"magnet_radius": 45, "stick_capacity": 1},
    "notes": "和 Magnetic Hook 叠加范围"},
   {"id": "iron_winch",    "name": "Iron Winch",    "rarity": "rare",   "status": "live", "drop_weight": 5,
    "description": "Heavy loads slow you less", "effects": {"strength": 1}},

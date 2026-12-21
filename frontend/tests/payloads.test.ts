@@ -44,12 +44,12 @@ describe("Lodestone Core", () => {
   });
 
   it("the carried item pulls nearby nuggets on the way back", () => {
-    expect(throwDown(makeHook({ lodestoneRadius: 50 }), field())).toEqual(["side", "target"]);
+    expect(throwDown(makeHook({ lodestoneRadius: 50, stickCapacity: 1 }), field())).toEqual(["side", "target"]);
   });
 
   it("does nothing on an empty throw", () => {
     const items = [nugget("side", 520, 250)];
-    expect(throwDown(makeHook({ lodestoneRadius: 50 }), items)).toEqual([]);
+    expect(throwDown(makeHook({ lodestoneRadius: 50, stickCapacity: 1 }), items)).toEqual([]);
   });
 });
 
@@ -62,11 +62,11 @@ describe("Magnetron (magnet on all treasure)", () => {
   ];
 
   it("a normal magnet only takes small gold", () => {
-    expect(throwDown(makeHook({ magnetRadius: 50 }), field())).toEqual(["target"]);
+    expect(throwDown(makeHook({ magnetRadius: 50, stickCapacity: 2 }), field())).toEqual(["target"]);
   });
 
   it("pulls any liftable treasure, never rocks or things too heavy", () => {
-    expect(throwDown(makeHook({ magnetRadius: 50, magnetAll: true }), field())).toEqual(["gem", "target"]);
+    expect(throwDown(makeHook({ magnetRadius: 50, magnetAll: true, stickCapacity: 2 }), field())).toEqual(["gem", "target"]);
   });
 });
 
@@ -154,5 +154,30 @@ describe("Kraken reach (tentacle lash)", () => {
     const items = () => [nugget("a", 505, 150), nugget("b", 455, 200), item("target", 480, 400)];
     expect(throwDown(kraken(), items())).toEqual(["a", "target"]);
     expect(throwDown(kraken({ capacity: 1 }), items())).toEqual(["a"]);
+  });
+});
+
+describe("magnet limits", () => {
+  // Five small nuggets in a row just beside a straight-down throw
+  const row = () => [0, 1, 2, 3, 4].map((k) => nugget(`n${k}`, 515, 140 + k * 40));
+
+  it("magnets stick at most stickCapacity items per throw", () => {
+    const got = (cap: number) => throwDown(makeHook({ magnetRadius: 50, stickCapacity: cap }), row()).length;
+    expect(got(2)).toBe(2);
+    expect(got(4)).toBe(4);
+    expect(got(0)).toBe(0);
+  });
+
+  it("the lodestone pulls one item per throw, and only if the limit has room", () => {
+    const field = () => [item("target", 480, 320), nugget("a", 515, 260), nugget("b", 445, 230)];
+    expect(throwDown(makeHook({ lodestoneRadius: 30, stickCapacity: 3 }), field())).toHaveLength(2);
+    expect(throwDown(makeHook({ lodestoneRadius: 30, stickCapacity: 0 }), field())).toEqual(["target"]);
+  });
+
+  it("Magnetron never pulls big gold", () => {
+    const field = () => [item("target", 480, 420), item("big", 520, 250, { weight: 8, radius: 20 }), item("medium", 440, 300, { weight: 3 })];
+    const names = throwDown(makeHook({ magnetRadius: 50, magnetAll: true, stickCapacity: 4, maxLiftWeight: 30 }), field());
+    expect(names).toContain("medium");
+    expect(names).not.toContain("big");
   });
 });

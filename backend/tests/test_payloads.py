@@ -5,6 +5,7 @@ from fastapi.testclient import TestClient
 
 from app.engine import game_engine
 from app.engine.game_engine import GameRuleError
+from app.engine.upgrade_engine import MAX_MAGNET_RADIUS
 from app.main import app
 from app.services import game_service
 from tests.test_game_engine import content, fx, item, make_run
@@ -263,7 +264,7 @@ def test_three_family_members_transform():
     assert "magnetron" in run.transformations
     magnetron = next(t for t in content.transformations if t.id == "magnetron")
     assert run.hook.magnet_all == 1
-    assert run.hook.magnet_radius == fx("magnetic_hook").magnet_radius + magnetron.effects.magnet_radius
+    assert run.hook.magnet_radius == min(fx("magnetic_hook").magnet_radius + magnetron.effects.magnet_radius, MAX_MAGNET_RADIUS)
 
 
 def test_demolitionist_blasts_bigger_and_leaves_gold():
@@ -312,3 +313,19 @@ def test_grab_collect_and_gold_rain_endpoints():
 
 def by_value(mineral_id: str) -> int:
     return content.minerals_by_id[mineral_id].value
+
+
+def test_greedy_gut_and_heirloom_stop_growing():
+    run = make_run([item(i, "gold_large", 300 + 50 * i, 600) for i in range(40)], {"greedy_gut": 1})
+    for i in range(40):
+        game_engine.collect_item(run, i, content)
+    assert run.greedy_total == pytest.approx(game_engine.GREEDY_MAX)
+    assert run.value_mult == pytest.approx(game_engine.GREEDY_MAX)
+
+    run = make_run([], {"family_heirloom": 1})
+    for _ in range(12):
+        run.money = run.target
+        game_engine.finish_level(run, content)
+        if run.status == "choosing_upgrade":
+            game_engine.choose_upgrade(run, run.upgrade_choices[0].id, content)
+    assert run.heirloom_total == pytest.approx(game_engine.HEIRLOOM_MAX)

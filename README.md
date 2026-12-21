@@ -15,7 +15,7 @@ A browser-based, single-player Gold Miner game with roguelite upgrades.
 - After each level you pass, **choose 1 of 3 upgrades** (click a card or press 1/2/3). Upgrades stack.
 - **Critical hits**: each item you bring back has a chance to be worth double. Every **ruby** you collect adds +5% crit chance for the rest of the run.
 - **Active enhancements** appear as buttons in the bottom-right corner. Press **Q / W / E / R / T** (in the order you picked them) or click the button. Uses refill every level.
-- **Golden chests** have a 40% chance to hold a **trinket** instead of gold. Trinkets last for the rest of the run and never repeat.
+- **Golden chests** have a 35% chance to hold a **trinket** instead of gold, less for every trinket you already own (×0.8 each), so a run collects about 6 by level 13. Trinkets last for the rest of the run and never repeat.
 
 Money from an item = value × (1 + value bonus), then ×2 on a critical hit, then ×2 again during Gold Rush, then minus whatever a hook form eats.
 
@@ -28,7 +28,7 @@ After each level you pick 1 of 3 from all **live** enhancements in register 1, p
 | Upgrade | Effect per level | Max |
 |---|---|---|
 | Quick Reel | Reel speed +25% | 5 |
-| Magnetic Hook | Small gold within 65 px of the hook sticks to it (+65 px per level); the hook keeps going to what you aimed at | 3 |
+| Magnetic Hook | Small gold within 65 px of the hook sticks to it, up to 2 items a throw (+65 px and +2 items per level); the hook keeps going to what you aimed at | 3 |
 | Heavy Duty | Can lift extra-heavy items; heavy loads slow you less | 1 |
 | Double Hook | After grabbing a small item the hook keeps going and can grab one more small item; a bigger item stops it | 1 |
 | Precision | Hook shoots 5% slower, but grabs from 14 px further | 3 |
@@ -68,9 +68,9 @@ Double Hook adds +1 capacity to the Black Hole and the Kraken.
 | Serpentine Line | Weaves in a wave about 90 px wide, 25% faster to make up for the longer path, and snaps at treasure on the line you aimed along; reels straight home | 1 |
 | Ricochet Hook | Bounces off the side and bottom walls once | 2 (rare) |
 | Pinball Claw | Bounces off rocks, barrels and snakes instead of grabbing them (up to 3 bounces) | 3 (rare) |
-| Gravity Well | Bends toward the heaviest liftable treasure nearby; strength +1.5 | 1 |
+| Gravity Well | Bends gently toward the heaviest liftable treasure within 220 px; strength +1.5 | 1 |
 | Chain Hook | After a grab, leaps to the nearest item within 90 px and grabs it too | 1 |
-| Orbiting Pebbles | A pebble circles the tip and snags small items without stopping the hook | 1 |
+| Orbiting Pebbles | A pebble circles the tip and snags small items without stopping the hook (up to 2 a throw) | 1 |
 | Phase Hook | Passes through rocks, barrels and snakes; shoots 10% slower | 4 (rare) |
 
 After any bounce the hook snaps toward the nearest treasure ahead, so bank shots find gold. Hooks that don't fly straight (Boomerang, Serpentine, Ricochet) show a dotted preview of their path while you aim. Forked Line (two tips at once) is still planned.
@@ -85,30 +85,32 @@ After any bounce the hook snaps toward the nearest treasure ahead, so bank shots
 | Leech Line | Every treasure grabbed adds 0.6 s to the clock (max 2) |
 | Static Charge | Every 5th grab fires chain lightning that pulls the 3 nearest treasures onto the hook |
 | Prism Claw | Grabbing a gem makes the 3 nearest gold nuggets worth +50% |
-| Lodestone Core | On the way back, carried items pull small gold within 50 px onto themselves |
+| Lodestone Core | On the way back, the carried item pulls one small nugget within 30 px onto itself |
 
 **Triggers** (something happens when you bring items back)
 
 | Trigger | What happens |
 |---|---|
 | Coin Fountain | Every 5th haul sprays 5 small nuggets back into the field near the surface |
-| Greedy Gut | Every haul worth $400+ adds +1% to all values for the rest of the run |
+| Greedy Gut | Every haul worth $400+ adds +1% to all values for the rest of the run (up to +25%) |
 | Hot Streak | 3 treasure hauls in a row: the next throw reels 3× faster (a rock resets the streak) |
 | Tithe Shrine | 10% of every haul goes to a shrine; at the end of a level with $500+ saved, it buys you a random trinket |
 | Crit Cascade | A critical hit refills one use of a random active |
 | Knockout Coin | Hauls worth $300+ knock the rock nearest the winch out of the field |
 | Jackpot Bell | A throw that brings back 3+ items pays double for every item in it |
 | Scrap Baron | Every 5 rocks you bring back pay $250 and add +1% to all values |
-| Family Heirloom | Every level you finish without using an active adds +5% to all values |
+| Family Heirloom | Every level you finish without using an active adds +5% to all values (up to +30%) |
 | Gold Rain Totem | Every 20 s, 2 nuggets fall into the field (3 showers per level) |
 | Crystal Garden | Collecting a crystal's last shard grows a new crystal somewhere else (once per crystal) |
 | Mimic Pup | Every 3 rocks you bring back, it coughs up a golden chest roll (trinket or $100–700) |
+
+**Magnet limits:** however many magnet sources you stack, the pull reaches at most 100 px, and magnets, pebbles and the lodestone together stick at most 4 items to the hook per throw. (Before these limits, a late Magnetron build swept a 430 px band and took a quarter of the field in one throw.)
 
 **Transformations** (own 3 different items of a family and you transform; the upgrade cards show your progress, e.g. "Magnetron 2 → 3/3")
 
 | Transformation | Family members (any 3) | Effect |
 |---|---|---|
-| Magnetron | Magnetic Hook, Lodestone Core, Orbiting Pebbles, Magnet Ring (trinket), ... | The magnet pulls any liftable treasure, not just small gold, and reaches 40 px further |
+| Magnetron | Magnetic Hook, Lodestone Core, Orbiting Pebbles, Magnet Ring (trinket), ... | The magnet pulls treasure up to medium size, not just small gold, reaches 40 px further and holds 2 more items |
 | Demolitionist | Dynamite, Detonator, Blasting Cap, ... | Explosions are 30% bigger; every blast that destroys a rock leaves 2 nuggets behind |
 | Tycoon | Midas Touch, Greedy Gut, Tithe Shrine, Coin Fountain, Gold Rush, Jackpot Bell, Scrap Baron, ... | Every $1,000 earned in a level adds 2 s to the clock |
 | Chronomancer | Overtime, Time Freeze, Leech Line, Miner's Watch, Hourglass of Ages, ... | The timer stops while the hook is reeling in treasure |
@@ -125,7 +127,7 @@ Live trinkets in register 2 (`drop_weight` decides how often each drops):
 | Rarity | Trinkets |
 |---|---|
 | Common | Lucky Charm (crit +5%), Leather Gloves (reel +5%), Miner's Lamp (grab +4 px), Copper Coin (value +5%) |
-| Rare | Miner's Watch (+5 s per level), Magnet Ring (magnet 45 px), Iron Winch (strength +1) |
+| Rare | Miner's Watch (+5 s per level), Magnet Ring (magnet 45 px, 1 item a throw), Iron Winch (strength +1) |
 | Epic | Golden Gloves (reel +10%, value +10%) |
 | Legendary | Midas Crown (value +20%), Titan Winch (lift extra-heavy items, strength +2), Hourglass of Ages (+15 s per level) |
 

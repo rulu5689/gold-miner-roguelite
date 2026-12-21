@@ -6,7 +6,7 @@
  *
  * For every throw the bot test-fires its most promising targets on a copy of the field and picks the
  * best money per second (including the wait for the swing to line up). Money follows the backend
- * rules, using expected values: crit = x(1 + chance), chests = 60% of their gold (40% are trinkets).
+ * rules, using expected values: crit = x(1 + chance), chests = 70% of their gold (about 30% are trinkets on average; fewer as a run collects them).
  * Creatures move on their real paths and the bot aims where they are (it doesn't lead them). Snakes
  * bite (time lost); crystals shatter into shards around them (positions approximated; the backend
  * picks the real ones). Active enhancements are not simulated.
@@ -28,7 +28,7 @@ const HEIGHT = GAME_HEIGHT;
 const ORIGIN = HOOK_ORIGIN;
 const DT = 1 / 60;
 const CANDIDATES = 8;
-const CHEST_GOLD_SHARE = 0.6;
+const CHEST_GOLD_SHARE = 0.7;
 /** A level where the quota was never reached counts as this many seconds (60 s + 30 s penalty). */
 const MISS_SECONDS = 90;
 const SKILL = (process.argv[3] ?? "human") as "human" | "perfect";

@@ -34,6 +34,9 @@ class FieldItem(BaseModel):
 
 
 class RunState(BaseModel):
+    #: Run-long value bonus earned so far from Greedy Gut and Family Heirloom (each is capped).
+    greedy_total: float = 0
+    heirloom_total: float = 0
     #: A practice run: one chosen level, then it's over (no achievements).
     practice: bool = False
     #: This level's theme (see app/data/setpieces.json): id, name and a one-line description.

@@ -18,8 +18,10 @@ from app.schemas.run import FieldItem, Motion, RunState
 from app.schemas.trinket import Trinket
 from app.schemas.upgrade import Enhancement
 
-#: Chance that a golden chest holds a trinket instead of gold.
-CHEST_TRINKET_CHANCE = 0.4
+#: Chance that a golden chest holds a trinket instead of gold, with no trinkets yet...
+CHEST_TRINKET_CHANCE = 0.35
+#: ...multiplied by this for every trinket you already own (about 6 by level 13, not 14).
+CHEST_TRINKET_DECAY = 0.8
 #: The most a hook form may eat, so a haul is never worth nothing.
 MAX_LOOT_EATEN = 0.9
 #: Item categories that count as treasure (for streaks, Leech Line, ...).
@@ -37,6 +39,9 @@ SCRAP_PAYOUT = 250
 SCRAP_VALUE = 0.01
 GOLD_RAINS_PER_LEVEL = 3
 PRISM_TARGETS = 3
+#: Run-long value bonuses stop growing here, so they can't snowball forever.
+GREEDY_MAX = 0.25
+HEIRLOOM_MAX = 0.30
 
 
 class GameRuleError(ValueError):
@@ -256,8 +261,10 @@ def collect_item(run: RunState, item_id: int, content: GameContent, haul_size: i
     if mineral.crit_bonus:
         run.crit_from_items += mineral.crit_bonus
         _recompute(run, content)
-    if value >= BIG_HAUL and e.big_haul_bonus > 0:
-        run.bonus_value_mult += e.big_haul_bonus
+    if value >= BIG_HAUL and e.big_haul_bonus > 0 and run.greedy_total < GREEDY_MAX:
+        gain = min(e.big_haul_bonus, GREEDY_MAX - run.greedy_total)
+        run.greedy_total += gain
+        run.bonus_value_mult += gain
         _recompute(run, content)
     if result.critical and e.crit_refill > 0:
         actives = sorted(run.active_charges)
@@ -442,9 +449,11 @@ def finish_level(run: RunState, content: GameContent) -> LevelEnd:
                 end.shrine_trinket = rng.choices(available, weights=[t.drop_weight for t in available], k=1)[0]
                 run.trinkets.append(end.shrine_trinket.id)
                 run.shrine -= SHRINE_PRICE
-        if e.heirloom_bonus > 0 and not run.used_active:
-            run.bonus_value_mult += e.heirloom_bonus
-            end.heirloom = e.heirloom_bonus
+        if e.heirloom_bonus > 0 and not run.used_active and run.heirloom_total < HEIRLOOM_MAX:
+            gain = min(e.heirloom_bonus, HEIRLOOM_MAX - run.heirloom_total)
+            run.heirloom_total += gain
+            run.bonus_value_mult += gain
+            end.heirloom = gain
         _recompute(run, content)
         run.level += 1
         layout = new_level(run.seed, run.level, content)
@@ -510,10 +519,15 @@ def _recompute(run: RunState, content: GameContent) -> None:
     )
 
 
+def chest_trinket_chance(run: RunState) -> float:
+    """Chests give trinkets less often the more you own, so a run can't collect them all."""
+    return CHEST_TRINKET_CHANCE * CHEST_TRINKET_DECAY ** len(run.trinkets)
+
+
 def _roll_chest_trinket(run: RunState, chest: FieldItem, content: GameContent) -> Trinket | None:
     available = trinket_pool(run, content)
     rng = make_rng(run.seed, run.level, "chest", chest.id)
-    if not available or rng.random() >= CHEST_TRINKET_CHANCE:
+    if not available or rng.random() >= chest_trinket_chance(run):
         return None
     return rng.choices(available, weights=[t.drop_weight for t in available], k=1)[0]
 

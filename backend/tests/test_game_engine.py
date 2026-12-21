@@ -380,3 +380,13 @@ def test_only_crystals_shatter():
     run = make_run([item(0, "gold_small", 300, 300)])
     with pytest.raises(GameRuleError):
         game_engine.shatter(run, 0, content)
+
+
+def test_chests_give_trinkets_less_often_the_more_you_own():
+    run = make_run([])
+    chances = []
+    for t in ["lucky_charm", "leather_gloves", "miners_lamp", "copper_coin", "iron_winch"]:
+        chances.append(game_engine.chest_trinket_chance(run))
+        run.trinkets.append(t)
+    assert chances[0] == game_engine.CHEST_TRINKET_CHANCE
+    assert chances == sorted(chances, reverse=True) and chances[-1] < chances[0] / 2

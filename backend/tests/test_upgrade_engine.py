@@ -1,6 +1,6 @@
 import pytest
 
-from app.engine.upgrade_engine import hook_modifiers, offer_upgrades, total_effects
+from app.engine.upgrade_engine import MAX_MAGNET_RADIUS, MAX_STICK_CAPACITY, hook_modifiers, offer_upgrades, total_effects
 from app.services.content import game_content
 
 content = game_content()
@@ -44,13 +44,28 @@ def test_upgrade_effects_stack():
     assert m.grab_radius == fx["precision"].grab_radius
     assert m.capacity == 2
     assert m.max_lift_weight == 10 + fx["heavy_duty"].max_lift_weight
-    assert m.magnet_radius == 2 * fx["magnetic_hook"].magnet_radius
+    assert m.magnet_radius == min(2 * fx["magnetic_hook"].magnet_radius, MAX_MAGNET_RADIUS)
+    assert m.stick_capacity == 2 * fx["magnetic_hook"].stick_capacity
+
+
+def test_magnets_stack_only_so_far():
+    """Every magnet source at once still pulls at most MAX_MAGNET_RADIUS and sticks MAX_STICK_CAPACITY."""
+    m = mods({"magnetic_hook": 3, "lodestone_core": 1, "orbiting_pebbles": 1}, ["magnet_ring"])
+    assert m.magnet_radius == MAX_MAGNET_RADIUS
+    assert m.stick_capacity == MAX_STICK_CAPACITY
+    # every live source of magnet pull also lets the hook hold what it pulls
+    for u in content.upgrades:
+        if u.effects.magnet_radius > 0 or u.effects.lodestone_radius > 0 or u.effects.orbiters > 0:
+            assert u.effects.stick_capacity > 0, u.id
+    for t in content.trinkets:
+        if t.effects.magnet_radius > 0:
+            assert t.effects.stick_capacity > 0, t.id
 
 
 def test_trinkets_count_once():
     m = mods({"magnetic_hook": 1}, ["magnet_ring"])
     expected = content.upgrades_by_id["magnetic_hook"].effects.magnet_radius + content.trinkets_by_id["magnet_ring"].effects.magnet_radius
-    assert m.magnet_radius == expected
+    assert m.magnet_radius == min(expected, MAX_MAGNET_RADIUS)
 
 
 def test_hook_forms_need_min_level():

@@ -54,6 +54,8 @@ class Effects(BaseModel):
     shoot_speed_mult: float = 0
     grab_radius: float = 0
     magnet_radius: float = 0
+    #: How many items magnets, pebbles and the lodestone may stick to the hook per throw (capped).
+    stick_capacity: float = 0
     capacity: int = 0
     max_lift_weight: float = 0
     strength: float = 0
@@ -204,6 +206,8 @@ class HookModifiers(BaseModel):
     grab_radius: float = 0
     #: Small gold within this distance of the hook tip is pulled in (0 = off).
     magnet_radius: float = 0
+    #: How many items magnets, pebbles and the lodestone may stick to the hook per throw (capped).
+    stick_capacity: float = 0
     #: How many small items one throw can carry.
     capacity: int = 1
     #: Items heavier than this cannot be lifted.

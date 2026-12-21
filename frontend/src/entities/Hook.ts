@@ -52,7 +52,7 @@ const MAX_STEP = 1 / 480;
 export const HOMING_CONE = 0.35;
 /** Gravity Well looks for heavy items within this angle and distance. */
 const GRAVITY_CONE = 0.6;
-const GRAVITY_RANGE = 320;
+const GRAVITY_RANGE = 220;
 /** After any bounce, the hook snaps toward the nearest treasure within this angle of its new course. */
 const BOUNCE_SEEK_CONE = 0.8;
 const BOUNCE_SEEK_RANGE = 420;
@@ -63,6 +63,10 @@ export const ORBIT_RADIUS = 30;
 const ORBIT_SPIN = 5;
 /** A point is added to the rope's path every this many px. */
 const TRAIL_SPACING = 6;
+/** Magnetron pulls treasure up to this weight (medium gold, gems, chests), not big gold. */
+export const MAGNET_ALL_MAX_WEIGHT = 3;
+/** Lodestone Core pulls at most this many items per throw (they also count toward stickCapacity). */
+export const LODESTONE_PER_THROW = 1;
 /** Kraken: how many times per throw the tentacle lashes out at nearby loot. */
 export const LASHES_PER_THROW = 1;
 /** Longest flight before the hook gives up and reels in. */
@@ -116,6 +120,9 @@ export class Hook<T extends Grabbable> {
   private chainTarget: T | null = null;
   private chainUsed = false;
   private lashesLeft = 0;
+  /** Items stuck this throw (magnet, pebbles, lodestone). */
+  private stuck = 0;
+  private lodestoneLeft = 0;
 
   constructor(
     readonly originX: number,
@@ -183,6 +190,8 @@ export class Hook<T extends Grabbable> {
     this.chainTarget = null;
     this.chainUsed = false;
     this.lashesLeft = LASHES_PER_THROW;
+    this.stuck = 0;
+    this.lodestoneLeft = LODESTONE_PER_THROW;
     return true;
   }
 
@@ -500,11 +509,17 @@ export class Hook<T extends Grabbable> {
 
   private isMagnetic(item: T): boolean {
     if (item.magnetic) return true;
-    return this.params.magnetAll && item.homingTarget && !item.solid && item.weight <= this.params.maxLiftWeight;
+    const p = this.params;
+    return p.magnetAll && item.homingTarget && !item.solid && item.weight <= Math.min(MAGNET_ALL_MAX_WEIGHT, p.maxLiftWeight);
   }
 
-  /** Magnet: the item sticks to the hook, which keeps going toward what it was aimed at. */
+  /**
+   * Magnet: the item sticks to the hook, which keeps going toward what it was aimed at. Magnets,
+   * pebbles and the lodestone share `stickCapacity` per throw.
+   */
   private stick(item: T, events: HookEvents<T>): void {
+    if (this.stuck >= this.params.stickCapacity) return;
+    this.stuck++;
     this.carried.push(item);
     this.magnetized.add(item);
     events.grabbed.push(item);
@@ -547,12 +562,14 @@ export class Hook<T extends Grabbable> {
   /** Lodestone Core: on the way back, carried items pull nearby small gold onto themselves. */
   private lodestone(items: readonly T[], events: HookEvents<T>): void {
     const r = this.params.lodestoneRadius;
-    if (r <= 0 || this.carried.length === 0) return;
+    if (r <= 0 || this.carried.length === 0 || this.lodestoneLeft <= 0) return;
     const carriers = [...this.carried];
     for (const item of items) {
       if (!item.magnetic || this.carried.includes(item)) continue;
       const near = carriers.some((c) => Math.hypot(item.x - c.x, item.y - c.y) - item.radius - c.radius <= r);
-      if (near) this.stick(item, events);
+      if (!near || this.stuck >= this.params.stickCapacity) continue;
+      this.stick(item, events);
+      if (--this.lodestoneLeft <= 0) return;
     }
   }
 
