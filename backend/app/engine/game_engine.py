@@ -11,7 +11,7 @@ from dataclasses import dataclass, field
 from app.core.rng import make_rng
 from app.engine.difficulty_engine import LEVEL_DURATION_SECONDS
 from app.engine.game_content import GameContent
-from app.engine.level_engine import FIELD_AREA, WORLD_WIDTH, generate_level, shatter_positions
+from app.engine.level_engine import FIELD_AREA, WORLD_WIDTH, LevelLayout, build_level, into_reach, shatter_positions
 from app.engine.upgrade_engine import active_transformations, hook_modifiers, offer_upgrades, total_effects
 from app.schemas.run import FieldItem, Motion, RunState
 from app.schemas.trinket import Trinket
@@ -89,7 +89,8 @@ class LevelEnd:
 
 
 def new_run(run_id: str, seed: int, content: GameContent, unlocked: list[str] | tuple[str, ...] = ()) -> RunState:
-    items = new_field(seed, 1, content)
+    layout = new_level(seed, 1, content)
+    items = layout.items
     run = RunState(
         run_id=run_id,
         seed=seed,
@@ -102,6 +103,7 @@ def new_run(run_id: str, seed: int, content: GameContent, unlocked: list[str] | 
         next_item_id=len(items),
         unlocked=sorted(set(unlocked)),
     )
+    _set_theme(run, layout)
     _recompute(run, content)
     _start_level(run, content)
     return run
@@ -394,7 +396,9 @@ def finish_level(run: RunState, content: GameContent) -> LevelEnd:
             end.heirloom = e.heirloom_bonus
         _recompute(run, content)
         run.level += 1
-        run.items = new_field(run.seed, run.level, content)
+        layout = new_level(run.seed, run.level, content)
+        run.items = layout.items
+        _set_theme(run, layout)
         run.next_item_id = len(run.items)
         run.regrown = []
         run.target += _plan(content).quota(run.level)  # cumulative: surplus carries over
@@ -490,10 +494,27 @@ def _blast(
     return BlastResult(destroyed=[item.id for item in destroyed], spawned=spawned)
 
 
-def new_field(seed: int, level: int, content: GameContent) -> list[FieldItem]:
-    """The field for `level`, fitted to the level plan's value for it."""
+def field_seed(seed: int, level: int, content: GameContent) -> int:
+    """Which field a run plays on `level`: a pre-tested one from the seed pool when the level has
+    one (picked by the run seed), else the run's own seed."""
+    pool = _plan(content).seed_pool.get(level)
+    return make_rng(seed, level, "pool").choice(pool) if pool else seed
+
+
+def new_level(seed: int, level: int, content: GameContent, use_pool: bool = True) -> LevelLayout:
+    """The field for `level` (theme, set pieces, items), fitted to the level plan's value for it."""
     plan = _plan(content)
-    return generate_level(seed, level, content.minerals, plan.field_value(level), plan.tolerance)
+    fs = field_seed(seed, level, content) if use_pool else seed
+    return build_level(fs, level, content.minerals, plan.field_value(level), plan.tolerance, design=content.design)
+
+
+def new_field(seed: int, level: int, content: GameContent, use_pool: bool = True) -> list[FieldItem]:
+    return new_level(seed, level, content, use_pool).items
+
+
+def _set_theme(run: RunState, layout: LevelLayout) -> None:
+    a = layout.archetype
+    run.archetype, run.archetype_name, run.archetype_blurb = (a.id, a.name, a.blurb) if a else ("", "", "")
 
 
 def _plan(content: GameContent):
@@ -524,10 +545,11 @@ def _spawn(
     motion: Motion | None = None,
     value: int | None = None,
 ) -> list[FieldItem]:
-    """Create new items mid-level (fresh ids)."""
+    """Create new items mid-level (fresh ids), always somewhere a throw can reach."""
     m = content.minerals_by_id[mineral_id]
     out = []
-    for x, y in spots:
+    for spot in spots:
+        x, y = into_reach(*spot)
         out.append(
             FieldItem(
                 id=run.next_item_id,

@@ -16,6 +16,9 @@ class LevelSpec(BaseModel):
     quota: int = Field(gt=0)
     #: Quota-counting value on the field per $1 of quota (4 = the field holds 4x the quota).
     abundance: float = Field(ge=1.5)
+    #: How long a typical run should take to reach the quota (simulator, human mode). Tuning the
+    #: abundance aims at this, and the seed pool keeps fields that come closest.
+    target_seconds: float = Field(gt=0)
 
 
 class LevelPlan(BaseModel):
@@ -29,6 +32,10 @@ class LevelPlan(BaseModel):
     field_growth: float = Field(ge=1, le=1.2)
     #: The field's value may land this share above or below quota x abundance.
     tolerance: float = Field(gt=0, lt=0.5)
+    #: Pre-tested fields: for each level, field seeds the simulator played and kept because a typical
+    #: run reached the quota close to target_seconds (built by `python -m app.level_pool`). Levels
+    #: without a pool use the run's own seed.
+    seed_pool: dict[int, list[int]] = Field(default_factory=dict)
     #: Free-text design notes. Not shown in game.
     notes: str = ""
 

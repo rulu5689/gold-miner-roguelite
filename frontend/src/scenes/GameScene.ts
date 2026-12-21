@@ -170,7 +170,9 @@ export class GameScene extends Phaser.Scene {
     this.hud.setUpgrades(this.upgradeSummary());
     this.hud.setTrinkets(this.trinketSummary());
     this.hud.setTransformations(this.transformationNames());
+    this.hud.setTheme(this.run.archetype_name);
     this.createActiveButtons();
+    this.introduceLevel();
     this.trackLevelStart();
 
     // Treasure twinkles now and then
@@ -646,6 +648,18 @@ export class GameScene extends Phaser.Scene {
 
   private transformationNames(): string[] {
     return this.run.transformations.map((id) => this.transformationDefs.get(id)?.name ?? id);
+  }
+
+  /** The level number, its theme and a line about it, fading out over the first seconds. */
+  private introduceLevel(): void {
+    const box = this.add.container(GAME_WIDTH / 2, GAME_HEIGHT * 0.42).setDepth(38).setScale(UI_SCALE).setAlpha(0);
+    box.add(this.add.text(0, -34, `Level ${this.run.level}`, textStyle(26, "#ffe0b2", { fontStyle: "bold", letterSpacing: 4 })).setOrigin(0.5));
+    if (this.run.archetype_name) {
+      box.add(this.add.text(0, 6, this.run.archetype_name, textStyle(48, "#ffd54f", { fontStyle: "bold" })).setOrigin(0.5));
+      box.add(this.add.text(0, 50, this.run.archetype_blurb, textStyle(20, "#f3e5c0")).setOrigin(0.5));
+    }
+    this.tweens.add({ targets: box, alpha: 1, duration: 300 });
+    this.tweens.add({ targets: box, alpha: 0, y: box.y - 30, delay: 1900, duration: 600, onComplete: () => box.destroy() });
   }
 
   /** Big banner when a transformation kicks in mid-level. */

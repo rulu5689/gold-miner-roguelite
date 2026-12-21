@@ -34,6 +34,10 @@ class FieldItem(BaseModel):
 
 
 class RunState(BaseModel):
+    #: This level's theme (see app/data/setpieces.json): id, name and a one-line description.
+    archetype: str = ""
+    archetype_name: str = ""
+    archetype_blurb: str = ""
     #: Achievements unlocked when the run started (they widen the trinket pool).
     unlocked: list[str] = Field(default_factory=list)
     """Full, serializable state of one run."""

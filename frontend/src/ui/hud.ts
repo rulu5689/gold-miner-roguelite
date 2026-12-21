@@ -27,6 +27,7 @@ export class Hud {
   private time: Phaser.GameObjects.Text;
   private timer: Phaser.GameObjects.Graphics;
   private crit: Phaser.GameObjects.Text;
+  private theme: Phaser.GameObjects.Text;
   private status: Phaser.GameObjects.Text;
   private upgrades: Phaser.GameObjects.Text;
   private trinkets: Phaser.GameObjects.Text;
@@ -54,6 +55,7 @@ export class Hud {
     this.time = add(scene.add.text(rx + 290, 26, "", textStyle(26, "#fff3d6", { fontStyle: "bold" })).setOrigin(1, 0));
     this.timer = add(scene.add.graphics());
     this.crit = add(scene.add.text(rx + 20, 92, "", textStyle(16, "#ff8fb1")));
+    this.theme = add(scene.add.text(rx + 290, 92, "", textStyle(16, "#ffe0b2", { fontStyle: "bold" })).setOrigin(1, 0));
 
     this.forms = add(scene.add.text(18, 136, "", textStyle(20, "#ffd54f", { fontStyle: "bold" })));
     this.status = add(scene.add.text(UI_WIDTH - 20, 136, "", textStyle(20, "#ffcc80", { fontStyle: "bold" })).setOrigin(1, 0));
@@ -67,6 +69,11 @@ export class Hud {
 
   setTrinkets(text: string): void {
     this.trinkets.setText(text);
+  }
+
+  /** The level's theme ("Gem Cave"), in the level panel. */
+  setTheme(name: string): void {
+    this.theme.setText(name);
   }
 
   /** Active transformations, shown as gold badges under the money panel. */

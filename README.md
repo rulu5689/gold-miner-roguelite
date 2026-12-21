@@ -231,6 +231,8 @@ cd backend && source .venv/bin/activate && python -m app.registers --markdown ..
 **Planned entry notes** follow a pattern: `Needs:` the new mechanic it requires, `Balance:` the target and what keeps it in check.
 - Each level lasts **60 seconds**. Reach the target money to go to the next level; otherwise the run ends.
 - **Difficulty:** every level has a **fixed quota**, the same for every player and every seed (`backend/app/data/levels.json`). Targets are cumulative, so money above a target carries over. Each field is generated to fit its quota: its quota-counting value (liftable items, weighted by `quota_weight`) lands within ±6% of quota × the level's *abundance*, topped up with gold if the seed rolled a poor field and thinned out if it rolled a rich one. Fields grow from about 51 items on level 1 to 107, rocks get more common and big gold and gems sit deeper. After level 10, quotas grow 6% a level while fields grow only 1.5%, so each level asks for a bigger share.
+- **Level design:** every level has a **theme** (The Mine, Gold Rush, Critter Den, Rockfall, Gem Cave, Powder Keg) that changes what spawns, shown when the level starts and in the level panel. Each level also gets 1–4 hand-designed **set pieces** (TNT Vault, Nugget Vein, Boulder Gate, Rock Shelf, Snake Nest, Crystal Grotto and more) before the rest is filled at random; set pieces are never thinned out. Everything is placed **within the hook's swing** (70° either side of the winch, with a 2° margin), creature paths and mid-level spawns included, so nothing sits in a corner no throw can reach. Data: `backend/app/data/setpieces.json`.
+- **Pre-tested fields:** for levels 1–10, runs play one of 16 fields per level that the balance simulator tested and kept because a typical run reaches the quota close to the level's target time (`seed_pool` in `levels.json`). That cut the spread between fields of the same level from ±7–22 s to ±2–8 s. Levels past the pool use the run's own seed. See **Balancing** for how to rebuild it.
 
 | Level | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 |
 |---|---|---|---|---|---|---|---|---|---|---|
@@ -420,6 +422,24 @@ In this bigger, busier world misses are more common, which spreads the `speed` n
 **Known gaps** (from the latest run):
 - Double Hook (0.96×) and Precision (1.06×) are below target and need a redesign rather than new numbers.
 - Grab range is worth little to a careful player: a bigger grab range also snags rocks you aim past. A grab range that only applies to treasure would fix Precision, Miner's Lamp and Sharpened Claws.
+
+### Level calibration and the seed pool
+
+After changing items, set pieces or themes, re-tune each level's abundance (repeat once or twice), then rebuild the pool:
+
+```bash
+cd backend && python -m app.balance_export ../frontend/tune-input.json --levels 1-10 --seeds 16 --difficulty-only
+cd ../frontend && npx vite-node scripts/balance.ts tune-input.json human --per-level tune-results.json
+cd ../backend && python -m app.level_pool tune ../frontend/tune-results.json
+```
+
+```bash
+cd backend && python -m app.level_pool export ../frontend/pool-input.json --candidates 40
+cd ../frontend && npx vite-node scripts/balance.ts pool-input.json human --per-level pool-results.json
+cd ../backend && python -m app.level_pool select ../frontend/pool-results.json --keep 16
+```
+
+`tune` nudges each level's abundance toward its `target_seconds`; `select` keeps the 16 candidate fields per level whose typical-run time is closest to the target, taking themes in turn so every theme gets a share. The pool build takes about 4 minutes.
 
 ## Tests
 

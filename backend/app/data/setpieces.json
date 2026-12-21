@@ -1,0 +1,114 @@
+{
+  "set_pieces": [
+    {"id": "tnt_vault", "name": "TNT Vault", "band": "deep", "weight": 1, "tags": ["explosive", "gem"],
+     "notes": "A diamond walled in by rocks. The barrel's blast (110 px) reaches every rock: hook the barrel, then the diamond.",
+     "slots": [
+       {"mineral": "diamond"},
+       {"mineral": "rock_small", "dx": 46, "dy": 0},
+       {"mineral": "rock_small", "dx": 23, "dy": 40},
+       {"mineral": "rock_small", "dx": -23, "dy": 40},
+       {"mineral": "rock_small", "dx": -46, "dy": 0},
+       {"mineral": "rock_small", "dx": -23, "dy": -40},
+       {"mineral": "rock_small", "dx": 23, "dy": -40},
+       {"mineral": "tnt_barrel", "dx": 62, "dy": -46}
+     ]},
+    {"id": "nugget_vein", "name": "Nugget Vein", "band": "middle", "weight": 1.4, "tags": ["gold", "line"],
+     "notes": "A diagonal line of small nuggets: one lucky throw (Chain Hook, Serpentine, Magnetic) takes several.",
+     "slots": [
+       {"mineral": "gold_small", "dx": 0, "dy": 0, "jitter": 5},
+       {"mineral": "gold_small", "dx": 40, "dy": 30, "jitter": 5},
+       {"mineral": "gold_small", "dx": 80, "dy": 60, "jitter": 5},
+       {"mineral": "gold_small", "dx": 120, "dy": 90, "jitter": 5},
+       {"mineral": "gold_small", "dx": 160, "dy": 120, "jitter": 5, "chance": 0.7},
+       {"mineral": "gold_small", "dx": 200, "dy": 150, "jitter": 5, "chance": 0.5}
+     ]},
+    {"id": "boulder_gate", "name": "Boulder Gate", "band": "middle", "weight": 1, "tags": ["rock", "gold"],
+     "notes": "Big gold right under a boulder: a straight drop hits the boulder, so come in at an angle.",
+     "slots": [
+       {"mineral": "boulder"},
+       {"mineral": "gold_large", "dx": 0, "dy": 100, "jitter": 6},
+       {"mineral": "rock_large", "dx": -100, "dy": 50, "jitter": 8, "chance": 0.6},
+       {"mineral": "rock_large", "dx": 100, "dy": 50, "jitter": 8, "chance": 0.6}
+     ]},
+    {"id": "chest_cache", "name": "Chest Cache", "band": "middle", "weight": 1, "tags": ["chest", "rock"],
+     "slots": [
+       {"mineral": "gold_chest"},
+       {"mineral": "rock_large", "dx": -62, "dy": -4},
+       {"mineral": "rock_large", "dx": 62, "dy": -4},
+       {"mineral": "rock_small", "dx": 0, "dy": -46, "chance": 0.5}
+     ]},
+    {"id": "mole_run", "name": "Mole Run", "band": "middle", "weight": 1, "tags": ["creature"],
+     "notes": "Two moles patrolling either side of a nugget.",
+     "slots": [
+       {"mineral": "gold_medium"},
+       {"mineral": "mole", "dx": -85, "dy": 0, "jitter": 10},
+       {"mineral": "mole", "dx": 85, "dy": 0, "jitter": 10}
+     ]},
+    {"id": "crystal_grotto", "name": "Crystal Grotto", "band": "deep", "weight": 1, "tags": ["crystal", "gem"],
+     "slots": [
+       {"mineral": "crystal_cluster"},
+       {"mineral": "crystal_cluster", "dx": 58, "dy": 22, "chance": 0.5},
+       {"mineral": "ruby", "dx": -48, "dy": 26, "jitter": 4},
+       {"mineral": "gold_small", "dx": 20, "dy": -48, "jitter": 4}
+     ]},
+    {"id": "rock_shelf", "name": "Rock Shelf", "band": "middle", "weight": 1, "tags": ["rock", "gold"],
+     "notes": "A row of big rocks with gold tucked underneath: thread the gaps.",
+     "slots": [
+       {"mineral": "rock_large", "dx": -150, "dy": 0, "chance": 0.85},
+       {"mineral": "rock_large", "dx": -75, "dy": 0, "chance": 0.85},
+       {"mineral": "rock_large", "dx": 0, "dy": 0},
+       {"mineral": "rock_large", "dx": 75, "dy": 0, "chance": 0.85},
+       {"mineral": "rock_large", "dx": 150, "dy": 0, "chance": 0.85},
+       {"mineral": "gold_medium", "dx": -60, "dy": 72, "jitter": 4},
+       {"mineral": "gold_medium", "dx": 0, "dy": 78, "jitter": 4},
+       {"mineral": "gold_medium", "dx": 60, "dy": 72, "jitter": 4}
+     ]},
+    {"id": "gem_pocket", "name": "Gem Pocket", "band": "deep", "weight": 0.8, "tags": ["gem"],
+     "slots": [
+       {"mineral": "diamond"},
+       {"mineral": "ruby", "dx": 32, "dy": 14, "jitter": 3},
+       {"mineral": "gold_small", "dx": -32, "dy": 20, "jitter": 3, "chance": 0.6}
+     ]},
+    {"id": "snake_nest", "name": "Snake Nest", "band": "middle", "weight": 0.9, "tags": ["hazard", "gold"],
+     "notes": "Gold around a snake: worth it, if you don't get bitten.",
+     "slots": [
+       {"mineral": "snake"},
+       {"mineral": "gold_medium", "dx": -56, "dy": 30, "jitter": 4},
+       {"mineral": "gold_medium", "dx": 56, "dy": 30, "jitter": 4},
+       {"mineral": "gold_small", "dx": 0, "dy": 56, "jitter": 4}
+     ]},
+    {"id": "pot_shelf", "name": "Pot Shelf", "band": "shallow", "weight": 1, "tags": ["pot"],
+     "slots": [
+       {"mineral": "clay_pot", "dx": -60, "dy": 0, "jitter": 4},
+       {"mineral": "clay_pot", "dx": 0, "dy": 0, "jitter": 4},
+       {"mineral": "clay_pot", "dx": 60, "dy": 0, "jitter": 4},
+       {"mineral": "gold_small", "dx": 0, "dy": 42, "chance": 0.5}
+     ]},
+    {"id": "giant_dig", "name": "Giant Dig", "band": "deep", "weight": 0.6, "tags": ["gold", "heavy"],
+     "notes": "A giant nugget only Heavy Duty can lift. It doesn't count toward the quota: pure temptation.",
+     "slots": [
+       {"mineral": "gold_giant"},
+       {"mineral": "rock_small", "dx": 74, "dy": -22, "jitter": 6},
+       {"mineral": "rock_small", "dx": -74, "dy": -22, "jitter": 6}
+     ]},
+    {"id": "scarab_shrine", "name": "Scarab Shrine", "band": "deep", "weight": 0.7, "tags": ["creature", "gem"],
+     "slots": [
+       {"mineral": "golden_scarab"},
+       {"mineral": "clay_pot", "dx": -42, "dy": 16},
+       {"mineral": "clay_pot", "dx": 42, "dy": 16}
+     ]}
+  ],
+  "archetypes": [
+    {"id": "classic", "name": "The Mine", "blurb": "A bit of everything.", "weight": 3},
+    {"id": "gold_rush", "name": "Gold Rush", "blurb": "Gold everywhere and fewer rocks. The target doesn't care.", "weight": 2,
+     "spawn_mult": {"gold": 1.4, "rock": 0.7}, "piece_tags": {"gold": 2.5, "line": 2}},
+    {"id": "critter_den", "name": "Critter Den", "blurb": "Things are moving down there. Mind the snakes.", "weight": 1.5, "min_level": 2,
+     "spawn_mult": {"creature": 2.5, "hazard": 1.8}, "piece_tags": {"creature": 3, "hazard": 2}},
+    {"id": "rockfall", "name": "Rockfall", "blurb": "Rocks block every lane. Aim between them, or blow them up.", "weight": 2, "min_level": 3,
+     "spawn_mult": {"rock": 1.6}, "piece_tags": {"rock": 2.5}},
+    {"id": "gem_cave", "name": "Gem Cave", "blurb": "Gems and crystals glitter in the deep.", "weight": 1.5, "min_level": 3,
+     "spawn_mult": {"gem": 2.2, "crystal": 2.0, "gold": 0.8}, "piece_tags": {"gem": 3, "crystal": 3}},
+    {"id": "powder_keg", "name": "Powder Keg", "blurb": "TNT everywhere. One spark clears a lane.", "weight": 1, "min_level": 4,
+     "spawn_mult": {"explosive": 3}, "piece_tags": {"explosive": 4}}
+  ]
+}

@@ -63,13 +63,13 @@ def test_quotas_rise_every_level_including_after_the_table():
 
 
 def test_the_level_plan_is_validated():
-    good = {"levels": [{"level": 1, "quota": 100, "abundance": 4}, {"level": 2, "quota": 200, "abundance": 4}],
+    good = {"levels": [{"level": 1, "quota": 100, "abundance": 4, "target_seconds": 30}, {"level": 2, "quota": 200, "abundance": 4, "target_seconds": 35}],
             "quota_growth": 1.05, "field_growth": 1.01, "tolerance": 0.05}
     LevelPlan(**good)
     with pytest.raises(ValidationError, match="in order"):
         LevelPlan(**(good | {"levels": [good["levels"][1]]}))
     with pytest.raises(ValidationError, match="rise"):
-        LevelPlan(**(good | {"levels": [good["levels"][0], {"level": 2, "quota": 50, "abundance": 4}]}))
+        LevelPlan(**(good | {"levels": [good["levels"][0], {"level": 2, "quota": 50, "abundance": 4, "target_seconds": 35}]}))
     with pytest.raises(ValidationError):
         LevelPlan(**(good | {"tolerance": 0.9}))
 

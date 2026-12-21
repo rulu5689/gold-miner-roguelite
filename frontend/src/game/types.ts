@@ -184,6 +184,10 @@ export interface FieldItem {
 
 export interface RunState {
   run_id: string;
+  /** This level's theme (backend app/data/setpieces.json): id, name, one-line description. */
+  archetype: string;
+  archetype_name: string;
+  archetype_blurb: string;
   /** Achievements unlocked when the run started. */
   unlocked: string[];
   seed: number;

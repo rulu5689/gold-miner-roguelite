@@ -7,3 +7,5 @@ __pycache__/
 .pytest_cache/
 *.db
 balance-input.json
+*-input.json
+*-results.json

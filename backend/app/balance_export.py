@@ -75,7 +75,7 @@ def main() -> None:
     content = game_content()
     if args.ready:
         ready = [e for e in load_enhancements() if e.status == "planned" and "ready" in e.tags]
-        content = GameContent(content.minerals, [*content.upgrades, *ready], content.trinkets, content.transformations, content.levels)
+        content = GameContent(content.minerals, [*content.upgrades, *ready], content.trinkets, content.transformations, content.levels, content.design)
     levels = [
         {
             "seed": seed,

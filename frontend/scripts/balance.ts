@@ -14,7 +14,7 @@
  * Skill (3rd argument): "human" (default) aims with a small random error and takes time to decide;
  * "perfect" aims exactly and instantly. The random draws are the same for every build.
  */
-import { readFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { Hook, type Grabbable } from "../src/entities/Hook";
 import { applyModifiers, DEFAULT_HOOK_PARAMS, type HookParams } from "../src/game/hookParams";
 import { GAME_HEIGHT, GAME_WIDTH } from "../src/config";
@@ -322,6 +322,24 @@ for (const group of groups.filter((g) => g !== "typical")) {
       `${r.build.name.padEnd(26)}${group.padEnd(20)}${(r.toQuota.toFixed(1) + "s").padStart(9)}${speed.padStart(8)}${Math.round(r.avg).toString().padStart(9)}${pct.padStart(11)}${String(r.missed).padStart(8)}${r.throws.toFixed(1).padStart(8)}`,
     );
   }
+}
+
+// --- Per-level results (for the backend's seed pool: python -m app.level_pool select) ----------
+const perLevelFlag = process.argv.indexOf("--per-level");
+if (perLevelFlag > 0 && process.argv[perLevelFlag + 1]) {
+  const out = results
+    .filter((x) => x.build.group === "baseline" || x.build.group === "typical")
+    .flatMap(({ build, perLevel }) =>
+      perLevel.map((r, i) => ({
+        build: build.group,
+        seed: input.levels[i].seed,
+        level: input.levels[i].level,
+        // null = never reached the quota
+        seconds: r.toQuota === Infinity ? null : Math.round(r.toQuota * 10) / 10,
+      })),
+    );
+  writeFileSync(process.argv[perLevelFlag + 1], JSON.stringify(out));
+  console.log(`Wrote ${out.length} per-level results to ${process.argv[perLevelFlag + 1]}`);
 }
 
 // --- Difficulty curve: per level, for the plain hook and a typical run ---------------------

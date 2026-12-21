@@ -5,7 +5,8 @@ The registers:
   trinkets.json         trinkets (equipment from golden chests)
   transformations.json  transformations (own enough of a family and you transform)
   achievements.json     achievements (goals that persist between runs; some unlock trinkets)
-Plus levels.json: the fixed quota and field richness of every level.
+Plus levels.json (the fixed quota and field richness of every level) and setpieces.json (set
+pieces and level themes).
 Entries with status "planned" are logged ideas only; the game uses "live" entries.
 """
 
@@ -18,6 +19,7 @@ from pydantic import TypeAdapter
 from app.engine.game_content import GameContent
 from app.engine.upgrade_engine import SUPPORTED_ACTIONS, SUPPORTED_EFFECTS, SUPPORTED_HOOK_FORMS
 from app.schemas.achievement import Achievement
+from app.schemas.level_design import LevelDesign
 from app.schemas.level_plan import LevelPlan
 from app.schemas.mineral import Mineral
 from app.schemas.transformation import Transformation
@@ -142,6 +144,23 @@ def load_level_plan() -> LevelPlan:
 
 
 @lru_cache
+def load_level_design() -> LevelDesign:
+    """Set pieces and level themes. Every item a set piece uses must exist."""
+    design = LevelDesign.model_validate_json((DATA_DIR / "setpieces.json").read_text(encoding="utf-8"))
+    known = {m.id for m in load_minerals()}
+    for kind, entries in (("set piece", design.set_pieces), ("theme", design.archetypes)):
+        ids = [e.id for e in entries]
+        duplicates = sorted({i for i in ids if ids.count(i) > 1})
+        if duplicates:
+            raise RegisterError(f"Duplicate {kind} ids: {duplicates}")
+    for piece in design.set_pieces:
+        missing = sorted({s.mineral for s in piece.slots} - known)
+        if missing:
+            raise RegisterError(f"set piece {piece.id}: unknown minerals {missing}")
+    return design
+
+
+@lru_cache
 def load_upgrades() -> tuple[Enhancement, ...]:
     """The pool offered after each level: live enhancements (passive and active)."""
     return tuple(e for e in load_enhancements() if e.status == "live")
@@ -156,4 +175,4 @@ def load_live_trinkets() -> tuple[Trinket, ...]:
 def game_content() -> GameContent:
     load_achievements()  # validates trinket unlocks
     live = tuple(t for t in load_transformations() if t.status == "live")
-    return GameContent(load_minerals(), load_upgrades(), load_live_trinkets(), live, load_level_plan())
+    return GameContent(load_minerals(), load_upgrades(), load_live_trinkets(), live, load_level_plan(), load_level_design())
