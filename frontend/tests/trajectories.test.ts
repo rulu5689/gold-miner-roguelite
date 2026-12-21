@@ -108,8 +108,8 @@ describe("trajectories", () => {
   });
 
   it("Gravity Well bends gently toward heavy treasure nearby", () => {
-    // A little off the aim line: the well finds it, a plain hook misses
-    const slightly = () => [item("heavy", 480 + Math.tan(0.15) * 300, 380, { weight: 8, radius: 14, small: false })];
+    // A little off the aim line (24 px): the well finds it, a plain hook (reach 20 px) misses
+    const slightly = () => [item("heavy", 480 + Math.tan(0.08) * 300, 380, { weight: 8, radius: 14, small: false })];
     expect(throwAt(makeHook({ gravity: 1.0 }), 0, slightly()).delivered).toEqual(["heavy"]);
     expect(throwAt(makeHook(), 0, slightly()).delivered).toEqual([]);
     // Far off the line (17 degrees): too far for the gentler well

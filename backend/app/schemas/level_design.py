@@ -37,7 +37,8 @@ class SetPiece(BaseModel):
     #: Where in the field the anchor goes: top 30%, the middle, or the bottom part.
     band: Band
     weight: float = Field(default=1, gt=0)
-    #: Themes favour pieces by tag (e.g. Gem Cave likes "gem").
+    #: Themes favour pieces by tag (e.g. Gem Cave likes "gem"). "gate": the piece's heavy item is
+    #: the point (Boulder Gate, Giant Dig), so what it hides doesn't count toward the blocking cap.
     tags: list[str] = Field(default_factory=list)
     slots: list[Slot] = Field(min_length=2)
     #: Free-text design notes. Not shown in game.

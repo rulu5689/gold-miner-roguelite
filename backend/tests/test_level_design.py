@@ -174,3 +174,49 @@ def test_pool_selection_keeps_the_closest_and_mixes_themes():
     assert pool[1] == sorted([1, 6, 7])
     # Too few close candidates: fill with the next best rather than come up short
     assert len(select_pool(results, {1: 30}, lambda s, l: "a", keep=7)[1]) == 7
+
+
+# --- Blockers -------------------------------------------------------------------------------------
+
+
+def test_no_field_hides_more_than_the_cap_behind_unliftable_items():
+    from app.engine.level_engine import SHADOW_CAP, shadowed_share
+
+    for level in range(1, 16):
+        for seed in range(12):
+            lay = layout(seed, level)
+            gates = {id(lay.items[i]) for i in lay.gate_ids}
+            assert shadowed_share(lay.items, content.minerals_by_id, gates) <= SHADOW_CAP + 1e-9, (level, seed)
+
+
+def test_deliberate_blocks_stay_put_and_dont_count():
+    """Boulder Gate's boulder still sits right above its gold."""
+    for seed in range(60):
+        lay = layout(seed, 5)
+        if "boulder_gate" in lay.pieces:
+            assert lay.gate_ids and all(lay.items[i].mineral_id == "boulder" for i in lay.gate_ids)
+            boulder = lay.items[lay.gate_ids[0]]
+            assert any(i.mineral_id == "gold_large" and abs(i.x - boulder.x) < 20 and 80 < i.y - boulder.y < 120 for i in lay.items)
+            return
+    raise AssertionError("no Boulder Gate in 60 seeds")
+
+
+def test_shadow_measure():
+    from app.engine.level_engine import shadowed_share
+
+    gold = item(1, "gold_large", HOOK_X, 800)
+    boulder = item(2, "boulder", HOOK_X, 500)
+    by = content.minerals_by_id
+    assert shadowed_share([gold], by) == 0
+    assert shadowed_share([gold, boulder], by) == 1  # straight under a boulder: every throw stops on it
+    assert shadowed_share([gold, boulder], by, {id(boulder)}) == 0  # unless it's a deliberate block
+    assert shadowed_share([gold, item(2, "boulder", HOOK_X + 300, 500)], by) == 0  # off to the side: fine
+
+
+def test_the_random_fill_places_few_unliftable_items():
+    from app.engine.level_engine import MAX_UNLIFTABLE
+
+    for seed in range(15):
+        lay = layout(seed, 12)
+        heavy_in_pieces = sum(1 for i in lay.gate_ids)
+        assert sum(i.weight > 10 for i in lay.items) <= MAX_UNLIFTABLE + heavy_in_pieces + 1

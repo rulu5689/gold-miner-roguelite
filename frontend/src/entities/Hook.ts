@@ -52,7 +52,7 @@ const MAX_STEP = 1 / 480;
 export const HOMING_CONE = 0.35;
 /** Gravity Well looks for heavy items within this angle and distance. */
 const GRAVITY_CONE = 0.6;
-const GRAVITY_RANGE = 220;
+const GRAVITY_RANGE = 150;
 /** After any bounce, the hook snaps toward the nearest treasure within this angle of its new course. */
 const BOUNCE_SEEK_CONE = 0.8;
 const BOUNCE_SEEK_RANGE = 420;

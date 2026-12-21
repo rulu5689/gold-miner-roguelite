@@ -22,7 +22,7 @@
        {"mineral": "gold_small", "dx": 160, "dy": 120, "jitter": 5, "chance": 0.7},
        {"mineral": "gold_small", "dx": 200, "dy": 150, "jitter": 5, "chance": 0.5}
      ]},
-    {"id": "boulder_gate", "name": "Boulder Gate", "band": "middle", "weight": 1, "tags": ["rock", "gold"],
+    {"id": "boulder_gate", "name": "Boulder Gate", "band": "middle", "weight": 1, "tags": ["rock", "gold", "gate"],
      "notes": "Big gold right under a boulder: a straight drop hits the boulder, so come in at an angle.",
      "slots": [
        {"mineral": "boulder"},
@@ -84,7 +84,7 @@
        {"mineral": "clay_pot", "dx": 60, "dy": 0, "jitter": 4},
        {"mineral": "gold_small", "dx": 0, "dy": 42, "chance": 0.5}
      ]},
-    {"id": "giant_dig", "name": "Giant Dig", "band": "deep", "weight": 0.6, "tags": ["gold", "heavy"],
+    {"id": "giant_dig", "name": "Giant Dig", "band": "deep", "weight": 0.6, "tags": ["gold", "heavy", "gate"],
      "notes": "A giant nugget only Heavy Duty can lift. It doesn't count toward the quota: pure temptation.",
      "slots": [
        {"mineral": "gold_giant"},

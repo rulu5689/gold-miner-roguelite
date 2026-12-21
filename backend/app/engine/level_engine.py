@@ -38,6 +38,22 @@ REACH_MARGIN = math.radians(2)
 
 GAP = 6
 PLACEMENT_TRIES = 60
+#: At most this share of a field's treasure value may hide behind items a basic hook can't lift
+#: (boulders, giant gold): every throw that could reach it would stop dead on one. Set pieces built
+#: around a block on purpose (Boulder Gate) don't count.
+SHADOW_CAP = 0.10
+#: The hook's grab reach, added to item radii when judging what a throw touches (frontend hookParams).
+GRAB_RADIUS = 6
+#: Categories a throw is after (what a blocker can hide).
+TREASURE_CATEGORIES = frozenset({"gold", "gem", "chest", "pot", "creature"})
+#: Moves tried per blocker, and blockers moved at most, when a field hides too much.
+UNBLOCK_SPOTS = 60
+#: The random fill places at most this many items a basic hook can't lift (set pieces add their own).
+MAX_UNLIFTABLE = 6
+UNBLOCK_ROUNDS = 24
+#: Most tries land near the bottom, where little sits behind a blocker.
+UNBLOCK_DEEP_SHARE = 0.75
+UNBLOCK_DEEP_FROM = 0.7
 #: Most gold a sparse field gets topped up with (placements, not dollars).
 MAX_TOP_UP = 120
 #: Where set piece anchors go, as shares of the field's height (top to bottom).
@@ -85,6 +101,8 @@ class LevelLayout:
     archetype: Archetype | None = None
     #: Ids of the set pieces placed, in order.
     pieces: list[str] = field(default_factory=list)
+    #: Item ids of heavy items that block on purpose (Boulder Gate).
+    gate_ids: list[int] = field(default_factory=list)
 
 
 def set_piece_count(level: int) -> int:
@@ -144,6 +162,7 @@ def build_level(
     ]
     items: list[FieldItem] = []
     protected: set[int] = set()
+    gates: set[int] = set()  # heavy items of pieces that block on purpose
     pieces: list[str] = []
     if design:
         for _ in range(set_piece_count(level)):
@@ -153,15 +172,138 @@ def build_level(
             placed = _place_piece(items, piece, by_id, rng, area)
             if placed:
                 protected.update(id(i) for i in placed)
+                if "gate" in piece.tags:
+                    gates.update(id(i) for i in placed if i.weight > BASE_MAX_LIFT)
                 pieces.append(piece.id)
 
+    light = [m for m in pool if m.weight <= BASE_MAX_LIFT]
+    light_weights = [w for m, w in zip(pool, weights) if m.weight <= BASE_MAX_LIFT]
+    heavy = sum(i.weight > BASE_MAX_LIFT for i in items)
     for _ in range(max(0, item_count(level) - len(items))):
-        _place(items, rng.choices(pool, weights=weights, k=1)[0], rng, area)
+        m = rng.choices(pool, weights=weights, k=1)[0]
+        if m.weight > BASE_MAX_LIFT:
+            if heavy >= MAX_UNLIFTABLE:
+                m = rng.choices(light, weights=light_weights, k=1)[0]
+            else:
+                heavy += 1
+        _place(items, m, rng, area)
 
     if value_target is not None:
         _fit_value(items, value_target, tolerance, pool, by_id, rng, area, protected)
+    _unblock(items, by_id, protected, gates, rng, area)
+    exempt = {k for k, i in enumerate(items) if id(i) in gates}
     items = [item.model_copy(update={"id": i}) for i, item in enumerate(items)]
-    return LevelLayout(items=items, archetype=archetype, pieces=pieces)
+    return LevelLayout(items=items, archetype=archetype, pieces=pieces, gate_ids=sorted(exempt))
+
+
+# --- Blockers: treasure hidden behind items too heavy to lift ----------------------------------------
+
+
+def _angles(item: FieldItem) -> tuple[float, float, float]:
+    """The swing angles at which a straight throw touches `item`: (low, high, distance)."""
+    dx, dy = item.x - HOOK_X, item.y - HOOK_Y
+    dist = math.hypot(dx, dy)
+    centre = math.atan2(dx, dy)
+    half = math.asin(min(1.0, (item.radius + GRAB_RADIUS) / max(dist, 1e-6)))
+    return centre - half, centre + half, dist
+
+
+def _covered(low: float, high: float, intervals: list[tuple[float, float]]) -> bool:
+    """Whether the union of `intervals` covers [low, high]."""
+    reach = low
+    for a, b in sorted(intervals):
+        if a > reach:
+            return False
+        reach = max(reach, b)
+        if reach >= high:
+            return True
+    return reach >= high
+
+
+def shadowed_share(items: Sequence[FieldItem], by_id: dict[str, Mineral], exempt: frozenset[int] | set[int] = frozenset()) -> float:
+    """Share of the field's treasure value that every straight throw would reach only through an item
+    a basic hook can't lift. Blockers in `exempt` (set piece blocks, by object id) don't count: what
+    they hide is hidden on purpose."""
+    blockers = [b for b in items if b.weight > BASE_MAX_LIFT]
+    treasure = [t for t in items if by_id[t.mineral_id].category in TREASURE_CATEGORIES and t.weight <= BASE_MAX_LIFT]
+    total = sum(t.value for t in treasure)
+    if not blockers or total <= 0:
+        return 0.0
+    shadows = [_angles(b) for b in blockers]
+    hidden = 0
+    for t in treasure:
+        low, high, dist = _angles(t)
+        nearer = [(a, b) for (a, b, d), blk in zip(shadows, blockers) if d < dist]
+        if not _covered(low, high, nearer):
+            continue
+        on_purpose = [(a, b) for (a, b, d), blk in zip(shadows, blockers) if d < dist and id(blk) in exempt]
+        if not _covered(low, high, on_purpose):
+            hidden += t.value
+    return hidden / total
+
+
+def _hiders(items: Sequence[FieldItem], by_id: dict[str, Mineral], exempt: set[int]) -> dict[int, float]:
+    """For each blocker (by object id): the value of hidden treasure it helps hide."""
+    blockers = [b for b in items if b.weight > BASE_MAX_LIFT]
+    shadows = [(b, *_angles(b)) for b in blockers]
+    score: dict[int, float] = {id(b): 0.0 for b in blockers}
+    for t in items:
+        if by_id[t.mineral_id].category not in TREASURE_CATEGORIES or t.weight > BASE_MAX_LIFT:
+            continue
+        low, high, dist = _angles(t)
+        nearer = [(b, a, z) for b, a, z, d in shadows if d < dist]
+        if not _covered(low, high, [(a, z) for _, a, z in nearer]):
+            continue
+        if _covered(low, high, [(a, z) for b, a, z in nearer if id(b) in exempt]):
+            continue  # hidden on purpose
+        for b, a, z in nearer:
+            if a < high and z > low:
+                score[id(b)] += t.value
+    return score
+
+
+def _unblock(
+    items: list[FieldItem], by_id: dict[str, Mineral], protected: set[int], gates: set[int], rng: Random, area: FieldArea
+) -> None:
+    """Move blockers (not set pieces) until the field hides at most SHADOW_CAP of its treasure.
+    Each round moves the blocker involved in hiding the most to the best spot found (mostly near the
+    bottom, where little sits behind it); a move may not help alone (two blockers side by side), as
+    long as it doesn't make things worse."""
+    exempt = gates
+    for _ in range(UNBLOCK_ROUNDS):
+        share = shadowed_share(items, by_id, exempt)
+        if share <= SHADOW_CAP:
+            return
+        score = _hiders(items, by_id, exempt)
+        movable = [b for b in items if b.weight > BASE_MAX_LIFT and id(b) not in protected and score.get(id(b), 0) > 0]
+        if not movable:
+            return
+        worst = max(movable, key=lambda b: score[id(b)])
+        best_spot, best_share = None, share
+        for _ in range(UNBLOCK_SPOTS):
+            r = worst.radius
+            x = rng.uniform(area.left + r, area.right - r)
+            deep = rng.random() < UNBLOCK_DEEP_SHARE
+            top = area.top + (area.bottom - area.top) * UNBLOCK_DEEP_FROM if deep else area.top
+            y = rng.uniform(top + r, area.bottom - r)
+            if not reachable(x, y) or any(o is not worst and math.hypot(o.x - x, o.y - y) < o.radius + r + GAP for o in items):
+                continue
+            moved = worst.model_copy(update={"x": x, "y": y})
+            trial = [moved if i is worst else i for i in items]
+            s = shadowed_share(trial, by_id, exempt)
+            if s <= best_share:
+                best_spot, best_share = moved, s
+        if best_spot is None:
+            break  # nowhere to put it
+        items[items.index(worst)] = best_spot
+    # Still too much hidden (a crowded field): take the worst blockers out. They don't count toward
+    # the field's value, so the quota is unaffected.
+    while shadowed_share(items, by_id, exempt) > SHADOW_CAP:
+        score = _hiders(items, by_id, exempt)
+        movable = [b for b in items if b.weight > BASE_MAX_LIFT and id(b) not in protected and score.get(id(b), 0) > 0]
+        if not movable:
+            return
+        items.remove(max(movable, key=lambda b: score[id(b)]))
 
 
 def _pick_piece(
