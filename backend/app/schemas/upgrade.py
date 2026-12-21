@@ -114,6 +114,8 @@ class Effects(BaseModel):
     big_haul_bonus: float = 0
     #: Hot Streak: this many treasure hauls in a row make the next throw reel 3x faster.
     hot_streak: float = 0
+    #: Hot Streak: hauls are worth this much more while you're on a streak.
+    hot_value: float = 0
     #: Tithe Shrine: share of each haul set aside; $500 in the shrine buys a trinket at level end.
     tithe: float = 0
     #: Crit Cascade: 1 = a critical hit refills one use of a random active.

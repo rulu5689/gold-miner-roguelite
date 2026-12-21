@@ -89,10 +89,17 @@ def test_echo_grab_leaves_a_copy_with_a_new_id():
     assert copy in run.items and run.next_item_id == copy.id + 1
 
 
-def test_leech_line_adds_time_for_treasure_only():
-    run = make_run([item(0, "gold_small", 400, 400), item(1, "rock_small", 600, 400)], {"leech_line": 2})
-    assert game_engine.grab(run, 0, content).time_bonus == pytest.approx(fx("leech_line").time_per_grab * 2)
+def test_leech_line_adds_time_for_treasure_gems_double_capped_per_level():
+    per = fx("leech_line").time_per_grab
+    run = make_run([item(0, "gold_small", 400, 400), item(1, "rock_small", 600, 400), item(2, "diamond", 800, 700)], {"leech_line": 1})
+    assert game_engine.grab(run, 0, content).time_bonus == pytest.approx(per)
     assert game_engine.grab(run, 1, content).time_bonus == 0
+    assert game_engine.grab(run, 2, content).time_bonus == pytest.approx(per * 2)
+    total = sum(game_engine.grab(run, 0, content).time_bonus for _ in range(40))
+    assert run.leech_time == pytest.approx(game_engine.LEECH_MAX_PER_LEVEL)
+    assert total == pytest.approx(game_engine.LEECH_MAX_PER_LEVEL - 3 * per)
+    game_engine._start_level(run, content)  # a new level starts a fresh allowance
+    assert game_engine.grab(run, 0, content).time_bonus == pytest.approx(per)
 
 
 def test_static_charge_fires_every_nth_grab():
@@ -139,15 +146,17 @@ def test_greedy_gut_grows_values_after_big_hauls():
     assert run.value_mult == pytest.approx(before + fx("greedy_gut").big_haul_bonus)
 
 
-def test_hot_streak_after_three_treasures_and_rocks_reset_it():
-    n = int(fx("hot_streak").hot_streak)
-    run = make_run([item(i, "gold_small", 300 + 30 * i, 600) for i in range(8)] + [item(20, "rock_small", 900, 600)],
+def test_hot_streak_lasts_until_a_rock():
+    e = fx("hot_streak")
+    n = int(e.hot_streak)
+    run = make_run([item(i, "gold_large", 300 + 50 * i, 600) for i in range(8)] + [item(20, "rock_small", 900, 600)],
                    {"hot_streak": 1})
-    hot = [game_engine.collect_item(run, i, content).hot for i in range(n)]
-    assert hot == [False] * (n - 1) + [True]
-    game_engine.collect_item(run, 3, content)
-    game_engine.collect_item(run, 20, content)  # rock: streak resets
-    assert run.streak == 0
+    results = [game_engine.collect_item(run, i, content) for i in range(n + 2)]
+    assert [r.hot for r in results] == [False] * (n - 1) + [True] * 3  # on a streak and staying on it
+    assert results[0].value == 400 and results[-1].value == round(400 * (1 + e.hot_value))
+    rock = game_engine.collect_item(run, 20, content)
+    assert not rock.hot and run.streak == 0
+    assert not game_engine.collect_item(run, n + 2, content).hot  # the streak starts over
 
 
 def test_tithe_shrine_takes_a_share_and_pays_a_trinket():

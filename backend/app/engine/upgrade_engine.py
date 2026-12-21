@@ -27,6 +27,7 @@ SUPPORTED_EFFECTS = frozenset(HookModifiers.model_fields) | {
     "fountain_count",
     "big_haul_bonus",
     "hot_streak",
+    "hot_value",
     "tithe",
     "crit_refill",
     "knockout",

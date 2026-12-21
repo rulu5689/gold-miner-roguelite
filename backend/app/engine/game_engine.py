@@ -41,6 +41,8 @@ GOLD_RAINS_PER_LEVEL = 3
 PRISM_TARGETS = 3
 #: Run-long value bonuses stop growing here, so they can't snowball forever.
 GREEDY_MAX = 0.25
+#: Leech Line adds at most this many seconds per level.
+LEECH_MAX_PER_LEVEL = 20
 HEIRLOOM_MAX = 0.30
 
 
@@ -181,7 +183,10 @@ def grab(run: RunState, item_id: int, content: GameContent) -> GrabResult:
             run.static_charge = 0
             result.lightning = True
     if treasure:
-        result.time_bonus = e.time_per_grab
+        # Gems count double; a level gets at most LEECH_MAX_PER_LEVEL seconds this way.
+        seconds = e.time_per_grab * (2 if mineral.category == "gem" else 1)
+        result.time_bonus = max(0.0, min(seconds, LEECH_MAX_PER_LEVEL - run.leech_time))
+        run.leech_time += result.time_bonus
     if mineral.category == "gold" and e.transmute_chance > 0:
         if make_rng(run.seed, run.level, "transmute", item.id).random() < e.transmute_chance:
             item.value *= 3
@@ -223,10 +228,10 @@ def collect_item(run: RunState, item_id: int, content: GameContent, haul_size: i
     # Streaks and rock-fed rules
     if mineral.category in TREASURE:
         run.streak += 1
-        result.hot = e.hot_streak > 0 and run.streak % int(e.hot_streak) == 0
     elif mineral.category == "rock":
         run.streak = 0
         _feed_rock(run, item, content, result)
+    result.hot = e.hot_streak > 0 and run.streak >= e.hot_streak
 
     if mineral.category == "chest":
         trinket = _roll_chest_trinket(run, item, content)
@@ -247,6 +252,8 @@ def collect_item(run: RunState, item_id: int, content: GameContent, haul_size: i
     if run.gold_rush_items > 0:
         value *= run.gold_rush_mult
         run.gold_rush_items -= 1
+    if result.hot:
+        value *= 1 + e.hot_value
     if haul_size >= 3 and e.jackpot_mult > 0:
         value *= 1 + e.jackpot_mult
     result.eaten = round(value * run.loot_eaten)
@@ -498,6 +505,7 @@ def _start_level(run: RunState, content: GameContent) -> None:
     run.gold_rush_mult = 1
     run.streak = 0
     run.rains = 0
+    run.leech_time = 0
     run.used_active = False
 
 

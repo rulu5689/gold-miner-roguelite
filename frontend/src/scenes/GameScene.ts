@@ -39,8 +39,8 @@ const PULL_SECONDS = 0.16;
 const LASH_EXTEND = 0.07;
 /** Hauls worth at least this make the miner cheer. */
 const CHEER_VALUE = 300;
-/** Hot Streak: reel speed multiplier for the hot throw. */
-const HOT_REEL = 3;
+/** Hot Streak: reel speed multiplier while you're on a streak. */
+const HOT_REEL = 2;
 /** Gold Rain Totem: seconds between showers (the backend caps showers per level). */
 const GOLD_RAIN_EVERY = 20;
 const GOLD_RAINS_PER_LEVEL = 3;
@@ -87,8 +87,9 @@ export class GameScene extends Phaser.Scene {
   /** Turbo Reel multiplier while it lasts. */
   private turboMult = 1;
   /** Hot Streak: the next throw is hot / this throw is hot. */
-  private hotNext = false;
-  private hotThrow = false;
+  /** Hot Streak: on a streak (until a rock), and treasure hauls in a row so far. */
+  private hot = false;
+  private streak = 0;
   /** Static Charge fired: strike as soon as the hook is out. */
   private pendingLightning = false;
   private rainClock = 0;
@@ -126,8 +127,8 @@ export class GameScene extends Phaser.Scene {
     this.ended = false;
     this.reelBoostLeft = 0;
     this.turboMult = 1;
-    this.hotNext = false;
-    this.hotThrow = false;
+    this.hot = false;
+    this.streak = 0;
     this.pendingLightning = false;
     this.rainClock = 0;
     this.rains = 0;
@@ -219,8 +220,7 @@ export class GameScene extends Phaser.Scene {
     }
 
     if (this.reelBoostLeft > 0) this.reelBoostLeft -= dt;
-    if (this.hotThrow && this.hook.state === "swinging") this.hotThrow = false;
-    this.hook.reelBoost = (this.reelBoostLeft > 0 ? this.turboMult : 1) * (this.hotThrow ? HOT_REEL : 1);
+    this.hook.reelBoost = (this.reelBoostLeft > 0 ? this.turboMult : 1) * (this.hot ? HOT_REEL : 1);
     this.goldRainTick(dt);
     if (this.pendingLightning && this.hook.state !== "swinging") this.strike();
 
@@ -283,15 +283,11 @@ export class GameScene extends Phaser.Scene {
     this.drawHook();
   }
 
-  /** A throw started (however the hook was fired): count it, and spend a Hot Streak on it. */
+  /** A throw started (however the hook was fired). */
   private onThrow(): void {
     sound.throwHook();
     this.tracker.add("throws");
     this.throwBounces = 0;
-    if (this.hotNext) {
-      this.hotNext = false;
-      this.hotThrow = true;
-    }
   }
 
   /** Remember where newly grabbed sprites were, so they fly onto the hook instead of jumping. */
@@ -596,10 +592,14 @@ export class GameScene extends Phaser.Scene {
       this.popup(`Crit Cascade: +1 ${this.upgradeDefs.get(res.refilled)?.name ?? res.refilled}`, "#ffab91", HOOK_ORIGIN.x, y, 22);
       y -= 30;
     }
-    if (res.hot) {
+    const wasHot = this.hot;
+    this.hot = res.hot;
+    this.streak = res.streak;
+    if (res.hot && !wasHot) {
       sound.power();
-      this.hotNext = true;
-      this.popup("Hot streak! Next throw x3 reel", "#ff9e80", HOOK_ORIGIN.x, y, 24);
+      this.popup(`Hot streak! Reel x${HOT_REEL}, +${Math.round(res.effects.hot_value * 100)}% value`, "#ff9e80", HOOK_ORIGIN.x, y, 24);
+    } else if (wasHot && !res.hot) {
+      this.popup("Streak broken", "#bcaaa4", HOOK_ORIGIN.x, y, 22);
     }
     if (res.destroyed_ids.length > 0) this.knockout(res.destroyed_ids);
     const grown = res.spawned.filter((i) => this.mineral(i).category === "crystal");
@@ -914,7 +914,7 @@ export class GameScene extends Phaser.Scene {
     if (this.reelBoostLeft > 0) status.push(`Turbo ${Math.ceil(this.reelBoostLeft)}s`);
     if (this.run.gold_rush_items > 0) status.push(`Gold Rush x${this.run.gold_rush_mult} (${this.run.gold_rush_items})`);
     const e = this.run.effects;
-    if (this.hotThrow || this.hotNext) status.push("Hot!");
+    if (e.hot_streak > 0) status.push(this.hot ? `Hot! x${HOT_REEL}` : `Streak ${this.streak}/${e.hot_streak}`);
     if (this.timerPaused) status.push("Time stopped");
     if (e.static_charges > 0) status.push(`Charge ${this.run.static_charge}/${e.static_charges}`);
     if (e.tithe > 0) status.push(`Shrine $${this.run.shrine}/${SHRINE_PRICE}`);

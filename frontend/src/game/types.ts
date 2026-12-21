@@ -69,6 +69,7 @@ export interface Effects {
   fountain_count: number;
   big_haul_bonus: number;
   hot_streak: number;
+  hot_value: number;
   tithe: number;
   crit_refill: number;
   knockout: number;
@@ -235,6 +236,8 @@ export interface CollectResult {
   destroyed_ids: number[];
   refilled: string | null;
   hot: boolean;
+  /** Treasure hauls in a row this level (Hot Streak). */
+  streak: number;
   bonus: number;
   bonus_reason: string;
   shrine: number;
