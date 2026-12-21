@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from random import Random
 
 from app.core.rng import make_rng
-from app.engine.difficulty_engine import BASE_MAX_LIFT, item_count, liftable_value, min_field_value, rock_weight_mult
+from app.engine.difficulty_engine import BASE_MAX_LIFT, item_count, liftable_value, rock_weight_mult
 from app.schemas.mineral import Mineral
 from app.schemas.run import FieldItem, Motion
 from app.schemas.upgrade import HookModifiers
@@ -29,7 +29,8 @@ FIELD_AREA = FieldArea(left=50, top=280, right=WORLD_WIDTH - 50, bottom=WORLD_HE
 
 GAP = 6
 PLACEMENT_TRIES = 60
-FILLER_MINERAL = "gold_medium"
+#: Most gold a sparse field gets topped up with (placements, not dollars).
+MAX_TOP_UP = 120
 #: Valuable items (this much or more, and all gems) spawn in the deeper part of the field.
 DEEP_VALUE = 400
 #: Deep items are placed in the bottom part of the field, below this share of its height.
@@ -43,8 +44,16 @@ def _is_deep(mineral: Mineral) -> bool:
 
 
 def generate_level(
-    seed: int, level: int, minerals: Sequence[Mineral], area: FieldArea = FIELD_AREA
+    seed: int,
+    level: int,
+    minerals: Sequence[Mineral],
+    value_target: float | None = None,
+    tolerance: float = 0.06,
+    area: FieldArea = FIELD_AREA,
 ) -> list[FieldItem]:
+    """A seeded random field for `level`. With `value_target`, the field is then fitted so its
+    quota-counting value lands within `tolerance` of it (gold added to sparse fields, treasure taken
+    from rich ones), so the fixed quota is equally fair on every seed."""
     rng = make_rng(seed, level)
     pool = [m for m in minerals if m.min_level <= level and m.spawns]
     if not pool:
@@ -56,13 +65,41 @@ def generate_level(
     for _ in range(item_count(level)):
         _place(items, rng.choices(pool, weights=weights, k=1)[0], rng, area)
 
-    # Top up with gold so every field is worth something; the quota is a share of this value.
-    filler = next((m for m in pool if m.id == FILLER_MINERAL), pool[0])
-    for _ in range(30):
-        if liftable_value(items, by_id) >= min_field_value(level):
+    if value_target is not None:
+        _fit_value(items, value_target, tolerance, pool, by_id, rng, area)
+    return [item.model_copy(update={"id": i}) for i, item in enumerate(items)]
+
+
+def _fit_value(
+    items: list[FieldItem],
+    target: float,
+    tolerance: float,
+    pool: Sequence[Mineral],
+    by_id: dict[str, Mineral],
+    rng: Random,
+    area: FieldArea,
+) -> None:
+    """Nudge the field's quota-counting value into [target - tolerance, target + tolerance]."""
+    low, high = target * (1 - tolerance), target * (1 + tolerance)
+
+    def counted(item: FieldItem) -> float:
+        return liftable_value([item], by_id)
+
+    # Too poor: add gold, the biggest piece that doesn't overshoot (small nuggets to finish).
+    golds = sorted((m for m in pool if m.category == "gold" and m.weight <= BASE_MAX_LIFT), key=lambda m: m.value)
+    for _ in range(MAX_TOP_UP):
+        value = liftable_value(items, by_id)
+        if value >= low or not golds:
             break
-        _place(items, filler, rng, area)
-    return items
+        fits = [m for m in golds if m.value <= high - value]
+        _place(items, fits[-1] if fits else golds[0], rng, area)
+
+    # Too rich: take away random treasure the quota counts, never dropping below the band.
+    while (value := liftable_value(items, by_id)) > high:
+        removable = [i for i in items if 0 < counted(i) <= value - low]
+        if not removable:
+            break
+        items.remove(rng.choice(removable))
 
 
 def _place(items: list[FieldItem], mineral: Mineral, rng: Random, area: FieldArea) -> None:

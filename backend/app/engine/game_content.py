@@ -2,6 +2,7 @@
 
 from collections.abc import Iterable
 
+from app.schemas.level_plan import LevelPlan
 from app.schemas.mineral import Mineral
 from app.schemas.transformation import Transformation
 from app.schemas.trinket import Trinket
@@ -15,6 +16,7 @@ class GameContent:
         upgrades: Iterable[Enhancement],
         trinkets: Iterable[Trinket],
         transformations: Iterable[Transformation] = (),
+        levels: LevelPlan | None = None,
     ):
         self.minerals = tuple(minerals)
         #: The upgrade pool: live enhancements, passive and active.
@@ -23,6 +25,8 @@ class GameContent:
         self.trinkets = tuple(trinkets)
         #: Live transformations.
         self.transformations = tuple(transformations)
+        #: Fixed quotas and field richness per level (app/data/levels.json).
+        self.levels = levels
         self.minerals_by_id = {m.id: m for m in self.minerals}
         self.upgrades_by_id = {u.id: u for u in self.upgrades}
         self.trinkets_by_id = {t.id: t for t in self.trinkets}

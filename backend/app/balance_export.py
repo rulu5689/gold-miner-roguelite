@@ -10,8 +10,8 @@ real level generator. The simulator then plays them with the real hook code.
 import argparse
 import json
 
-from app.engine.difficulty_engine import LEVEL_DURATION_SECONDS, level_quota
-from app.engine.level_engine import generate_level
+from app.engine.difficulty_engine import LEVEL_DURATION_SECONDS
+from app.engine.game_engine import new_field
 from app.engine.upgrade_engine import hook_modifiers, total_effects
 from app.engine.game_content import GameContent
 from app.services.content import game_content, load_enhancements
@@ -75,17 +75,17 @@ def main() -> None:
     content = game_content()
     if args.ready:
         ready = [e for e in load_enhancements() if e.status == "planned" and "ready" in e.tags]
-        content = GameContent(content.minerals, [*content.upgrades, *ready], content.trinkets)
+        content = GameContent(content.minerals, [*content.upgrades, *ready], content.trinkets, content.transformations, content.levels)
     levels = [
         {
             "seed": seed,
             "level": level,
-            "quota": level_quota(items, level, content.minerals_by_id),
+            "quota": content.levels.quota(level),
             "items": [i.model_dump() for i in items],
         }
         for seed in range(args.seeds)
         for level in range(first, last + 1)
-        for items in [generate_level(seed, level, content.minerals)]
+        for items in [new_field(seed, level, content)]
     ]
     typical = describe({"name": "Typical run", "group": "typical", "upgrades": {}, "trinkets": []}, content)
     typical["per_level"] = {

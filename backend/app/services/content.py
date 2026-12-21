@@ -5,6 +5,7 @@ The registers:
   trinkets.json         trinkets (equipment from golden chests)
   transformations.json  transformations (own enough of a family and you transform)
   achievements.json     achievements (goals that persist between runs; some unlock trinkets)
+Plus levels.json: the fixed quota and field richness of every level.
 Entries with status "planned" are logged ideas only; the game uses "live" entries.
 """
 
@@ -17,6 +18,7 @@ from pydantic import TypeAdapter
 from app.engine.game_content import GameContent
 from app.engine.upgrade_engine import SUPPORTED_ACTIONS, SUPPORTED_EFFECTS, SUPPORTED_HOOK_FORMS
 from app.schemas.achievement import Achievement
+from app.schemas.level_plan import LevelPlan
 from app.schemas.mineral import Mineral
 from app.schemas.transformation import Transformation
 from app.schemas.trinket import Trinket
@@ -134,6 +136,12 @@ def load_achievements() -> tuple[Achievement, ...]:
 
 
 @lru_cache
+def load_level_plan() -> LevelPlan:
+    """Fixed quotas and field richness per level."""
+    return LevelPlan.model_validate_json((DATA_DIR / "levels.json").read_text(encoding="utf-8"))
+
+
+@lru_cache
 def load_upgrades() -> tuple[Enhancement, ...]:
     """The pool offered after each level: live enhancements (passive and active)."""
     return tuple(e for e in load_enhancements() if e.status == "live")
@@ -148,4 +156,4 @@ def load_live_trinkets() -> tuple[Trinket, ...]:
 def game_content() -> GameContent:
     load_achievements()  # validates trinket unlocks
     live = tuple(t for t in load_transformations() if t.status == "live")
-    return GameContent(load_minerals(), load_upgrades(), load_live_trinkets(), live)
+    return GameContent(load_minerals(), load_upgrades(), load_live_trinkets(), live, load_level_plan())

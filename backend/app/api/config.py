@@ -5,6 +5,7 @@ from typing import Literal
 from fastapi import APIRouter
 
 from app.schemas.achievement import Achievement
+from app.schemas.level_plan import LevelPlan
 from app.schemas.mineral import Mineral
 from app.schemas.transformation import Transformation
 from app.schemas.trinket import Trinket
@@ -12,6 +13,7 @@ from app.schemas.upgrade import Enhancement, Tag
 from app.services.content import (
     load_achievements,
     load_enhancements,
+    load_level_plan,
     load_minerals,
     load_transformations,
     load_trinkets,
@@ -62,3 +64,9 @@ def get_transformations() -> list[Transformation]:
 def get_achievements(status: Literal["planned", "live"] | None = None) -> list[Achievement]:
     """Register 4: achievements (the game tracks the live ones)."""
     return [a for a in load_achievements() if status is None or a.status == status]
+
+
+@router.get("/levels", response_model=LevelPlan)
+def get_levels() -> LevelPlan:
+    """The fixed quota and field richness of every level."""
+    return load_level_plan()

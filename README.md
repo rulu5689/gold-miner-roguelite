@@ -230,7 +230,13 @@ cd backend && source .venv/bin/activate && python -m app.registers --markdown ..
 
 **Planned entry notes** follow a pattern: `Needs:` the new mechanic it requires, `Balance:` the target and what keeps it in check.
 - Each level lasts **60 seconds**. Reach the target money to go to the next level; otherwise the run ends.
-- **Difficulty:** each level's quota is a share of the field's value (liftable items, weighted by `quota_weight`): 23% on level 1, +0.8 points a level, up to 32%. Fields are big and get richer every level (about 51 items on level 1, growing to 107), so targets climb steeply: about $1,400 on level 1 to about $3,900 on level 8 (each level's own part; targets are cumulative, so money above a target carries over). Rocks get more common and big gold and gems sit deeper.
+- **Difficulty:** every level has a **fixed quota**, the same for every player and every seed (`backend/app/data/levels.json`). Targets are cumulative, so money above a target carries over. Each field is generated to fit its quota: its quota-counting value (liftable items, weighted by `quota_weight`) lands within ±6% of quota × the level's *abundance*, topped up with gold if the seed rolled a poor field and thinned out if it rolled a rich one. Fields grow from about 51 items on level 1 to 107, rocks get more common and big gold and gems sit deeper. After level 10, quotas grow 6% a level while fields grow only 1.5%, so each level asks for a bigger share.
+
+| Level | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Quota | $1,350 | $1,750 | $2,000 | $2,300 | $2,550 | $2,850 | $3,150 | $3,500 | $3,950 | $4,450 |
+| Target (cumulative) | $1,350 | $3,100 | $5,100 | $7,400 | $9,950 | $12,800 | $15,950 | $19,450 | $23,400 | $27,850 |
+
 
 ## Graphics
 
@@ -348,6 +354,7 @@ Endpoints (full list at `/docs`):
 | `GET /config/trinkets` | Register 2, filter with `?status=` |
 | `GET /config/transformations` | Register 3 |
 | `GET /config/achievements` | Register 4, filter with `?status=` |
+| `GET /config/levels` | The level plan: fixed quota and field richness per level |
 | `POST /game/runs` | Start a run (optional `{"seed": 123, "achievements": [...]}`; unlocked achievements add trinkets to the drop pool); returns the run with level 1 generated |
 | `GET /game/runs/{id}` | Current run state |
 | `POST /game/runs/{id}/grab` | Hook grabbed item `{"item_id"}`; on-grab payloads answer (transmuted, echo copies, blasted rocks, time bonus, lightning) |
@@ -406,7 +413,7 @@ cd frontend && npm run balance -- balance-input.json human
 
 **Targets** (speed to quota compared with a plain hook, human mode): one stack of a passive ~1.08–1.15×; hook forms ~1.15–1.30× with a clear identity; trinkets: common ~1.04×, rare ~1.10×, epic ~1.18×, legendary ~1.3×.
 
-**Difficulty target** (human-mode bot, which still plays better than most people): the plain hook needs ~30 s on level 1 and ~40–45 s on levels 2–3, then starts failing; a typical run stays at ~30–50 s through level 8. Latest run (16 seeds, 1872 × 1053 world): plain hook 28 s, 44 s, 40 s on levels 1–3, then failing more and more (8 of 16 at level 4, 15 of 16 by level 7); typical run 28–47 s through level 8.
+**Difficulty target** (human-mode bot, which still plays better than most people): the plain hook passes levels 1–4 in ~30–50 s and then starts failing; a typical run climbs steadily from ~26 s on level 1 to ~55 s on level 10. Each level's abundance is tuned toward that curve with the simulator. Latest run (16 seeds): plain hook 28, 41, 40, 48 s on levels 1–4, then failing (8 of 16 at level 5, all 16 by level 9); typical run 28, 33, 36, 39, 41, 43, 39, 43, 50, 55 s (levels 7–8 dip where the typical build picks up Heavy Duty, Midas Touch and Overtime).
 
 In this bigger, busier world misses are more common, which spreads the `speed` numbers out: passives measure ~1.05–1.20× and hook forms 1.21–1.39×.
 

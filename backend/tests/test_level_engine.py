@@ -1,17 +1,18 @@
 import math
 
-from app.engine.difficulty_engine import (
-    QUOTA_SHARE_MAX,
-    QUOTA_SHARE_START,
-    level_quota,
-    liftable_value,
-    min_field_value,
-    quota_share,
-)
+import pytest
+from pydantic import ValidationError
+
+from app.engine import game_engine
+from app.engine.difficulty_engine import liftable_value
 from app.engine.level_engine import FIELD_AREA, generate_level
-from app.services.content import load_minerals
+from app.schemas.level_plan import LevelPlan
+from app.services.content import game_content, load_level_plan, load_minerals
 
 minerals = load_minerals()
+by_id = {m.id: m for m in minerals}
+plan = load_level_plan()
+content = game_content()
 
 
 def test_same_seed_same_level():
@@ -31,11 +32,19 @@ def test_items_inside_area_without_overlap():
                     assert math.hypot(a.x - b.x, a.y - b.y) >= a.radius + b.radius
 
 
-def test_enough_value_to_pass():
-    for level in range(1, 8):
-        for seed in range(5):
-            total = sum(i.value for i in generate_level(seed, level, minerals))
-            assert total >= min_field_value(level)
+def test_every_field_fits_its_level_plan():
+    """Same level, same target, and every seed's field holds about the same value for it."""
+    for level in range(1, 21):
+        for seed in range(6):
+            items = game_engine.new_field(seed, level, content)
+            value = liftable_value(items, by_id)
+            assert abs(value / plan.field_value(level) - 1) <= plan.tolerance + 1e-9, (level, seed, value)
+            assert [i.id for i in items] == list(range(len(items)))  # ids stay 0..n-1 after fitting
+
+
+def test_the_target_is_the_same_on_every_seed():
+    targets = {game_engine.new_run("r", seed, content).target for seed in range(20)}
+    assert targets == {plan.quota(1)}
 
 
 def test_min_level_respected():
@@ -44,12 +53,25 @@ def test_min_level_respected():
         assert "diamond" not in ids and "tnt_barrel" not in ids
 
 
-def test_targets():
-    shares = [quota_share(n) for n in range(1, 12)]
-    assert shares[0] == QUOTA_SHARE_START and shares == sorted(shares) and max(shares) <= QUOTA_SHARE_MAX
-    items = generate_level(3, 4, minerals)
-    by_id = {m.id: m for m in minerals}
-    assert level_quota(items, 4, by_id) == round(liftable_value(items, by_id) * quota_share(4) / 10) * 10
+def test_quotas_rise_every_level_including_after_the_table():
+    quotas = [plan.quota(n) for n in range(1, 25)]
+    assert quotas == sorted(quotas) and len(set(quotas)) == len(quotas)
+    # After the table you must clear a bigger and bigger share of the field
+    shares = [1 / plan.abundance(n) for n in range(len(plan.levels), 25)]
+    assert shares == sorted(shares)
+    assert plan.target(3) == plan.quota(1) + plan.quota(2) + plan.quota(3)
+
+
+def test_the_level_plan_is_validated():
+    good = {"levels": [{"level": 1, "quota": 100, "abundance": 4}, {"level": 2, "quota": 200, "abundance": 4}],
+            "quota_growth": 1.05, "field_growth": 1.01, "tolerance": 0.05}
+    LevelPlan(**good)
+    with pytest.raises(ValidationError, match="in order"):
+        LevelPlan(**(good | {"levels": [good["levels"][1]]}))
+    with pytest.raises(ValidationError, match="rise"):
+        LevelPlan(**(good | {"levels": [good["levels"][0], {"level": 2, "quota": 50, "abundance": 4}]}))
+    with pytest.raises(ValidationError):
+        LevelPlan(**(good | {"tolerance": 0.9}))
 
 
 def test_creatures_and_crystals_count_less_toward_the_quota():

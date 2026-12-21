@@ -1,0 +1,18 @@
+{
+  "notes": "Fixed quotas rise smoothly; each level's abundance (field value per $1 of quota) is tuned with the balance simulator so a typical run takes ~26 s on level 1 rising to ~55 s on level 10 (16 seeds, human mode). Plain hook: passes levels 1-4, then fails more and more.",
+  "levels": [
+    {"level": 1,  "quota": 1350, "abundance": 4.83},
+    {"level": 2,  "quota": 1750, "abundance": 4.96},
+    {"level": 3,  "quota": 2000, "abundance": 4.41},
+    {"level": 4,  "quota": 2300, "abundance": 4.91},
+    {"level": 5,  "quota": 2550, "abundance": 3.16},
+    {"level": 6,  "quota": 2850, "abundance": 3.68},
+    {"level": 7,  "quota": 3150, "abundance": 2.60},
+    {"level": 8,  "quota": 3500, "abundance": 2.38},
+    {"level": 9,  "quota": 3950, "abundance": 2.76},
+    {"level": 10, "quota": 4450, "abundance": 3.24}
+  ],
+  "quota_growth": 1.06,
+  "field_growth": 1.015,
+  "tolerance": 0.06
+}

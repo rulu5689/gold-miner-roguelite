@@ -1,7 +1,6 @@
 import pytest
 
 from app.engine import game_engine
-from app.engine.difficulty_engine import level_quota
 from app.engine.game_engine import GameRuleError
 from app.schemas.run import FieldItem
 from app.services.content import game_content
@@ -70,7 +69,7 @@ def test_finish_level_pass_and_fail():
     run.money = first_target
     assert game_engine.finish_level(run, content).passed is True
     assert run.level == 2 and run.items
-    assert run.target == first_target + level_quota(run.items, 2, by_id)  # cumulative
+    assert run.target == first_target + content.levels.quota(2)  # cumulative
     assert run.status == "choosing_upgrade" and len(run.upgrade_choices) == 3
     with pytest.raises(GameRuleError):  # must pick an upgrade before playing on
         game_engine.finish_level(run, content)

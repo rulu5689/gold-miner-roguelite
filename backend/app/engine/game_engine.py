@@ -9,7 +9,7 @@ import math
 from dataclasses import dataclass, field
 
 from app.core.rng import make_rng
-from app.engine.difficulty_engine import LEVEL_DURATION_SECONDS, level_quota
+from app.engine.difficulty_engine import LEVEL_DURATION_SECONDS
 from app.engine.game_content import GameContent
 from app.engine.level_engine import FIELD_AREA, WORLD_WIDTH, generate_level, shatter_positions
 from app.engine.upgrade_engine import active_transformations, hook_modifiers, offer_upgrades, total_effects
@@ -89,13 +89,13 @@ class LevelEnd:
 
 
 def new_run(run_id: str, seed: int, content: GameContent, unlocked: list[str] | tuple[str, ...] = ()) -> RunState:
-    items = generate_level(seed, 1, content.minerals)
+    items = new_field(seed, 1, content)
     run = RunState(
         run_id=run_id,
         seed=seed,
         level=1,
         money=0,
-        target=level_quota(items, 1, content.minerals_by_id),
+        target=_plan(content).quota(1),
         time_limit=LEVEL_DURATION_SECONDS,
         status="playing",
         items=items,
@@ -394,10 +394,10 @@ def finish_level(run: RunState, content: GameContent) -> LevelEnd:
             end.heirloom = e.heirloom_bonus
         _recompute(run, content)
         run.level += 1
-        run.items = generate_level(run.seed, run.level, content.minerals)
+        run.items = new_field(run.seed, run.level, content)
         run.next_item_id = len(run.items)
         run.regrown = []
-        run.target += level_quota(run.items, run.level, content.minerals_by_id)  # cumulative: surplus carries over
+        run.target += _plan(content).quota(run.level)  # cumulative: surplus carries over
         run.upgrade_choices = offer_upgrades(
             run.seed, run.level, run.upgrades, content.upgrades, run.hook_form, run.crits_disabled
         )
@@ -488,6 +488,18 @@ def _blast(
             spots.append(_clamp(x + math.cos(a) * d, y + math.sin(a) * d))
         spawned = _spawn(run, content, NUGGET, spots)
     return BlastResult(destroyed=[item.id for item in destroyed], spawned=spawned)
+
+
+def new_field(seed: int, level: int, content: GameContent) -> list[FieldItem]:
+    """The field for `level`, fitted to the level plan's value for it."""
+    plan = _plan(content)
+    return generate_level(seed, level, content.minerals, plan.field_value(level), plan.tolerance)
+
+
+def _plan(content: GameContent):
+    if content.levels is None:
+        raise ValueError("GameContent needs a level plan (app/data/levels.json)")
+    return content.levels
 
 
 def trinket_pool(run: RunState, content: GameContent) -> list[Trinket]:
