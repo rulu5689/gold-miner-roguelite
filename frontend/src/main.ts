@@ -1,4 +1,5 @@
 import Phaser from "phaser";
+import { sound } from "./audio/sound";
 import { GAME_HEIGHT, GAME_WIDTH } from "./config";
 import { BootScene } from "./scenes/BootScene";
 import { GameScene } from "./scenes/GameScene";
@@ -20,5 +21,5 @@ const game = new Phaser.Game({
   scene: [BootScene, GameScene, LevelEndScene, UpgradeScene, PracticeScene, PauseScene, ToastScene],
 });
 
-// Development only: lets you inspect the game from the browser console (window.game).
-if (import.meta.env.DEV) (window as unknown as { game: Phaser.Game }).game = game;
+// Development only: lets you inspect the game and its sound from the browser console (window.game, window.sound).
+if (import.meta.env.DEV) Object.assign(window as unknown as Record<string, unknown>, { game, sound });
