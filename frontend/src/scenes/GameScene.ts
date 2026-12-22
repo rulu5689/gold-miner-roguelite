@@ -397,14 +397,14 @@ export class GameScene extends Phaser.Scene {
     }
   }
 
-  /** Snake: it bites, the hook yanks back empty, and the clock loses some seconds. */
+  /** Void eel (the hazard): it zaps, the hook yanks back empty, and the clock loses some seconds. */
   private bite(snake: HookItem): void {
     this.hook.drop([snake]);
     this.field.push(snake);
     this.hook.state = "reeling";
     const seconds = this.mineral(snake).bite_seconds ?? 0;
     this.timeLeft = Math.max(0, this.timeLeft - seconds);
-    this.popup(`Snake bite!  -${seconds}s`, "#ff8a80", this.hook.tipX, this.hook.tipY - 34, 28);
+    this.popup(`Eel zap!  -${seconds}s`, "#ff8a80", this.hook.tipX, this.hook.tipY - 34, 28);
     this.effects.shake(160, 0.004);
     sound.bite();
     this.tracker.add("snake_bites");
@@ -496,7 +496,7 @@ export class GameScene extends Phaser.Scene {
     this.sprites.get(item.id)?.setTexture(mineralTexture(this, this.mineral(item), item.id, "rock"));
     this.effects.dust(item.x, item.y, 0x9e9e9e, 12);
     sound.grab("rock");
-    this.popup(`Turned to stone!  $${item.value}`, "#9aa8c4", item.x, item.y - 34, 22);
+    this.popup(`Burnt out!  $${item.value}`, "#9aa8c4", item.x, item.y - 34, 22);
   }
 
   /** Prism Claw: a nugget shimmers and is worth more this level. */
@@ -663,7 +663,7 @@ export class GameScene extends Phaser.Scene {
     this.rains++;
     void this.send(() => this.api.goldRain(this.run.run_id)).then(({ spawned }) => {
       this.spawnItems(spawned, "fall");
-      this.popup("Gold rain!", "#ffe082", HOOK_ORIGIN.x, GROUND_Y + 50, 26);
+      this.popup("Meteor shower!", "#ffe082", HOOK_ORIGIN.x, GROUND_Y + 50, 26);
     });
   }
 
@@ -813,7 +813,7 @@ export class GameScene extends Phaser.Scene {
         this.popup("Turbo!", "#80d8ff", HOOK_ORIGIN.x, GROUND_Y - 55, 30);
         break;
       case "value_boost":
-        this.popup(`Gold Rush! Next ${p.items} items x${p.mult}`, "#ffcc80", HOOK_ORIGIN.x, GROUND_Y - 55, 30);
+        this.popup(`Ore Rush! Next ${p.items} items x${p.mult}`, "#ffcc80", HOOK_ORIGIN.x, GROUND_Y - 55, 30);
         break;
       case "explode_at_hook":
         body.x = this.hook.tipX;

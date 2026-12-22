@@ -1,23 +1,31 @@
-# Gold Miner Roguelite
+# Orbit Salvage
 
-A browser-based, single-player Gold Miner game with roguelite upgrades.
+A browser-based, single-player salvage game in orbit with roguelite upgrades: an astronaut on a
+space station swings a grapple claw and hauls in ore, gems and cargo from the field below, while
+avoiding space junk, fuel cells and void eels.
+
+*Orbit Salvage is a working title (one constant in `frontend/src/config.ts`, plus `index.html` and
+the backend app name); check a name's availability before publishing. The repository and folder
+keep their original name.*
 
 **Status: MLP 0.5 — active enhancements and trinkets.**
 
 ## How to play
 
-- The hook swings back and forth. Press **SPACE**, **↓** or **click/tap** to fire it.
-- Grab gold, diamonds and golden chests for money. Rocks are worth little and heavy items reel in slowly.
-- Hooking a **TNT barrel** blows it up and destroys the rocks around it (gold and gems are not affected).
-- **Creatures** move along their tunnels: moles, diamond moles and golden scarabs are treasure you have to time (lead them!). **Snakes** bite: the hook comes back empty and you lose 4 seconds.
-- Hooking a **crystal cluster** shatters it into 3 crystal shards that scatter nearby; collect them one by one (or all at once with the Black Hole, Kraken or Double Hook).
-- **Giant gold** and **boulders** are too heavy to lift until you have **Heavy Duty**.
+- The grapple claw swings back and forth below the station. Press **SPACE**, **↓** or **click/tap** to fire it.
+- Grab ore, gems and cargo pods for money. Space junk is worth little, and heavy items reel in slowly.
+- Hooking a **fuel cell** blows it up and destroys the junk around it (ore and gems are not affected).
+- **Creatures** drift along their paths: scout drones, mini UFOs and golden comets are treasure you have to time (lead them!). **Void eels** zap: the claw comes back empty and you lose 4 seconds.
+- Hooking a **space geode** cracks it into 3 shards that scatter nearby; collect them one by one (or all at once with the Black Hole, Kraken or Double Hook).
+- **Golden planetoids** and **hull wrecks** are too heavy to lift until you have **Heavy Duty**.
 - After each level you pass, **choose 1 of 3 upgrades** (click a card or press 1/2/3). Upgrades stack.
-- **Critical hits**: each item you bring back has a chance to be worth double. Every **ruby** you collect adds +5% crit chance for the rest of the run.
+- **Critical hits**: each item you bring back has a chance to be worth double. Every **nova ruby** you collect adds +5% crit chance for the rest of the run.
 - **Active enhancements** appear as buttons in the bottom-right corner. Press **Q / W / E / R / T** (in the order you picked them) or click the button. Uses refill every level.
-- **Golden chests** have a 35% chance to hold a **trinket** instead of gold, less for every trinket you already own (×0.8 each), so a run collects about 6 by level 13. Trinkets last for the rest of the run and never repeat.
+- **Cargo pods** have a 35% chance to hold a **trinket** instead of credits, less for every trinket you already own (×0.8 each), so a run collects about 6 by level 13. Trinkets last for the rest of the run and never repeat.
 
-Money from an item = value × (1 + value bonus), then ×2 on a critical hit, then ×2 again during Gold Rush, then minus whatever a hook form eats.
+The code and data keep the original internal ids (`gold_small`, `rock_large`, `tnt_barrel`, ...); only names and art changed, so "gold" in the code means ore and "rock" means junk.
+
+Money from an item = value × (1 + value bonus), then ×2 on a critical hit, then ×2 again during Ore Rush, then minus whatever a hook form eats.
 
 ## Upgrades
 
@@ -43,14 +51,14 @@ After each level you pick 1 of 3 from all **live** enhancements in register 1, p
 | Dynamite | Blow up what the hook is carrying; reel back at full speed | 1 | 3 | While reeling something in |
 | Time Freeze | +10 seconds | 1 | 1 | Any time |
 | Turbo Reel | Reel speed ×2 for 5 seconds | 2 | 2 | Any time |
-| Gold Rush | The next 3 items you bring back are worth double | 1 | 1 | Any time |
+| Ore Rush | The next 3 items you bring back are worth double | 1 | 1 | Any time |
 | Detonator | Explosion at the hook tip destroys rocks within 100 px (including a rock on the hook) | 1 | 2 | While the hook is out |
 
 **Hook forms** (legendary passives that transform the hook; one per run, rarer in offers)
 
 | Form | Upside | Drawback | From level |
 |---|---|---|---|
-| Sandworm | Shoots 2.5× faster, reels 2× faster, homes in on treasure ahead of it | Eats 22% of every haul | 3 |
+| Void Worm | Shoots 2.5× faster, reels 2× faster, homes in on treasure ahead of it | Eats 22% of every haul | 3 |
 | Black Hole | Sucks in every liftable item within 35 px (creatures too) and carries up to 3 of any size | Rocks get sucked in too; shoots 45% slower, reels 20% slower | 4 |
 | Bore Drill | Shreds every rock it touches (boulders too) and keeps going | Shredded rocks earn nothing | 3 |
 | Kraken Tentacle | Grabs everything in its path, up to 3 items of any size; once a throw lashes out to snatch a small item up to 12 px from the tip (simulated: 1.41×); strength +1 | Rocks in the path get grabbed too | 3 |
@@ -100,8 +108,8 @@ After any bounce the hook snaps toward the nearest treasure ahead, so bank shots
 | Jackpot Bell | A throw that brings back 3+ items pays double for every item in it |
 | Scrap Baron | Every 5 rocks you bring back pay $250 and add +1% to all values |
 | Family Heirloom | Every level you finish without using an active adds +5% to all values (up to +30%) |
-| Gold Rain Totem | Every 20 s, 2 nuggets fall into the field (3 showers per level) |
-| Crystal Garden | Collecting a crystal's last shard grows a new crystal somewhere else (once per crystal) |
+| Meteor Beacon | Every 20 s, 2 nuggets fall into the field (3 showers per level) |
+| Geode Garden | Collecting a crystal's last shard grows a new crystal somewhere else (once per crystal) |
 | Mimic Pup | Every 3 rocks you bring back, it coughs up a golden chest roll (trinket or $100–700) |
 
 **Magnet limits:** however many magnet sources you stack, the pull reaches at most 80 px, and magnets, pebbles and the lodestone together stick at most 4 items to the hook per throw. (Before these limits, a late Magnetron build swept a 430 px band and took a quarter of the field in one throw.)
@@ -126,9 +134,9 @@ Live trinkets in register 2 (`drop_weight` decides how often each drops):
 
 | Rarity | Trinkets |
 |---|---|
-| Common | Lucky Charm (crit +5%), Leather Gloves (reel +5%), Miner's Lamp (grab +4 px), Copper Coin (value +5%) |
-| Rare | Miner's Watch (+5 s per level), Magnet Ring (magnet 45 px, 1 item a throw), Iron Winch (strength +1) |
-| Epic | Golden Gloves (reel +10%, value +10%) |
+| Common | Lucky Charm (crit +5%), Leather Gloves (reel +5%), Helmet Lamp (grab +4 px), Copper Coin (value +5%) |
+| Rare | Mission Clock (+5 s per level), Magnet Ring (magnet 45 px, 1 item a throw), Iron Winch (strength +1) |
+| Epic | Golden Gauntlets (reel +10%, value +10%) |
 | Legendary | Midas Crown (value +20%), Titan Winch (lift extra-heavy items, strength +2), Hourglass of Ages (+15 s per level) |
 
 Trinket and upgrade effects add up. Time bonuses apply from the next level; everything else applies immediately.
@@ -241,7 +249,7 @@ cd backend && source .venv/bin/activate && python -m app.registers --markdown ..
 **Planned entry notes** follow a pattern: `Needs:` the new mechanic it requires, `Balance:` the target and what keeps it in check.
 - Each level lasts **60 seconds**. Reach the target money to go to the next level; otherwise the run ends.
 - **Difficulty:** every level has a **fixed quota**, the same for every player and every seed (`backend/app/data/levels.json`). Targets are cumulative, so money above a target carries over. Each field is generated to fit its quota: its quota-counting value (liftable items, weighted by `quota_weight`) lands within ±6% of quota × the level's *abundance*, topped up with gold if the seed rolled a poor field and thinned out if it rolled a rich one. Fields grow from about 51 items on level 1 to 107, rocks get more common and big gold and gems sit deeper. After level 10, quotas grow 6% a level while fields grow only 1.5%, so each level asks for a bigger share.
-- **Level design:** every level has a **theme** (The Mine, Gold Rush, Critter Den, Rockfall, Gem Cave, Powder Keg) that changes what spawns, shown when the level starts and in the level panel. Each level also gets 1–4 hand-designed **set pieces** (TNT Vault, Nugget Vein, Boulder Gate, Rock Shelf, Snake Nest, Crystal Grotto and more) before the rest is filled at random; set pieces are never thinned out. **Blockers are capped:** items a basic hook can't lift (boulders, giant gold) may hide at most 10% of a field's treasure value, meaning every throw that could reach it would stop dead on one. The generator moves offending blockers (mostly toward the bottom, where little sits behind them) and, in a crowded field, removes the worst. The random fill places at most 6 such items. Boulder Gate and Giant Dig block on purpose and don't count. Everything is placed **within the hook's swing** (70° either side of the winch, with a 2° margin), creature paths and mid-level spawns included, so nothing sits in a corner no throw can reach. Data: `backend/app/data/setpieces.json`.
+- **Level design:** every level has a **theme** (Open Orbit, Ore Belt, Drone Swarm, Junkyard Orbit, Crystal Nebula, Fuel Depot) that changes what spawns, shown when the level starts and in the level panel. Each level also gets 1–4 hand-designed **set pieces** (TNT Vault, Nugget Vein, Boulder Gate, Rock Shelf, Snake Nest, Crystal Grotto and more) before the rest is filled at random; set pieces are never thinned out. **Blockers are capped:** items a basic hook can't lift (boulders, giant gold) may hide at most 10% of a field's treasure value, meaning every throw that could reach it would stop dead on one. The generator moves offending blockers (mostly toward the bottom, where little sits behind them) and, in a crowded field, removes the worst. The random fill places at most 6 such items. Boulder Gate and Giant Dig block on purpose and don't count. Everything is placed **within the hook's swing** (70° either side of the winch, with a 2° margin), creature paths and mid-level spawns included, so nothing sits in a corner no throw can reach. Data: `backend/app/data/setpieces.json`.
 - **Pre-tested fields:** for levels 1–10, runs play one of 16 fields per level that the balance simulator tested and kept because a typical run reaches the quota close to the level's target time (`seed_pool` in `levels.json`). That cut the spread between fields of the same level from ±7–22 s to ±2–8 s. Levels past the pool use the run's own seed. See **Balancing** for how to rebuild it.
 
 | Level | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 |
@@ -279,24 +287,24 @@ The world is 1872 × 1053 game units (backend `level_engine.py` and frontend `co
 
 ## Items
 
-| Item | Value | Notes |
+| Item (internal id) | Value | Notes |
 |---|---|---|
-| Small gold | $50 | Light, fast to reel in |
-| Gold | $150 | Normal |
-| Large gold | $400 | Heavy, slow |
-| Giant gold | $650 | Needs Heavy Duty, from level 2; doesn't count toward the quota |
-| Diamond | $800 | Very valuable, from level 2 |
-| Ruby | $500 | +5% crit chance for the run, from level 2 |
-| Golden chest | $100–$700 | Random gold (equipment in 0.5) |
-| Small / large rock | $20 / $60 | Heavy obstacles |
-| Clay pot | $20–$250 | Random coins, light |
-| Crystal cluster | 3 × $180 | Shatters into 3 shards when hooked, from level 2 |
-| Mole | $40 | Moves back and forth, from level 2 |
-| Diamond Mole | $650 | A mole carrying a diamond; rarer, from level 3 |
-| Golden Scarab | $500 | Small, fast, zig-zags; rare, from level 3 |
-| Snake | – | Bites: the hook comes back empty and you lose 4 s, from level 2 |
-| Boulder | $150 | Needs Heavy Duty, from level 3 |
-| TNT barrel | – | Explodes and destroys nearby rocks, from level 2 |
+| Ore Fleck (`gold_small`) | $50 | Light, fast to reel in |
+| Ore Chunk (`gold_medium`) | $150 | Normal |
+| Ore Asteroid (`gold_large`) | $400 | Heavy, slow |
+| Golden Planetoid (`gold_giant`) | $650 | Needs Heavy Duty, from level 2; doesn't count toward the quota |
+| Star Diamond (`diamond`) | $800 | Very valuable, from level 2 |
+| Nova Ruby (`ruby`) | $500 | +5% crit chance for the run, from level 2 |
+| Cargo Pod (`gold_chest`) | $100–$700 | Random credits, or a trinket |
+| Space Junk / Dead Satellite (`rock_small` / `rock_large`) | $20 / $60 | Heavy obstacles |
+| Supply Capsule (`clay_pot`) | $20–$250 | Random credits, light |
+| Space Geode (`crystal_cluster`) | 3 × $180 | Cracks into 3 shards when hooked, from level 2 |
+| Scout Drone (`mole`) | $40 | Drifts back and forth, from level 2 |
+| Mini UFO (`mole_diamond`) | $650 | A saucer carrying a diamond; rarer, from level 3 |
+| Golden Comet (`golden_scarab`) | $500 | Small, fast, zig-zags; rare, from level 3 |
+| Void Eel (`snake`) | – | Zaps: the claw comes back empty and you lose 4 s, from level 2 |
+| Hull Wreck (`boulder`) | $150 | Needs Heavy Duty, from level 3 |
+| Fuel Cell (`tnt_barrel`) | – | Explodes and destroys nearby junk, from level 2 |
 
 All item data lives in `backend/app/data/minerals.json`. Creatures have a `motion` range (sway, bob, speed); each spawned one picks its own path from the level seed, so the backend always knows where it is: x = x0 + sway·sin(speed·t + phase), y = y0 + bob·sin(2·speed·t + phase). `quota_weight` says how much of an item's value counts toward the level quota: creatures are bonus money (0), crystals take extra throws (0.5).
 
@@ -397,7 +405,7 @@ npm install
 npm run dev
 ```
 
-Open <http://localhost:5180>. You should see **Gold Miner Roguelite**, **Frontend running**
+Open <http://localhost:5180>. You should see **Orbit Salvage**, **Frontend running**
 and, when the backend is up, **Backend connected** (otherwise "Backend not connected").
 
 The backend URL defaults to `http://localhost:8001`. To change it, copy
