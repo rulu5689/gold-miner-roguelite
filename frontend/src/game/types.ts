@@ -182,6 +182,8 @@ export interface FieldItem {
   motion: Motion | null;
   /** Crystal shards: the crystal they broke from. */
   parent_id?: number | null;
+  /** Turned to stone by Alchemist's Touch: worth (and counts as) a rock. */
+  petrified?: boolean;
 }
 
 export interface RunState {
@@ -246,6 +248,8 @@ export interface GrabResult {
   item_id: number;
   value: number;
   transmuted: boolean;
+  /** Alchemist's Touch turned it to stone (worth a rock now). */
+  petrified: boolean;
   echoed: boolean;
   lightning: boolean;
   static_charge: number;

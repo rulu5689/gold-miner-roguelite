@@ -466,6 +466,7 @@ export class GameScene extends Phaser.Scene {
     item.value = res.value;
     this.run.static_charge = res.static_charge;
     if (res.transmuted) this.transmute(item);
+    if (res.petrified) this.petrify(item);
     if (res.time_bonus > 0) {
       this.timeLeft += res.time_bonus;
       this.popup(`+${res.time_bonus}s`, "#80d8ff", item.x, item.y - 30, 20);
@@ -487,6 +488,15 @@ export class GameScene extends Phaser.Scene {
     this.sprites.get(item.id)?.setTexture(mineralTexture(this, this.mineral(item), item.id, "gem"));
     for (let i = 0; i < 6; i++) this.effects.sparkle(item.x + (Math.random() - 0.5) * 30, item.y + (Math.random() - 0.5) * 30);
     this.popup(`Transmuted!  $${item.value}`, "#80deea", item.x, item.y - 34, 22);
+  }
+
+  /** Alchemist's Touch, the other way: the nugget turns to stone (worth and counted as a rock). */
+  private petrify(item: HookItem): void {
+    item.petrified = true;
+    this.sprites.get(item.id)?.setTexture(mineralTexture(this, this.mineral(item), item.id, "rock"));
+    this.effects.dust(item.x, item.y, 0x9e9e9e, 12);
+    sound.grab("rock");
+    this.popup(`Turned to stone!  $${item.value}`, "#bcaaa4", item.x, item.y - 34, 22);
   }
 
   /** Prism Claw: a nugget shimmers and is worth more this level. */
@@ -856,7 +866,7 @@ export class GameScene extends Phaser.Scene {
   /** Stats for one collected item (called with the backend's answer). */
   private trackHaul(item: FieldItem, res: CollectResult): void {
     const t = this.tracker;
-    const category = this.mineral(item).category;
+    const category = item.petrified ? "rock" : this.mineral(item).category;
     if (category === "rock") t.add("rocks_collected");
     else t.add("treasure_collected");
     if (item.mineral_id === "diamond") t.add("diamonds");

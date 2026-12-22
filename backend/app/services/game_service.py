@@ -48,6 +48,7 @@ def grab(run_id: str, item_id: int) -> GrabResponse:
         item_id=item_id,
         value=result.value,
         transmuted=result.transmuted,
+        petrified=result.petrified,
         echoed=result.echoed,
         lightning=result.lightning,
         static_charge=run.static_charge,

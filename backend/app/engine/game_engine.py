@@ -28,6 +28,9 @@ MAX_LOOT_EATEN = 0.9
 TREASURE = frozenset({"gold", "gem", "chest", "creature", "pot"})
 #: What spawned nuggets are.
 NUGGET = "gold_small"
+#: Alchemist's Touch stone is priced like a rock: this much per unit of weight (rocks are ~$6.7/weight).
+STONE_VALUE_PER_WEIGHT = 7
+STONE_MIN_VALUE = 10
 #: Mimic Pup's chest roll pays out like this chest.
 MIMIC_CHEST = "gold_chest"
 # Trigger thresholds
@@ -66,6 +69,7 @@ class CollectResult:
 class GrabResult:
     value: int
     transmuted: bool = False
+    petrified: bool = False
     echoed: bool = False
     lightning: bool = False
     time_bonus: float = 0
@@ -113,6 +117,11 @@ def new_run(run_id: str, seed: int, content: GameContent, unlocked: list[str] | 
     _recompute(run, content)
     _start_level(run, content)
     return run
+
+
+def stone_value(weight: float) -> int:
+    """What a nugget turned to stone is worth: a rock of the same weight."""
+    return max(STONE_MIN_VALUE, round(weight * STONE_VALUE_PER_WEIGHT))
 
 
 def new_practice_run(
@@ -183,9 +192,15 @@ def grab(run: RunState, item_id: int, content: GameContent) -> GrabResult:
     if treasure:
         result.time_bonus = e.time_per_grab
     if mineral.category == "gold" and e.transmute_chance > 0:
-        if make_rng(run.seed, run.level, "transmute", item.id).random() < e.transmute_chance:
+        # One roll, two outcomes of equal chance: a gem worth 3x, or stone worth a rock of its weight.
+        roll = make_rng(run.seed, run.level, "transmute", item.id).random()
+        if roll < e.transmute_chance:
             item.value *= 3
             result.transmuted = True
+        elif roll < 2 * e.transmute_chance:
+            item.value = stone_value(item.weight)
+            item.petrified = True
+            result.petrified = True
     if e.echo_chance > 0 and make_rng(run.seed, run.level, "echo", item.id).random() < e.echo_chance:
         motion = item.motion.model_copy(update={"phase": item.motion.phase + math.pi}) if item.motion else None
         result.spawned += _spawn(run, content, item.mineral_id, [(item.x, item.y)], motion=motion, value=item.value)
@@ -220,11 +235,12 @@ def collect_item(run: RunState, item_id: int, content: GameContent, haul_size: i
     e = run.effects
     result = CollectResult(value=0, critical=False)
 
-    # Streaks and rock-fed rules
-    if mineral.category in TREASURE:
+    # Streaks and rock-fed rules (a petrified nugget is a rock now)
+    category = "rock" if item.petrified else mineral.category
+    if category in TREASURE:
         run.streak += 1
         result.hot = e.hot_streak > 0 and run.streak % int(e.hot_streak) == 0
-    elif mineral.category == "rock":
+    elif category == "rock":
         run.streak = 0
         _feed_rock(run, item, content, result)
 
@@ -238,7 +254,7 @@ def collect_item(run: RunState, item_id: int, content: GameContent, haul_size: i
             return result
 
     base = item.value
-    if mineral.category == "rock" and run.rock_value_per_weight > 0:
+    if category == "rock" and run.rock_value_per_weight > 0:
         base = max(base, round(run.rock_value_per_weight * item.weight))
     value = base * (1 + run.value_mult)
     result.critical = make_rng(run.seed, run.level, "crit", item.id).random() < run.crit_chance

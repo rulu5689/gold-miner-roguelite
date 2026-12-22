@@ -80,7 +80,7 @@ After any bounce the hook snaps toward the nearest treasure ahead, so bank shots
 | Payload | What happens |
 |---|---|
 | Blasting Cap | Every grab sets off a 45 px blast that destroys rocks around the grabbed item |
-| Alchemist's Touch | 15% of grabbed gold nuggets turn into a gem worth 3× |
+| Alchemist's Touch | A gamble on every gold nugget you grab: 15% become a gem worth 3×, and an equal 15% turn to stone, worth a rock of the same weight (stone counts as a rock: it breaks Hot Streak, feeds Scrap Baron and Mimic Pup) |
 | Echo Grab | 12% of grabs leave a copy of the item in the same spot |
 | Leech Line | Every treasure grabbed adds 0.6 s to the clock (max 2) |
 | Static Charge | Every 5th grab fires chain lightning that pulls the 3 nearest treasures onto the hook |

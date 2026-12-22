@@ -31,6 +31,8 @@ class FieldItem(BaseModel):
     motion: Motion | None = None
     #: Crystal shards remember the crystal they came from (Crystal Garden).
     parent_id: int | None = None
+    #: Alchemist's Touch turned this nugget to stone: it's worth (and counts as) a rock.
+    petrified: bool = False
 
 
 class RunState(BaseModel):
@@ -139,6 +141,8 @@ class GrabResponse(BaseModel):
     #: The grabbed item's value now (Alchemist's Touch may have changed it).
     value: int
     transmuted: bool = False
+    #: Alchemist's Touch turned it to stone instead (now worth a rock of its weight).
+    petrified: bool = False
     #: Echo Grab left a copy (it is in `spawned`).
     echoed: bool = False
     #: Static Charge fired: pull the 3 nearest treasures onto the hook.

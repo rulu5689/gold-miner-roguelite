@@ -71,6 +71,35 @@ def test_alchemists_touch_triples_some_gold_deterministically():
     assert game_engine.grab(again, i, content).transmuted
 
 
+def test_alchemists_touch_turns_as_many_nuggets_to_stone_as_to_gems():
+    upgrades = {"alchemists_touch": 1}
+    chance = fx("alchemists_touch").transmute_chance
+    gems = stones = 0
+    for i in range(400):
+        run = make_run([item(i, "gold_large", 500, 500)], upgrades)
+        r = game_engine.grab(run, i, content)
+        assert not (r.transmuted and r.petrified)
+        gems += r.transmuted
+        if r.petrified:
+            stones += 1
+            assert r.value == game_engine.stone_value(content.minerals_by_id["gold_large"].weight) == run.items[0].value
+            assert run.items[0].petrified
+    assert abs(gems / 400 - chance) < 0.06 and abs(stones / 400 - chance) < 0.06
+
+
+def test_stone_counts_as_a_rock_when_collected():
+    upgrades = {"alchemists_touch": 1, "hot_streak": 1, "scrap_baron": 1}
+    i = first_id_where(lambda r: r.petrified, "gold_large", upgrades)
+    run = make_run([item(j, "gold_small", 300 + 30 * j, 600) for j in range(2)] + [item(i, "gold_large", 900, 700)], upgrades)
+    game_engine.collect_item(run, 0, content)
+    game_engine.collect_item(run, 1, content)
+    assert run.streak == 2
+    game_engine.grab(run, i, content)
+    result = game_engine.collect_item(run, i, content)
+    assert run.streak == 0 and run.scrap == 1  # broke the streak, fed the scrap pile
+    assert result.value == game_engine.stone_value(content.minerals_by_id["gold_large"].weight)
+
+
 def test_alchemists_touch_only_works_on_gold():
     upgrades = {"alchemists_touch": 1}
     for i in range(60):
