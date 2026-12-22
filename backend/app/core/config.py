@@ -10,7 +10,7 @@ def _split(value: str) -> list[str]:
 
 @dataclass(frozen=True)
 class Settings:
-    app_name: str = "Orbit Salvage API"
+    app_name: str = "Hook & Hoard API"
     version: str = "0.1.0"
     cors_origins: list[str] = field(
         default_factory=lambda: _split(

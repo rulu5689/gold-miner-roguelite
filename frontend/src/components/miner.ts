@@ -1,9 +1,8 @@
 import Phaser from "phaser";
 
 /**
- * The astronaut and the grapple winch on the station deck. The spool spins with the cable (one way
- * when shooting, the other when reeling), and the astronaut's arm turns the crank while reeling.
- * (The class keeps its old name; it's the game's operator.)
+ * The miner and the winch. The drum spins with the rope (one way when shooting, the other when
+ * reeling), and the miner's arm turns the crank while reeling.
  */
 export class Miner {
   private drum: Phaser.GameObjects.Graphics;
@@ -23,18 +22,14 @@ export class Miner {
     groundY: number,
   ) {
     const frame = scene.add.graphics().setDepth(8);
-    // Metal launch platform with hazard stripes, and two pylons holding the spool
-    frame.fillStyle(0x3a4560).fillRoundedRect(x - 120, groundY - 8, 240, 14, 3);
-    frame.fillStyle(0x8a97b0).fillRect(x - 120, groundY - 8, 240, 3);
-    for (let k = 0; k < 10; k++) {
-      frame.fillStyle(k % 2 ? 0x1c2233 : 0xffb300).fillRect(x - 100 + k * 20, groundY - 3, 20, 4);
-    }
+    // Wooden platform and A-frame posts holding the drum
+    frame.fillStyle(0x5d3a1a).fillRoundedRect(x - 120, groundY - 6, 240, 12, 3);
+    frame.fillStyle(0x7b4f27).fillRect(x - 120, groundY - 6, 240, 4);
     for (const side of [-1, 1]) {
-      frame.lineStyle(7, 0x56627d).lineBetween(x + side * 34, groundY - 6, x + side * 8, drumY);
-      frame.lineStyle(2, 0xc9d3e4).lineBetween(x + side * 33, groundY - 8, x + side * 8, drumY - 1);
+      frame.lineStyle(7, 0x4e3015).lineBetween(x + side * 34, groundY - 4, x + side * 8, drumY);
+      frame.lineStyle(3, 0x8b5e34).lineBetween(x + side * 33, groundY - 6, x + side * 8, drumY - 1);
     }
-    frame.fillStyle(0x80deea).fillCircle(x - 34, groundY - 9, 2.5).fillCircle(x + 34, groundY - 9, 2.5);
-    frame.fillStyle(0x1c2233).fillCircle(x, drumY, 5);
+    frame.fillStyle(0x3b2410).fillCircle(x, drumY, 5);
 
     this.drum = scene.add.graphics({ x, y: drumY }).setDepth(9);
     this.drawDrum();
@@ -76,17 +71,17 @@ export class Miner {
     const shoulder = { x: this.x - 46, y: this.body.y - 46 };
     const elbow = { x: (shoulder.x + handle.x) / 2 - 2, y: Math.max(shoulder.y, handle.y) + 6 };
     const g = this.arm.clear();
-    g.lineStyle(9, 0xe8edf5).lineBetween(shoulder.x, shoulder.y, elbow.x, elbow.y);
-    g.lineStyle(7, 0xd0d8e6).lineBetween(elbow.x, elbow.y, handle.x, handle.y);
-    g.fillStyle(0x8a97b0).fillCircle(handle.x, handle.y, 5);
+    g.lineStyle(9, 0xc62828).lineBetween(shoulder.x, shoulder.y, elbow.x, elbow.y);
+    g.lineStyle(7, 0xf1c27d).lineBetween(elbow.x, elbow.y, handle.x, handle.y);
+    g.fillStyle(0xf1c27d).fillCircle(handle.x, handle.y, 5);
   }
 
   private drawDrum(): void {
     const g = this.drum.clear();
     const r = this.drumR;
-    g.fillStyle(0x2c3448).fillCircle(0, 0, r + 3);
-    g.fillStyle(0x6b7894).fillCircle(0, 0, r);
-    g.lineStyle(2, 0x1c2233);
+    g.fillStyle(0x6d4321).fillCircle(0, 0, r + 3);
+    g.fillStyle(0x9c6a35).fillCircle(0, 0, r);
+    g.lineStyle(2, 0x4e2f12);
     for (let i = 0; i < 6; i++) {
       const a = (i / 6) * Math.PI * 2;
       g.lineBetween(0, 0, Math.cos(a) * r, Math.sin(a) * r);
@@ -98,32 +93,30 @@ export class Miner {
     g.fillStyle(0x37474f).fillCircle(r + 6, 0, 3);
   }
 
-  /** The astronaut, drawn around the feet at (0, 0): white suit, backpack, round helmet, cyan visor. */
+  /** Miner drawn around his feet at (0, 0). */
   private drawMinerBody(): Phaser.GameObjects.Graphics {
     const g = this.scene.add.graphics();
-    // Backpack (life support) behind the suit
-    g.fillStyle(0xaab4c8).fillRoundedRect(-22, -56, 10, 26, 3);
-    g.fillStyle(0x80deea).fillRect(-20, -50, 6, 2);
     // Boots and legs
-    g.fillStyle(0x56627d).fillRoundedRect(-14, -6, 12, 7, 2).fillRoundedRect(2, -6, 12, 7, 2);
-    g.fillStyle(0xdfe5ef).fillRoundedRect(-12, -27, 10, 22, 3).fillRoundedRect(2, -27, 10, 22, 3);
-    g.fillStyle(0xb7c1d3).fillRect(-12, -14, 10, 3).fillRect(2, -14, 10, 3);
-    // Suit torso with a chest panel and an orange mission patch
-    g.fillStyle(0xeef2f8).fillRoundedRect(-15, -55, 30, 31, 7);
-    g.fillStyle(0x3a4560).fillRoundedRect(-8, -46, 16, 10, 2);
-    g.fillStyle(0x80deea).fillRect(-6, -44, 4, 2).fillStyle(0xff7043).fillRect(0, -44, 4, 2);
-    g.fillStyle(0xff8a3d).fillCircle(10, -50, 3);
+    g.fillStyle(0x3e2723).fillRoundedRect(-14, -6, 12, 7, 2).fillRoundedRect(2, -6, 12, 7, 2);
+    g.fillStyle(0x283593).fillRect(-12, -26, 9, 21).fillRect(3, -26, 9, 21);
+    // Shirt, overalls and straps
+    g.fillStyle(0xc62828).fillRoundedRect(-15, -54, 30, 30, 6);
+    g.fillStyle(0x303f9f).fillRoundedRect(-13, -40, 26, 18, 3);
+    g.lineStyle(3, 0x303f9f).lineBetween(-9, -40, -6, -54).lineBetween(9, -40, 6, -54);
+    g.fillStyle(0xffd54f).fillCircle(-7, -41, 1.8).fillCircle(7, -41, 1.8);
     // Back arm (resting)
-    g.lineStyle(8, 0xdfe5ef).lineBetween(-13, -50, -17, -33);
-    g.fillStyle(0x8a97b0).fillCircle(-17, -31, 4);
-    // Helmet: white shell, cyan visor with a reflection, a small lamp
-    g.fillStyle(0xeef2f8).fillCircle(0, -67, 13);
-    g.lineStyle(2, 0xb7c1d3).strokeCircle(0, -67, 13);
-    g.fillStyle(0x1f5f7a).fillEllipse(3, -67, 18, 13);
-    g.fillStyle(0x4dd0e1, 0.85).fillEllipse(4, -68, 15, 10);
-    g.fillStyle(0xffffff, 0.75).fillEllipse(8, -71, 5, 3);
-    g.fillStyle(0xfff59d).fillCircle(-9, -77, 2.5);
-    g.fillStyle(0xfff59d, 0.2).fillTriangle(-9, -77, 14, -92, 22, -78);
+    g.lineStyle(7, 0xc62828).lineBetween(-13, -50, -17, -34);
+    g.fillStyle(0xf1c27d).fillCircle(-17, -32, 4);
+    // Head, beard, eye and nose
+    g.fillStyle(0xf1c27d).fillCircle(0, -64, 11);
+    g.fillStyle(0x6d4c41).fillEllipse(2, -57, 18, 10);
+    g.fillStyle(0x3e2723).fillCircle(5, -66, 1.6);
+    g.fillStyle(0xe0a070).fillCircle(9, -62, 2.4);
+    // Helmet with lamp
+    g.fillStyle(0xffc107).fillEllipse(0, -72, 26, 13);
+    g.fillStyle(0xffb300).fillRect(-14, -70, 28, 4);
+    g.fillStyle(0xfff59d).fillCircle(9, -73, 3.5);
+    g.fillStyle(0xfff59d, 0.25).fillTriangle(11, -73, 40, -84, 40, -62);
     return g;
   }
 }

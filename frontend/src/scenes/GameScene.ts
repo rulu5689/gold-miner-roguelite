@@ -157,7 +157,7 @@ export class GameScene extends Phaser.Scene {
     effectTextures(this);
     this.add.image(0, 0, backgroundTexture(this)).setOrigin(0);
     const gloom = Math.min(0.32, 0.04 * (this.run.level - 1));
-    if (gloom > 0) this.add.rectangle(0, GROUND_Y + 32, GAME_WIDTH, GAME_HEIGHT - GROUND_Y, 0x02040c, gloom).setOrigin(0);
+    if (gloom > 0) this.add.rectangle(0, GROUND_Y + 12, GAME_WIDTH, GAME_HEIGHT - GROUND_Y, 0x0b0603, gloom).setOrigin(0);
     this.add.image(0, 0, decorTexture(this, this.run.seed, this.run.level)).setOrigin(0);
     this.miner = new Miner(this, HOOK_ORIGIN.x, HOOK_ORIGIN.y, GROUND_Y);
 
@@ -261,7 +261,7 @@ export class GameScene extends Phaser.Scene {
         else if (m.category === "hazard") this.bite(item);
         else if (m.category === "crystal") this.shatterCrystal(item);
         else {
-          this.effects.dust(item.x, item.y, m.category === "rock" ? 0x9aa8c4 : 0xb3e5fc, 8);
+          this.effects.dust(item.x, item.y, m.category === "rock" ? 0x9e9e9e : 0xc8a27a, 8);
           if (m.category === "rock" && this.run.hook_form === "midas_claw") this.goldify(item);
           sound.grab(m.category === "rock" ? "rock" : item.motion ? "creature" : "treasure");
           this.grab(item);
@@ -397,14 +397,14 @@ export class GameScene extends Phaser.Scene {
     }
   }
 
-  /** Void eel (the hazard): it zaps, the hook yanks back empty, and the clock loses some seconds. */
+  /** Snake: it bites, the hook yanks back empty, and the clock loses some seconds. */
   private bite(snake: HookItem): void {
     this.hook.drop([snake]);
     this.field.push(snake);
     this.hook.state = "reeling";
     const seconds = this.mineral(snake).bite_seconds ?? 0;
     this.timeLeft = Math.max(0, this.timeLeft - seconds);
-    this.popup(`Eel zap!  -${seconds}s`, "#ff8a80", this.hook.tipX, this.hook.tipY - 34, 28);
+    this.popup(`Snake bite!  -${seconds}s`, "#ff8a80", this.hook.tipX, this.hook.tipY - 34, 28);
     this.effects.shake(160, 0.004);
     sound.bite();
     this.tracker.add("snake_bites");
@@ -496,7 +496,7 @@ export class GameScene extends Phaser.Scene {
     this.sprites.get(item.id)?.setTexture(mineralTexture(this, this.mineral(item), item.id, "rock"));
     this.effects.dust(item.x, item.y, 0x9e9e9e, 12);
     sound.grab("rock");
-    this.popup(`Burnt out!  $${item.value}`, "#9aa8c4", item.x, item.y - 34, 22);
+    this.popup(`Turned to stone!  $${item.value}`, "#bcaaa4", item.x, item.y - 34, 22);
   }
 
   /** Prism Claw: a nugget shimmers and is worth more this level. */
@@ -663,7 +663,7 @@ export class GameScene extends Phaser.Scene {
     this.rains++;
     void this.send(() => this.api.goldRain(this.run.run_id)).then(({ spawned }) => {
       this.spawnItems(spawned, "fall");
-      this.popup("Meteor shower!", "#ffe082", HOOK_ORIGIN.x, GROUND_Y + 50, 26);
+      this.popup("Gold rain!", "#ffe082", HOOK_ORIGIN.x, GROUND_Y + 50, 26);
     });
   }
 
@@ -700,10 +700,10 @@ export class GameScene extends Phaser.Scene {
   private introduceLevel(): void {
     this.time.delayedCall(250, () => sound.levelStart());
     const box = this.add.container(GAME_WIDTH / 2, GAME_HEIGHT * 0.42).setDepth(38).setScale(UI_SCALE).setAlpha(0);
-    box.add(this.add.text(0, -34, `Level ${this.run.level}`, textStyle(26, "#b3e5fc", { fontStyle: "bold", letterSpacing: 4 })).setOrigin(0.5));
+    box.add(this.add.text(0, -34, `Level ${this.run.level}`, textStyle(26, "#ffe0b2", { fontStyle: "bold", letterSpacing: 4 })).setOrigin(0.5));
     if (this.run.archetype_name) {
       box.add(this.add.text(0, 6, this.run.archetype_name, textStyle(48, "#ffd54f", { fontStyle: "bold" })).setOrigin(0.5));
-      box.add(this.add.text(0, 50, this.run.archetype_blurb, textStyle(20, "#d6e2f5")).setOrigin(0.5));
+      box.add(this.add.text(0, 50, this.run.archetype_blurb, textStyle(20, "#f3e5c0")).setOrigin(0.5));
     }
     this.tweens.add({ targets: box, alpha: 1, duration: 300 });
     this.tweens.add({ targets: box, alpha: 0, y: box.y - 30, delay: 1900, duration: 600, onComplete: () => box.destroy() });
@@ -718,9 +718,9 @@ export class GameScene extends Phaser.Scene {
     this.cameras.main.flash(250, 255, 224, 130);
     const box = this.add.container(cx, cy).setDepth(40).setScale(0.6 * UI_SCALE).setAlpha(0);
     box.add(panel(this, -360, -80, 720, 160, 0.85));
-    box.add(this.add.text(0, -48, "TRANSFORMATION", textStyle(22, "#b3e5fc", { fontStyle: "bold", letterSpacing: 8 })).setOrigin(0.5));
+    box.add(this.add.text(0, -48, "TRANSFORMATION", textStyle(22, "#ffe0b2", { fontStyle: "bold", letterSpacing: 8 })).setOrigin(0.5));
     box.add(this.add.text(0, -8, t?.name ?? id, textStyle(46, "#ffd54f", { fontStyle: "bold" })).setOrigin(0.5));
-    box.add(this.add.text(0, 46, t?.description ?? "", textStyle(18, "#d6e2f5", { align: "center", wordWrap: { width: 660 } })).setOrigin(0.5));
+    box.add(this.add.text(0, 46, t?.description ?? "", textStyle(18, "#f3e5c0", { align: "center", wordWrap: { width: 660 } })).setOrigin(0.5));
     this.tweens.add({ targets: box, scale: UI_SCALE, alpha: 1, duration: 260, ease: "Back.out" });
     this.tweens.add({ targets: box, alpha: 0, delay: 2000, duration: 400, onComplete: () => box.destroy() });
   }
@@ -758,7 +758,7 @@ export class GameScene extends Phaser.Scene {
   private removeDestroyed(ids: number[]): void {
     for (const id of ids) {
       const item = this.field.find((i) => i.id === id) ?? this.hook.carried.find((i) => i.id === id);
-      if (item) this.effects.dust(item.x, item.y, 0x4a6496, 10);
+      if (item) this.effects.dust(item.x, item.y, 0x8d6e63, 10);
     }
     ids.forEach((id) => this.gone.add(id));
     this.field = this.field.filter((item) => !ids.includes(item.id));
@@ -813,7 +813,7 @@ export class GameScene extends Phaser.Scene {
         this.popup("Turbo!", "#80d8ff", HOOK_ORIGIN.x, GROUND_Y - 55, 30);
         break;
       case "value_boost":
-        this.popup(`Ore Rush! Next ${p.items} items x${p.mult}`, "#ffcc80", HOOK_ORIGIN.x, GROUND_Y - 55, 30);
+        this.popup(`Gold Rush! Next ${p.items} items x${p.mult}`, "#ffcc80", HOOK_ORIGIN.x, GROUND_Y - 55, 30);
         break;
       case "explode_at_hook":
         body.x = this.hook.tipX;

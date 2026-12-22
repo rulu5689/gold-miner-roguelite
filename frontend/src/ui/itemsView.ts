@@ -44,7 +44,7 @@ export function itemsView(
   const entries = groups[tab];
   const known = entries.filter((e) => e.known).length;
   parent.add(scene.add.text(width / 2, 62, "Items", titleStyle(54)).setOrigin(0.5));
-  parent.add(scene.add.text(width / 2, 112, `Found ${known} / ${entries.length}${ctx.run ? "   ·   gold border = owned this run" : ""}`, textStyle(20, "#d6e2f5")).setOrigin(0.5));
+  parent.add(scene.add.text(width / 2, 112, `Found ${known} / ${entries.length}${ctx.run ? "   ·   gold border = owned this run" : ""}`, textStyle(20, "#f3e5c0")).setOrigin(0.5));
   const labels = ["Enhancements", "Trinkets", "Transformations"].map((l, i) => `${l} ${groups[i].filter((e) => e.known).length}/${groups[i].length}`);
   tabs(scene, parent, width / 2 - 330, 140, labels, tab, onTab);
 
@@ -52,7 +52,7 @@ export function itemsView(
   const dy = 640;
   parent.add(panel(scene, width / 2 - 560, dy, 1120, 110, 0.9));
   const title = scene.add.text(width / 2 - 536, dy + 14, "Hover an item to see what it does", textStyle(22, "#ffe082", { fontStyle: "bold" }));
-  const body = scene.add.text(width / 2 - 536, dy + 48, "", textStyle(17, "#d6e2f5", { wordWrap: { width: 1070 } }));
+  const body = scene.add.text(width / 2 - 536, dy + 48, "", textStyle(17, "#f3e5c0", { wordWrap: { width: 1070 } }));
   parent.add([title, body]);
   const show = (e: Entry) => {
     if (!e.known) {
@@ -70,12 +70,12 @@ export function itemsView(
     // 8 columns x 6 rows fit above the detail panel
     const y = 196 + Math.floor(i / COLS) * (TILE_H + 8);
     const g = scene.add.graphics();
-    g.fillStyle(e.known ? 0x16223f : 0x0a0f1e, 0.95).fillRoundedRect(x, y, TILE_W, TILE_H, 10);
-    g.fillStyle(e.known ? e.color : 0x2a3550, 0.9).fillRoundedRect(x, y, 8, TILE_H, { tl: 10, bl: 10, tr: 0, br: 0 });
-    g.lineStyle(e.owned ? 3 : 1.5, e.owned ? 0xffd54f : 0x2e4166).strokeRoundedRect(x, y, TILE_W, TILE_H, 10);
+    g.fillStyle(e.known ? 0x3b2414 : 0x1c120b, 0.95).fillRoundedRect(x, y, TILE_W, TILE_H, 10);
+    g.fillStyle(e.known ? e.color : 0x3e3530, 0.9).fillRoundedRect(x, y, 8, TILE_H, { tl: 10, bl: 10, tr: 0, br: 0 });
+    g.lineStyle(e.owned ? 3 : 1.5, e.owned ? 0xffd54f : 0x5d4037).strokeRoundedRect(x, y, TILE_W, TILE_H, 10);
     parent.add(g);
     const name = e.known ? e.name : e.locked ? "Locked" : "???";
-    parent.add(scene.add.text(x + 18, y + TILE_H / 2, name, textStyle(14, e.known ? "#eef4ff" : "#8d7f74", { wordWrap: { width: TILE_W - 40 } })).setOrigin(0, 0.5));
+    parent.add(scene.add.text(x + 18, y + TILE_H / 2, name, textStyle(14, e.known ? "#fff3d6" : "#8d7f74", { wordWrap: { width: TILE_W - 40 } })).setOrigin(0, 0.5));
     if (e.owned > 1) parent.add(scene.add.text(x + TILE_W - 10, y + TILE_H / 2, `×${e.owned}`, textStyle(15, "#ffd54f", { fontStyle: "bold" })).setOrigin(1, 0.5));
     const zone = scene.add.zone(x, y, TILE_W, TILE_H).setOrigin(0).setInteractive();
     zone.on("pointerover", () => show(e));

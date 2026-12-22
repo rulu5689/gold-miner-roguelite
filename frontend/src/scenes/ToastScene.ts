@@ -42,7 +42,7 @@ export class ToastScene extends Phaser.Scene {
     const g = this.add.graphics();
     trophy(g, 46, h / 2, 40, true);
     box.add(g);
-    box.add(this.add.text(86, 12, "ACHIEVEMENT UNLOCKED", textStyle(14, "#b3e5fc", { fontStyle: "bold", letterSpacing: 3 })));
+    box.add(this.add.text(86, 12, "ACHIEVEMENT UNLOCKED", textStyle(14, "#ffe0b2", { fontStyle: "bold", letterSpacing: 3 })));
     box.add(this.add.text(86, 32, a.name, textStyle(24, "#ffd54f", { fontStyle: "bold" })));
     if (a.reward) box.add(this.add.text(86, 64, `★ ${a.reward}`, textStyle(15, "#e1bee7")));
     this.tweens.add({ targets: box, y: 18, duration: 320, ease: "Back.out" });

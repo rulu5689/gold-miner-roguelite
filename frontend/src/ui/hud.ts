@@ -46,21 +46,21 @@ export class Hud {
     add(panel(scene, 16, 14, 370, 112));
     this.coin = add(scene.add.image(54, 52, "fx:coin").setScale(1.15));
     this.money = add(scene.add.text(86, 28, "", textStyle(34, "#ffe082", { fontStyle: "bold" })));
-    this.target = add(scene.add.text(88, 70, "", textStyle(18, "#d6e2f5")));
+    this.target = add(scene.add.text(88, 70, "", textStyle(18, "#f3e5c0")));
     this.progress = add(scene.add.graphics());
 
     const rx = UI_WIDTH - 16 - 310;
     add(panel(scene, rx, 14, 310, 112));
-    this.level = add(scene.add.text(rx + 20, 26, "", textStyle(26, "#eef4ff", { fontStyle: "bold" })));
-    this.time = add(scene.add.text(rx + 290, 26, "", textStyle(26, "#eef4ff", { fontStyle: "bold" })).setOrigin(1, 0));
+    this.level = add(scene.add.text(rx + 20, 26, "", textStyle(26, "#fff3d6", { fontStyle: "bold" })));
+    this.time = add(scene.add.text(rx + 290, 26, "", textStyle(26, "#fff3d6", { fontStyle: "bold" })).setOrigin(1, 0));
     this.timer = add(scene.add.graphics());
     this.crit = add(scene.add.text(rx + 20, 92, "", textStyle(16, "#ff8fb1")));
-    this.theme = add(scene.add.text(rx + 290, 92, "", textStyle(16, "#b3e5fc", { fontStyle: "bold" })).setOrigin(1, 0));
+    this.theme = add(scene.add.text(rx + 290, 92, "", textStyle(16, "#ffe0b2", { fontStyle: "bold" })).setOrigin(1, 0));
 
     this.forms = add(scene.add.text(18, 136, "", textStyle(20, "#ffd54f", { fontStyle: "bold" })));
     this.status = add(scene.add.text(UI_WIDTH - 20, 136, "", textStyle(20, "#ffcc80", { fontStyle: "bold" })).setOrigin(1, 0));
     this.trinkets = add(scene.add.text(18, UI_HEIGHT - 36, "", textStyle(17, "#e1bee7")).setOrigin(0, 1));
-    this.upgrades = add(scene.add.text(18, UI_HEIGHT - 12, "", textStyle(17, "#b3e5fc")).setOrigin(0, 1));
+    this.upgrades = add(scene.add.text(18, UI_HEIGHT - 12, "", textStyle(17, "#ffe0b2")).setOrigin(0, 1));
   }
 
   setUpgrades(text: string): void {
@@ -98,7 +98,7 @@ export class Hud {
 
     this.money.setText(`$${shown}`);
     const reached = s.money >= s.target;
-    this.target.setText(reached ? `Target $${s.target}  ✓` : `Target $${s.target}`).setColor(reached ? "#a5d6a7" : "#d6e2f5");
+    this.target.setText(reached ? `Target $${s.target}  ✓` : `Target $${s.target}`).setColor(reached ? "#a5d6a7" : "#f3e5c0");
     const share = Math.min(1, s.money / Math.max(1, s.target));
     const pg = this.progress.clear();
     pg.fillStyle(0x000000, 0.45).fillRoundedRect(30, 102, 340, 12, 6);
@@ -108,7 +108,7 @@ export class Hud {
     this.level.setText(`Level ${s.level}`);
     const secs = Math.ceil(s.timeLeft);
     const urgent = s.timeLeft <= 10;
-    this.time.setText(`${secs}s`).setColor(urgent ? "#ff8a80" : "#eef4ff");
+    this.time.setText(`${secs}s`).setColor(urgent ? "#ff8a80" : "#fff3d6");
     const t = Math.max(0, Math.min(1, s.timeLeft / Math.max(1, s.timeLimit)));
     const rx = UI_WIDTH - 16 - 310;
     const tg = this.timer.clear();
@@ -147,7 +147,7 @@ export class ActiveButton {
   ) {
     this.bg = scene.add.graphics();
     const badge = scene.add
-      .text(x + 20, y + h / 2, key, textStyle(18, "#081020", { fontStyle: "bold", strokeThickness: 0, shadow: undefined }))
+      .text(x + 20, y + h / 2, key, textStyle(18, "#2a1607", { fontStyle: "bold", strokeThickness: 0, shadow: undefined }))
       .setOrigin(0.5);
     this.label = scene.add.text(x + 42, y + h / 2, "", textStyle(18)).setOrigin(0, 0.5);
     this.zone = scene.add.zone(x, y, w, h).setOrigin(0).setInteractive({ useHandCursor: true });
@@ -161,9 +161,9 @@ export class ActiveButton {
     this.state = key;
     const g = this.bg.clear();
     g.fillStyle(0x000000, 0.3).fillRoundedRect(this.x + 2, this.y + 4, this.w, this.h, 10);
-    g.fillStyle(usable ? 0x24406e : 0x141a2c, 0.92).fillRoundedRect(this.x, this.y, this.w, this.h, 10);
-    g.lineStyle(2, usable ? 0xffca28 : 0x334058).strokeRoundedRect(this.x, this.y, this.w, this.h, 10);
-    g.fillStyle(usable ? 0xffca28 : 0x3c4a66).fillRoundedRect(this.x + 7, this.y + 7, 26, this.h - 14, 6);
-    this.label.setText(`${name}  ×${charges}`).setColor(usable ? "#eef4ff" : "#9e9086");
+    g.fillStyle(usable ? 0x6d4321 : 0x2f2620, 0.92).fillRoundedRect(this.x, this.y, this.w, this.h, 10);
+    g.lineStyle(2, usable ? 0xffca28 : 0x5d4e43).strokeRoundedRect(this.x, this.y, this.w, this.h, 10);
+    g.fillStyle(usable ? 0xffca28 : 0x6d5f55).fillRoundedRect(this.x + 7, this.y + 7, 26, this.h - 14, 6);
+    this.label.setText(`${name}  ×${charges}`).setColor(usable ? "#fff3d6" : "#9e9086");
   }
 }

@@ -1,5 +1,5 @@
 /** The game's name (a working title: change it here, in index.html and the backend app name). */
-export const GAME_TITLE = "Orbit Salvage";
+export const GAME_TITLE = "Hook & Hoard";
 
 export const API_BASE_URL: string =
   import.meta.env.VITE_API_BASE_URL ?? "http://localhost:8001";

@@ -25,7 +25,7 @@ export function achievementsView(
   const all = tracker.definitions;
   const done = all.filter((a) => tracker.isUnlocked(a.id)).length;
   parent.add(scene.add.text(width / 2, 62, "Achievements", titleStyle(54)).setOrigin(0.5));
-  parent.add(scene.add.text(width / 2, 112, `${done} / ${all.length} unlocked`, textStyle(22, "#d6e2f5")).setOrigin(0.5));
+  parent.add(scene.add.text(width / 2, 112, `${done} / ${all.length} unlocked`, textStyle(22, "#f3e5c0")).setOrigin(0.5));
   const bar = scene.add.graphics();
   bar.fillStyle(0x000000, 0.5).fillRoundedRect(width / 2 - 200, 134, 400, 10, 5);
   if (done > 0) bar.fillStyle(0xffc107).fillRoundedRect(width / 2 - 200, 134, Math.max(10, (400 * done) / Math.max(1, all.length)), 10, 5);
@@ -48,14 +48,14 @@ function tile(scene: Phaser.Scene, parent: Phaser.GameObjects.Container, tracker
   const secret = a.hidden && !p.unlocked;
   const g = scene.add.graphics();
   g.fillStyle(0x000000, 0.3).fillRoundedRect(x + 2, y + 4, TILE_W, TILE_H, 12);
-  g.fillStyle(p.unlocked ? 0x1c2d55 : 0x0e1630, 0.95).fillRoundedRect(x, y, TILE_W, TILE_H, 12);
-  g.lineStyle(2, p.unlocked ? 0xffc107 : 0x2e4166).strokeRoundedRect(x, y, TILE_W, TILE_H, 12);
+  g.fillStyle(p.unlocked ? 0x4a3019 : 0x2b1a0e, 0.95).fillRoundedRect(x, y, TILE_W, TILE_H, 12);
+  g.lineStyle(2, p.unlocked ? 0xffc107 : 0x5d4037).strokeRoundedRect(x, y, TILE_W, TILE_H, 12);
   trophy(g, x + 42, y + TILE_H / 2, 34, p.unlocked);
   parent.add(g);
 
-  parent.add(scene.add.text(x + 80, y + 12, secret ? "???" : a.name, textStyle(21, p.unlocked ? "#ffe082" : "#d2dcee", { fontStyle: "bold" })));
+  parent.add(scene.add.text(x + 80, y + 12, secret ? "???" : a.name, textStyle(21, p.unlocked ? "#ffe082" : "#e0d6c8", { fontStyle: "bold" })));
   parent.add(
-    scene.add.text(x + 80, y + 40, secret ? "Hidden achievement: keep playing to find it" : a.description, textStyle(15, "#b8c4da", { wordWrap: { width: TILE_W - 100 } })),
+    scene.add.text(x + 80, y + 40, secret ? "Hidden achievement: keep playing to find it" : a.description, textStyle(15, "#cfc3b4", { wordWrap: { width: TILE_W - 100 } })),
   );
 
   if (p.unlocked) {
@@ -74,6 +74,6 @@ function tile(scene: Phaser.Scene, parent: Phaser.GameObjects.Container, tracker
     parent.add(scene.add.text(bx - 8, y + 12, text, textStyle(13, "#c5e1a5")).setOrigin(1, 0));
   }
   if (a.reward && !secret) {
-    parent.add(scene.add.text(x + TILE_W - 14, y + TILE_H - 10, `★ ${a.reward}`, textStyle(13, p.unlocked ? "#ffd54f" : "#9aa8c4")).setOrigin(1, 1));
+    parent.add(scene.add.text(x + TILE_W - 14, y + TILE_H - 10, `★ ${a.reward}`, textStyle(13, p.unlocked ? "#ffd54f" : "#bcaaa4")).setOrigin(1, 1));
   }
 }

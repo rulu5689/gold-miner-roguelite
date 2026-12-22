@@ -36,7 +36,7 @@ export class LevelEndScene extends Phaser.Scene {
     const shown = quota ? { have: money - (target - quota), need: quota } : { have: money, need: target };
     const fmt = (n: number) => `$${Math.max(0, n).toLocaleString("en-US")}`;
     this.add
-      .text(width / 2, height / 2 - 20, `${fmt(shown.have)}  of  ${fmt(shown.need)}${quota ? "  this level" : ""}`, textStyle(34, "#eef4ff", { fontStyle: "bold" }))
+      .text(width / 2, height / 2 - 20, `${fmt(shown.have)}  of  ${fmt(shown.need)}${quota ? "  this level" : ""}`, textStyle(34, "#fff3d6", { fontStyle: "bold" }))
       .setOrigin(0.5);
 
     // How far past (or short of) the target the level ended

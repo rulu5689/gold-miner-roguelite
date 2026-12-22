@@ -24,7 +24,7 @@ export class BootScene extends Phaser.Scene {
     this.cameras.main.fadeIn(300, 0, 0, 0);
 
     const title = this.add.text(width / 2, height / 2 - 150, GAME_TITLE, titleStyle(96)).setOrigin(0.5);
-    this.add.text(width / 2, height / 2 - 70, "ROGUELITE", textStyle(40, "#b3e5fc", { fontStyle: "bold", letterSpacing: 12 })).setOrigin(0.5);
+    this.add.text(width / 2, height / 2 - 70, "ROGUELITE", textStyle(40, "#ffe0b2", { fontStyle: "bold", letterSpacing: 12 })).setOrigin(0.5);
     this.tweens.add({ targets: title, y: title.y - 6, duration: 1600, yoyo: true, repeat: -1, ease: "Sine.inOut" });
 
     this.add.text(width / 2, height / 2 + 120, "Frontend running", textStyle(22, "#e8e0d0")).setOrigin(0.5);
@@ -86,7 +86,7 @@ export class BootScene extends Phaser.Scene {
     const api = new GameApi(API_BASE_URL);
     const tracker = this.registry.get("tracker") as AchievementTracker;
     const hint = `P  Practice a level      I  Items      A  Achievements ${tracker.unlockedIds().length}/${tracker.definitions.length}      Esc  pause in game`;
-    this.add.text(UI_WIDTH / 2, UI_HEIGHT - 50, hint, textStyle(20, "#b0bed6")).setOrigin(0.5);
+    this.add.text(UI_WIDTH / 2, UI_HEIGHT - 50, hint, textStyle(20, "#d7ccc8")).setOrigin(0.5);
     const openCollection = (view: "items" | "achievements") => {
       this.scene.pause();
       this.scene.launch("PauseScene", { view });

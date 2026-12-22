@@ -33,9 +33,9 @@ export class PracticeScene extends Phaser.Scene {
 
     panel(this, cx - 420, 70, 840, 660, 0.92);
     this.add.text(cx, 128, "Practice a level", titleStyle(54)).setOrigin(0.5);
-    this.add.text(cx, 178, "Try any level on a pre-tested field. Doesn't count toward achievements.", textStyle(18, "#b0bed6")).setOrigin(0.5);
+    this.add.text(cx, 178, "Try any level on a pre-tested field. Doesn't count toward achievements.", textStyle(18, "#d7ccc8")).setOrigin(0.5);
     const layer = this.add.container(0, 0);
-    const info = this.add.text(cx, 470, "", textStyle(19, "#d6e2f5", { align: "center", wordWrap: { width: 720 } })).setOrigin(0.5, 0);
+    const info = this.add.text(cx, 470, "", textStyle(19, "#f3e5c0", { align: "center", wordWrap: { width: 720 } })).setOrigin(0.5, 0);
 
     const themeName = (id: string) => (id ? (themes.find((t) => t.id === id)?.name ?? id) : "Any");
     const label = {
@@ -77,7 +77,7 @@ export class PracticeScene extends Phaser.Scene {
     const buildBtn = new MenuButton(this, layer, cx - 330, 360, 660, 56, "", buildStep, 24, buildStep);
     const start = new MenuButton(this, layer, cx - 330, 600, 320, 60, "Play", () => void this.start(), 26);
     const back = new MenuButton(this, layer, cx + 10, 600, 320, 60, "Back", () => this.leave(), 26);
-    this.add.text(cx, 690, "Up/Down to choose  ·  Left/Right to change  ·  Enter to play  ·  Esc to go back", textStyle(15, "#7f8fb0")).setOrigin(0.5);
+    this.add.text(cx, 690, "Up/Down to choose  ·  Left/Right to change  ·  Enter to play  ·  Esc to go back", textStyle(15, "#a1887f")).setOrigin(0.5);
     this.list = new ButtonList(this, [levelBtn, themeBtn, buildBtn, start, back]);
     this.list.focus(3);
     this.input.keyboard?.on("keydown-ESC", () => this.leave());
