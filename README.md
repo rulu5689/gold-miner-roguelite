@@ -1,9 +1,9 @@
-# Hook & Hoard
+# One More Rock
 
 A browser-based, single-player treasure-hooking game with roguelite upgrades: swing the claw, haul
 up gold and gems, dodge rocks and TNT, and build a run out of upgrades and trinkets.
 
-*Hook & Hoard is a working title (one constant in `frontend/src/config.ts`, plus `index.html` and
+*One More Rock is a working title (one constant in `frontend/src/config.ts`, plus `index.html` and
 the backend app name); check a name's availability before publishing. The repository and folder
 keep their original name.*
 
@@ -402,7 +402,7 @@ npm install
 npm run dev
 ```
 
-Open <http://localhost:5180>. You should see **Hook & Hoard**, **Frontend running**
+Open <http://localhost:5180>. You should see **One More Rock**, **Frontend running**
 and, when the backend is up, **Backend connected** (otherwise "Backend not connected").
 
 The backend URL defaults to `http://localhost:8001`. To change it, copy
