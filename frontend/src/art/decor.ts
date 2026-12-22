@@ -1,6 +1,7 @@
 /**
- * Per-level underground scenery (looks only, nothing to grab): old mine supports with lanterns,
- * crystal veins, glowing mushrooms and small cave pockets. Seeded, so a level always looks the same.
+ * Per-level space scenery (looks only, nothing to grab): small distant planets and moons, a comet or
+ * two, faint asteroid dust and antenna masts hanging under the station deck. Seeded, so a level
+ * always looks the same. Kept faint so the items stand out.
  */
 import type Phaser from "phaser";
 import { GAME_HEIGHT, GAME_WIDTH } from "../config";
@@ -26,111 +27,98 @@ function glow(ctx: Ctx, x: number, y: number, r: number, color: string): void {
   ctx.fillRect(x - r, y - r, r * 2, r * 2);
 }
 
-function caveNook(ctx: Ctx, x: number, y: number, w: number, h: number, rand: () => number): void {
-  const g = ctx.createRadialGradient(x, y, 0, x, y, w);
-  g.addColorStop(0, "rgba(10,5,2,0.55)");
-  g.addColorStop(0.7, "rgba(10,5,2,0.3)");
-  g.addColorStop(1, "rgba(10,5,2,0)");
+const PLANET_COLORS: [string, string][] = [
+  ["#e0a070", "#5a2d1a"],
+  ["#8fd3c7", "#1d4a52"],
+  ["#c9a6f0", "#3b2270"],
+  ["#f0d890", "#6b4a1a"],
+  ["#9ab0e8", "#22305e"],
+];
+
+/** A small far-away planet, sometimes with a ring, half in shadow. */
+function farPlanet(ctx: Ctx, x: number, y: number, r: number, rand: () => number): void {
+  const [light, dark] = PLANET_COLORS[Math.floor(rand() * PLANET_COLORS.length)];
   ctx.save();
-  ctx.scale(1, h / w);
-  ctx.fillStyle = g;
+  ctx.globalAlpha = 0.55;
+  glow(ctx, x, y, r * 1.6, "rgba(150,180,255,0.18)");
+  const body = ctx.createRadialGradient(x - r * 0.4, y - r * 0.4, r * 0.1, x, y, r);
+  body.addColorStop(0, light);
+  body.addColorStop(1, dark);
+  ctx.fillStyle = body;
   ctx.beginPath();
-  ctx.arc(x, (y * w) / h, w, 0, Math.PI * 2);
+  ctx.arc(x, y, r, 0, Math.PI * 2);
   ctx.fill();
-  ctx.restore();
-  // A few stalactites along the top
-  ctx.fillStyle = "rgba(60,38,20,0.7)";
-  for (let i = 0; i < 5; i++) {
-    const sx = x - w * 0.6 + rand() * w * 1.2;
-    const sy = y - h * 0.55;
+  ctx.strokeStyle = "rgba(255,255,255,0.12)";
+  ctx.lineWidth = Math.max(1, r * 0.12);
+  for (let k = -1; k <= 1; k++) {
     ctx.beginPath();
-    ctx.moveTo(sx - 4, sy);
-    ctx.lineTo(sx + 4, sy);
-    ctx.lineTo(sx, sy + 8 + rand() * 14);
-    ctx.fill();
+    ctx.ellipse(x, y + k * r * 0.35, r * 0.95, r * 0.08, 0, 0, Math.PI * 2);
+    ctx.stroke();
   }
-}
-
-function mineSupport(ctx: Ctx, x: number, top: number, height: number, width: number): void {
-  const wood = (x0: number, y0: number, w: number, h: number) => {
-    const g = ctx.createLinearGradient(x0, 0, x0 + w, 0);
-    g.addColorStop(0, "rgba(70,42,18,0.85)");
-    g.addColorStop(0.5, "rgba(120,80,40,0.85)");
-    g.addColorStop(1, "rgba(60,36,15,0.85)");
-    ctx.fillStyle = g;
-    ctx.fillRect(x0, y0, w, h);
-    ctx.strokeStyle = "rgba(30,15,5,0.5)";
-    ctx.lineWidth = 1;
-    ctx.strokeRect(x0, y0, w, h);
-  };
-  wood(x, top, 12, height);
-  wood(x + width - 12, top, 12, height);
-  wood(x - 8, top - 10, width + 16, 14);
-  // Lantern hanging from the beam
-  const lx = x + width / 2;
-  ctx.strokeStyle = "rgba(40,25,10,0.8)";
-  ctx.beginPath();
-  ctx.moveTo(lx, top + 4);
-  ctx.lineTo(lx, top + 24);
-  ctx.stroke();
-  glow(ctx, lx, top + 32, 60, "rgba(255,200,90,0.35)");
-  ctx.fillStyle = "rgba(255,220,120,0.95)";
-  ctx.fillRect(lx - 5, top + 24, 10, 14);
-  ctx.strokeStyle = "rgba(40,25,10,0.9)";
-  ctx.strokeRect(lx - 5, top + 24, 10, 14);
-}
-
-function crystalVein(ctx: Ctx, x: number, y: number, len: number, angle: number, color: string, rand: () => number): void {
-  ctx.save();
-  ctx.translate(x, y);
-  ctx.rotate(angle);
-  ctx.strokeStyle = color.replace("A", "0.35");
-  ctx.lineWidth = 2;
-  ctx.beginPath();
-  let px = 0;
-  let py = 0;
-  ctx.moveTo(0, 0);
-  while (px < len) {
-    px += 10 + rand() * 18;
-    py += (rand() - 0.5) * 14;
-    ctx.lineTo(px, py);
-    if (rand() < 0.45) {
-      // A tiny crystal poking out of the vein
-      ctx.save();
-      ctx.fillStyle = color.replace("A", "0.3");
-      ctx.translate(px, py);
-      ctx.rotate((rand() - 0.5) * 1.6);
-      ctx.beginPath();
-      ctx.moveTo(-2, 0);
-      ctx.lineTo(0, -5 - rand() * 4);
-      ctx.lineTo(2, 0);
-      ctx.fill();
-      ctx.restore();
-    }
+  if (rand() < 0.45) {
+    ctx.strokeStyle = "rgba(255,240,210,0.5)";
+    ctx.lineWidth = Math.max(1.5, r * 0.1);
+    ctx.beginPath();
+    ctx.ellipse(x, y, r * 1.8, r * 0.4, -0.25 + rand() * 0.5, 0, Math.PI * 2);
+    ctx.stroke();
   }
-  ctx.stroke();
   ctx.restore();
 }
 
-function mushrooms(ctx: Ctx, x: number, y: number, rand: () => number): void {
-  const hue = rand() < 0.5 ? "120,220,255" : "150,255,170";
-  glow(ctx, x, y - 8, 34, `rgba(${hue},0.22)`);
-  const n = 2 + Math.floor(rand() * 3);
-  for (let i = 0; i < n; i++) {
-    const mx = x + (i - (n - 1) / 2) * 9 + (rand() - 0.5) * 4;
-    const h = 7 + rand() * 9;
-    const cap = 4 + rand() * 4;
-    ctx.fillStyle = "rgba(230,220,200,0.8)";
-    ctx.fillRect(mx - 1.2, y - h, 2.4, h);
-    ctx.fillStyle = `rgba(${hue},0.9)`;
+/** A comet streaking across: a bright head and a fading tail. */
+function comet(ctx: Ctx, x: number, y: number, len: number, angle: number): void {
+  const tx = x - Math.cos(angle) * len;
+  const ty = y - Math.sin(angle) * len;
+  const tail = ctx.createLinearGradient(x, y, tx, ty);
+  tail.addColorStop(0, "rgba(200,240,255,0.5)");
+  tail.addColorStop(1, "rgba(200,240,255,0)");
+  ctx.strokeStyle = tail;
+  ctx.lineWidth = 3;
+  ctx.lineCap = "round";
+  ctx.beginPath();
+  ctx.moveTo(x, y);
+  ctx.lineTo(tx, ty);
+  ctx.stroke();
+  glow(ctx, x, y, 8, "rgba(230,250,255,0.8)");
+}
+
+/** A faint band of asteroid dust. */
+function dustBelt(ctx: Ctx, x: number, y: number, len: number, angle: number, rand: () => number): void {
+  for (let i = 0; i < 60; i++) {
+    const t = rand();
+    const off = (rand() - 0.5) * 30;
+    const px = x + Math.cos(angle) * len * t - Math.sin(angle) * off;
+    const py = y + Math.sin(angle) * len * t + Math.cos(angle) * off;
+    ctx.fillStyle = `rgba(170,160,190,${0.12 + rand() * 0.2})`;
     ctx.beginPath();
-    ctx.ellipse(mx, y - h, cap, cap * 0.6, 0, Math.PI, 0);
-    ctx.fill();
-    ctx.fillStyle = "rgba(255,255,255,0.7)";
-    ctx.beginPath();
-    ctx.arc(mx - cap * 0.3, y - h - cap * 0.25, 1, 0, Math.PI * 2);
+    ctx.arc(px, py, 0.8 + rand() * 1.8, 0, Math.PI * 2);
     ctx.fill();
   }
+}
+
+/** An antenna mast hanging under the station deck, with a blinking-light tip. */
+function antennaMast(ctx: Ctx, x: number, top: number, height: number, rand: () => number): void {
+  ctx.strokeStyle = "rgba(140,155,185,0.7)";
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(x, top);
+  ctx.lineTo(x, top + height);
+  ctx.stroke();
+  ctx.lineWidth = 1.5;
+  for (let y = top + 10; y < top + height - 10; y += 14) {
+    ctx.beginPath();
+    ctx.moveTo(x - 6, y);
+    ctx.lineTo(x + 6, y + 7);
+    ctx.stroke();
+  }
+  if (rand() < 0.6) {
+    // a small dish
+    ctx.fillStyle = "rgba(190,200,220,0.65)";
+    ctx.beginPath();
+    ctx.ellipse(x + 10, top + height * 0.55, 10, 4, -0.5, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  glow(ctx, x, top + height, 9, rand() < 0.5 ? "rgba(255,90,90,0.9)" : "rgba(80,220,255,0.9)");
 }
 
 /** Texture key for a level's decor layer (transparent except for the scenery bits). */
@@ -143,24 +131,21 @@ export function decorTexture(scene: Phaser.Scene, seed: number, level: number): 
   if (!texture) return key;
   const ctx = texture.getContext();
   const rand = seeded(seed * 7919 + level * 104729);
-  const top = GROUND_Y + 30;
+  const top = GROUND_Y + 40;
 
-  for (let i = 0; i < 3 + Math.floor(rand() * 3); i++) {
-    caveNook(ctx, 80 + rand() * (GAME_WIDTH - 160), top + 80 + rand() * (GAME_HEIGHT - top - 120), 40 + rand() * 50, 22 + rand() * 18, rand);
+  for (let i = 0; i < 2 + Math.floor(rand() * 2); i++) {
+    farPlanet(ctx, 80 + rand() * (GAME_WIDTH - 160), top + 60 + rand() * (GAME_HEIGHT - top - 120), 12 + rand() * 26, rand);
   }
-  for (let i = 0; i < 3 + Math.floor(rand() * 3); i++) {
-    const color = "rgba(150,200,230,A)"; // pale blue, so it never looks like a purple crystal shard
-    crystalVein(ctx, rand() * GAME_WIDTH, top + rand() * (GAME_HEIGHT - top - 40), 80 + rand() * 160, (rand() - 0.5) * 0.8, color, rand);
+  for (let i = 0; i < 1 + Math.floor(rand() * 2); i++) {
+    comet(ctx, rand() * GAME_WIDTH, top + rand() * (GAME_HEIGHT - top - 60), 120 + rand() * 160, 0.2 + rand() * 0.5);
   }
-  // Old mine supports near the surface, away from the winch in the middle
-  const supports = 1 + Math.floor(rand() * 2);
-  for (let i = 0; i < supports; i++) {
+  for (let i = 0; i < 2 + Math.floor(rand() * 2); i++) {
+    dustBelt(ctx, rand() * GAME_WIDTH * 0.7, top + rand() * (GAME_HEIGHT - top - 60), 300 + rand() * 400, (rand() - 0.5) * 0.4, rand);
+  }
+  // Antenna masts under the deck, away from the winch in the middle
+  for (let i = 0; i < 1 + Math.floor(rand() * 2); i++) {
     const side = i === 0 ? (rand() < 0.5 ? -1 : 1) : -1;
-    const x = GAME_WIDTH / 2 + side * (260 + rand() * 360);
-    mineSupport(ctx, x, GROUND_Y + 14, 70 + rand() * 50, 70 + rand() * 30);
-  }
-  for (let i = 0; i < 5 + Math.floor(rand() * 4); i++) {
-    mushrooms(ctx, 30 + rand() * (GAME_WIDTH - 60), top + 60 + rand() * (GAME_HEIGHT - top - 80), rand);
+    antennaMast(ctx, GAME_WIDTH / 2 + side * (260 + rand() * 380), GROUND_Y + 30, 50 + rand() * 50, rand);
   }
   texture.refresh();
   return key;

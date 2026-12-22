@@ -32,7 +32,7 @@ export class UpgradeScene extends Phaser.Scene {
     this.cameras.main.fadeIn(250, 0, 0, 0);
 
     this.add.text(width / 2, 110, "Choose an upgrade", titleStyle(62)).setOrigin(0.5);
-    this.add.text(width / 2, 175, `Next: Level ${run.level}   ·   Target $${run.target}   ·   You have $${run.money}`, textStyle(24, "#f3e5c0")).setOrigin(0.5);
+    this.add.text(width / 2, 175, `Next: Level ${run.level}   ·   Target $${run.target}   ·   You have $${run.money}`, textStyle(24, "#d6e2f5")).setOrigin(0.5);
 
     const choices = run.upgrade_choices;
     const totalW = choices.length * CARD_W + (choices.length - 1) * GAP;
@@ -57,7 +57,7 @@ export class UpgradeScene extends Phaser.Scene {
 
     const keys = ["ONE", "TWO", "THREE"];
     choices.forEach((upgrade, i) => this.input.keyboard?.once(`keydown-${keys[i]}`, () => void choose(upgrade)));
-    this.add.text(width / 2, height - 60, "Click a card or press 1 / 2 / 3", textStyle(22, "#d7ccc8")).setOrigin(0.5);
+    this.add.text(width / 2, height - 60, "Click a card or press 1 / 2 / 3", textStyle(22, "#b0bed6")).setOrigin(0.5);
   }
 
   private drawCard(x: number, y: number, key: number, upgrade: Upgrade, owned: number, family: string[], onPick: () => void, index: number): void {
@@ -69,7 +69,7 @@ export class UpgradeScene extends Phaser.Scene {
     const paint = (hover: boolean) => {
       bg.clear();
       bg.fillStyle(0x000000, 0.35).fillRoundedRect(4, 8, CARD_W, CARD_H, 18);
-      bg.fillStyle(hover ? 0x4a3019 : 0x352211, 0.96).fillRoundedRect(0, 0, CARD_W, CARD_H, 18);
+      bg.fillStyle(hover ? 0x1c2d55 : 0x121d3a, 0.96).fillRoundedRect(0, 0, CARD_W, CARD_H, 18);
       bg.fillStyle(theme.color, 0.9).fillRoundedRect(0, 0, CARD_W, 10, { tl: 18, tr: 18, bl: 0, br: 0 });
       bg.lineStyle(hover ? 4 : 2, hover ? 0xffe082 : theme.color, hover ? 1 : 0.8).strokeRoundedRect(0, 0, CARD_W, CARD_H, 18);
     };
@@ -80,7 +80,7 @@ export class UpgradeScene extends Phaser.Scene {
     const badge = this.add.graphics();
     badge.fillStyle(0xffca28).fillCircle(30, 38, 16);
     card.add(badge);
-    card.add(this.add.text(30, 38, String(key), { fontFamily: UI_FONT, fontSize: "20px", fontStyle: "bold", color: "#2a1607" }).setOrigin(0.5));
+    card.add(this.add.text(30, 38, String(key), { fontFamily: UI_FONT, fontSize: "20px", fontStyle: "bold", color: "#081020" }).setOrigin(0.5));
     const pill = this.add.graphics();
     pill.fillStyle(theme.color, 0.25).fillRoundedRect(CARD_W - 140, 24, 120, 28, 14);
     pill.lineStyle(1.5, theme.color, 0.9).strokeRoundedRect(CARD_W - 140, 24, 120, 28, 14);
@@ -90,7 +90,7 @@ export class UpgradeScene extends Phaser.Scene {
     card.add(this.add.text(CARD_W / 2, 92, upgrade.name, textStyle(32, "#ffd54f", { fontStyle: "bold" })).setOrigin(0.5));
     card.add(
       this.add
-        .text(CARD_W / 2, 162, upgrade.description, textStyle(19, "#f3e5c0", { align: "center", wordWrap: { width: CARD_W - 44 } }))
+        .text(CARD_W / 2, 162, upgrade.description, textStyle(19, "#d6e2f5", { align: "center", wordWrap: { width: CARD_W - 44 } }))
         .setOrigin(0.5),
     );
     if (upgrade.kind === "active") {

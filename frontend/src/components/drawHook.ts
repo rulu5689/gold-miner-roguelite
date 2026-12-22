@@ -71,12 +71,12 @@ function stroke(g: Phaser.GameObjects.Graphics, h: HookPose, width: number, colo
   g.lineStyle(width, color, alpha).strokePoints(shifted, false, false);
 }
 
-/** Default hook: a twisted rope and a steel claw with curved, shaded prongs. */
+/** Default hook: a braided steel cable and a grapple claw with curved, shaded prongs. */
 export function drawClaw(g: Phaser.GameObjects.Graphics, h: HookPose): void {
   // Rope: dark core, light strand and diagonal twists, following the path
-  stroke(g, h, 4, 0x4e342e);
-  stroke(g, h, 1.5, 0xbcaaa4, 0.9, 1);
-  g.lineStyle(1.5, 0x3e2723, 0.8);
+  stroke(g, h, 4, 0x3a4560);
+  stroke(g, h, 1.5, 0xc9d3e4, 0.9, 1);
+  g.lineStyle(1.5, 0x1c2233, 0.8);
   const all = samples(h, 7, 4);
   for (const s of all.slice(0, -1)) {
     g.lineBetween(s.x - s.nx * 2 - s.dx * 2, s.y - s.ny * 2 - s.dy * 2, s.x + s.nx * 2 + s.dx * 2, s.y + s.ny * 2 + s.dy * 2);

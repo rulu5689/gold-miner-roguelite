@@ -49,8 +49,8 @@ export class Effects {
     }).setDepth(DEPTH + 1);
   }
 
-  /** Dirt puff, e.g. when the hook grabs something. */
-  dust(x: number, y: number, tint = 0xc8a27a, count = 10): void {
+  /** A puff of sparks and debris, e.g. when the hook grabs something. */
+  dust(x: number, y: number, tint = 0xb3e5fc, count = 10): void {
     this.dustEmitter.setParticleTint(tint);
     this.dustEmitter.explode(this.count(count), x, y);
   }
@@ -67,7 +67,7 @@ export class Effects {
     const ring = this.scene.add.circle(x, y, radius, 0, 0).setStrokeStyle(4, 0xffcc80, 0.9).setDepth(DEPTH + 2).setScale(0.2);
     this.scene.tweens.add({ targets: ring, scale: 1, alpha: 0, duration: 420, ease: "Cubic.out", onComplete: () => ring.destroy() });
     this.fireEmitter.explode(this.count(Math.round(18 + radius / 4)), x, y);
-    this.dust(x, y, 0x5d4037, 16);
+    this.dust(x, y, 0x56627d, 16);
     this.shake(220, 0.007);
     sound.explosion();
   }

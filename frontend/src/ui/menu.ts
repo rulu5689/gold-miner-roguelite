@@ -23,7 +23,7 @@ export class MenuButton {
     readonly onAdjust?: (dir: -1 | 1) => void,
   ) {
     this.bg = scene.add.graphics();
-    this.label = scene.add.text(x + w / 2, y + h / 2, text, textStyle(size, "#fff3d6", { fontStyle: "bold" })).setOrigin(0.5);
+    this.label = scene.add.text(x + w / 2, y + h / 2, text, textStyle(size, "#eef4ff", { fontStyle: "bold" })).setOrigin(0.5);
     this.zone = scene.add.zone(x, y, w, h).setOrigin(0).setInteractive({ useHandCursor: true });
     this.zone.on("pointerdown", () => {
       sound.click();
@@ -48,9 +48,9 @@ export class MenuButton {
     const { x, y, w, h } = this;
     const g = this.bg.clear();
     g.fillStyle(0x000000, 0.3).fillRoundedRect(x + 2, y + 4, w, h, 12);
-    g.fillStyle(this.focused ? 0x6d4321 : 0x3b2414, 0.95).fillRoundedRect(x, y, w, h, 12);
-    g.lineStyle(this.focused ? 3 : 2, this.focused ? 0xffe082 : 0x8d6e63, 1).strokeRoundedRect(x, y, w, h, 12);
-    this.label.setColor(this.focused ? "#ffe082" : "#fff3d6");
+    g.fillStyle(this.focused ? 0x24406e : 0x16223f, 0.95).fillRoundedRect(x, y, w, h, 12);
+    g.lineStyle(this.focused ? 3 : 2, this.focused ? 0xffe082 : 0x4a6496, 1).strokeRoundedRect(x, y, w, h, 12);
+    this.label.setColor(this.focused ? "#ffe082" : "#eef4ff");
   }
 }
 
@@ -104,11 +104,11 @@ export function tabs(
 ): void {
   let cx = x;
   labels.forEach((label, i) => {
-    const text = scene.add.text(0, 0, label, textStyle(20, i === active ? "#2a1607" : "#f3e5c0", { fontStyle: "bold", strokeThickness: i === active ? 0 : 3 }));
+    const text = scene.add.text(0, 0, label, textStyle(20, i === active ? "#081020" : "#d6e2f5", { fontStyle: "bold", strokeThickness: i === active ? 0 : 3 }));
     const w = text.width + 36;
     const g = scene.add.graphics();
-    g.fillStyle(i === active ? 0xffca28 : 0x3b2414, 0.95).fillRoundedRect(cx, y, w, 38, 19);
-    g.lineStyle(2, i === active ? 0xffe082 : 0x8d6e63).strokeRoundedRect(cx, y, w, 38, 19);
+    g.fillStyle(i === active ? 0xffca28 : 0x16223f, 0.95).fillRoundedRect(cx, y, w, 38, 19);
+    g.lineStyle(2, i === active ? 0xffe082 : 0x4a6496).strokeRoundedRect(cx, y, w, 38, 19);
     text.setPosition(cx + w / 2, y + 19).setOrigin(0.5);
     const zone = scene.add.zone(cx, y, w, 38).setOrigin(0).setInteractive({ useHandCursor: true });
     zone.on("pointerdown", () => {
@@ -122,10 +122,10 @@ export function tabs(
 
 /** A little trophy cup (gold when unlocked, grey when not). */
 export function trophy(g: Phaser.GameObjects.Graphics, x: number, y: number, size: number, unlocked: boolean): void {
-  const main = unlocked ? 0xffc107 : 0x5d5048;
-  const light = unlocked ? 0xfff59d : 0x7a6d64;
+  const main = unlocked ? 0xffc107 : 0x4b5568;
+  const light = unlocked ? 0xfff59d : 0x6b7790;
   const s = size / 2;
-  g.fillStyle(unlocked ? 0x5d3a00 : 0x2a211c, 0.9).fillCircle(x, y, s + 4);
+  g.fillStyle(unlocked ? 0x5d3a00 : 0x121828, 0.9).fillCircle(x, y, s + 4);
   g.lineStyle(3, main).strokeCircle(x - s * 0.55, y - s * 0.2, s * 0.32).strokeCircle(x + s * 0.55, y - s * 0.2, s * 0.32);
   g.fillStyle(main).fillRoundedRect(x - s * 0.55, y - s * 0.6, s * 1.1, s * 0.9, { tl: 2, tr: 2, bl: s * 0.5, br: s * 0.5 });
   g.fillRect(x - s * 0.12, y + s * 0.25, s * 0.24, s * 0.3).fillRoundedRect(x - s * 0.45, y + s * 0.5, s * 0.9, s * 0.18, 2);

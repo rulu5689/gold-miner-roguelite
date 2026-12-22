@@ -43,7 +43,7 @@ export class PauseScene extends Phaser.Scene {
   create(data: PauseData): void {
     this.data_ = data ?? {};
     uiCamera(this);
-    this.add.rectangle(0, 0, UI_WIDTH, UI_HEIGHT, 0x0b0603, 0.85).setOrigin(0).setInteractive(); // swallow clicks
+    this.add.rectangle(0, 0, UI_WIDTH, UI_HEIGHT, 0x02040c, 0.85).setOrigin(0).setInteractive(); // swallow clicks
     this.layer = this.add.container(0, 0);
     sound.duck(true);
     this.input.keyboard?.on("keydown-ESC", () => (this.view === "menu" || this.data_.view === this.view ? this.close() : this.show("menu")));
@@ -89,7 +89,7 @@ export class PauseScene extends Phaser.Scene {
     const run = this.data_.run;
     this.layer.add(panel(this, cx - 260, 120, 520, 560, 0.92));
     this.layer.add(this.add.text(cx, 180, run ? "Paused" : "Collection", titleStyle(60)).setOrigin(0.5));
-    if (run) this.layer.add(this.add.text(cx, 232, `Level ${run.level}   ·   $${run.money} of $${run.target}`, textStyle(22, "#f3e5c0")).setOrigin(0.5));
+    if (run) this.layer.add(this.add.text(cx, 232, `Level ${run.level}   ·   $${run.money} of $${run.target}`, textStyle(22, "#d6e2f5")).setOrigin(0.5));
     const done = this.tracker.unlockedIds().length;
     const items: [string, () => void][] = [
       [run ? "Resume" : "Back", () => this.close()],
@@ -158,13 +158,13 @@ export class PauseScene extends Phaser.Scene {
       reset.setText("Progress erased");
       this.resetArmed = false;
     }, 22);
-    this.layer.add(this.add.text(left + w / 2, row(6) + 14, "Up/Down to choose, Left/Right to change volume", textStyle(15, "#a1887f")).setOrigin(0.5, 0));
+    this.layer.add(this.add.text(left + w / 2, row(6) + 14, "Up/Down to choose, Left/Right to change volume", textStyle(15, "#7f8fb0")).setOrigin(0.5, 0));
 
     const rx = cx + 40;
     this.layer.add(this.add.text(rx + 230, 170, "Controls", textStyle(28, "#ffe082", { fontStyle: "bold" })).setOrigin(0.5, 0));
     CONTROLS.forEach(([keys, what], i) => {
-      this.layer.add(this.add.text(rx, 230 + i * 70, keys, textStyle(20, "#ffe0b2", { fontStyle: "bold" })));
-      this.layer.add(this.add.text(rx, 258 + i * 70, what, textStyle(18, "#f3e5c0")));
+      this.layer.add(this.add.text(rx, 230 + i * 70, keys, textStyle(20, "#b3e5fc", { fontStyle: "bold" })));
+      this.layer.add(this.add.text(rx, 258 + i * 70, what, textStyle(18, "#d6e2f5")));
     });
     const back = new MenuButton(this, this.layer, cx - 150, 680, 300, 54, "Back", () => this.back());
     this.list = new ButtonList(this, [master, music, sfx, shake, fx, reset, back]);
@@ -174,7 +174,7 @@ export class PauseScene extends Phaser.Scene {
     const cx = UI_WIDTH / 2;
     this.layer.add(panel(this, cx - 330, 240, 660, 300, 0.95));
     this.layer.add(this.add.text(cx, 300, "Quit this run?", titleStyle(46)).setOrigin(0.5));
-    this.layer.add(this.add.text(cx, 360, "The run ends here. Achievements and items you found are kept.", textStyle(19, "#f3e5c0", { align: "center", wordWrap: { width: 580 } })).setOrigin(0.5));
+    this.layer.add(this.add.text(cx, 360, "The run ends here. Achievements and items you found are kept.", textStyle(19, "#d6e2f5", { align: "center", wordWrap: { width: 580 } })).setOrigin(0.5));
     const stay = new MenuButton(this, this.layer, cx - 280, 430, 260, 58, "Keep playing", () => this.show("menu"));
     const quit = new MenuButton(this, this.layer, cx + 20, 430, 260, 58, "Quit", () => this.quitToTitle());
     this.list = new ButtonList(this, [stay, quit]);
