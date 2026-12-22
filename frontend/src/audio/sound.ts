@@ -177,6 +177,12 @@ class Sound {
     this.tone(90, 0.6, { type: "sine", gain: 0.5, to: 35 });
   }
 
+  /** A small, short pop (Blasting Cap's blast on every grab). */
+  pop(): void {
+    this.noise(0.25, { type: "lowpass", freq: 1600, to: 300, gain: 0.18, attack: 0.002 });
+    this.tone(140, 0.18, { type: "sine", gain: 0.16, to: 60 });
+  }
+
   /** Snake bite: a hiss and a sharp drop. */
   bite(): void {
     this.noise(0.35, { type: "highpass", freq: 4000, gain: 0.18, attack: 0.02 });

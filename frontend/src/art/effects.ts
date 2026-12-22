@@ -72,6 +72,19 @@ export class Effects {
     sound.explosion();
   }
 
+  /**
+   * A light blast for effects that fire on every grab (Blasting Cap): a thin ring that shows the
+   * radius, a few sparks and a quiet pop. No screen shake and no big flash, so it doesn't get
+   * tiring when it repeats.
+   */
+  minorExplosion(x: number, y: number, radius: number): void {
+    const ring = this.scene.add.circle(x, y, radius, 0, 0).setStrokeStyle(2, 0xffcc80, 0.6).setDepth(DEPTH + 2).setScale(0.3);
+    this.scene.tweens.add({ targets: ring, scale: 1, alpha: 0, duration: 300, ease: "Cubic.out", onComplete: () => ring.destroy() });
+    this.fireEmitter.explode(this.count(6), x, y);
+    this.dust(x, y, 0x5d4037, 6);
+    sound.pop();
+  }
+
   /** Camera shake, unless the player turned it off. */
   shake(ms: number, intensity: number): void {
     if (this.settings.screenShake) this.scene.cameras.main.shake(ms, intensity);

@@ -472,7 +472,8 @@ export class GameScene extends Phaser.Scene {
       this.popup(`+${res.time_bonus}s`, "#80d8ff", item.x, item.y - 30, 20);
     }
     if (res.destroyed_ids.length > 0 || res.spawned.length > 0 || this.run.effects.blast_on_grab > 0) {
-      this.effects.explosion(item.x, item.y, this.run.effects.blast_on_grab * (1 + this.run.effects.blast_mult));
+      // Blasting Cap fires on every grab, so it gets the light version (no shake, no big flash)
+      this.effects.minorExplosion(item.x, item.y, this.run.effects.blast_on_grab * (1 + this.run.effects.blast_mult));
       this.removeDestroyed(res.destroyed_ids);
       this.tracker.best("blast_rocks", res.destroyed_ids.length);
     }
