@@ -2,7 +2,7 @@
   {"id": "quick_reel",    "name": "Quick Reel",    "kind": "passive", "status": "live", "max_stacks": 5,
    "description": "Reel speed +25%", "effects": {"reel_speed_mult": 0.25}},
   {"id": "magnetic_hook", "name": "Magnetic Hook", "kind": "passive", "status": "live", "max_stacks": 3,
-   "description": "Small gold near the hook sticks to it (65 px, up to 2 items a throw per level)", "effects": {"magnet_radius": 65, "stick_capacity": 2}},
+   "description": "Small gold near the hook sticks to it (65 px, up to 2 items a throw per level; magnets reach 80 px at most)", "effects": {"magnet_radius": 65, "stick_capacity": 2}},
   {"id": "heavy_duty",    "name": "Heavy Duty",    "kind": "passive", "status": "live", "max_stacks": 1,
    "description": "Lift extra-heavy items; heavy loads slow you less", "effects": {"max_lift_weight": 20, "strength": 1}},
   {"id": "double_hook",   "name": "Double Hook",   "kind": "passive", "status": "live", "max_stacks": 1,

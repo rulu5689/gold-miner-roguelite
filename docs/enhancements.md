@@ -64,7 +64,7 @@ Ideas that change how the game plays, not just its numbers.
 | Name | Status | Kind | Max | Effect | Offer | Notes |
 |---|---|---|---|---|---|---|
 | Quick Reel | live | passive | 5 | Reel speed +25% |  |  |
-| Magnetic Hook | live | passive | 3 | Small gold near the hook sticks to it (65 px, up to 2 items a throw per level) |  |  |
+| Magnetic Hook | live | passive | 3 | Small gold near the hook sticks to it (65 px, up to 2 items a throw per level; magnets reach 80 px at most) |  |  |
 | Heavy Duty | live | passive | 1 | Lift extra-heavy items; heavy loads slow you less |  |  |
 | Double Hook | live | passive | 1 | Grab two small items in one throw |  |  |
 | Precision | live | passive | 3 | Hook shoots 5% slower, but grabs from much further |  |  |
@@ -270,7 +270,7 @@ Own enough different items of one family and you transform.
 
 | Transformation | Family | Needs | Members | Effect | Notes |
 |---|---|---|---|---|---|
-| Magnetron | magnet | 3 of 6 | Magnetic Hook, Magnet Pulse, Magnetic Field, Lodestone Core, Orbiting Pebbles, Magnet Ring | The magnet pulls treasure up to medium size (not just small gold), reaches 40 px further and holds 2 more items | Visual: blue sparks along the rope. The first transformation to build: magnet code already exists. |
+| Magnetron | magnet | 3 of 6 | Magnetic Hook, Magnet Pulse, Magnetic Field, Lodestone Core, Orbiting Pebbles, Magnet Ring | The magnet pulls treasure up to medium size (not just small gold), reaches further (to the 80 px cap) and holds 2 more items | Visual: blue sparks along the rope. The first transformation to build: magnet code already exists. |
 | Demolitionist | boom | 3 of 7 | Dynamite, Detonator, Blasting Cap, Demolition Expert, Unstable Ground, Pact of Ash, Pickaxe Throw | Every explosion is 30% bigger, and every blast that destroys a rock leaves 2 small gold nuggets behind | Visual: the miner wears a hard hat with a fuse. Explosions are already backend-validated. |
 | Beastmaster | beast | 3 of 8 | Prospector Bat, Rock Golem, Lucky Ferret, Mole Sapper, Firefly Swarm, Mimic Pup, Snake Charmer, Mole Companion | Creatures move 50% slower and pay double, and every familiar acts twice as often | Visual: an animal-skin hat. Needs the familiar system first. |
 | Tycoon | greed | 3 of 8 | Midas Touch, Greedy Gut, Tithe Shrine, Coin Fountain, Interest, Gold Rush, Jackpot Bell, Scrap Baron | Every $1,000 you earn in a level adds 2 seconds to the clock | Visual: top hat and monocle on the miner. Pure value, so balance with the simulator. |

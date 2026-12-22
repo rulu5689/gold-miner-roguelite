@@ -28,7 +28,7 @@ After each level you pick 1 of 3 from all **live** enhancements in register 1, p
 | Upgrade | Effect per level | Max |
 |---|---|---|
 | Quick Reel | Reel speed +25% | 5 |
-| Magnetic Hook | Small gold within 65 px of the hook sticks to it, up to 2 items a throw (+65 px and +2 items per level); the hook keeps going to what you aimed at | 3 |
+| Magnetic Hook | Small gold within 65 px of the hook sticks to it, up to 2 items a throw (+2 items per level; reach stops at 80 px); the hook keeps going to what you aimed at | 3 |
 | Heavy Duty | Can lift extra-heavy items; heavy loads slow you less | 1 |
 | Double Hook | After grabbing a small item the hook keeps going and can grab one more small item; a bigger item stops it | 1 |
 | Precision | Hook shoots 5% slower, but grabs from 14 px further | 3 |
@@ -104,13 +104,13 @@ After any bounce the hook snaps toward the nearest treasure ahead, so bank shots
 | Crystal Garden | Collecting a crystal's last shard grows a new crystal somewhere else (once per crystal) |
 | Mimic Pup | Every 3 rocks you bring back, it coughs up a golden chest roll (trinket or $100–700) |
 
-**Magnet limits:** however many magnet sources you stack, the pull reaches at most 100 px, and magnets, pebbles and the lodestone together stick at most 4 items to the hook per throw. (Before these limits, a late Magnetron build swept a 430 px band and took a quarter of the field in one throw.)
+**Magnet limits:** however many magnet sources you stack, the pull reaches at most 80 px, and magnets, pebbles and the lodestone together stick at most 4 items to the hook per throw. (Before these limits, a late Magnetron build swept a 430 px band and took a quarter of the field in one throw.)
 
 **Transformations** (own 3 different items of a family and you transform; the upgrade cards show your progress, e.g. "Magnetron 2 → 3/3")
 
 | Transformation | Family members (any 3) | Effect |
 |---|---|---|
-| Magnetron | Magnetic Hook, Lodestone Core, Orbiting Pebbles, Magnet Ring (trinket), ... | The magnet pulls treasure up to medium size, not just small gold, reaches 40 px further and holds 2 more items |
+| Magnetron | Magnetic Hook, Lodestone Core, Orbiting Pebbles, Magnet Ring (trinket), ... | The magnet pulls treasure up to medium size, not just small gold, reaches further (to the 80 px cap) and holds 2 more items |
 | Demolitionist | Dynamite, Detonator, Blasting Cap, ... | Explosions are 30% bigger; every blast that destroys a rock leaves 2 nuggets behind |
 | Tycoon | Midas Touch, Greedy Gut, Tithe Shrine, Coin Fountain, Gold Rush, Jackpot Bell, Scrap Baron, ... | Every $1,000 earned in a level adds 2 s to the clock |
 | Chronomancer | Overtime, Time Freeze, Leech Line, Miner's Watch, Hourglass of Ages, ... | The timer stops while the hook is reeling in treasure |

@@ -109,7 +109,7 @@ def active_transformations(
 
 
 #: However many magnet sources stack, the pull reaches at most this far (px)...
-MAX_MAGNET_RADIUS = 100
+MAX_MAGNET_RADIUS = 80
 #: ...and sticks at most this many items to the hook per throw (magnet, pebbles, lodestone).
 MAX_STICK_CAPACITY = 4
 
