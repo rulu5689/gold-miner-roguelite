@@ -625,6 +625,186 @@ const STONE = "#8a8580";
  * Texture key for a mineral. `shape` picks one of SHAPE_VARIANTS outlines for nuggets and rocks;
  * variant "gold" paints it as gold (Midas Claw), "gem" as a cut gem and "rock" as stone (Alchemist's Touch).
  */
+// --- Boss: the Rock Golem --------------------------------------------------------------------
+
+/** An armour plate: a chunky bevelled slab with a faint gold rune. */
+function drawPlate(ctx: Ctx, cx: number, cy: number, r: number, base: string, rand: () => number): void {
+  const pts = polygon(cx, cy, r, 6, -Math.PI / 2).map(([x, y]) => [x + (rand() - 0.5) * r * 0.18, y + (rand() - 0.5) * r * 0.18] as [number, number]);
+  withShadow(ctx, r, () => fillPoly(ctx, pts, shade(base, -0.45)));
+  const body = ctx.createLinearGradient(cx - r, cy - r, cx + r, cy + r);
+  body.addColorStop(0, shade(base, 0.35));
+  body.addColorStop(0.5, base);
+  body.addColorStop(1, shade(base, -0.45));
+  fillPoly(ctx, pts, body);
+  // Bevel: a lighter inner face
+  const inner = pts.map(([x, y]) => [cx + (x - cx) * 0.7, cy + (y - cy) * 0.7] as [number, number]);
+  fillPoly(ctx, inner, shade(base, 0.12, 0.85));
+  ctx.strokeStyle = shade(base, -0.55, 0.7);
+  ctx.lineWidth = Math.max(1, r * 0.05);
+  for (let i = 0; i < pts.length; i++) {
+    ctx.beginPath();
+    ctx.moveTo(...pts[i]);
+    ctx.lineTo(...inner[i]);
+    ctx.stroke();
+  }
+  // Rune
+  ctx.save();
+  ctx.strokeStyle = "rgba(255, 200, 70, 0.75)";
+  ctx.shadowColor = "rgba(255, 190, 60, 0.9)";
+  ctx.shadowBlur = r * 0.25;
+  ctx.lineWidth = Math.max(1.2, r * 0.07);
+  ctx.lineCap = "round";
+  ctx.beginPath();
+  ctx.moveTo(cx - r * 0.22, cy - r * 0.28);
+  ctx.lineTo(cx, cy + r * 0.05);
+  ctx.lineTo(cx + r * 0.22, cy - r * 0.28);
+  ctx.moveTo(cx, cy + r * 0.05);
+  ctx.lineTo(cx, cy + r * 0.32);
+  ctx.stroke();
+  ctx.restore();
+  ctx.lineWidth = Math.max(1, r * 0.06);
+  ctx.strokeStyle = shade(base, -0.65, 0.85);
+  ctx.beginPath();
+  pts.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+  ctx.closePath();
+  ctx.stroke();
+}
+
+/** The golem's heart: a glowing, faceted gold heart. */
+function drawGolemHeart(ctx: Ctx, cx: number, cy: number, r: number, base: string): void {
+  const glow = ctx.createRadialGradient(cx, cy, r * 0.2, cx, cy, r * 1.5);
+  glow.addColorStop(0, shade(base, 0.3, 0.75));
+  glow.addColorStop(1, shade(base, 0, 0));
+  ctx.fillStyle = glow;
+  ctx.fillRect(cx - r * 1.6, cy - r * 1.6, r * 3.2, r * 3.2);
+  const heart = new Path2D();
+  const top = cy - r * 0.45;
+  heart.moveTo(cx, cy + r * 0.95);
+  heart.bezierCurveTo(cx - r * 1.25, cy + r * 0.05, cx - r * 0.95, top - r * 0.75, cx, top);
+  heart.bezierCurveTo(cx + r * 0.95, top - r * 0.75, cx + r * 1.25, cy + r * 0.05, cx, cy + r * 0.95);
+  withShadow(ctx, r, () => {
+    ctx.fillStyle = shade(base, -0.4);
+    ctx.fill(heart);
+  });
+  const body = ctx.createRadialGradient(cx - r * 0.3, cy - r * 0.35, r * 0.1, cx, cy, r * 1.1);
+  body.addColorStop(0, "#fff6c8");
+  body.addColorStop(0.35, shade(base, 0.2));
+  body.addColorStop(1, shade(base, -0.45));
+  ctx.fillStyle = body;
+  ctx.fill(heart);
+  // Facets
+  ctx.save();
+  ctx.clip(heart);
+  ctx.strokeStyle = "rgba(120, 70, 0, 0.35)";
+  ctx.lineWidth = Math.max(1, r * 0.05);
+  for (const [x1, y1, x2, y2] of [[0, -0.45, 0, 0.95], [-0.7, -0.4, 0.35, 0.6], [0.7, -0.4, -0.35, 0.6], [-1, 0.05, 1, 0.05]]) {
+    ctx.beginPath();
+    ctx.moveTo(cx + x1 * r, cy + y1 * r);
+    ctx.lineTo(cx + x2 * r, cy + y2 * r);
+    ctx.stroke();
+  }
+  ctx.restore();
+  ctx.lineWidth = Math.max(1, r * 0.06);
+  ctx.strokeStyle = shade(base, -0.55, 0.9);
+  ctx.stroke(heart);
+  sparkle(ctx, cx - r * 0.38, cy - r * 0.35, r * 0.28);
+}
+
+const GOLEM_STONE = "#7b7168";
+
+/** A boulder with glowing gold cracks (golem body parts). */
+function golemBoulder(ctx: Ctx, cx: number, cy: number, r: number, rand: () => number, veins = 2): void {
+  drawRock(ctx, cx, cy, r, GOLEM_STONE, rand);
+  ctx.save();
+  ctx.strokeStyle = "rgba(255, 190, 60, 0.85)";
+  ctx.shadowColor = "rgba(255, 170, 40, 1)";
+  ctx.shadowBlur = r * 0.18;
+  ctx.lineWidth = Math.max(1.5, r * 0.045);
+  ctx.lineCap = "round";
+  for (let i = 0; i < veins; i++) {
+    const a = rand() * Math.PI * 2;
+    let x = cx + Math.cos(a) * r * 0.25;
+    let y = cy + Math.sin(a) * r * 0.25;
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    for (let k = 0; k < 3; k++) {
+      x += Math.cos(a + (rand() - 0.5)) * r * 0.22;
+      y += Math.sin(a + (rand() - 0.5)) * r * 0.22;
+      ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+/** World-size layout of the golem's parts, relative to its heart (the frontend positions them). */
+export const GOLEM_PARTS = {
+  torso: { width: 380, height: 390, originY: 0.46 },
+  head: { width: 130, height: 120, offsetY: -178 },
+  arm: { width: 100, height: 200, offsetX: 168, offsetY: -82 },
+};
+
+/** The golem's torso (with legs and a glowing chest cavity), head and one arm (flip it for the other). */
+export function golemTextures(scene: Phaser.Scene): { torso: string; head: string; arm: string } {
+  const s = ART_SCALE;
+  const t = GOLEM_PARTS.torso;
+  paint(scene, "golem:torso", t.width * s, t.height * s, (ctx) => {
+    const cx = (t.width / 2) * s;
+    const cy = t.height * t.originY * s;
+    const rand = seeded(91);
+    golemBoulder(ctx, cx - 72 * s, cy + 150 * s, 50 * s, rand, 1);
+    golemBoulder(ctx, cx + 72 * s, cy + 150 * s, 50 * s, rand, 1);
+    golemBoulder(ctx, cx, cy + 10 * s, 150 * s, rand, 6);
+    // The chest cavity the plates cover: dark, with the heart's glow inside
+    const cavity = ctx.createRadialGradient(cx, cy, 10 * s, cx, cy, 105 * s);
+    cavity.addColorStop(0, "rgba(255, 170, 40, 0.75)");
+    cavity.addColorStop(0.45, "rgba(120, 50, 10, 0.85)");
+    cavity.addColorStop(1, "rgba(30, 18, 10, 0.95)");
+    ctx.fillStyle = cavity;
+    ctx.beginPath();
+    ctx.arc(cx, cy, 100 * s, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = shade(GOLEM_STONE, -0.6, 0.9);
+    ctx.lineWidth = 4 * s;
+    ctx.stroke();
+  });
+  const h = GOLEM_PARTS.head;
+  paint(scene, "golem:head", h.width * s, h.height * s, (ctx) => {
+    const cx = (h.width / 2) * s;
+    const cy = (h.height / 2) * s;
+    golemBoulder(ctx, cx, cy, 52 * s, seeded(17), 2);
+    // Brow and glowing eyes
+    ctx.fillStyle = shade(GOLEM_STONE, -0.55, 0.9);
+    ctx.fillRect(cx - 40 * s, cy - 14 * s, 80 * s, 9 * s);
+    for (const dx of [-20, 20]) {
+      const eye = ctx.createRadialGradient(cx + dx * s, cy + 2 * s, 0, cx + dx * s, cy + 2 * s, 13 * s);
+      eye.addColorStop(0, "#fff3b0");
+      eye.addColorStop(0.35, "rgba(255, 160, 30, 0.95)");
+      eye.addColorStop(1, "rgba(255, 120, 0, 0)");
+      ctx.fillStyle = eye;
+      ctx.fillRect(cx + (dx - 14) * s, cy - 12 * s, 28 * s, 28 * s);
+    }
+    // A cracked mouth
+    ctx.strokeStyle = shade(GOLEM_STONE, -0.7, 0.9);
+    ctx.lineWidth = 3 * s;
+    ctx.beginPath();
+    ctx.moveTo(cx - 18 * s, cy + 24 * s);
+    ctx.lineTo(cx - 6 * s, cy + 20 * s);
+    ctx.lineTo(cx + 5 * s, cy + 26 * s);
+    ctx.lineTo(cx + 18 * s, cy + 21 * s);
+    ctx.stroke();
+  });
+  const a = GOLEM_PARTS.arm;
+  paint(scene, "golem:arm", a.width * s, a.height * s, (ctx) => {
+    const cx = (a.width / 2) * s;
+    const rand = seeded(53);
+    golemBoulder(ctx, cx, 150 * s, 40 * s, rand, 2); // fist
+    golemBoulder(ctx, cx, 95 * s, 30 * s, rand, 1); // forearm
+    golemBoulder(ctx, cx, 42 * s, 40 * s, rand, 2); // shoulder
+  });
+  return { torso: "golem:torso", head: "golem:head", arm: "golem:arm" };
+}
+
 export function mineralTexture(scene: Phaser.Scene, mineral: Mineral, shape = 0, variant?: "gold" | "gem" | "rock"): string {
   const irregular = mineral.shape === "circle";
   const v = irregular ? shape % SHAPE_VARIANTS : 0;
@@ -660,6 +840,10 @@ export function mineralTexture(scene: Phaser.Scene, mineral: Mineral, shape = 0,
         return drawCrystalPrism(ctx, c, c + r * 0.9, r * 0.9, r * 2, 0.25, mineral.color);
       case "pot":
         return drawPot(ctx, c, c, r, mineral.color);
+      case "plate":
+        return drawPlate(ctx, c, c, r, mineral.color, rand);
+      case "heart":
+        return drawGolemHeart(ctx, c, c, r, mineral.color);
       default:
         return mineral.category === "rock" ? drawRock(ctx, c, c, r, mineral.color, rand) : drawNugget(ctx, c, c, r, mineral.color, rand);
     }

@@ -3,9 +3,10 @@
 export interface Mineral {
   id: string;
   name: string;
-  category: "gold" | "gem" | "chest" | "rock" | "explosive" | "creature" | "hazard" | "crystal" | "pot";
+  /** "boss": a boss's heart (backend app/data/bosses.json). */
+  category: "gold" | "gem" | "chest" | "rock" | "explosive" | "creature" | "hazard" | "crystal" | "pot" | "boss";
   size: "small" | "medium" | "large" | "huge";
-  shape: "circle" | "diamond" | "ruby" | "chest" | "barrel" | "mole" | "mole_gem" | "snake" | "scarab" | "crystal" | "shard" | "pot";
+  shape: "circle" | "diamond" | "ruby" | "chest" | "barrel" | "mole" | "mole_gem" | "snake" | "scarab" | "crystal" | "shard" | "pot" | "plate" | "heart";
   radius: number;
   weight: number;
   value: number;
@@ -186,8 +187,43 @@ export interface FieldItem {
   petrified?: boolean;
 }
 
+/** The boss on a boss level: plates (rocks) ring its heart, which can be taken once few are left. */
+export interface BossState {
+  id: string;
+  name: string;
+  /** Where the heart is. */
+  x: number;
+  y: number;
+  /** Mineral ids of the plates and the heart. */
+  plate: string;
+  heart: string;
+  plates_total: number;
+  /** The heart can be lifted once this many plates or fewer are left. */
+  expose_at: number;
+  ring_radius: number;
+  /** Seconds between attacks. */
+  action_every: number;
+  actions_done: number;
+  defeated: boolean;
+}
+
+/** A boss from the backend's app/data/bosses.json (for the practice menu). */
+export interface BossInfo {
+  id: string;
+  name: string;
+  blurb: string;
+  levels: number[];
+}
+
+export interface BossActionResult {
+  action: "throw" | "slam" | "regrow" | "none";
+  spawned: FieldItem[];
+}
+
 export interface RunState {
   run_id: string;
+  /** The boss on this level, if it's a boss level. */
+  boss: BossState | null;
   /** A practice run: one chosen level (doesn't count toward achievements). */
   practice: boolean;
   /** This level's theme (backend app/data/setpieces.json): id, name, one-line description. */
@@ -240,6 +276,8 @@ export interface CollectResult {
   bonus: number;
   bonus_reason: string;
   shrine: number;
+  /** This was the boss's heart: the boss is defeated and the level is won. */
+  boss_defeated: boolean;
   transformations: string[];
   effects: Effects;
 }
@@ -277,6 +315,9 @@ export interface LevelResult {
   run: RunState;
   shrine_trinket: Trinket | null;
   heirloom: number;
+  /** A boss level: the boss's name and whether it was beaten. */
+  boss_name: string;
+  boss_defeated: boolean;
 }
 
 /** A level theme (backend app/data/setpieces.json archetypes). */

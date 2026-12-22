@@ -2,8 +2,9 @@ from typing import Literal
 
 from pydantic import BaseModel, Field, model_validator
 
-#: creature = moving treasure; hazard = hooking it hurts (snake); crystal = shatters into shards; pot = coins.
-MineralCategory = Literal["gold", "gem", "chest", "rock", "explosive", "creature", "hazard", "crystal", "pot"]
+#: creature = moving treasure; hazard = hooking it hurts (snake); crystal = shatters into shards; pot = coins;
+#: boss = a boss's heart (app/data/bosses.json).
+MineralCategory = Literal["gold", "gem", "chest", "rock", "explosive", "creature", "hazard", "crystal", "pot", "boss"]
 #: "small" items can share a throw with Double Hook; small gold is magnetic. "huge" needs Heavy Duty (by weight).
 MineralSize = Literal["small", "medium", "large", "huge"]
 
@@ -30,7 +31,7 @@ class Mineral(BaseModel):
     name: str
     category: MineralCategory
     size: MineralSize
-    shape: Literal["circle", "diamond", "ruby", "chest", "barrel", "mole", "mole_gem", "snake", "scarab", "crystal", "shard", "pot"]
+    shape: Literal["circle", "diamond", "ruby", "chest", "barrel", "mole", "mole_gem", "snake", "scarab", "crystal", "shard", "pot", "plate", "heart"]
     radius: float = Field(gt=0)
     weight: float = Field(gt=0)
     value: int = Field(ge=0)

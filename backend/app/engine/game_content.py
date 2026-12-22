@@ -2,6 +2,7 @@
 
 from collections.abc import Iterable
 
+from app.schemas.boss import Boss
 from app.schemas.level_design import LevelDesign
 from app.schemas.level_plan import LevelPlan
 from app.schemas.mineral import Mineral
@@ -19,6 +20,7 @@ class GameContent:
         transformations: Iterable[Transformation] = (),
         levels: LevelPlan | None = None,
         design: LevelDesign | None = None,
+        bosses: Iterable[Boss] = (),
     ):
         self.minerals = tuple(minerals)
         #: The upgrade pool: live enhancements, passive and active.
@@ -31,6 +33,8 @@ class GameContent:
         self.levels = levels
         #: Set pieces and level themes (app/data/setpieces.json).
         self.design = design
+        #: Live bosses and the levels they appear on (app/data/bosses.json).
+        self.bosses = tuple(bosses)
         self.minerals_by_id = {m.id: m for m in self.minerals}
         self.upgrades_by_id = {u.id: u for u in self.upgrades}
         self.trinkets_by_id = {t.id: t for t in self.trinkets}

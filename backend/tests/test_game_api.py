@@ -24,6 +24,24 @@ def test_full_run_flow():
     assert result["passed"] is (treasure["value"] >= run["target"])
 
 
+def test_boss_level_flow():
+    run = client.post("/game/runs", json={"seed": 4, "practice": {"level": 5, "build": "none"}}).json()
+    assert run["boss"]["name"] == "Rock Golem"
+    plates = [i for i in run["items"] if i["mineral_id"] == "golem_plate"]
+    heart = next(i for i in run["items"] if i["mineral_id"] == "golem_heart")
+    rid = run["run_id"]
+    assert client.post(f"/game/runs/{rid}/collect", json={"item_id": heart["id"]}).status_code == 400  # covered
+    attack = client.post(f"/game/runs/{rid}/boss").json()
+    assert attack["action"] in ("throw", "slam", "regrow")
+    for plate in plates[:5]:
+        assert client.post(f"/game/runs/{rid}/collect", json={"item_id": plate["id"]}).status_code == 200
+    res = client.post(f"/game/runs/{rid}/collect", json={"item_id": heart["id"]}).json()
+    assert res["boss_defeated"] is True
+    end = client.post(f"/game/runs/{rid}/finish-level").json()
+    assert end["passed"] and end["boss_defeated"] and end["boss_name"] == "Rock Golem"
+    assert client.get("/config/bosses").json()[0]["levels"] == [5]
+
+
 def test_unknown_run_returns_404():
     assert client.get("/game/runs/nope").status_code == 404
     assert client.post("/game/runs/nope/collect", json={"item_id": 0}).status_code == 404

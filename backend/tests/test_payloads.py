@@ -354,6 +354,8 @@ def test_greedy_gut_and_heirloom_stop_growing():
     run = make_run([], {"family_heirloom": 1})
     for _ in range(12):
         run.money = run.target
+        if run.boss:  # boss levels pass by beating the boss
+            run.boss.defeated = True
         game_engine.finish_level(run, content)
         if run.status == "choosing_upgrade":
             game_engine.choose_upgrade(run, run.upgrade_choices[0].id, content)

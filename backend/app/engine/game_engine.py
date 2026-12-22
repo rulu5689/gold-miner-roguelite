@@ -9,6 +9,7 @@ import math
 from dataclasses import dataclass, field
 
 from app.core.rng import make_rng
+from app.engine import boss_engine
 from app.engine.difficulty_engine import LEVEL_DURATION_SECONDS
 from app.engine.game_content import GameContent
 from app.engine.level_engine import FIELD_AREA, WORLD_WIDTH, LevelLayout, build_level, into_reach, pick_archetype, shatter_positions
@@ -63,6 +64,7 @@ class CollectResult:
     hot: bool = False
     bonus: int = 0
     bonus_reason: str = ""
+    boss_defeated: bool = False
 
 
 @dataclass
@@ -96,6 +98,8 @@ class LevelEnd:
     passed: bool
     shrine_trinket: Trinket | None = None
     heirloom: float = 0
+    boss_name: str = ""
+    boss_defeated: bool = False
 
 
 def new_run(run_id: str, seed: int, content: GameContent, unlocked: list[str] | tuple[str, ...] = ()) -> RunState:
@@ -165,6 +169,7 @@ def new_practice_run(
         upgrades=typical_upgrades(level) if build == "typical" else {},
     )
     _set_theme(run, layout)
+    _add_boss(run, content)
     _recompute(run, content)
     _start_level(run, content)
     return run
@@ -180,6 +185,7 @@ def grab(run: RunState, item_id: int, content: GameContent) -> GrabResult:
     mineral = content.minerals_by_id[item.mineral_id]
     if mineral.category in ("explosive", "hazard", "crystal"):
         raise GameRuleError(f"{mineral.name} has its own rule, not a grab")
+    boss_engine.check_heart(run, item)
     e = run.effects
     result = GrabResult(value=item.value)
     treasure = mineral.category in TREASURE
@@ -231,9 +237,21 @@ def collect_item(run: RunState, item_id: int, content: GameContent, haul_size: i
         raise GameRuleError(f"{mineral.name} cannot be collected")
     if item.weight > run.hook.max_lift_weight:
         raise GameRuleError("Item is too heavy to lift")
+    boss_engine.check_heart(run, item)
     run.items.remove(item)
     e = run.effects
     result = CollectResult(value=0, critical=False)
+
+    if boss_engine.is_heart(run, item):
+        # The boss is beaten: its heart pays out, and it always drops a trinket.
+        boss_engine.defeat(run)
+        result.boss_defeated = True
+        available = trinket_pool(run, content)
+        if available:
+            rng = make_rng(run.seed, run.level, "boss-trinket")
+            result.trinket = rng.choices(available, weights=[t.drop_weight for t in available], k=1)[0]
+            run.trinkets.append(result.trinket.id)
+            _recompute(run, content)
 
     # Streaks and rock-fed rules (a petrified nugget is a rock now)
     category = "rock" if item.petrified else mineral.category
@@ -451,7 +469,12 @@ def finish_level(run: RunState, content: GameContent) -> LevelEnd:
     """Time is up. If the target was reached, settle end-of-level rules, prepare the next level and offer
     upgrades; else end the run."""
     _require_playing(run)
-    end = LevelEnd(passed=run.money >= run.target)
+    boss = run.boss
+    end = LevelEnd(passed=boss.defeated if boss else run.money >= run.target)
+    if boss:
+        end.boss_name, end.boss_defeated = boss.name, boss.defeated
+        if boss.defeated:
+            run.target = min(run.target, run.money)  # the boss was the quota: any shortfall is forgiven
     if run.practice:  # one level only
         run.status = "game_over"
         run.items = []
@@ -476,6 +499,7 @@ def finish_level(run: RunState, content: GameContent) -> LevelEnd:
         run.items = layout.items
         _set_theme(run, layout)
         run.next_item_id = len(run.items)
+        _add_boss(run, content)
         run.regrown = []
         run.target += _plan(content).quota(run.level)  # cumulative: surplus carries over
         run.upgrade_choices = offer_upgrades(
@@ -591,6 +615,19 @@ def new_level(seed: int, level: int, content: GameContent, use_pool: bool = True
 
 def new_field(seed: int, level: int, content: GameContent, use_pool: bool = True) -> list[FieldItem]:
     return new_level(seed, level, content, use_pool).items
+
+
+def _add_boss(run: RunState, content: GameContent) -> None:
+    """A boss level: the boss joins the field (or the boss of the level before leaves)."""
+    run.boss = None
+    boss = boss_engine.boss_for_level(run.level, content)
+    if boss:
+        boss_engine.add_boss(run, boss, content)
+
+
+def boss_action(run: RunState, content: GameContent) -> boss_engine.BossActionResult:
+    _require_playing(run)
+    return boss_engine.boss_action(run, content)
 
 
 def _set_theme(run: RunState, layout: LevelLayout) -> None:

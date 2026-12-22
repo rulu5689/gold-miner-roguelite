@@ -1,4 +1,4 @@
-import type { CollectResult, FieldItem, GrabResult, LevelResult, PracticeRequest, RunState, UseActiveResult } from "../game/types";
+import type { BossActionResult, CollectResult, FieldItem, GrabResult, LevelResult, PracticeRequest, RunState, UseActiveResult } from "../game/types";
 import { requestJson } from "./client";
 
 const post = (body?: unknown): RequestInit => ({
@@ -37,6 +37,11 @@ export class GameApi {
   /** Gold Rain Totem: nuggets fall into the field. */
   goldRain(runId: string): Promise<{ spawned: FieldItem[] }> {
     return requestJson(this.baseUrl, `/game/runs/${runId}/gold-rain`, post(), this.fetchFn);
+  }
+
+  /** A boss level: the boss's next attack. */
+  bossAction(runId: string): Promise<BossActionResult> {
+    return requestJson(this.baseUrl, `/game/runs/${runId}/boss`, post(), this.fetchFn);
   }
 
   explode(runId: string, itemId: number): Promise<{ destroyed_ids: number[]; spawned: FieldItem[] }> {

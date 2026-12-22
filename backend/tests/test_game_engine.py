@@ -329,6 +329,8 @@ def test_midas_claw_stops_offering_crit_upgrades():
     run = make_run([], upgrades={"midas_claw": 1})
     for level in range(2, 30):
         run.money = 10**9
+        if run.boss:  # boss levels pass by beating the boss
+            run.boss.defeated = True
         game_engine.finish_level(run, content)
         assert not any("crit_chance" in u.effects.used_fields() for u in run.upgrade_choices)
         if run.upgrade_choices:

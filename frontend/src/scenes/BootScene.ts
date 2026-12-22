@@ -1,5 +1,5 @@
 import Phaser from "phaser";
-import { fetchAchievements, fetchLevelPlan, fetchMinerals, fetchThemes, fetchTransformations, fetchTrinkets, fetchUpgrades } from "../api/content";
+import { fetchAchievements, fetchLevelPlan, fetchMinerals, fetchBosses, fetchThemes, fetchTransformations, fetchTrinkets, fetchUpgrades } from "../api/content";
 import { GameApi } from "../api/game";
 import { checkBackendHealth } from "../api/health";
 import { ART_SCALE, mineralTexture } from "../art/textures";
@@ -64,6 +64,7 @@ export class BootScene extends Phaser.Scene {
       this.registry.set("trinkets", await fetchTrinkets(API_BASE_URL));
       this.registry.set("transformations", await fetchTransformations(API_BASE_URL));
       this.registry.set("themes", await fetchThemes(API_BASE_URL));
+      this.registry.set("bosses", await fetchBosses(API_BASE_URL));
       this.registry.set("levels", await fetchLevelPlan(API_BASE_URL));
       if (!this.registry.get("tracker")) {
         // One tracker for the whole session; the profile (unlocks, lifetime stats) lives in browser storage.

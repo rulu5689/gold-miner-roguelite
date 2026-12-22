@@ -9,7 +9,7 @@ export class LevelEndScene extends Phaser.Scene {
     super("LevelEndScene");
   }
 
-  create({ run, passed, money, target, shrine_trinket, heirloom }: LevelResult): void {
+  create({ run, passed, money, target, shrine_trinket, heirloom, boss_name, boss_defeated }: LevelResult): void {
     const { width, height } = uiCamera(this);
     backdrop(this, 0.6);
     this.cameras.main.fadeIn(250, 0, 0, 0);
@@ -20,7 +20,11 @@ export class LevelEndScene extends Phaser.Scene {
     const ph = 400;
     panel(this, width / 2 - pw / 2, height / 2 - ph / 2, pw, ph, 0.9);
 
-    const heading = run.practice
+    const heading = boss_name
+      ? boss_defeated
+        ? `${boss_name} defeated!`
+        : `The ${boss_name} wins`
+      : run.practice
       ? passed
         ? `Level ${run.level}: passed!`
         : `Level ${run.level}: not this time`
@@ -40,7 +44,8 @@ export class LevelEndScene extends Phaser.Scene {
       .setOrigin(0.5);
 
     // How far past (or short of) the target the level ended
-    const share = Math.min(1, Math.max(0, shown.have) / Math.max(1, shown.need));
+    // A beaten boss counts as reaching the target.
+    const share = boss_defeated ? 1 : Math.min(1, Math.max(0, shown.have) / Math.max(1, shown.need));
     const bar = this.add.graphics();
     const bx = width / 2 - 240;
     const by = height / 2 + 25;
@@ -48,6 +53,8 @@ export class LevelEndScene extends Phaser.Scene {
     bar.fillStyle(passed ? 0x66bb6a : 0xef5350).fillRoundedRect(bx, by, Math.max(18, 480 * share), 18, 9);
     const extras: { text: string; color: string }[] = [];
     if (passed && money > target) extras.push({ text: `+$${money - target} carried over`, color: "#a5d6a7" });
+    if (boss_defeated && money < target) extras.push({ text: "Beating the boss covers the target", color: "#a5d6a7" });
+    if (boss_name && !boss_defeated) extras.push({ text: "Boss levels are won by taking the boss's heart", color: "#ffab91" });
     if (shrine_trinket) extras.push({ text: `Tithe Shrine gave you ${shrine_trinket.name}!`, color: "#e1bee7" });
     if (heirloom > 0) extras.push({ text: `Family Heirloom: +${Math.round(heirloom * 100)}% to all values`, color: "#ffe082" });
     extras.forEach(({ text, color }, i) => this.add.text(width / 2, by + 40 + i * 26, text, textStyle(20, color)).setOrigin(0.5));

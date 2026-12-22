@@ -2,6 +2,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
+from app.schemas.boss import BossState
 from app.schemas.trinket import Trinket
 from app.schemas.upgrade import Effects, Enhancement, HookModifiers
 
@@ -41,6 +42,8 @@ class RunState(BaseModel):
     heirloom_total: float = 0
     #: A practice run: one chosen level, then it's over (no achievements).
     practice: bool = False
+    #: The boss on this level (app/data/bosses.json), if it's a boss level.
+    boss: BossState | None = None
     #: This level's theme (see app/data/setpieces.json): id, name and a one-line description.
     archetype: str = ""
     archetype_name: str = ""
@@ -185,8 +188,17 @@ class CollectResponse(BaseModel):
     bonus_reason: str = ""
     #: Money saved in the Tithe Shrine this level.
     shrine: int = 0
+    #: This was the boss's heart: the boss is defeated and the level is won.
+    boss_defeated: bool = False
     transformations: list[str] = Field(default_factory=list)
     effects: Effects = Field(default_factory=Effects)
+
+
+class BossActionResponse(BaseModel):
+    #: "throw" (rocks hurled into the field), "slam" (nuggets shaken loose), "regrow" (plates grow
+    #: back) or "none" (the boss is defeated).
+    action: str
+    spawned: list[FieldItem] = Field(default_factory=list)
 
 
 class ChooseUpgradeRequest(BaseModel):
@@ -233,3 +245,6 @@ class LevelResult(BaseModel):
     shrine_trinket: Trinket | None = None
     #: Family Heirloom grew (value added).
     heirloom: float = 0
+    #: A boss level: the boss's name, and whether it was defeated (that's what passes the level).
+    boss_name: str = ""
+    boss_defeated: bool = False

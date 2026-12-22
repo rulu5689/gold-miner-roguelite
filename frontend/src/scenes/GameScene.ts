@@ -16,6 +16,7 @@ import { motionAt } from "../game/motion";
 import type { CollectResult, FieldItem, GrabResult, Mineral, RunState, Transformation, Trinket, Upgrade } from "../game/types";
 import { ActiveButton, Hud } from "../ui/hud";
 import { panel, textStyle } from "../ui/style";
+import { Golem } from "../components/golem";
 
 /** A field item plus the flags the hook needs. */
 type HookItem = FieldItem & {
@@ -108,6 +109,13 @@ export class GameScene extends Phaser.Scene {
   private targetReached = false;
   private timeLeft = 0;
   private ended = false;
+  /** Boss level: the golem's body, seconds toward its next attack, plates left, and whether it's beaten. */
+  private golem: Golem | null = null;
+  private bossClock = 0;
+  private platesSeen = -1;
+  private heartOpen = false;
+  private bossWon = false;
+  private heartPulse: Phaser.Tweens.Tween | null = null;
   /** Backend calls run one after another, so "finish level" always comes after the last collect. */
   private requests: Promise<unknown> = Promise.resolve();
 
@@ -140,6 +148,12 @@ export class GameScene extends Phaser.Scene {
     this.targetReached = false;
     this.activeButtons = [];
     this.requests = Promise.resolve();
+    this.golem = null;
+    this.bossClock = 0;
+    this.platesSeen = -1;
+    this.heartOpen = false;
+    this.bossWon = false;
+    this.heartPulse = null;
   }
 
   create(): void {
@@ -162,10 +176,12 @@ export class GameScene extends Phaser.Scene {
     this.add.image(0, 0, decorTexture(this, this.run.seed, this.run.level)).setOrigin(0);
     this.miner = new Miner(this, HOOK_ORIGIN.x, HOOK_ORIGIN.y, GROUND_Y);
 
+    if (this.run.boss) this.golem = new Golem(this, this.run.boss.x, this.run.boss.y, ITEM_DEPTH - 2);
     for (const item of this.field) this.sprites.set(item.id, this.makeSprite(item));
 
     const params = applyModifiers(DEFAULT_HOOK_PARAMS, this.run.hook);
     this.hook = new Hook<HookItem>(HOOK_ORIGIN.x, HOOK_ORIGIN.y, params, { width: GAME_WIDTH, height: GAME_HEIGHT });
+    this.updateBoss(); // a boss's heart starts covered
     this.hookGraphics = this.add.graphics().setDepth(HOOK_DEPTH);
     this.tracker = this.registry.get("tracker") as AchievementTracker;
     this.tracker.paused = this.run.practice; // practice doesn't count toward achievements
@@ -223,6 +239,7 @@ export class GameScene extends Phaser.Scene {
     if (this.hotThrow && this.hook.state === "swinging") this.hotThrow = false;
     this.hook.reelBoost = (this.reelBoostLeft > 0 ? this.turboMult : 1) * (this.hotThrow ? HOT_REEL : 1);
     this.goldRainTick(dt);
+    this.bossTick(dt);
     if (this.pendingLightning && this.hook.state !== "swinging") this.strike();
 
     this.clock += dt;
@@ -251,8 +268,10 @@ export class GameScene extends Phaser.Scene {
     }
     for (const rock of drilled) this.shred(rock);
     if (tooHeavy.length > 0) {
-      this.popup("Too heavy!", "#ff8a80", this.hook.tipX, this.hook.tipY - 30);
+      const armored = tooHeavy.some((item) => this.isHeart(item));
+      this.popup(armored ? "Armored! Strip more plates" : "Too heavy!", "#ff8a80", this.hook.tipX, this.hook.tipY - 30);
       sound.tooHeavy();
+      if (armored) this.effects.sparkle(this.hook.tipX, this.hook.tipY);
     }
     if (grabbed.length > 0) {
       this.field = this.field.filter((item) => !grabbed.includes(item));
@@ -270,6 +289,7 @@ export class GameScene extends Phaser.Scene {
       }
     }
     this.moveCarried(dt);
+    this.updateBoss();
     if (delivered.length > 0) {
       this.tracker.best("haul_size", delivered.length);
       if (delivered.length >= 3 && this.run.effects.jackpot_mult > 0) this.tracker.add("jackpots");
@@ -378,7 +398,10 @@ export class GameScene extends Phaser.Scene {
 
   private makeSprite(item: FieldItem, variant?: "gold"): Phaser.GameObjects.Image {
     const key = mineralTexture(this, this.mineral(item), item.id, variant);
-    return this.add.image(item.x, item.y, key).setScale(1 / ART_SCALE).setDepth(item.motion ? CREATURE_DEPTH : ITEM_DEPTH);
+    const sprite = this.add.image(item.x, item.y, key).setScale(1 / ART_SCALE).setDepth(item.motion ? CREATURE_DEPTH : ITEM_DEPTH);
+    const boss = this.run.boss;
+    if (boss && item.mineral_id === boss.plate) sprite.setRotation(Math.atan2(item.y - boss.y, item.x - boss.x) + Math.PI / 2);
+    return sprite;
   }
 
   /** Creatures follow their paths (carried ones go where the hook takes them). */
@@ -556,6 +579,7 @@ export class GameScene extends Phaser.Scene {
         if (!res) return;
         this.trackHaul(item, res);
         this.applyCollect(res, haulSize);
+        if (res.boss_defeated) this.bossDefeated();
       },
     );
   }
@@ -693,6 +717,123 @@ export class GameScene extends Phaser.Scene {
     }
   }
 
+  // --- Boss levels ------------------------------------------------------------------------------
+
+  private isHeart(item: FieldItem): boolean {
+    return this.run.boss !== null && item.mineral_id === this.run.boss.heart;
+  }
+
+  /** Plates not yet brought back or destroyed (carried ones still count, as they do for the backend). */
+  private platesLeft(): number {
+    const plate = this.run.boss?.plate;
+    if (!plate) return 0;
+    const onField = this.field.filter((i) => i.mineral_id === plate).length;
+    return onField + this.hook.carried.filter((i) => i.mineral_id === plate && !this.gone.has(i.id)).length;
+  }
+
+  /**
+   * Keep the heart in step with the plates: while it's covered it can't be lifted (the hook bounces
+   * off with "Armored!"), and once few enough plates are left it glows and the golem staggers.
+   */
+  private updateBoss(): void {
+    const boss = this.run.boss;
+    if (!boss || this.bossWon) return;
+    const left = this.platesLeft();
+    if (this.platesSeen >= 0 && left < this.platesSeen) this.golem?.hurt();
+    this.platesSeen = left;
+    const open = left <= boss.expose_at;
+    const heart = this.field.find((i) => this.isHeart(i));
+    if (heart) heart.weight = open ? this.mineral(heart).weight : 999;
+    if (open === this.heartOpen && this.heartPulse !== null) return;
+    const first = this.heartPulse === null;
+    this.heartOpen = open;
+    this.golem?.setStaggered(open);
+    const sprite = heart ? this.sprites.get(heart.id) : undefined;
+    this.heartPulse?.stop();
+    if (sprite) {
+      sprite.setScale(1 / ART_SCALE);
+      if (open) {
+        sprite.clearTint();
+        this.heartPulse = this.tweens.add({ targets: sprite, scale: 1.15 / ART_SCALE, duration: 420, yoyo: true, repeat: -1, ease: "Sine.inOut" });
+      } else {
+        sprite.setTint(0x8a6a3a);
+        this.heartPulse = this.tweens.add({ targets: sprite, alpha: 1, duration: 1 });
+      }
+    }
+    if (!first && open && heart) {
+      this.popup("Heart exposed! Grab it!", "#ffd54f", heart.x, heart.y - 70, 30);
+      for (let i = 0; i < 6; i++) this.effects.sparkle(heart.x + (Math.random() - 0.5) * 60, heart.y + (Math.random() - 0.5) * 60);
+      sound.fanfare([67, 71, 74]);
+    }
+  }
+
+  /** Every few seconds the boss attacks: hurls rocks, slams loose some gold, or regrows plates. */
+  private bossTick(dt: number): void {
+    const boss = this.run.boss;
+    if (!boss || this.bossWon || this.timerPaused) return;
+    this.bossClock += dt;
+    if (this.bossClock < boss.action_every) return;
+    this.bossClock -= boss.action_every;
+    void this.send(() => this.api.bossAction(this.run.run_id)).then((res) => {
+      if (this.bossWon || this.ended) return;
+      if (res.action === "throw") {
+        const hand = this.golem?.throwRock() ?? { x: boss.x, y: boss.y };
+        sound.throwHook();
+        this.time.delayedCall(260, () => {
+          this.spawnItems(res.spawned, "fly", hand);
+          this.time.delayedCall(560, () => res.spawned.forEach((r) => this.effects.dust(r.x, r.y, 0x9e9e9e, 8)));
+        });
+      } else if (res.action === "slam") {
+        this.golem?.slam((fists) => {
+          fists.forEach((f) => this.effects.dust(f.x, f.y, 0x8d6e63, 18));
+          this.effects.shake(180, 0.003);
+          sound.explosion();
+          this.spawnItems(res.spawned, "pop");
+          this.popup("Gold shaken loose!", "#ffe082", boss.x, boss.y + boss.ring_radius + 60, 22);
+        });
+      } else if (res.action === "regrow") {
+        this.golem?.regrow();
+        this.spawnItems(res.spawned, "pop");
+        this.popup("Plates regrow!", "#ff8a80", boss.x, boss.y - boss.ring_radius - 50, 24);
+        sound.shatter();
+      }
+    });
+  }
+
+  /** The heart is in: the golem falls apart, and the level ends shortly after. */
+  private bossDefeated(): void {
+    const boss = this.run.boss;
+    if (!boss || this.bossWon) return;
+    this.bossWon = true;
+    this.heartPulse?.stop();
+    // Any plates still on the golem crumble with it (the level is about to end anyway).
+    const loose = this.field.filter((i) => i.mineral_id === boss.plate);
+    loose.forEach((plate, i) =>
+      this.time.delayedCall(150 + i * 80, () => {
+        this.effects.dust(plate.x, plate.y, 0x8d6e63, 10);
+        this.removeSprite(plate.id);
+      }),
+    );
+    loose.forEach((plate) => this.gone.add(plate.id));
+    this.field = this.field.filter((i) => !loose.includes(i));
+    this.golem?.crumble((x, y) => {
+      this.effects.dust(x, y, 0x8d6e63, 20);
+      sound.grab("rock");
+    });
+    this.time.delayedCall(700, () => {
+      sound.levelPassed();
+      this.cameras.main.flash(250, 255, 224, 130);
+      const box = this.add.container(GAME_WIDTH / 2, GAME_HEIGHT * 0.38).setDepth(40).setScale(0.6 * UI_SCALE).setAlpha(0);
+      box.add(panel(this, -340, -70, 680, 140, 0.85));
+      box.add(this.add.text(0, -32, "BOSS DEFEATED", textStyle(22, "#ffe0b2", { fontStyle: "bold", letterSpacing: 8 })).setOrigin(0.5));
+      box.add(this.add.text(0, 14, boss.name, textStyle(48, "#ffd54f", { fontStyle: "bold" })).setOrigin(0.5));
+      this.tweens.add({ targets: box, scale: UI_SCALE, alpha: 1, duration: 260, ease: "Back.out" });
+    });
+    this.time.delayedCall(3200, () => {
+      if (!this.ended) this.endLevel();
+    });
+  }
+
   // --- Transformations ------------------------------------------------------------------------
 
   private transformationNames(): string[] {
@@ -703,7 +844,8 @@ export class GameScene extends Phaser.Scene {
   private introduceLevel(): void {
     this.time.delayedCall(250, () => sound.levelStart());
     const box = this.add.container(GAME_WIDTH / 2, GAME_HEIGHT * 0.42).setDepth(38).setScale(UI_SCALE).setAlpha(0);
-    box.add(this.add.text(0, -34, `Level ${this.run.level}`, textStyle(26, "#ffe0b2", { fontStyle: "bold", letterSpacing: 4 })).setOrigin(0.5));
+    const label = this.run.boss ? `Level ${this.run.level}  ·  BOSS` : `Level ${this.run.level}`;
+    box.add(this.add.text(0, -34, label, textStyle(26, this.run.boss ? "#ff8a80" : "#ffe0b2", { fontStyle: "bold", letterSpacing: 4 })).setOrigin(0.5));
     if (this.run.archetype_name) {
       box.add(this.add.text(0, 6, this.run.archetype_name, textStyle(48, "#ffd54f", { fontStyle: "bold" })).setOrigin(0.5));
       box.add(this.add.text(0, 50, this.run.archetype_blurb, textStyle(20, "#f3e5c0")).setOrigin(0.5));
@@ -942,8 +1084,20 @@ export class GameScene extends Phaser.Scene {
       timeLimit: this.run.time_limit,
       critLine,
       status: status.join("   "),
+      goal: this.bossGoal(),
     });
     this.updateActiveButtons();
+  }
+
+  /** Boss level: "Strip plates 3/5" until the heart is exposed, then "Grab the heart!". */
+  private bossGoal(): { text: string; share: number; done: boolean } | undefined {
+    const boss = this.run.boss;
+    if (!boss) return undefined;
+    if (this.bossWon) return { text: `${boss.name} defeated!  ✓`, share: 1, done: true };
+    const toStrip = boss.plates_total - boss.expose_at;
+    const stripped = Math.min(toStrip, Math.max(0, boss.plates_total - Math.max(0, this.platesSeen)));
+    if (this.heartOpen) return { text: "Heart exposed: grab it!", share: 1, done: false };
+    return { text: `Strip the plates  ${stripped}/${toStrip}`, share: stripped / toStrip, done: false };
   }
 
   private trinketSummary(): string {

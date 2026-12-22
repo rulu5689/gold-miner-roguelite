@@ -12,6 +12,8 @@ export interface HudState {
   timeLimit: number;
   critLine: string;
   status: string;
+  /** Boss level: the goal replaces the money target, and the bar shows progress against the boss. */
+  goal?: { text: string; share: number; done: boolean };
 }
 
 /** In-level HUD: money panel with a progress bar, level panel with a timer bar, and run info lines. */
@@ -92,17 +94,20 @@ export class Hud {
     const frac = s.timeLeft - Math.floor(s.timeLeft);
     this.time.setScale(s.timeLeft > 0 && s.timeLeft <= 10 ? 1 + 0.3 * Math.max(0, frac - 0.6) / 0.4 : 1);
 
-    const key = `${shown}|${s.target}|${s.level}|${Math.ceil(s.timeLeft * 4)}|${s.critLine}|${s.status}`;
+    const goalKey = s.goal ? `${s.goal.text}|${s.goal.share}|${s.goal.done}` : "";
+    const key = `${shown}|${s.target}|${s.level}|${Math.ceil(s.timeLeft * 4)}|${s.critLine}|${s.status}|${goalKey}`;
     if (key === this.last) return;
     this.last = key;
 
     this.money.setText(`$${shown}`);
-    const reached = s.money >= s.target;
-    this.target.setText(reached ? `Target $${s.target}  ✓` : `Target $${s.target}`).setColor(reached ? "#a5d6a7" : "#f3e5c0");
-    const share = Math.min(1, s.money / Math.max(1, s.target));
+    const reached = s.goal ? s.goal.done : s.money >= s.target;
+    if (s.goal) this.target.setText(s.goal.text).setColor(reached ? "#a5d6a7" : "#ffab91");
+    else this.target.setText(reached ? `Target $${s.target}  ✓` : `Target $${s.target}`).setColor(reached ? "#a5d6a7" : "#f3e5c0");
+    const share = s.goal ? s.goal.share : Math.min(1, s.money / Math.max(1, s.target));
     const pg = this.progress.clear();
     pg.fillStyle(0x000000, 0.45).fillRoundedRect(30, 102, 340, 12, 6);
-    if (share > 0) pg.fillStyle(reached ? 0x66bb6a : 0xffc107).fillRoundedRect(30, 102, Math.max(12, 340 * share), 12, 6);
+    const barColor = reached ? 0x66bb6a : s.goal ? 0xff7043 : 0xffc107;
+    if (share > 0) pg.fillStyle(barColor).fillRoundedRect(30, 102, Math.max(12, 340 * share), 12, 6);
     pg.fillStyle(0xffffff, 0.25).fillRoundedRect(32, 103, Math.max(8, 336 * share), 4, 2);
 
     this.level.setText(`Level ${s.level}`);

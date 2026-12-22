@@ -4,7 +4,7 @@ import { sound } from "../audio/sound";
 import { UI_WIDTH } from "../config";
 import type { AchievementTracker } from "../game/achievements";
 import { DEFAULT_PRACTICE, levelQuota, MAX_LEVEL, themesFor, type PracticeChoice } from "../game/practice";
-import type { LevelPlan, Theme } from "../game/types";
+import type { BossInfo, LevelPlan, Theme } from "../game/types";
 import { ButtonList, MenuButton } from "../ui/menu";
 import { backdrop, panel, textStyle, titleStyle, uiCamera } from "../ui/style";
 
@@ -29,6 +29,8 @@ export class PracticeScene extends Phaser.Scene {
     this.cameras.main.fadeIn(200, 0, 0, 0);
     const themes = (this.registry.get("themes") as Theme[] | undefined) ?? [];
     const plan = this.registry.get("levels") as LevelPlan | undefined;
+    const bosses = (this.registry.get("bosses") as BossInfo[] | undefined) ?? [];
+    const bossAt = (level: number) => bosses.find((b) => b.levels.includes(level));
     const cx = width / 2;
 
     panel(this, cx - 420, 70, 840, 660, 0.92);
@@ -39,8 +41,8 @@ export class PracticeScene extends Phaser.Scene {
 
     const themeName = (id: string) => (id ? (themes.find((t) => t.id === id)?.name ?? id) : "Any");
     const label = {
-      level: () => `Level:  ◀  ${this.choice.level}  ▶`,
-      theme: () => `Theme:  ◀  ${themeName(this.choice.theme)}  ▶`,
+      level: () => `Level:  ◀  ${this.choice.level}${bossAt(this.choice.level) ? "  ·  BOSS" : ""}  ▶`,
+      theme: () => (bossAt(this.choice.level) ? "Theme:  the boss's lair" : `Theme:  ◀  ${themeName(this.choice.theme)}  ▶`),
       build: () => `Upgrades:  ◀  ${this.choice.build === "typical" ? "Typical for this level" : "None (plain hook)"}  ▶`,
     };
     const refresh = () => {
@@ -53,7 +55,8 @@ export class PracticeScene extends Phaser.Scene {
       const quota = plan ? `Earn $${levelQuota(plan, this.choice.level).toLocaleString("en-US")} in 60 seconds.` : "";
       const about = t ? `${t.name}: ${t.blurb}` : "Theme: whatever the field rolls.";
       const build = this.choice.build === "typical" ? "You start with the upgrades a typical run has by now." : "You start with a plain hook.";
-      info.setText(`${quota}\n${about}\n${build}`);
+      const boss = bossAt(this.choice.level);
+      info.setText(boss ? `Boss: ${boss.name}. ${boss.blurb}\nBeat it within 60 seconds.\n${build}` : `${quota}\n${about}\n${build}`);
       this.registry.set("practiceChoice", { ...this.choice });
     };
     const levelStep = (dir: -1 | 1) => {

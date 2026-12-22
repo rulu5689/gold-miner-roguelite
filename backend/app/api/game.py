@@ -2,8 +2,10 @@
 
 from fastapi import APIRouter, HTTPException
 
+from app.engine.boss_engine import BossRuleError
 from app.engine.game_engine import GameRuleError
 from app.schemas.run import (
+    BossActionResponse,
     ChooseUpgradeRequest,
     CollectRequest,
     CollectResponse,
@@ -29,7 +31,7 @@ def _handle(fn, *args):
         return fn(*args)
     except RunNotFoundError:
         raise HTTPException(status_code=404, detail="Run not found") from None
-    except GameRuleError as exc:
+    except (GameRuleError, BossRuleError) as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from None
 
 
@@ -59,6 +61,12 @@ def collect(run_id: str, body: CollectRequest) -> CollectResponse:
 def gold_rain(run_id: str) -> SpawnResponse:
     """Gold Rain Totem: nuggets fall into the field."""
     return _handle(game_service.gold_rain, run_id)
+
+
+@router.post("/runs/{run_id}/boss", response_model=BossActionResponse)
+def boss_action(run_id: str) -> BossActionResponse:
+    """The boss's next attack (asked every few seconds on a boss level)."""
+    return _handle(game_service.boss_action, run_id)
 
 
 @router.post("/runs/{run_id}/explode", response_model=ExplodeResponse)

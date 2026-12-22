@@ -19,6 +19,7 @@ from pydantic import TypeAdapter
 from app.engine.game_content import GameContent
 from app.engine.upgrade_engine import SUPPORTED_ACTIONS, SUPPORTED_EFFECTS, SUPPORTED_HOOK_FORMS
 from app.schemas.achievement import Achievement
+from app.schemas.boss import Boss, BossFile
 from app.schemas.level_design import LevelDesign
 from app.schemas.level_plan import LevelPlan
 from app.schemas.mineral import Mineral
@@ -161,6 +162,29 @@ def load_level_design() -> LevelDesign:
 
 
 @lru_cache
+def load_bosses() -> tuple[Boss, ...]:
+    """Boss levels. Their plates, heart and thrown rocks must be known minerals; one boss per level."""
+    bosses = BossFile.model_validate_json((DATA_DIR / "bosses.json").read_text(encoding="utf-8")).bosses
+    by_id = minerals_by_id()
+    seen_levels: dict[int, str] = {}
+    for b in bosses:
+        for mineral_id in [b.plate, b.heart, *b.throw_rocks]:
+            if mineral_id not in by_id:
+                raise RegisterError(f"boss {b.id}: unknown mineral {mineral_id!r}")
+        if by_id[b.plate].category != "rock":
+            raise RegisterError(f"boss {b.id}: plates must be rocks (so blasts and drills work on them)")
+        if by_id[b.heart].category != "boss":
+            raise RegisterError(f"boss {b.id}: the heart must have category 'boss'")
+        if b.status != "live":
+            continue
+        for level in b.levels:
+            if level in seen_levels:
+                raise RegisterError(f"level {level} has two bosses: {seen_levels[level]} and {b.id}")
+            seen_levels[level] = b.id
+    return tuple(b for b in bosses if b.status == "live")
+
+
+@lru_cache
 def load_upgrades() -> tuple[Enhancement, ...]:
     """The pool offered after each level: live enhancements (passive and active)."""
     return tuple(e for e in load_enhancements() if e.status == "live")
@@ -175,4 +199,6 @@ def load_live_trinkets() -> tuple[Trinket, ...]:
 def game_content() -> GameContent:
     load_achievements()  # validates trinket unlocks
     live = tuple(t for t in load_transformations() if t.status == "live")
-    return GameContent(load_minerals(), load_upgrades(), load_live_trinkets(), live, load_level_plan(), load_level_design())
+    return GameContent(
+        load_minerals(), load_upgrades(), load_live_trinkets(), live, load_level_plan(), load_level_design(), load_bosses()
+    )

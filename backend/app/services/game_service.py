@@ -5,6 +5,7 @@ import uuid
 
 from app.engine import game_engine
 from app.schemas.run import (
+    BossActionResponse,
     CollectResponse,
     ExplodeResponse,
     GrabResponse,
@@ -78,6 +79,7 @@ def collect(run_id: str, item_id: int, haul_size: int = 1) -> CollectResponse:
         hot=result.hot,
         bonus=result.bonus,
         bonus_reason=result.bonus_reason,
+        boss_defeated=result.boss_defeated,
         shrine=run.shrine,
         transformations=run.transformations,
         effects=run.effects,
@@ -133,8 +135,22 @@ def finish_level(run_id: str) -> LevelResult:
     end = game_engine.finish_level(run, game_content())
     store.save(run)
     return LevelResult(
-        passed=end.passed, money=money, target=target, run=run, shrine_trinket=end.shrine_trinket, heirloom=end.heirloom
+        passed=end.passed,
+        money=money,
+        target=target,
+        run=run,
+        shrine_trinket=end.shrine_trinket,
+        heirloom=end.heirloom,
+        boss_name=end.boss_name,
+        boss_defeated=end.boss_defeated,
     )
+
+
+def boss_action(run_id: str) -> BossActionResponse:
+    run = store.get(run_id)
+    result = game_engine.boss_action(run, game_content())
+    store.save(run)
+    return BossActionResponse(action=result.action, spawned=result.spawned)
 
 
 def choose_upgrade(run_id: str, upgrade_id: str) -> RunState:
