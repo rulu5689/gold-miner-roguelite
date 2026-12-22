@@ -115,7 +115,7 @@ After any bounce the hook snaps toward the nearest treasure ahead, so bank shots
 
 | Transformation | Family members (any 3) | Effect |
 |---|---|---|
-| Magnetron | Magnetic Hook, Lodestone Core, Orbiting Pebbles, Magnet Ring (trinket), ... | The magnet pulls all ore up to medium size (medium gold, but also small rocks; never gems, chests, pots or creatures), reaches further (to the 80 px cap) and holds 2 more items |
+| Magnetron | Magnetic Hook, Lodestone Core, Orbiting Pebbles, Magnet Ring (trinket), ... | The magnet pulls medium gold too, not just small (never gems, chests, pots, creatures or rocks), reaches further (to the 80 px cap) and holds 2 more items |
 | Demolitionist | Dynamite, Detonator, Blasting Cap, ... | Explosions are 30% bigger; every blast that destroys a rock leaves 2 nuggets behind |
 | Tycoon | Midas Touch, Greedy Gut, Tithe Shrine, Coin Fountain, Gold Rush, Jackpot Bell, Scrap Baron, ... | Every $1,000 earned in a level adds 2 s to the clock |
 | Chronomancer | Overtime, Time Freeze, Leech Line, Miner's Watch, Hourglass of Ages, ... | The timer stops while the hook is reeling in treasure |

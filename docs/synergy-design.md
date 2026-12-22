@@ -36,7 +36,7 @@ sprays nuggets back into the field.
 
 | Transformation | Family | Effect | Status |
 |---|---|---|---|
-| Magnetron | magnet | Magnet works on all ore up to medium size (gold and small rocks) and reaches 40 px further | live |
+| Magnetron | magnet | Magnet also pulls medium gold and reaches 40 px further | live |
 | Demolitionist | boom | Explosions 30% bigger; blasts that destroy a rock leave 2 nuggets | live |
 | Beastmaster | beast | Creatures slower and worth double; familiars act twice as often | planned (needs familiars) |
 | Tycoon | greed | Every $1,000 in a level adds 2 s | live |

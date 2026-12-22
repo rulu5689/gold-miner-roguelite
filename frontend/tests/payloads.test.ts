@@ -53,20 +53,21 @@ describe("Lodestone Core", () => {
   });
 });
 
-describe("Magnetron (magnet on ore: gold and rocks)", () => {
+describe("Magnetron (magnet on small and medium gold)", () => {
   const field = () => [
     item("target", 480, 420),
-    item("gem", 520, 250), // treasure beside the path, but not ore
-    item("rock", 440, 300, { homingTarget: false, solid: true, metal: true, weight: 3 }),
-    item("anvil", 440, 200, { weight: 99, metal: true }), // ore, but too heavy
+    item("gem", 520, 250), // treasure beside the path, but not gold
+    item("gold", 520, 340, { metal: true, weight: 3 }), // medium gold beside the path
+    item("rock", 440, 300, { homingTarget: false, solid: true }),
+    item("anvil", 440, 200, { weight: 99, metal: true }), // gold, but too heavy
   ];
 
   it("a normal magnet only takes small gold", () => {
     expect(throwDown(makeHook({ magnetRadius: 50, stickCapacity: 2 }), field())).toEqual(["target"]);
   });
 
-  it("pulls gold and rocks up to weight 3, never gems or things too heavy", () => {
-    expect(throwDown(makeHook({ magnetRadius: 50, magnetAll: true, stickCapacity: 2 }), field())).toEqual(["rock", "target"]);
+  it("pulls gold up to weight 3, never gems, rocks or things too heavy", () => {
+    expect(throwDown(makeHook({ magnetRadius: 50, magnetAll: true, stickCapacity: 2 }), field())).toEqual(["gold", "target"]);
   });
 });
 

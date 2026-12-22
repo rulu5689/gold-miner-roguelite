@@ -372,7 +372,7 @@ export class GameScene extends Phaser.Scene {
       vacuumable: m.category !== "explosive" && m.category !== "hazard",
       drillable: m.category === "rock",
       solid: m.category === "rock" || m.category === "explosive" || m.category === "hazard",
-      metal: m.category === "gold" || m.category === "rock",
+      metal: m.category === "gold",
     };
   }
 
