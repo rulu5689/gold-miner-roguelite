@@ -25,6 +25,7 @@ type HookItem = FieldItem & {
   vacuumable: boolean;
   drillable: boolean;
   solid: boolean;
+  metal: boolean;
 };
 
 /** Longest frame we simulate in one go (avoids huge jumps after a tab switch). */
@@ -371,6 +372,7 @@ export class GameScene extends Phaser.Scene {
       vacuumable: m.category !== "explosive" && m.category !== "hazard",
       drillable: m.category === "rock",
       solid: m.category === "rock" || m.category === "explosive" || m.category === "hazard",
+      metal: m.category === "gold" || m.category === "rock",
     };
   }
 

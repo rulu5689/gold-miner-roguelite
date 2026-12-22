@@ -19,6 +19,8 @@ export interface Grabbable {
   drillable: boolean;
   /** Obstacles (rocks, barrels, snakes): Pinball Claw bounces off them, Phase Hook passes through them. */
   solid: boolean;
+  /** Ore (gold and rocks): Magnetron's magnet pulls these, up to MAGNET_ALL_MAX_WEIGHT. */
+  metal?: boolean;
 }
 
 export interface Point {
@@ -63,7 +65,7 @@ export const ORBIT_RADIUS = 30;
 const ORBIT_SPIN = 5;
 /** A point is added to the rope's path every this many px. */
 const TRAIL_SPACING = 6;
-/** Magnetron pulls treasure up to this weight (medium gold, gems, chests), not big gold. */
+/** Magnetron pulls ore (gold and rocks) up to this weight: small and medium gold, small rocks. */
 export const MAGNET_ALL_MAX_WEIGHT = 3;
 /** Lodestone Core pulls at most this many items per throw (they also count toward stickCapacity). */
 export const LODESTONE_PER_THROW = 1;
@@ -391,7 +393,7 @@ export class Hook<T extends Grabbable> {
     const ghosted = (item: T) => p.phase && item.solid;
     const distance = (item: T, from: Point = this.pos) => Math.hypot(item.x - from.x, item.y - from.y) - item.radius;
 
-    // Magnetic Hook: small gold nearby jumps onto the hook (Magnetron: any liftable treasure).
+    // Magnetic Hook: small gold nearby jumps onto the hook (Magnetron: gold and rocks up to weight 3).
     if (p.magnetRadius > 0) {
       for (const item of items) {
         if (this.state !== "shooting") return;
@@ -510,7 +512,7 @@ export class Hook<T extends Grabbable> {
   private isMagnetic(item: T): boolean {
     if (item.magnetic) return true;
     const p = this.params;
-    return p.magnetAll && item.homingTarget && !item.solid && item.weight <= Math.min(MAGNET_ALL_MAX_WEIGHT, p.maxLiftWeight);
+    return p.magnetAll && item.metal === true && item.weight <= Math.min(MAGNET_ALL_MAX_WEIGHT, p.maxLiftWeight);
   }
 
   /**
