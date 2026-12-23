@@ -220,7 +220,7 @@ Every sound is synthesised in code with Web Audio (`frontend/src/audio/`), like 
 
 ## Pause menu, achievements and the collection
 
-Press **Esc** in a level to pause: Resume, Items, Achievements, Options, Quit to title. On the title screen, the buttons along the bottom open Practice, Items, Achievements and Options (keys **P**, **I**, **A**, **O**).
+Press **Esc** in a level to pause: Resume, Items, Achievements, Options, Save and quit. On the title screen, the buttons along the bottom open Practice, Items, Achievements and Options (keys **P**, **I**, **A**, **O**).
 
 **Phones and tablets** need no keyboard: the pause button next to the level panel does what Esc does, a tap throws the hook, and enhancements with uses are buttons at the bottom right. Texts and button sizes adapt through `frontend/src/ui/touch.ts` (`TOUCH`, `forTouch(touch, desktop)`): use it for any new hint that names a key, and for small buttons.
 
@@ -230,7 +230,17 @@ Press **Esc** in a level to pause: Resume, Items, Achievements, Options, Quit to
 
 Four trinkets start **locked** and only drop from chests once their achievement is unlocked: Midas Crown (Big Haul: one haul worth $1,000), Golden Gloves (Deep Pockets: $20,000 in a run), Hourglass of Ages (Into the Dark: reach level 6) and Titan Winch (Rock Bottom: 8 rocks in one level).
 
-Progress (unlocks, lifetime stats, items found, settings) is saved in your browser's local storage, so it stays on that browser only; the planned SQLite save will move it to the backend. Achievements are register 4 (`backend/app/data/achievements.json`): each one watches a stat (`backend/app/schemas/achievement.py` lists them) over a level, a run or a lifetime, so most new achievements are a JSON entry. The frontend counts the stats in `frontend/src/game/achievements.ts`.
+### Saved runs and save codes
+
+Your run is saved all the time. Close the page, reload it or press *Save and quit*, and the title screen offers to continue where you were, in the middle of a level too, with the time you had left (so quitting isn't a free retry). *New run* asks before it gives up the saved one. Practice levels aren't saved, and a lost run is gone.
+
+There are no accounts. Progress (unlocks, lifetime stats, items found, settings) lives in your browser. To go on elsewhere, get a **save code** under Options and enter it on the other device, from its title screen. The browser remembers its code and saves under it after every level, on game over and on *Save and quit*. Loading a code adds to the progress a device already has instead of replacing it, and the run played last wins; settings stay per device. Whoever has the code can load the progress.
+
+How it works: the backend writes every change to a run to the database (`backend/app/services/run_store.py`, `database.py`); the browser remembers the run's id, clocks and achievement counts (`frontend/src/game/savedRun.ts`) and merges progress (`profile.ts`, `saveCode.ts`). If the database can't be reached, the game plays on from memory and saves again as soon as it can.
+
+### Achievements
+
+Achievements are register 4 (`backend/app/data/achievements.json`): each one watches a stat (`backend/app/schemas/achievement.py` lists them) over a level, a run or a lifetime, so most new achievements are a JSON entry. The frontend counts the stats in `frontend/src/game/achievements.ts`.
 
 ## Registers: logging enhancements and trinkets
 
@@ -365,7 +375,7 @@ The world is 1872 × 1053 game units (backend `level_engine.py` and frontend `co
 | 0.3 | Backend: seeded level generation, scoring rules, run state; TNT barrels; golden chests ✅ |
 | 0.4 | Hook upgrades (choose 1 of 3 after each level); critical hits; rubies; giant gold and boulders ✅ |
 | 0.5 | Active enhancements; trinkets from golden chests; crit / time / value effects ✅ |
-| 0.6 | Player save data (SQLite); fossils unlock special rewards |
+| 0.6 | Saved runs and save codes ✅; fossils unlock special rewards |
 
 ## Items
 
@@ -396,7 +406,7 @@ All item data lives in `backend/app/data/minerals.json`. Creatures have a `motio
 |----------|----------------------------------------------|
 | Frontend | Phaser 3, TypeScript, Vite, Vitest           |
 | Backend  | Python 3.11+, FastAPI, Pydantic, Pytest      |
-| Database | SQLAlchemy + SQLite (planned, not yet added) |
+| Database | SQLAlchemy: SQLite here, Postgres online |
 
 ## Architecture
 
@@ -474,8 +484,12 @@ Endpoints (full list at `/docs`):
 | `POST /game/runs/{id}/drill` | Bore Drill shredded rock `{"item_id"}` |
 | `POST /game/runs/{id}/shatter` | Hook hit crystal `{"item_id"}`; returns the shards it broke into |
 | `POST /game/runs/{id}/actives` | Use an active `{"enhancement_id", "item_ids"?, "x"?, "y"?}`; returns uses left and destroyed items |
+| `POST /game/runs/{id}/resume` | Continue a saved run: what was on the hook is back in the field |
+| `GET /player/saves` | Whether this server keeps save codes |
+| `POST /player/saves` | Save progress under a new code |
+| `GET`, `PUT /player/saves/{code}` | Load or update the progress under a code |
 
-Runs are kept in memory, so restarting the backend ends any run in progress.
+Runs and save codes are kept in `backend/saves.db` (SQLite, created on the first save, not in git). Set `DATABASE_URL` to use another database, for example `postgresql://...`, or to nothing (`DATABASE_URL=""`) to keep runs in memory only. Runs are dropped after 30 days without play, or the oldest above 20,000; codes after a year without use.
 
 Check it: <http://localhost:8001/health> returns `{"status":"ok"}`. API docs: <http://localhost:8001/docs>.
 
@@ -508,13 +522,13 @@ docker build -t one-more-rock . && docker run --rm -p 10000:10000 one-more-rock
 
 Then open <http://localhost:10000>.
 
-**On Render** (`render.yaml` describes the service): open <https://render.com/deploy?repo=https://github.com/rulu5689/gold-miner-roguelite>, sign in with GitHub and confirm. Pushing to `main` does **not** update the live game: press *Manual Deploy* in the Render dashboard once you've playtested a version. Any other host that runs a Dockerfile works too; it should set `PORT` or use 10000.
+**On Render** (`render.yaml` describes the service): open <https://render.com/deploy?repo=https://github.com/rulu5689/gold-miner-roguelite>, sign in with GitHub and confirm. Render asks for `DATABASE_URL` (see below; without a value the game runs, but saves are lost at every restart). Pushing to `main` does **not** update the live game: press *Manual Deploy* in the Render dashboard once you've playtested a version. Any other host that runs a Dockerfile works too; it should set `PORT` or use 10000.
 
 Good to know:
 
-- **Runs live in the server's memory.** A restart, a new version or a free server falling asleep ends the runs in progress (players see "Lost connection to the game server"). Achievements and settings are kept in each player's browser. Saving runs needs a database, which is a later milestone.
-- **One server process only**, for the same reason. In a test container with half a CPU, 100 simulated players at once got answers in about 8 ms (95% within half a second) and used 77 MB.
-- The store drops runs nobody touched for 24 hours, and the ones left alone longest above 2,000 (`backend/app/services/run_store.py`).
+- **The database** is any Postgres. Create one near the server (the free plan of [Neon](https://neon.com/pricing) in AWS US West 2 fits; Render's own free Postgres is deleted after 30 days) and put its connection address in `DATABASE_URL` on the host: *Environment* in the Render dashboard. It contains the password, so it never goes in this repository. The tables are created on the first use.
+- With a database, runs survive a restart, a new version and a free server falling asleep. While the database is unreachable, games go on; only runs the server doesn't have in memory can't be continued.
+- **One server process only**, because runs are read from memory first (the last 24 hours, at most 2,000). In a test container with half a CPU and a database next to it, 100 simulated players at once got answers in about 30 ms (95% within 0.6 s) and used 100 MB.
 - `THIRD_PARTY_NOTICES.md` ships with the game as `/THIRD_PARTY_NOTICES.txt`, as Phaser's licence asks.
 
 ## Balancing
@@ -573,6 +587,8 @@ cd ../backend && python -m app.level_pool select ../frontend/pool-results.json -
 ```bash
 cd backend && source .venv/bin/activate && pytest
 ```
+
+The saving tests run on SQLite; set `TEST_DATABASE_URL` to an empty Postgres database to run them on that too.
 
 ```bash
 cd frontend && npm test

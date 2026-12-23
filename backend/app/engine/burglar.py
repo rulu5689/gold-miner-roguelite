@@ -86,6 +86,12 @@ def move_to(run: RunState, travelled: float | None = None) -> None:
         him.x, him.y = run.boss.x, run.boss.y
 
 
+def hide(run: RunState) -> None:
+    """Straight into the burrow his route ends in."""
+    run.boss.burglar.target = None
+    move_to(run, length(run.boss.burglar))
+
+
 def tired(run: RunState) -> bool:
     return len(run.boss.burglar.sack) <= run.boss.expose_at
 

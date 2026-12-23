@@ -2,6 +2,9 @@
 
 import os
 from dataclasses import dataclass, field
+from pathlib import Path
+
+BACKEND_DIR = Path(__file__).resolve().parents[2]
 
 
 def _split(value: str) -> list[str]:
@@ -19,6 +22,9 @@ class Settings:
     )
     #: The built game (frontend/dist). When set, the backend serves it too, as the published game does.
     static_dir: str | None = field(default_factory=lambda: os.getenv("STATIC_DIR") or None)
+    #: Saved runs and save codes: a file next to the code by default, a Postgres address when published.
+    #: Empty: nothing survives a restart.
+    database_url: str | None = field(default_factory=lambda: os.getenv("DATABASE_URL", f"sqlite:///{BACKEND_DIR / 'saves.db'}").strip() or None)
 
 
 settings = Settings()

@@ -7,7 +7,7 @@ from fastapi.testclient import TestClient
 from app.engine import game_engine
 from app.frontend import serve_frontend
 from app.services.content import game_content
-from app.services.run_store import InMemoryRunStore, RunNotFoundError
+from app.services.run_store import RunNotFoundError, RunStore
 
 
 @pytest.fixture
@@ -45,7 +45,7 @@ def run(run_id):
 
 
 def test_the_store_drops_the_runs_left_alone_longest():
-    store = InMemoryRunStore(max_runs=2)
+    store = RunStore(max_runs=2)
     store.save(run("a"))
     store.save(run("b"))
     store.get("a")  # still being played
@@ -58,7 +58,7 @@ def test_the_store_drops_the_runs_left_alone_longest():
 
 def test_the_store_drops_idle_runs():
     now = [0.0]
-    store = InMemoryRunStore(idle_seconds=100, clock=lambda: now[0])
+    store = RunStore(idle_seconds=100, clock=lambda: now[0])
     store.save(run("old"))
     now[0] = 90
     store.save(run("new"))

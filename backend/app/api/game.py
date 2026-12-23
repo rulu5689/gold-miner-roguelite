@@ -23,6 +23,7 @@ from app.schemas.run import (
     UseActiveResponse,
 )
 from app.services import game_service
+from app.services.database import StorageError
 from app.services.run_store import RunNotFoundError
 
 router = APIRouter(prefix="/game", tags=["game"])
@@ -33,6 +34,8 @@ def _handle(fn, *args):
         return fn(*args)
     except RunNotFoundError:
         raise HTTPException(status_code=404, detail="Run not found") from None
+    except StorageError:
+        raise HTTPException(status_code=503, detail="Saved runs can't be reached right now") from None
     except (GameRuleError, BossRuleError) as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from None
 
@@ -46,6 +49,12 @@ def create_run(body: CreateRunRequest | None = None) -> RunState:
 @router.get("/runs/{run_id}", response_model=RunState)
 def get_run(run_id: str) -> RunState:
     return _handle(game_service.get_run, run_id)
+
+
+@router.post("/runs/{run_id}/resume", response_model=RunState)
+def resume(run_id: str) -> RunState:
+    """The player is back after leaving the page: whatever was on the hook is on the field again."""
+    return _handle(game_service.resume, run_id)
 
 
 @router.post("/runs/{run_id}/grab", response_model=GrabResponse)

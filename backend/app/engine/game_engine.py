@@ -124,6 +124,26 @@ def new_run(run_id: str, seed: int, content: GameContent, unlocked: list[str] | 
     return run
 
 
+def can_continue(run: RunState, content: GameContent) -> bool:
+    """A run that isn't over, and only has things in it the game still knows (saved runs outlive updates)."""
+    return (
+        run.status != "game_over"
+        and all(uid in content.upgrades_by_id for uid in run.upgrades)
+        and all(tid in content.trinkets_by_id for tid in run.trinkets)
+        and all(item.mineral_id in content.minerals_by_id for item in run.items)
+        and all(u.id in content.upgrades_by_id for u in run.upgrade_choices)
+    )
+
+
+def resume(run: RunState) -> None:
+    """The player left in the middle of something and is back: the hook starts empty, so what it held is
+    on the field again, and a burglar is in his burrow."""
+    for item in run.items:
+        item.hooked = False
+    if run.boss and run.boss.burglar and not run.boss.defeated:
+        burglar.hide(run)
+
+
 def stone_value(weight: float) -> int:
     """What a nugget turned to stone is worth: a rock of the same weight."""
     return max(STONE_MIN_VALUE, round(weight * STONE_VALUE_PER_WEIGHT))

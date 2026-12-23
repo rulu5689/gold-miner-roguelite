@@ -175,8 +175,10 @@ class SnakeState(SnakeSpec):
 
 
 class BurglarState(BurglarSpec):
-    """A burglar on the current level. `sack` is what he's carrying now."""
+    """A burglar on the current level."""
 
+    #: What he's carrying now (nothing, once enough has been knocked out).
+    sack: list[str]
     #: His burrows.
     holes: list[tuple[float, float]]
     #: The heist he's on: out of a burrow, to a stop (the nugget he's after), into another burrow.

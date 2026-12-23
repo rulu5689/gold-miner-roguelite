@@ -9,6 +9,8 @@ import { GAME_HEIGHT, GAME_WIDTH, IS_DEV, UI_HEIGHT, UI_SCALE, UI_WIDTH } from "
 import { Hook, type HookState } from "../entities/Hook";
 import { sound } from "../audio/sound";
 import type { AchievementTracker } from "../game/achievements";
+import type { SaveCodes } from "../game/saveCode";
+import { storeSavedRun, type LevelStart, type SavedRun } from "../game/savedRun";
 import { ACTIVE_KEYS, canUseActive } from "../game/actives";
 import { applyModifiers, DEFAULT_HOOK_PARAMS } from "../game/hookParams";
 import { GROUND_Y, HOOK_ORIGIN } from "../game/layout";
@@ -122,6 +124,8 @@ export class GameScene extends Phaser.Scene {
   private targetReached = false;
   private timeLeft = 0;
   private ended = false;
+  /** Where the clocks were, when this level is being continued. */
+  private saved: SavedRun | null = null;
   /** Boss level: its body (a golem, a snake or a goblin), seconds toward its next attack, plates left, and whether it's beaten. */
   private bossBody: BossBody | null = null;
   private golem: Golem | null = null;
@@ -142,25 +146,28 @@ export class GameScene extends Phaser.Scene {
     super("GameScene");
   }
 
-  init(run: RunState): void {
+  init(start: LevelStart): void {
+    const { saved, ...run } = start;
     this.run = structuredClone(run);
+    this.saved = saved ?? null;
     this.field = [];
     this.sprites.clear();
     this.homes.clear();
     this.pulls.clear();
     this.clawGrip = 0.55;
     this.clock = 0;
-    this.timeLeft = run.time_limit;
+    // A continued level goes on with the time that was left (none: it ends right away, as it was about to).
+    this.timeLeft = saved ? Math.max(0.05, saved.time_left) : run.time_limit;
     this.ended = false;
     this.reelBoostLeft = 0;
     this.turboMult = 1;
     this.hotNext = false;
     this.hotThrow = false;
     this.pendingLightning = false;
-    this.rainClock = 0;
-    this.rains = 0;
-    this.levelStartMoney = run.money;
-    this.tycoonPaid = 0;
+    this.rainClock = saved?.rain_clock ?? 0;
+    this.rains = run.rains;
+    this.levelStartMoney = saved?.start_money ?? run.money;
+    this.tycoonPaid = Math.max(0, Math.floor((run.money - this.levelStartMoney) / 1000));
     this.gone = new Set();
     this.throwBounces = 0;
     this.lastHookState = "swinging";
@@ -169,10 +176,11 @@ export class GameScene extends Phaser.Scene {
     this.requests = Promise.resolve();
     this.bossBody = this.golem = this.snake = this.goblin = null;
     this.growing.clear();
-    this.bossClock = 0;
+    this.bossClock = saved?.boss_clock ?? 0;
     this.platesSeen = -1;
     this.heartOpen = false;
-    this.bossWon = false;
+    this.bossWon = run.boss?.defeated ?? false; // the page was closed during the victory: just finish the level
+    if (this.bossWon) this.timeLeft = 0.05;
     this.heartPulse = null;
   }
 
@@ -199,7 +207,7 @@ export class GameScene extends Phaser.Scene {
     if (this.run.boss?.burglar) {
       const size = this.minerals.get(this.run.boss.heart)!.radius;
       this.bossBody = this.goblin = new Goblin(this, this.run.boss, size, ITEM_DEPTH, CREATURE_DEPTH + 0.5);
-      this.bossClock = this.run.boss.action_every - FIRST_HEIST_SECONDS;
+      if (!this.saved) this.bossClock = this.run.boss.action_every - FIRST_HEIST_SECONDS;
     } else if (this.run.boss?.snake) this.bossBody = this.snake = new RockSnake(this, this.run.boss, CREATURE_DEPTH - 0.5);
     else if (this.run.boss) this.bossBody = this.golem = new Golem(this, this.run.boss.x, this.run.boss.y, ITEM_DEPTH - 2);
     for (const item of this.field) this.sprites.set(item.id, this.makeSprite(item));
@@ -243,6 +251,7 @@ export class GameScene extends Phaser.Scene {
     sound.startMusic(this.run.seed * 31 + this.run.level);
     this.reeled = 0;
     this.lastTick = Math.ceil(this.timeLeft);
+    this.remember();
     this.updateHud();
     this.drawHook();
   }
@@ -257,6 +266,7 @@ export class GameScene extends Phaser.Scene {
       this.lastTick = whole;
       if (whole <= 10 && whole > 0) sound.tick(whole <= 5);
       sound.setIntensity(whole <= 10 ? 1 : 0);
+      this.remember();
     }
     if (this.timeLeft <= 0) {
       this.timeLeft = 0;
@@ -1189,11 +1199,29 @@ export class GameScene extends Phaser.Scene {
       if (result.passed) {
         this.tracker.best("level_reached", result.run.level);
         this.tracker.levelPassed();
+        this.remember();
       } else {
         this.tracker.flush();
+        if (!this.run.practice) storeSavedRun(null); // game over
       }
+      if (!this.run.practice) (this.registry.get("saveCodes") as SaveCodes | undefined)?.refresh();
       this.cameras.main.fadeOut(250, 0, 0, 0);
       this.cameras.main.once("camerafadeoutcomplete", () => this.scene.start("LevelEndScene", result));
+    });
+  }
+
+  /** Note in the browser where this run is, so it can be continued after closing the page. */
+  private remember(): void {
+    if (this.run.practice) return;
+    storeSavedRun({
+      run_id: this.run.run_id,
+      level: this.run.level,
+      time_left: this.timeLeft,
+      start_money: this.levelStartMoney,
+      boss_clock: this.bossClock,
+      rain_clock: this.rainClock,
+      ...this.tracker.tallies(),
+      saved_at: Date.now(),
     });
   }
 
@@ -1202,7 +1230,7 @@ export class GameScene extends Phaser.Scene {
   /** What a level starts with: level reached, trinkets, transformations, hook form, items owned. */
   private trackLevelStart(): void {
     const t = this.tracker;
-    t.startLevel();
+    if (!this.saved) t.startLevel(); // a continued level keeps its counts
     t.best("level_reached", this.run.level);
     t.best("trinkets_held", this.run.trinkets.length);
     t.best("transformations_active", this.run.transformations.length);
@@ -1243,6 +1271,7 @@ export class GameScene extends Phaser.Scene {
   private pause(): void {
     if (this.ended || !this.scene.isActive()) return;
     this.tracker.flush();
+    this.remember();
     this.scene.pause();
     this.scene.launch("PauseScene", { run: this.run });
   }
@@ -1262,7 +1291,7 @@ export class GameScene extends Phaser.Scene {
     this.ended = true;
     panel(this, UI_WIDTH / 2 - 330, UI_HEIGHT / 2 - 70, 660, 140, 0.95).setDepth(50).setScale(UI_SCALE);
     this.add
-      .text(GAME_WIDTH / 2, GAME_HEIGHT / 2, IS_DEV ? "Lost connection to the backend.\nRestart it and refresh the page." : "Lost connection to the game server.\nRefresh the page to start a new run.", textStyle(28, "#ff8a80", { align: "center" }))
+      .text(GAME_WIDTH / 2, GAME_HEIGHT / 2, IS_DEV ? "Lost connection to the backend.\nRestart it and refresh the page." : this.run.practice ? "Lost connection to the game server.\nRefresh the page." : "Lost connection to the game server.\nYour run is saved: refresh the page to continue.", textStyle(28, "#ff8a80", { align: "center" }))
       .setOrigin(0.5)
       .setScale(UI_SCALE)
       .setDepth(51);

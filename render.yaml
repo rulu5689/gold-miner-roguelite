@@ -7,3 +7,6 @@ services:
     region: oregon # can't be changed later; pick the one closest to your players
     healthCheckPath: /health
     autoDeployTrigger: "off" # go live by hand (Manual Deploy), after playtesting
+    envVars:
+      - key: DATABASE_URL # a secret: Render asks for it, it never goes in this file
+        sync: false

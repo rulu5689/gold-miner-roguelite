@@ -24,6 +24,15 @@ export class GameApi {
     return requestJson(this.baseUrl, "/game/runs", post(body), this.fetchFn);
   }
 
+  getRun(runId: string): Promise<RunState> {
+    return requestJson(this.baseUrl, `/game/runs/${runId}`, {}, this.fetchFn);
+  }
+
+  /** Back after leaving the page: whatever was on the hook is on the field again. */
+  resumeRun(runId: string): Promise<RunState> {
+    return requestJson(this.baseUrl, `/game/runs/${runId}/resume`, post(), this.fetchFn);
+  }
+
   /** The hook grabbed an item: on-grab enhancements fire. `bossAt`: how far a boss snake had slid by then. */
   grab(runId: string, itemId: number, bossAt?: number): Promise<GrabResult> {
     return requestJson(this.baseUrl, `/game/runs/${runId}/grab`, post({ item_id: itemId, boss_at: bossAt }), this.fetchFn);

@@ -1,0 +1,294 @@
+"""Saved runs and save codes. Runs on SQLite; set TEST_DATABASE_URL to try another (empty!) database too."""
+
+import os
+from concurrent.futures import ThreadPoolExecutor
+
+import pytest
+from fastapi.testclient import TestClient
+from sqlalchemy import create_engine, text
+
+from app.engine import boss_engine, burglar, game_engine
+from app.main import app
+from app.services import database as db
+from app.services import game_service, player_service
+from app.services.content import game_content
+from app.services.database import Database, StorageError
+from app.services.run_store import RunNotFoundError, RunStore
+
+client = TestClient(app)
+
+
+@pytest.fixture(params=["sqlite", "other"])
+def url(request, tmp_path):
+    if request.param == "sqlite":
+        return f"sqlite:///{tmp_path / 'saves.db'}"
+    other = os.getenv("TEST_DATABASE_URL")
+    if not other:
+        pytest.skip("no TEST_DATABASE_URL")
+    with create_engine(other.replace("postgresql://", "postgresql+psycopg://")).begin() as c:
+        c.execute(text("DROP TABLE IF EXISTS runs"))
+        c.execute(text("DROP TABLE IF EXISTS saves"))
+    return other
+
+
+def broken() -> Database:
+    return Database("postgresql://nobody@127.0.0.1:1/none")
+
+
+def new_run(level=None, seed=1):
+    content = game_content()
+    run = game_engine.new_practice_run(f"{seed:032x}", seed, content, level) if level else game_engine.new_run(f"{seed:032x}", seed, content)
+    run.practice = False  # practice runs aren't saved
+    return run
+
+
+# --- Runs ------------------------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("level", [None, 5, 10, 15])  # a normal level and every boss
+def test_a_run_survives_a_restart(url, level):
+    run = new_run(level)
+    RunStore(Database(url)).save(run)
+    again = RunStore(Database(url)).get(run.run_id)
+    assert again == run and again is not run
+    with pytest.raises(RunNotFoundError):
+        RunStore(Database(url)).get("f" * 32)
+
+
+@pytest.mark.parametrize("level", [5, 10, 15])
+def test_a_boss_fight_survives_a_restart_at_any_point(tmp_path, level):
+    """Attacks, blasts and grabs until the boss is beaten, saved and loaded after each."""
+    content = game_content()
+    database = Database(f"sqlite:///{tmp_path / 'saves.db'}")
+    run = new_run(level, seed=3)
+
+    def restart():
+        nonlocal run
+        RunStore(database).save(run)
+        again = RunStore(database).get(run.run_id)
+        assert again == run
+        run = again
+
+    boss = run.boss
+    at = 0.0
+    for _ in range(40):
+        if boss_engine.heart_exposed(run):
+            break
+        if len(run.items) < 60:  # it would pile up rocks forever
+            game_engine.boss_action(run, content, at)
+        at = burglar.length(run.boss.burglar) / 2 if boss.burglar else at + 200
+        if boss.burglar:
+            game_engine.burglar_hit(run, content, at)
+        else:
+            guards = [i for i in run.items if i.mineral_id == boss.layers[-1].plate or i.behind]
+            run.hook.max_lift_weight = 99
+            game_engine.grab(run, guards[0].id, content, at)
+            restart()
+            game_engine.collect_item(run, guards[0].id, content, boss_at=at)
+        restart()
+    assert boss_engine.heart_exposed(run)
+    heart = next(i for i in run.items if i.mineral_id == boss.heart)
+    game_engine.grab(run, heart.id, content, at)
+    restart()
+    game_engine.collect_item(run, heart.id, content, boss_at=at)
+    assert run.boss.defeated
+    restart()
+    assert game_engine.finish_level(run, content).passed
+    restart()
+
+
+def play(monkeypatch, fresh_store):
+    """Two levels, grabbing what comes; `fresh_store()` is the store for each next call."""
+
+    def call(fn, *args):
+        monkeypatch.setattr(game_service, "store", fresh_store())
+        return fn(*args)
+
+    run = new_run(level=4, seed=7)
+    game_service_store = fresh_store()
+    game_service_store.save(run)
+    seen = []
+    for _ in range(2):
+        content = game_content()
+        for item in [i.model_copy() for i in call(game_service.get_run, run.run_id).items]:
+            state = call(game_service.get_run, run.run_id)
+            category = content.minerals_by_id[item.mineral_id].category
+            if all(i.id != item.id for i in state.items) or item.weight > state.hook.max_lift_weight:
+                continue
+            if category == "explosive":
+                seen.append(call(game_service.explode, run.run_id, item.id))
+            elif category == "crystal":
+                seen.append(call(game_service.shatter, run.run_id, item.id))
+            elif category != "hazard":
+                seen.append(call(game_service.grab, run.run_id, item.id))
+                seen.append(call(game_service.collect, run.run_id, item.id))
+        end = call(game_service.finish_level, run.run_id)
+        assert end.passed  # everything on the field is worth more than the target
+        seen.append(end.model_copy(deep=True))
+        seen.append(call(game_service.choose_upgrade, run.run_id, end.run.upgrade_choices[0].id).model_copy(deep=True))
+        if seen[-1].boss:
+            break
+    return [s.model_dump() for s in seen]
+
+
+def test_restarting_after_every_action_changes_nothing(url, monkeypatch):
+    store = RunStore()
+    without = play(monkeypatch, lambda: store)
+    database = Database(url)
+    with_restarts = play(monkeypatch, lambda: RunStore(database))
+    assert len(without) > 20 and with_restarts == without
+
+
+def test_many_first_players_at_once(url):
+    databases = [Database(url), Database(url)]  # two servers, as while a new version replaces the old one
+    with ThreadPoolExecutor(20) as pool:
+        list(pool.map(lambda i: databases[i % 2].save_run(f"r{i}", "{}"), range(60)))
+    assert all(databases[0].load_run(f"r{i}") for i in range(60))
+
+
+def test_finished_and_practice_runs_are_not_kept(url):
+    store = RunStore(Database(url))
+    run = new_run()
+    store.save(run)
+    run.status = "game_over"
+    store.save(run)
+    practice = new_run(seed=2)
+    practice.practice = True
+    store.save(practice)
+    for r in (run, practice):
+        assert store.get(r.run_id) is r  # still there until the restart
+        with pytest.raises(RunNotFoundError):
+            RunStore(Database(url)).get(r.run_id)
+
+
+def test_old_runs_are_cleaned_up(url, monkeypatch):
+    now = [1000.0]
+    database = Database(url, clock=lambda: now[0])
+    database.save_run("old", "{}")
+    now[0] += db.KEEP_RUNS_SECONDS + 1
+    database.save_run("new", "{}")
+    assert database.load_run("old") is None and database.load_run("new") == "{}"
+    monkeypatch.setattr(db, "MAX_RUNS", 2)
+    for i in range(4):
+        now[0] += db.CLEAN_EVERY_SECONDS
+        database.save_run(f"r{i}", "{}")
+    assert [database.load_run(k) is not None for k in ("new", "r0", "r1", "r2", "r3")] == [False, False, False, True, True]
+
+
+def test_a_run_from_a_very_different_version_is_gone(url):
+    database = Database(url)
+    database.save_run("a" * 32, '{"level": "what"}')
+    with pytest.raises(RunNotFoundError):
+        RunStore(database).get("a" * 32)
+
+
+def test_the_game_goes_on_without_the_database(monkeypatch):
+    database = broken()
+    store = RunStore(database)
+    run = new_run()
+    store.save(run)
+    assert store.get(run.run_id) is run
+    with pytest.raises(StorageError):  # not "not found": the run may well be there
+        RunStore(database).get("f" * 32)
+    monkeypatch.setattr(game_service, "store", RunStore(database))
+    assert client.get(f"/game/runs/{'f' * 32}").status_code == 503
+
+
+def test_the_database_is_tried_again_after_a_rest(url):
+    now = [0.0]
+    database = Database(url, clock=lambda: now[0])
+    database.save_run("a", "1")
+    good, database._engine = database._engine, broken()._engine
+    with pytest.raises(StorageError):
+        database.save_run("a", "2")
+    database._engine = good
+    with pytest.raises(StorageError):  # resting: fails without trying
+        database.save_run("a", "3")
+    now[0] += db.REST_SECONDS
+    database.save_run("a", "4")
+    assert database.load_run("a") == "4"
+
+
+# --- Coming back to a run --------------------------------------------------------------------------
+
+
+def test_resume_empties_the_hook():
+    run = client.post("/game/runs", json={"seed": 9}).json()
+    url = f"/game/runs/{run['run_id']}"
+    gold = next(i for i in run["items"] if i["mineral_id"].startswith("gold"))
+    client.post(f"{url}/grab", json={"item_id": gold["id"]})
+    back = client.post(f"{url}/resume").json()
+    assert not any(i["hooked"] for i in back["items"]) and any(i["id"] == gold["id"] for i in back["items"])
+    assert client.post(f"{url}/collect", json={"item_id": gold["id"]}).status_code == 200
+
+
+def test_resume_puts_the_burglar_in_his_burrow():
+    run = new_run(level=15)
+    him = next(i for i in run.items if i.mineral_id == run.boss.heart)
+    game_engine.boss_action(run, game_content())
+    game_engine.grab(run, next(i.id for i in run.items if burglar._is_nugget(i, game_content())), game_content(), burglar.length(run.boss.burglar) / 2)
+    assert not burglar.hidden(run.boss.burglar)
+    game_engine.resume(run)
+    assert burglar.hidden(run.boss.burglar) and run.boss.burglar.target is None
+    assert (him.x, him.y) == tuple(run.boss.burglar.route[2])
+
+
+def test_runs_that_cannot_go_on_are_not_resumed():
+    run = client.post("/game/runs", json={"seed": 9}).json()
+    state = game_service.store.get(run["run_id"])
+    state.upgrades["an_upgrade_we_removed"] = 1
+    assert client.post(f"/game/runs/{run['run_id']}/resume").status_code == 404
+    del state.upgrades["an_upgrade_we_removed"]
+    state.money = 0
+    client.post(f"/game/runs/{run['run_id']}/finish-level")
+    assert client.post(f"/game/runs/{run['run_id']}/resume").status_code == 404
+    assert client.post("/game/runs/nope/resume").status_code == 404
+
+
+# --- Save codes ------------------------------------------------------------------------------------
+
+TALLY = {"values": {"throws": 3}, "sets": {"hook_forms": ["kraken"]}}
+SAVE = {
+    "profile": {"version": 1, "achievements": {"first_gold": 1766500000000}, "lifetime": {"throws": 12}, "seen": {"hook_forms": ["kraken"]}, "records": {"run:throws": 12}, "discovered": ["dynamite"]},
+    "run": {"run_id": "a" * 32, "level": 4, "time_left": 31.5, "start_money": 5200, "boss_clock": 0, "rain_clock": 1.5, "level_tally": TALLY, "run_tally": TALLY, "saved_at": 1766500000000},
+}
+
+
+@pytest.fixture
+def saves(tmp_path, monkeypatch):
+    monkeypatch.setattr(player_service, "database", Database(f"sqlite:///{tmp_path / 'saves.db'}"))
+
+
+def test_save_codes(saves):
+    assert client.get("/player/saves").json() == {"available": True}
+    code = client.post("/player/saves", json=SAVE).json()["code"]
+    assert len(code) == player_service.CODE_LENGTH and set(code) <= set(player_service.ALPHABET)
+    assert client.get(f"/player/saves/{code}").json() == SAVE
+    typed = f"{code[:4].lower()}-{code[4:].lower()}"
+    assert client.put(f"/player/saves/{typed}", json={**SAVE, "run": None}).status_code == 204
+    assert client.get(f"/player/saves/{typed}").json() == {**SAVE, "run": None}
+    assert client.post("/player/saves", json=SAVE).json()["code"] != code
+
+
+def test_only_codes_we_gave_out_work(saves):
+    assert client.get("/player/saves/BCDFGHJK").status_code == 404
+    assert client.put("/player/saves/BCDFGHJK", json=SAVE).status_code == 404
+
+
+def test_odd_saves_are_refused(saves):
+    profile = SAVE["profile"]
+    for bad in (
+        {**SAVE, "profile": {**profile, "lifetime": {f"s{i}": 1 for i in range(501)}}},
+        {**SAVE, "profile": {**profile, "discovered": ["x" * 65]}},
+        {**SAVE, "profile": {**profile, "version": 2}},
+        {**SAVE, "run": {**SAVE["run"], "run_id": "../etc"}},
+        {**SAVE, "run": {**SAVE["run"], "time_left": -1}},
+    ):
+        assert client.post("/player/saves", json=bad).status_code == 422
+
+
+def test_without_a_database_there_are_no_save_codes(monkeypatch):
+    assert client.get("/player/saves").json() == {"available": False}
+    assert client.post("/player/saves", json=SAVE).status_code == 503
+    monkeypatch.setattr(player_service, "database", broken())
+    assert client.post("/player/saves", json=SAVE).status_code == 503

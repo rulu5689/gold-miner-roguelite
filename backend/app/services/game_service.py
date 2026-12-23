@@ -19,9 +19,10 @@ from app.schemas.run import (
     UseActiveResponse,
 )
 from app.services.content import game_content, load_achievements
-from app.services.run_store import InMemoryRunStore
+from app.services.run_store import RunNotFoundError, RunStore
+from app.services.storage import database
 
-store = InMemoryRunStore()
+store = RunStore(database)
 
 
 def create_run(seed: int | None = None, achievements: list[str] | None = None, practice: PracticeRequest | None = None) -> RunState:
@@ -40,6 +41,16 @@ def create_run(seed: int | None = None, achievements: list[str] | None = None, p
 
 def get_run(run_id: str) -> RunState:
     return store.get(run_id)
+
+
+def resume(run_id: str) -> RunState:
+    """Back to a run after leaving the page. Raises RunNotFoundError when it can't be played any more."""
+    run = store.get(run_id)
+    if not game_engine.can_continue(run, game_content()):
+        raise RunNotFoundError(run_id)
+    game_engine.resume(run)
+    store.save(run)
+    return run
 
 
 def grab(run_id: str, item_id: int, boss_at: float | None = None) -> GrabResponse:

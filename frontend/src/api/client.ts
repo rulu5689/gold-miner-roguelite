@@ -1,3 +1,13 @@
+/** The server answered, but with an error. (No answer at all is a TypeError from fetch.) */
+export class ApiError extends Error {
+  constructor(
+    message: string,
+    readonly status: number,
+  ) {
+    super(message);
+  }
+}
+
 export async function requestJson<T>(
   baseUrl: string,
   path: string,
@@ -8,6 +18,6 @@ export async function requestJson<T>(
     ...init,
     headers: init.body ? { "Content-Type": "application/json" } : undefined,
   });
-  if (!res.ok) throw new Error(`${init.method ?? "GET"} ${path} failed: ${res.status}`);
-  return (await res.json()) as T;
+  if (!res.ok) throw new ApiError(`${init.method ?? "GET"} ${path} failed: ${res.status}`, res.status);
+  return (res.status === 204 ? undefined : await res.json()) as T;
 }

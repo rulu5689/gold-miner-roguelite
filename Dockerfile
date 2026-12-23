@@ -18,7 +18,10 @@ COPY --from=web /web/dist ./static
 COPY THIRD_PARTY_NOTICES.md ./static/THIRD_PARTY_NOTICES.txt
 RUN useradd --no-create-home player
 USER player
-ENV STATIC_DIR=/srv/static CORS_ORIGINS="" PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1
+# DATABASE_URL: a Postgres address, set on the host. Without one, saves only last until the next restart.
+ENV STATIC_DIR=/srv/static CORS_ORIGINS="" DATABASE_URL="" PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1
 EXPOSE 10000
 # One process only: runs live in its memory
-CMD ["sh", "-c", "exec uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-10000}"]
+# Idle connections stay open longer than a host's proxy keeps them, or it now and then sends a request
+# down one that's just closing
+CMD ["sh", "-c", "exec uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-10000} --timeout-keep-alive 120"]

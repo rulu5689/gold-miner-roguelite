@@ -1,16 +1,19 @@
 import Phaser from "phaser";
+import { ApiError } from "../api/client";
 import { sound } from "../audio/sound";
 import { UI_HEIGHT, UI_WIDTH } from "../config";
 import type { AchievementTracker } from "../game/achievements";
 import { newProfile, saveProfile, type Profile } from "../game/profile";
+import { showCode, storeCode, tidyCode, type SaveCodes } from "../game/saveCode";
 import type { Achievement, RunState, Transformation, Trinket, Upgrade } from "../game/types";
 import { achievementsView } from "../ui/achievementsView";
+import { askText } from "../ui/askText";
 import { itemsView } from "../ui/itemsView";
 import { ButtonList, MenuButton } from "../ui/menu";
 import { panel, textStyle, titleStyle, uiCamera } from "../ui/style";
 import { forTouch } from "../ui/touch";
 
-type View = "menu" | "items" | "achievements" | "options" | "quit";
+type View = "menu" | "items" | "achievements" | "options" | "save";
 
 export interface PauseData {
   /** The run in progress; absent when opened from the title screen. */
@@ -35,7 +38,7 @@ const CONTROLS: [string, string][] = forTouch<[string, string][]>(
 );
 
 /**
- * The Esc menu, drawn over the paused game: Resume, Items, Achievements, Options, Quit to title.
+ * The Esc menu, drawn over the paused game: Resume, Items, Achievements, Options, Save and quit.
  * Opened from the title screen it shows the same screens without a run.
  */
 export class PauseScene extends Phaser.Scene {
@@ -44,6 +47,8 @@ export class PauseScene extends Phaser.Scene {
   private list: ButtonList | null = null;
   private view: View = "menu";
   private resetArmed = false;
+  /** What came of the last thing done on the save code page. */
+  private note = "";
 
   constructor() {
     super("PauseScene");
@@ -55,7 +60,7 @@ export class PauseScene extends Phaser.Scene {
     this.add.rectangle(0, 0, UI_WIDTH, UI_HEIGHT, 0x0b0603, 0.85).setOrigin(0).setInteractive(); // swallow clicks
     this.layer = this.add.container(0, 0);
     sound.duck(true);
-    this.input.keyboard?.on("keydown-ESC", () => (this.view === "menu" || this.data_.view === this.view ? this.close() : this.show("menu")));
+    this.input.keyboard?.on("keydown-ESC", () => (this.view === "menu" ? this.close() : this.back()));
     this.show(this.data_.view ?? "menu");
   }
 
@@ -75,7 +80,7 @@ export class PauseScene extends Phaser.Scene {
     this.resetArmed = false;
     if (view === "menu") this.menu();
     else if (view === "options") this.options();
-    else if (view === "quit") this.confirmQuit();
+    else if (view === "save") this.saveCode();
     else if (view === "achievements") {
       achievementsView(this, this.layer, this.tracker, tab, (i) => this.show("achievements", i), UI_WIDTH);
       this.backButton();
@@ -106,7 +111,7 @@ export class PauseScene extends Phaser.Scene {
       [`Achievements  ${done}/${this.tracker.definitions.length}`, () => this.show("achievements")],
       ["Options", () => this.show("options")],
     ];
-    if (run) items.push(["Quit to title", () => this.show("quit")]);
+    if (run) items.push([run.practice ? "Quit to title" : "Save and quit", () => this.quitToTitle()]);
     const buttons = items.map(([label, fn], i) => new MenuButton(this, this.layer, cx - 190, 280 + i * 74, 380, 58, label, fn));
     this.list = new ButtonList(this, buttons);
   }
@@ -163,11 +168,14 @@ export class PauseScene extends Phaser.Scene {
         return;
       }
       Object.assign(this.profile, { ...newProfile(), settings: this.profile.settings });
+      storeCode(null); // or the save code would bring it all back
       save();
       reset.setText("Progress erased");
       this.resetArmed = false;
     }, 22);
-    this.layer.add(this.add.text(left + w / 2, row(6) + 14, forTouch("Tap ◀ or ▶ to change volume", "Up/Down to choose, Left/Right to change volume"), textStyle(15, "#a1887f")).setOrigin(0.5, 0));
+    const buttons = [master, music, sfx, shake, fx, reset];
+    if (this.saveCodes) buttons.push(new MenuButton(this, this.layer, left, row(6), w, 52, "Save code: play on another device", () => this.show("save"), 22));
+    this.layer.add(this.add.text(left + w / 2, row(buttons.length) + 4, forTouch("Tap ◀ or ▶ to change volume", "Up/Down to choose, Left/Right to change volume"), textStyle(15, "#a1887f")).setOrigin(0.5, 0));
 
     const rx = cx + 40;
     this.layer.add(this.add.text(rx + 230, 170, "Controls", textStyle(28, "#ffe082", { fontStyle: "bold" })).setOrigin(0.5, 0));
@@ -176,17 +184,63 @@ export class PauseScene extends Phaser.Scene {
       this.layer.add(this.add.text(rx, 258 + i * 70, what, textStyle(18, "#f3e5c0")));
     });
     const back = new MenuButton(this, this.layer, cx - 150, 680, 300, 54, "Back", () => this.back());
-    this.list = new ButtonList(this, [master, music, sfx, shake, fx, reset, back]);
+    this.list = new ButtonList(this, [...buttons, back]);
   }
 
-  private confirmQuit(): void {
+  /** Undefined when the server has nowhere to keep saves. */
+  private get saveCodes(): SaveCodes | undefined {
+    return this.registry.get("saveCodes") as SaveCodes | undefined;
+  }
+
+  private saveCode(): void {
     const cx = UI_WIDTH / 2;
-    this.layer.add(panel(this, cx - 330, 240, 660, 300, 0.95));
-    this.layer.add(this.add.text(cx, 300, "Quit this run?", titleStyle(46)).setOrigin(0.5));
-    this.layer.add(this.add.text(cx, 360, "The run ends here. Achievements and items you found are kept.", textStyle(19, "#f3e5c0", { align: "center", wordWrap: { width: 580 } })).setOrigin(0.5));
-    const stay = new MenuButton(this, this.layer, cx - 280, 430, 260, 58, "Keep playing", () => this.show("menu"));
-    const quit = new MenuButton(this, this.layer, cx + 20, 430, 260, 58, "Quit", () => this.quitToTitle());
-    this.list = new ButtonList(this, [stay, quit]);
+    const saves = this.saveCodes!;
+    const { code } = saves;
+    const top = code ? 440 : 320;
+    this.layer.add(panel(this, cx - 400, 90, 800, top + 230, 0.95));
+    this.layer.add(this.add.text(cx, 146, "Save code", titleStyle(50)).setOrigin(0.5));
+    const about = code
+      ? "Enter this code on another device to go on there with your achievements, the items you found and your run. This browser keeps it up to date after every level."
+      : "Get a code to go on with your achievements, the items you found and your run on another device. No account needed.";
+    this.layer.add(this.add.text(cx, 190, about, textStyle(20, "#f3e5c0", { align: "center", wordWrap: { width: 700 } })).setOrigin(0.5, 0));
+    if (code) {
+      this.layer.add(this.add.text(cx, 324, showCode(code), textStyle(60, "#ffe082", { fontStyle: "bold", fontFamily: "monospace" })).setOrigin(0.5));
+      this.layer.add(this.add.text(cx, 376, "Keep it to yourself: whoever has it can load your progress.", textStyle(17, "#bcaaa4")).setOrigin(0.5));
+    }
+    this.layer.add(this.add.text(cx, top - 28, this.note, textStyle(20, "#a5d6a7")).setOrigin(0.5));
+    const items: [string, () => void][] = [[code ? "Save now" : "Get a save code", () => void this.useCode("Saved.", () => saves.save())]];
+    if (code && navigator.clipboard) items.push(["Copy the code", () => void this.useCode("Copied.", () => navigator.clipboard.writeText(showCode(code)))]);
+    // Only from the title: loading replaces the run that's being played.
+    if (!this.data_.run) items.push(["Enter a code", () => void this.enterCode()]);
+    items.push(["Back", () => this.back()]);
+    this.list = new ButtonList(this, items.map(([label, fn], i) => new MenuButton(this, this.layer, cx - 190, top + i * 66, 380, 54, label, fn, 24)));
+  }
+
+  /** Do something with the save code and say how it went. True if it worked. */
+  private async useCode(done: string, work: () => Promise<unknown>): Promise<boolean> {
+    let worked = false;
+    try {
+      await work();
+      worked = true;
+      this.note = done;
+    } catch (e) {
+      this.note = e instanceof ApiError && e.status === 404 ? "There's no save with that code." : "That didn't work. Try again in a moment.";
+    }
+    if (this.scene.isActive() && this.view === "save") this.show("save");
+    this.note = "";
+    return worked;
+  }
+
+  private async enterCode(): Promise<void> {
+    const typed = await askText("Enter your save code", "Load", 12);
+    if (typed === null) return;
+    const code = tidyCode(typed);
+    const worked = await this.useCode("Loaded.", () => (code ? this.saveCodes!.load(code) : Promise.reject(new ApiError("not a code", 404))));
+    if (!worked) return;
+    this.list?.destroy();
+    sound.duck(false);
+    this.scene.stop();
+    this.scene.get("BootScene").scene.restart(); // the title shows the run and achievements it brought
   }
 
   private backButton(): void {
@@ -195,7 +249,8 @@ export class PauseScene extends Phaser.Scene {
   }
 
   private back(): void {
-    if (this.data_.view && this.data_.view === this.view) this.close();
+    if (this.view === "save") this.show("options");
+    else if (this.data_.view && this.data_.view === this.view) this.close();
     else this.show("menu");
   }
 
@@ -211,6 +266,7 @@ export class PauseScene extends Phaser.Scene {
     sound.duck(false);
     sound.stopMusic();
     this.tracker.flush();
+    if (!this.data_.run?.practice) this.saveCodes?.refresh();
     this.scene.stop("GameScene");
     this.scene.stop();
     this.scene.start("BootScene");

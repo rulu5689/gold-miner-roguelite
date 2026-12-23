@@ -310,6 +310,8 @@ export interface RunState {
   target: number;
   time_limit: number;
   status: "playing" | "choosing_upgrade" | "game_over";
+  /** Gold Rain Totem: rains so far this level. */
+  rains: number;
   items: FieldItem[];
   upgrades: Record<string, number>;
   /** Trinkets owned, in the order found. */

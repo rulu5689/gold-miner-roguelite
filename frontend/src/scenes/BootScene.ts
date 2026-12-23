@@ -1,12 +1,16 @@
 import Phaser from "phaser";
 import { fetchAchievements, fetchLevelPlan, fetchMinerals, fetchBosses, fetchThemes, fetchTransformations, fetchTrinkets, fetchUpgrades } from "../api/content";
+import { ApiError } from "../api/client";
 import { GameApi } from "../api/game";
+import { PlayerApi } from "../api/player";
 import { checkBackendHealth } from "../api/health";
 import { ART_SCALE, mineralTexture } from "../art/textures";
 import { API_BASE_URL, IS_DEV } from "../config";
 import { sound } from "../audio/sound";
 import { AchievementTracker } from "../game/achievements";
 import { loadProfile, saveProfile } from "../game/profile";
+import { SaveCodes } from "../game/saveCode";
+import { continueWith, loadSavedRun, storeSavedRun, type SavedRun } from "../game/savedRun";
 import type { Mineral } from "../game/types";
 import type { ToastScene } from "./ToastScene";
 import { MenuButton } from "../ui/menu";
@@ -14,6 +18,11 @@ import { backendStatusLabel } from "../ui/statusText";
 import { backdrop, uiCamera, textStyle, titleStyle } from "../ui/style";
 import { forTouch } from "../ui/touch";
 import { GAME_TITLE, UI_HEIGHT, UI_WIDTH } from "../config";
+
+type MenuItem = [label: string, key: string, onPress: (button: MenuButton) => void];
+
+/** The backend doesn't have it (any more), as opposed to being out of reach. */
+const isGone = (e: unknown): boolean => e instanceof ApiError && e.status === 404;
 
 export class BootScene extends Phaser.Scene {
   constructor() {
@@ -60,20 +69,13 @@ export class BootScene extends Phaser.Scene {
       return;
     }
 
+    const api = new GameApi(API_BASE_URL);
+    this.registry.set("api", api);
+    let going: { saved: SavedRun; level: number } | null = null;
     try {
-      this.registry.set("minerals", await fetchMinerals(API_BASE_URL));
-      this.registry.set("upgrades", await fetchUpgrades(API_BASE_URL));
-      this.registry.set("trinkets", await fetchTrinkets(API_BASE_URL));
-      this.registry.set("transformations", await fetchTransformations(API_BASE_URL));
-      this.registry.set("themes", await fetchThemes(API_BASE_URL));
-      this.registry.set("bosses", await fetchBosses(API_BASE_URL));
-      this.registry.set("levels", await fetchLevelPlan(API_BASE_URL));
-      if (!this.registry.get("tracker")) {
-        // One tracker for the whole session; the profile (unlocks, lifetime stats) lives in browser storage.
-        const toasts = () => this.scene.get("ToastScene") as ToastScene;
-        const tracker = new AchievementTracker(await fetchAchievements(API_BASE_URL), loadProfile(), (p) => saveProfile(p), (a) => toasts().show(a));
-        this.registry.set("tracker", tracker);
-      }
+      const data = { minerals: fetchMinerals, upgrades: fetchUpgrades, trinkets: fetchTrinkets, transformations: fetchTransformations, themes: fetchThemes, bosses: fetchBosses, levels: fetchLevelPlan };
+      const load = async ([key, get]: [string, (url: string) => Promise<unknown>]) => this.registry.set(key, await get(API_BASE_URL));
+      [going] = await Promise.all([this.addTracker().then(() => this.findSavedRun(api)), ...Object.entries(data).map(load)]);
       if (!this.scene.isActive("ToastScene")) this.scene.launch("ToastScene");
       // Sound uses Phaser's AudioContext, which Phaser unlocks on the first click or key press.
       const settings = (this.registry.get("tracker") as AchievementTracker).profile.settings;
@@ -85,16 +87,23 @@ export class BootScene extends Phaser.Scene {
     }
     this.showcase(this.registry.get("minerals") as Mineral[]);
 
-    prompt.setText(forTouch("Tap to start", "Press SPACE or click to start"));
-    const api = new GameApi(API_BASE_URL);
+    const press = forTouch("Tap", "Press SPACE or click");
+    prompt.setText(going ? `${press} to continue   ·   Level ${going.level}` : `${press} to start`);
+    const saved = going?.saved ?? null;
     const tracker = this.registry.get("tracker") as AchievementTracker;
-    this.registry.set("api", api);
     const open = (view: "items" | "achievements" | "options") => {
       this.scene.pause();
       this.scene.launch("PauseScene", { view });
     };
     const practice = () => this.scene.start("PracticeScene");
+    let sure = false;
+    const newRun = (button: MenuButton) => {
+      if (sure) return void start(null);
+      sure = true;
+      button.setText(`Give up level ${going?.level}?`);
+    };
     this.addMenu([
+      ...(saved ? [["New run", "N", newRun] as MenuItem] : []),
       ["Practice", "P", practice],
       ["Items", "I", () => open("items")],
       [`Achievements ${tracker.unlockedIds().length}/${tracker.definitions.length}`, "A", () => open("achievements")],
@@ -102,37 +111,77 @@ export class BootScene extends Phaser.Scene {
     ]);
     this.tweens.add({ targets: prompt, alpha: 0.35, duration: 700, yoyo: true, repeat: -1 });
     let starting = false;
-    const start = async () => {
+    const start = async (from: SavedRun | null) => {
       if (starting) return;
       starting = true;
       try {
+        if (from) {
+          const run = await api.resumeRun(from.run_id);
+          tracker.continueRun(from);
+          this.scene.start(run.status === "choosing_upgrade" ? "UpgradeScene" : "GameScene", continueWith(run, from));
+          return;
+        }
         const run = await api.createRun(undefined, tracker.unlockedIds());
         tracker.startRun();
         this.scene.start("GameScene", run);
-      } catch {
+      } catch (e) {
         starting = false;
+        if (from && isGone(e)) {
+          storeSavedRun(null);
+          this.scene.restart();
+          return;
+        }
         prompt.setText(IS_DEV ? "Could not start a run. Is the backend running?" : "Could not start a run. Try again in a moment.").setColor("#ff8a80");
       }
     };
-    this.input.keyboard?.on("keydown-SPACE", start);
-    // Anywhere but a button starts a run.
+    this.input.keyboard?.on("keydown-SPACE", () => void start(saved));
+    // Anywhere but a button starts or continues a run.
     this.input.on("pointerdown", (_p: Phaser.Input.Pointer, over: Phaser.GameObjects.GameObject[]) => {
-      if (over.length === 0) void start();
+      if (over.length === 0) void start(saved);
     });
   }
 
+  /** One achievement tracker for the whole session; the profile (unlocks, lifetime stats) lives in browser storage. */
+  private async addTracker(): Promise<void> {
+    if (this.registry.get("tracker")) return;
+    const player = new PlayerApi(API_BASE_URL);
+    const [achievements, savesKept] = await Promise.all([fetchAchievements(API_BASE_URL), player.available()]);
+    const toasts = () => this.scene.get("ToastScene") as ToastScene;
+    const tracker = new AchievementTracker(achievements, loadProfile(), (p) => saveProfile(p), (a) => toasts().show(a));
+    this.registry.set("tracker", tracker);
+    if (!savesKept) return;
+    const saves = new SaveCodes(player, tracker.profile, () => tracker.flush());
+    this.registry.set("saveCodes", saves);
+    await saves.catchUp();
+  }
+
+  /** The run this browser was in the middle of, if the backend still has it. */
+  private async findSavedRun(api: GameApi): Promise<{ saved: SavedRun; level: number } | null> {
+    const saved = loadSavedRun();
+    if (!saved) return null;
+    try {
+      const run = await api.getRun(saved.run_id);
+      if (run.status !== "game_over") return { saved, level: run.level };
+    } catch (e) {
+      if (!isGone(e)) return { saved, level: saved.level }; // can't tell right now: offer it, and try again when it's picked
+    }
+    storeSavedRun(null);
+    return null;
+  }
+
   /** The row of buttons along the bottom; each one has a key too. */
-  private addMenu(items: [label: string, key: string, onPress: () => void][]): void {
-    const w = 300;
+  private addMenu(items: MenuItem[]): void {
+    const w = items.length > 4 ? 256 : 300;
     const h = forTouch(76, 54);
     const gap = 22;
     const left = (UI_WIDTH - items.length * w - (items.length - 1) * gap) / 2;
     const layer = this.add.container(0, 0);
     items.forEach(([label, key, onPress], i) => {
-      const button = new MenuButton(this, layer, left + i * (w + gap), UI_HEIGHT - 24 - h, w, h, forTouch(label, `${label}  (${key})`), onPress, 22);
+      const press = () => onPress(button);
+      const button: MenuButton = new MenuButton(this, layer, left + i * (w + gap), UI_HEIGHT - 24 - h, w, h, forTouch(label, `${label}  (${key})`), press, w < 300 ? 19 : 22);
       button.zone.on("pointerover", () => button.setFocus(true));
       button.zone.on("pointerout", () => button.setFocus(false));
-      this.input.keyboard?.on(`keydown-${key}`, onPress);
+      this.input.keyboard?.on(`keydown-${key}`, press);
     });
   }
 }

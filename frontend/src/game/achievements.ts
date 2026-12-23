@@ -1,4 +1,5 @@
 import type { Profile } from "./profile";
+import type { TallyData } from "./savedRun";
 import type { Achievement } from "./types";
 
 export type StatKind = "sum" | "max" | "distinct";
@@ -43,6 +44,15 @@ type Scope = Achievement["scope"];
 class Tally {
   values = new Map<string, number>();
   sets = new Map<string, Set<string>>();
+
+  constructor(data?: TallyData) {
+    for (const [stat, value] of Object.entries(data?.values ?? {})) this.values.set(stat, value);
+    for (const [stat, ids] of Object.entries(data?.sets ?? {})) this.sets.set(stat, new Set(ids));
+  }
+
+  data(): TallyData {
+    return { values: Object.fromEntries(this.values), sets: Object.fromEntries([...this.sets].map(([stat, ids]) => [stat, [...ids]])) };
+  }
 
   get(stat: string): number {
     return STATS[stat as Stat] === "distinct" ? (this.sets.get(stat)?.size ?? 0) : (this.values.get(stat) ?? 0);
@@ -91,6 +101,18 @@ export class AchievementTracker {
 
   startLevel(): void {
     this.level = new Tally();
+  }
+
+  /** The counts of this level and this run, to go on with later. */
+  tallies(): { level_tally: TallyData; run_tally: TallyData } {
+    return { level_tally: this.level.data(), run_tally: this.run.data() };
+  }
+
+  /** Continue a run: go on counting where `tallies` left off. */
+  continueRun(saved: { level_tally: TallyData; run_tally: TallyData }): void {
+    this.paused = false;
+    this.level = new Tally(saved.level_tally);
+    this.run = new Tally(saved.run_tally);
   }
 
   /** Count something ("sum" stats). */
