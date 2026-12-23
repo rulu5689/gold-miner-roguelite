@@ -1,0 +1,19 @@
+node:fs:440
+    return binding.readFileUtf8(path, stringToFlags(options.flag));
+                   ^
+
+Error: ENOENT: no such file or directory, open './boss_in.json'
+    at readFileSync (node:fs:440:20)
+    at /home/user/gold-miner-roguelite/frontend/scripts/boss_sim2.ts:7:26
+    at ViteNodeRunner.runModule (file:///home/user/gold-miner-roguelite/frontend/node_modules/vite-node/dist/client.mjs:397:4)
+    at ViteNodeRunner.directRequest (file:///home/user/gold-miner-roguelite/frontend/node_modules/vite-node/dist/client.mjs:375:3)
+    at ViteNodeRunner.cachedRequest (file:///home/user/gold-miner-roguelite/frontend/node_modules/vite-node/dist/client.mjs:189:11)
+    at ViteNodeRunner.executeFile (file:///home/user/gold-miner-roguelite/frontend/node_modules/vite-node/dist/client.mjs:162:10)
+    at CAC.run (file:///home/user/gold-miner-roguelite/frontend/node_modules/vite-node/dist/cli.mjs:102:28) {
+  errno: -2,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: './boss_in.json'
+}
+
+Node.js v22.23.5

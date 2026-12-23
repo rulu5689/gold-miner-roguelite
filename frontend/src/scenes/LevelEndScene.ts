@@ -32,7 +32,8 @@ export class LevelEndScene extends Phaser.Scene {
         ? `Level ${run.level - 1} complete!`
         : "Game Over";
     const title = this.add.text(width / 2, height / 2 - 100, heading, titleStyle(58, passed ? "#ffd54f" : "#ff8a80")).setOrigin(0.5).setScale(0.6);
-    this.tweens.add({ targets: title, scale: 1, duration: 350, ease: "Back.out" });
+    const fits = Math.min(1, (pw - 80) / title.width); // boss names can be long
+    this.tweens.add({ targets: title, scale: fits, duration: 350, ease: "Back.out" });
 
     // Practice: just this level (earned vs its quota); a run: the cumulative money vs target.
     const plan = this.registry.get("levels") as LevelPlan | undefined;

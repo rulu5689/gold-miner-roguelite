@@ -69,14 +69,14 @@
       "heart": "goblin",
       "expose_at": 0,
       "burglar": {
-        "speed": 155,
+        "speed": 115,
         "tired_mult": 0.6,
         "flee_mult": 1.35,
         "peek_seconds": 1.0,
-        "stuff_seconds": 1.7,
+        "stuff_seconds": 2.4,
         "sack": ["gold_medium", "gold_small", "gold_medium", "gold_medium", "gold_small", "gold_medium", "gold_small", "gold_medium"],
         "sack_max": 10,
-        "hook_spills": 3,
+        "hook_spills": 4,
         "blast_spills": 5,
         "nuggets": ["gold_medium", "gold_medium", "gold_small", "gold_medium", "gold_small"],
         "barrels": 2,
@@ -88,7 +88,7 @@
       "keep_clear": 0,
       "action_every": 1.0,
       "actions": ["heist"],
-      "notes": "His armour is the 8 nuggets in his sack: a hook that hits him knocks out 3, a blast beside him 5, and he puts one back with every theft (10 at most). action_every is how long he hides between heists. Bot with a slightly shaky hand (aim off by 4 degrees, lead off by 40%), 80 fights: typical level-15 build 67 wins, plain hook 56; typical + Blasting Cap 76. The first draft (sack of 9, 1.6 s hiding, speed 165, 1.4 s to stuff a nugget) was won 11 of 20. No build is a dead end: every hook type won at least 7 of 8 with three times the time."
+      "notes": "His armour is the 8 nuggets in his sack: a hook that hits him knocks out 4, a blast beside him 5, and he puts one back with every theft (10 at most). action_every is how long he hides between heists. Tuned with a bot that aims like a person (README, How hard is a boss?): 60 fights with a typical level-15 build, 46 wins; plain hook 27; typical + Blasting Cap 48. He was faster at first (speed 155, 1.7 s to stuff a nugget, radius 32, 3 nuggets per hit): 17 of 40, and a playtest agreed that a moving boss was too hard to aim at. No build is a dead end: every hook type won at least 7 of 8 with three times the time."
     }
   ]
 }
