@@ -32,11 +32,11 @@
       "levels": [10],
       "heart": "snake_head",
       "layers": [
-        {"plate": "snake_neck_stone", "plates": 6, "spacing": 56},
-        {"plate": "snake_body_stone", "plates": 8, "spacing": 50},
-        {"plate": "snake_tail_stone", "plates": 6, "spacing": 42}
+        {"plate": "snake_neck_stone", "plates": 11, "spacing": 56},
+        {"plate": "snake_body_stone", "plates": 5, "spacing": 50},
+        {"plate": "snake_tail_stone", "plates": 4, "spacing": 42}
       ],
-      "expose_at": 7,
+      "expose_at": 9,
       "snake": {
         "speed": 70,
         "head_gap": 62,
@@ -45,16 +45,20 @@
         "stagger_mult": 0.55,
         "barrels": 5,
         "more_barrels": 2,
-        "max_barrels": 5
+        "max_barrels": 5,
+        "close_up": 2.5,
+        "eats": ["rock_large"],
+        "rocks": 2,
+        "more_rocks": 1,
+        "max_rocks": 3
       },
       "field_share": 0,
       "rock_share": 0,
       "keep_clear": 0,
       "action_every": 7,
-      "actions": ["throw", "barrels", "dash", "regrow"],
-      "throw_rocks": ["rock_large", "rock_small"],
-      "regrow_plates": 1,
-      "notes": "20 stones, 13 to break. The 6 neck stones (weight 14) are too heavy for a plain hook: they need TNT, a Detonator, Blasting Cap, Bore Drill or Heavy Duty. Bot with a slightly shaky hand (0.07 rad) that also misjudges its lead, 40 fights each: a typical level-10 build wins 39 (about 40 s of 65), the same build without Heavy Duty 31, a plain hook 22 (60 s), typical + Blasting Cap 40 (26 s). The first version (8 heavy stones, 16 to break, speed 90, 4 barrels, attacks every 6 s) played too hard: the build without Heavy Duty won 6 of 20. Barrels stand on the winch's side of the path, so the snake never covers the one it is passing, and new ones keep dropping in, so no layout is a dead end."
+      "actions": ["rocks", "barrels", "dash", "throw"],
+      "throw_rocks": ["rock_small", "rock_small"],
+      "notes": "20 stones, 11 to break; when some go the rest close up, and it only grows back (a light tail stone) by swallowing a rock_large on its path. The 11 neck stones (weight 14) are too heavy for a plain hook: they need TNT, a Detonator, Blasting Cap, Bore Drill or Heavy Duty. Bot with a slightly shaky hand (0.07 rad) that also misjudges its lead, 40 fights each: a typical level-10 build wins 36 (about 40 s of 65), the same build without Heavy Duty 31, a plain hook 25 (60 s), typical + Blasting Cap 40 (23 s). It eats about 2 rocks per fight. With only 6 neck stones (13 to break) Heavy Duty made no difference. The first version (8 heavy stones, 16 to break, speed 90, 4 barrels, attacks every 6 s) played too hard: the build without Heavy Duty won 6 of 20. Barrels stand on the winch's side of the path, so the snake never covers the one it is passing, and new ones keep dropping in, so no layout is a dead end."
     }
   ]
 }

@@ -56,7 +56,7 @@ def grab(run_id: str, body: ItemRequest) -> GrabResponse:
 
 @router.post("/runs/{run_id}/collect", response_model=CollectResponse)
 def collect(run_id: str, body: CollectRequest) -> CollectResponse:
-    return _handle(game_service.collect, run_id, body.item_id, body.haul_size)
+    return _handle(game_service.collect, run_id, body.item_id, body.haul_size, body.boss_at)
 
 
 @router.post("/runs/{run_id}/gold-rain", response_model=SpawnResponse)
@@ -69,6 +69,12 @@ def gold_rain(run_id: str) -> SpawnResponse:
 def boss_action(run_id: str, body: BossActionRequest | None = None) -> BossActionResponse:
     """The boss's next attack (asked every few seconds on a boss level)."""
     return _handle(game_service.boss_action, run_id, body.boss_at if body else None)
+
+
+@router.post("/runs/{run_id}/eat", response_model=ExplodeResponse)
+def eat(run_id: str, body: ItemRequest) -> ExplodeResponse:
+    """A boss snake reached rock `item_id`: it swallows it and may grow a stone (in `spawned`)."""
+    return _handle(game_service.eat, run_id, body.item_id, body.boss_at)
 
 
 @router.post("/runs/{run_id}/explode", response_model=ExplodeResponse)
@@ -101,7 +107,7 @@ def shatter(run_id: str, body: ItemRequest) -> ShatterResponse:
 @router.post("/runs/{run_id}/drill", response_model=ExplodeResponse)
 def drill(run_id: str, body: ItemRequest) -> ExplodeResponse:
     """Bore Drill shredded rock `item_id`."""
-    return _handle(game_service.drill, run_id, body.item_id)
+    return _handle(game_service.drill, run_id, body.item_id, body.boss_at)
 
 
 @router.post("/runs/{run_id}/actives", response_model=UseActiveResponse)

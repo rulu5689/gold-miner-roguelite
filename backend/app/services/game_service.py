@@ -60,9 +60,9 @@ def grab(run_id: str, item_id: int, boss_at: float | None = None) -> GrabRespons
     )
 
 
-def collect(run_id: str, item_id: int, haul_size: int = 1) -> CollectResponse:
+def collect(run_id: str, item_id: int, haul_size: int = 1, boss_at: float | None = None) -> CollectResponse:
     run = store.get(run_id)
-    result = game_engine.collect_item(run, item_id, game_content(), haul_size)
+    result = game_engine.collect_item(run, item_id, game_content(), haul_size, boss_at)
     store.save(run)
     return CollectResponse(
         value=result.value,
@@ -109,9 +109,16 @@ def shatter(run_id: str, item_id: int) -> ShatterResponse:
     return ShatterResponse(shards=shards)
 
 
-def drill(run_id: str, item_id: int) -> ExplodeResponse:
+def eat(run_id: str, item_id: int, boss_at: float | None = None) -> ExplodeResponse:
     run = store.get(run_id)
-    destroyed = game_engine.drill_item(run, item_id, game_content())
+    meal = game_engine.boss_eats(run, item_id, game_content(), boss_at)
+    store.save(run)
+    return ExplodeResponse(destroyed_ids=meal.destroyed, spawned=meal.spawned)
+
+
+def drill(run_id: str, item_id: int, boss_at: float | None = None) -> ExplodeResponse:
+    run = store.get(run_id)
+    destroyed = game_engine.drill_item(run, item_id, game_content(), boss_at)
     store.save(run)
     return ExplodeResponse(destroyed_ids=destroyed)
 

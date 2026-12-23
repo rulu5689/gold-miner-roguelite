@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { Hook, type Grabbable } from "../src/entities/Hook";
-import { bossWords, guardsHeart, stripProgress } from "../src/game/boss";
+import { bossWords, guardsHeart, isFood, stripProgress } from "../src/game/boss";
 import { DEFAULT_HOOK_PARAMS } from "../src/game/hookParams";
-import { Slither } from "../src/game/snake";
+import { closeUp, Slither } from "../src/game/snake";
 import type { BossState, SnakeState } from "../src/game/types";
 
 /** A square loop, 400 px a side, with a point every 20 px. */
@@ -16,6 +16,8 @@ const snake: SnakeState = {
   dash_mult: 3,
   dash_seconds: 1,
   stagger_mult: 0.5,
+  close_up: 2.5,
+  eats: ["rock_large"],
 };
 const boss: BossState = {
   id: "rock_snake",
@@ -71,7 +73,37 @@ describe("Slither", () => {
   });
 });
 
+describe("closing up", () => {
+  const row = () => [
+    { id: 1, mineral_id: "neck", behind: 60 },
+    { id: 2, mineral_id: "neck", behind: 116 },
+    { id: 5, mineral_id: "tail", behind: 340 }, // three stones are gone in front of this one
+    { id: 6, mineral_id: "tail", behind: 382 },
+  ];
+
+  it("slides the stones behind a gap forward until they are back in line", () => {
+    const stones = row();
+    closeUp(boss, stones, 20); // 50 px
+    expect(stones.map((s) => s.behind)).toEqual([60, 116, 290, 332]);
+    closeUp(boss, stones, 1000);
+    expect(stones.map((s) => s.behind)).toEqual([60, 116, 172, 214]);
+  });
+
+  it("comes out the same frame by frame as in one go (the backend does it in one go)", () => {
+    const [a, b] = [row(), row()];
+    for (let i = 0; i < 50; i++) closeUp(boss, a, 0.7);
+    closeUp(boss, b, 35);
+    a.forEach((s, i) => expect(s.behind).toBeCloseTo(b[i].behind, 6));
+  });
+});
+
 describe("snake armour", () => {
+  it("knows its food", () => {
+    expect(isFood(boss, { mineral_id: "rock_large" })).toBe(true);
+    expect(isFood(boss, { mineral_id: "rock_small" })).toBe(false);
+    expect(isFood(null, { mineral_id: "rock_large" })).toBe(false);
+  });
+
   it("counts every stone still riding on it, but not the one on the hook", () => {
     expect(guardsHeart(boss, { mineral_id: "neck", behind: 60 })).toBe(true);
     expect(guardsHeart(boss, { mineral_id: "tail", behind: 500 })).toBe(true);

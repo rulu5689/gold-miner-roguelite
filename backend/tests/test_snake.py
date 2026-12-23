@@ -17,6 +17,8 @@ content = game_content()
 SNAKE = next(b for b in content.bosses if b.id == "rock_snake")
 STONES = sum(layer.plates for layer in SNAKE.layers)
 TNT = content.minerals_by_id["tnt_barrel"]
+FOOD = SNAKE.snake.eats[0]
+SPACING = {layer.plate: layer.spacing for layer in SNAKE.layers}
 SEEDS = range(12)
 
 
@@ -30,6 +32,27 @@ def stones(run):
 
 def head(run):
     return next(i for i in run.items if i.mineral_id == SNAKE.heart)
+
+
+def food(run):
+    return [i for i in run.items if i.mineral_id == FOOD]
+
+
+def in_line(run):
+    """Where each stone belongs when the row has no gaps."""
+    place, out = SNAKE.snake.head_gap, []
+    for s in boss_engine.riding(run):
+        out.append(place)
+        place += SPACING[s.mineral_id]
+    return out
+
+
+def put_food_at(run, travelled):
+    """A single rock on the path, right where the head will be after sliding this far."""
+    snake = run.boss.snake
+    run.items = [i for i in run.items if i.mineral_id != FOOD]
+    spot = snake_path.point_at(snake.path, snake.path_step, travelled)
+    return boss_engine._new_items(run, content, FOOD, [spot], exact=True)[0]
 
 
 def barrels(run):
@@ -66,10 +89,11 @@ def test_point_at_wraps_around_both_ways():
 
 
 @pytest.mark.parametrize("seed", SEEDS)
-def test_the_field_is_the_snake_and_its_tnt_and_nothing_else(seed):
+def test_the_field_is_the_snake_its_tnt_and_its_food_and_nothing_else(seed):
     run = snake_run(seed)
     assert run.archetype_name == "Rock Snake"
     want = [layer.plate for layer in SNAKE.layers for _ in range(layer.plates)] + [SNAKE.heart] + ["tnt_barrel"] * SNAKE.snake.barrels
+    want += [FOOD] * SNAKE.snake.rocks
     assert sorted(i.mineral_id for i in run.items) == sorted(want)
     assert all(item_reachable(i) for i in run.items)
     assert head(run).behind == 0
@@ -150,7 +174,7 @@ def test_the_head_is_locked_until_enough_stones_are_gone():
     assert res.boss_defeated and res.trinket is not None
 
 
-def test_a_plain_hook_can_win_without_any_tnt():
+def test_a_plain_hook_never_runs_out_of_tnt():
     lift = snake_run().hook.max_lift_weight
     light = sum(layer.plates for layer in SNAKE.layers if content.minerals_by_id[layer.plate].weight <= lift)
     heavy = STONES - light
@@ -180,27 +204,86 @@ def test_attacks_land_off_its_path_and_are_seeded(seed):
         seen.append(ra.action)
         for item in ra.spawned:
             assert item_reachable(item)
-            assert snake_path.distance_to_path(a.boss.snake.path, item.x, item.y) > widest + 10
-        assert len(barrels(a)) <= SNAKE.snake.max_barrels
-    assert {"throw", "barrels", "dash"} <= set(seen)
+            off = snake_path.distance_to_path(a.boss.snake.path, item.x, item.y)
+            assert off < 13 if ra.action == "rocks" else off > widest + 10  # food lies on its path, the rest doesn't
+        if ra.action == "rocks":  # some way ahead, so there's time to take it
+            assert all(math.dist((i.x, i.y), (a.boss.x, a.boss.y)) > 100 for i in ra.spawned)
+        assert len(barrels(a)) <= SNAKE.snake.max_barrels and len(food(a)) <= SNAKE.snake.max_rocks
+    assert {"throw", "barrels", "rocks", "dash"} <= set(seen)
 
 
-def test_regrow_fills_a_gap_on_the_body_and_stops_once_it_is_stunned():
+def test_it_gets_shorter_when_it_loses_stones():
     run = snake_run()
-    lost = stones(run)[5]
-    run.items.remove(lost)
-    run.boss.actions_done = SNAKE.actions.index("regrow")
-    res = game_engine.boss_action(run, content, boss_at=640)
-    assert res.action == "regrow" and len(res.spawned) == 1
-    grown = res.spawned[0]
-    assert (grown.mineral_id, grown.behind) == (lost.mineral_id, lost.behind)
-    snake = run.boss.snake
-    assert (grown.x, grown.y) == pytest.approx(snake_path.point_at(snake.path, snake.path_step, 640 - lost.behind))
+    boss_engine.move_to(run, 500)
+    row = boss_engine.riding(run)
+    front, lost, behind = row[:4], row[4:8], row[8:]
+    long = row[-1].behind
+    for s in lost:
+        run.items.remove(s)
+    before = [s.behind for s in front]
+    boss_engine.move_to(run, 520)  # part of the way: the gap is closing
+    assert long - 120 < row[-1].behind < long
+    boss_engine.move_to(run, 700)
+    assert [s.behind for s in front] == before  # the front doesn't move back
+    assert [s.behind for s in boss_engine.riding(run)] == pytest.approx(in_line(run))
+    assert row[-1].behind == pytest.approx(long - sum(SPACING[s.mineral_id] for s in lost))
+    assert boss_engine.riding(run) == front + behind  # nobody overtakes
 
-    for action in ("regrow", "dash"):
-        run = snake_run()
-        for s in stones(run)[SNAKE.expose_at :]:
+
+def test_closing_up_does_not_depend_on_how_often_the_snake_is_moved():
+    # The frontend moves it every frame, the backend only when something happens.
+    a, b = snake_run(), snake_run()
+    for run in (a, b):
+        for s in [boss_engine.riding(run)[k] for k in (2, 3, 9, 14)]:
             run.items.remove(s)
+    for k in range(1, 61):
+        boss_engine.move_to(a, k)
+    boss_engine.move_to(b, 60)
+    assert [s.behind for s in boss_engine.riding(a)] == pytest.approx([s.behind for s in boss_engine.riding(b)])
+
+
+def test_eating_a_rock_makes_it_a_stone_longer():
+    run = snake_run()
+    for s in boss_engine.riding(run)[3:6]:
+        run.items.remove(s)
+    boss_engine.move_to(run, 800)
+    tail = boss_engine.riding(run)[-1]
+    rock = put_food_at(run, 860)
+    meal = game_engine.boss_eats(run, rock.id, content, boss_at=805)
+    assert meal.destroyed == [rock.id] and not food(run)
+    grown = meal.spawned[0]
+    assert grown.mineral_id == SNAKE.layers[-1].plate  # a light one, at the tail
+    assert boss_engine.riding(run)[-1] is grown and len(stones(run)) == STONES - 2
+    assert grown.behind == pytest.approx(tail.behind + SPACING[tail.mineral_id])
+
+
+def test_it_never_grows_past_its_full_length():
+    run = snake_run()
+    rock = put_food_at(run, 300)
+    meal = game_engine.boss_eats(run, rock.id, content, boss_at=290)
+    assert meal.destroyed == [rock.id] and meal.spawned == [] and len(stones(run)) == STONES
+
+
+def test_it_only_eats_what_it_has_reached():
+    run = snake_run()
+    rock = put_food_at(run, 900)
+    with pytest.raises(BossRuleError, match="isn't there"):
+        game_engine.boss_eats(run, rock.id, content, boss_at=600)
+    with pytest.raises(BossRuleError, match="doesn't eat"):
+        game_engine.boss_eats(run, barrels(run)[0].id, content, boss_at=600)
+    run.items.remove(rock)  # a blast got it a moment before
+    meal = game_engine.boss_eats(run, rock.id, content, boss_at=890)
+    assert meal.destroyed == [] and meal.spawned == []
+
+
+def test_a_stunned_snake_neither_eats_nor_dashes():
+    run = snake_run()
+    for s in stones(run)[SNAKE.expose_at :]:
+        run.items.remove(s)
+    rock = put_food_at(run, 300)
+    meal = game_engine.boss_eats(run, rock.id, content, boss_at=290)
+    assert meal.destroyed == [] and len(stones(run)) == SNAKE.expose_at and rock in run.items
+    for action in ("rocks", "dash"):
         run.boss.actions_done = SNAKE.actions.index(action)
         assert game_engine.boss_action(run, content).action == "throw"
 
@@ -213,6 +296,10 @@ def test_bad_snakes_are_rejected():
         Boss.model_validate({**data, "layers": [{**layer, "spacing": 0} for layer in data["layers"]]})
     with pytest.raises(ValueError, match="only snakes"):
         Boss.model_validate({**data, "snake": None})
+    with pytest.raises(ValueError, match="eating"):
+        Boss.model_validate({**data, "actions": ["regrow"]})
+    with pytest.raises(ValueError, match="spit"):
+        Boss.model_validate({**data, "throw_rocks": [FOOD]})
 
 
 def test_snake_level_over_the_api():
@@ -222,7 +309,9 @@ def test_snake_level_over_the_api():
     snake = run["boss"]["snake"]
     assert len(snake["path"]) > 100 and snake["travelled"] == 0
     barrel = next(i for i in run["items"] if i["mineral_id"] == "tnt_barrel")
-    assert client.post(f"{url}/boss", json={"boss_at": 120.5}).json()["action"] == "throw"
+    assert client.post(f"{url}/boss", json={"boss_at": 120.5}).json()["action"] == "rocks"
+    rock = next(i for i in run["items"] if i["mineral_id"] == FOOD)
+    assert client.post(f"{url}/eat", json={"item_id": rock["id"], "boss_at": 121}).status_code == 400  # far away
     assert client.post(f"{url}/explode", json={"item_id": barrel["id"], "boss_at": 640}).status_code == 200
     assert client.get(url).json()["boss"]["snake"]["travelled"] == 640
     assert client.post(f"{url}/boss", json={"boss_at": -1}).status_code == 422

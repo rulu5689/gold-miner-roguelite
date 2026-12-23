@@ -6,8 +6,9 @@ drill and blast already works on them. There are two kinds:
 - Rings (the Rock Golem): it stands still. Outer layers are physical cover; the heart can only be
   grabbed and collected once `expose_at` plates or fewer are left on the innermost layer.
 - Snakes (the Rock Snake): the heart is its head, the plates are stones riding behind it, and the whole
-  row slides along a loop through the field (engine/snake_path.py). The head can be taken once
-  `expose_at` stones or fewer are left. The frontend moves it and says how far it has come (`boss_at`)
+  row slides along a loop through the field (engine/snake_path.py). When it loses stones the rest close
+  up, so it gets shorter; it only grows back by swallowing big rocks that lie on its path. The head can be
+  taken once `expose_at` stones or fewer are left. The frontend moves it and says how far it has come (`boss_at`)
   whenever a rule depends on it; `move_to` then puts every stone where it is, so blasts just work.
 
 See app/data/bosses.json.
@@ -38,6 +39,14 @@ TNT_OFF_PATH = 78
 #: Things on a snake's field keep this far from its path, and from each other.
 OFF_PATH = 66
 APART = 110
+#: Rocks a snake can swallow lie on its path, this far ahead of its head (px): time to get rid of them.
+FOOD_AHEAD = (450, 1300)
+#: At the start of the level they're spread out further.
+FIRST_FOOD_AHEAD = (650, 2200)
+#: Rocks on the path may lie this close to a barrel beside it.
+NEAR_BARREL = 66
+#: Slack when checking that the head has reached a rock (px).
+MOUTH_SLACK = 15
 #: Rocks a snake spits land between these heights.
 SPIT_FROM, SPIT_TO = FIELD_AREA.top + 50, FIELD_AREA.bottom - 60
 #: Attacks allowed beyond what the clock explains (network jitter, a paused game).
@@ -84,11 +93,52 @@ def move_to(run: RunState, travelled: float | None = None) -> None:
     snake = run.boss.snake if run.boss else None
     if snake is None:
         return
-    snake.travelled = max(snake.travelled, travelled or 0)
+    before = snake.travelled
+    snake.travelled = max(before, travelled or 0)
+    _close_up(run, snake.travelled - before)
     run.boss.x, run.boss.y = point_at(snake.path, snake.path_step, snake.travelled)
     for item in run.items:
         if item.behind is not None:
             item.x, item.y = point_at(snake.path, snake.path_step, snake.travelled - item.behind)
+
+
+def riding(run: RunState) -> list[FieldItem]:
+    """The stones on the snake, from neck to tail."""
+    return sorted((i for i in run.items if i.behind is not None and not is_heart(run, i)), key=lambda i: i.behind)
+
+
+def _close_up(run: RunState, moved: float) -> None:
+    """While the snake travels `moved` px, stones behind a gap slide forward until they're back in line
+    (frontend game/snake.ts closeUp does exactly the same)."""
+    snake = run.boss.snake
+    spacing = {layer.plate: layer.spacing for layer in run.boss.layers}
+    place = snake.head_gap
+    for stone in riding(run):
+        stone.behind = max(place, stone.behind - snake.close_up * moved)
+        place += spacing[stone.mineral_id]
+
+
+def eat(run: RunState, rock_id: int, content: GameContent) -> tuple[list[int], list[FieldItem]]:
+    """The snake's head reached a rock on its path. It swallows it, and if it had lost any stones it grows
+    one at its tail. Returns what it ate and what grew. A stunned snake has no appetite."""
+    state = run.boss
+    if state is None or state.snake is None:
+        raise BossRuleError("There is no snake on this level")
+    rock = next((i for i in run.items if i.id == rock_id), None)
+    if rock is None or state.defeated or heart_exposed(run):
+        return [], []  # a blast got it first, or it's too late to eat
+    if rock.mineral_id not in state.snake.eats:
+        raise BossRuleError("The snake doesn't eat that")
+    reach = content.minerals_by_id[state.heart].radius + rock.radius + MOUTH_SLACK
+    if math.hypot(rock.x - state.x, rock.y - state.y) > reach:
+        raise BossRuleError("The snake isn't there yet")
+    run.items.remove(rock)
+    row = riding(run)
+    if len(row) >= sum(layer.plates for layer in state.layers):
+        return [rock.id], []
+    spacing = {layer.plate: layer.spacing for layer in state.layers}
+    behind = row[-1].behind + spacing[row[-1].mineral_id] if row else state.snake.head_gap
+    return [rock.id], _grow_stones(run, content, [(state.layers[-1].plate, behind)])
 
 
 def plates_left(run: RunState, layer: PlateLayer) -> int:
@@ -97,7 +147,7 @@ def plates_left(run: RunState, layer: PlateLayer) -> int:
 
 def stones_left(run: RunState) -> int:
     """Stones still riding on the snake (one on the hook is already off)."""
-    return sum(1 for item in run.items if item.behind is not None and not is_heart(run, item))
+    return len(riding(run))
 
 
 def heart_exposed(run: RunState) -> bool:
@@ -168,6 +218,7 @@ def _add_snake(run: RunState, boss: Boss, content: GameContent, rng: random.Rand
     _new_items(run, content, boss.heart, [path[0]], exact=True)[0].behind = 0
     _grow_stones(run, content, body_slots(boss.layers, boss.snake.head_gap))
     _new_items(run, content, TNT, _barrel_spots(run, rng, boss.snake.barrels), exact=True)
+    _drop_food(run, content, rng, boss.snake.rocks, FIRST_FOOD_AHEAD)
 
 
 def _thin_out(
@@ -241,18 +292,17 @@ def _snake_action(run: RunState, boss: Boss, action: str, content: GameContent, 
     snake = run.boss.snake
     if action == "dash" and not heart_exposed(run):
         return BossActionResult("dash")
-    if action == "regrow" and not heart_exposed(run):
-        taken = {item.behind for item in run.items}
-        gaps = [slot for slot in body_slots(run.boss.layers, snake.head_gap) if slot[1] not in taken]
-        if gaps:
-            rng.shuffle(gaps)
-            return BossActionResult("regrow", _grow_stones(run, content, gaps[: boss.regrow_plates]))
+    if action == "rocks" and not heart_exposed(run):
+        room = snake.max_rocks - sum(1 for item in run.items if item.mineral_id in snake.eats)
+        dropped = _drop_food(run, content, rng, min(room, snake.more_rocks), FOOD_AHEAD)
+        if dropped:
+            return BossActionResult("rocks", dropped)
     if action == "barrels":
         room = snake.max_barrels - sum(1 for item in run.items if item.mineral_id == TNT)
         spots = _barrel_spots(run, rng, min(room, snake.more_barrels))
         if spots:
             return BossActionResult("barrels", _new_items(run, content, TNT, spots, exact=True))
-    # Spit rocks: also when it's staggered, has nothing to regrow or the field is full of TNT.
+    # Spit rocks: also when it's stunned, or the field already has enough TNT or food.
     spawned = []
     for mineral_id in boss.throw_rocks:
         spot = _free_spot(run, rng)
@@ -269,6 +319,22 @@ def _grow_stones(run: RunState, content: GameContent, slots: list[tuple[str, flo
         stone = _new_items(run, content, mineral_id, [spot], exact=True)[0]
         stone.behind = behind
         out.append(stone)
+    return out
+
+
+def _drop_food(
+    run: RunState, content: GameContent, rng: random.Random, count: int, ahead: tuple[float, float]
+) -> list[FieldItem]:
+    """Big rocks on the snake's path, some way ahead of its head: it swallows what's still there when it comes by."""
+    snake = run.boss.snake
+    out: list[FieldItem] = []
+    for _ in range(count):
+        for _ in range(40):
+            x, y = point_at(snake.path, snake.path_step, snake.travelled + rng.uniform(*ahead))
+            lying = [i for i in run.items if i.behind is None]
+            if all(math.hypot(x - i.x, y - i.y) >= (NEAR_BARREL if i.mineral_id == TNT else APART) for i in lying):
+                out += _new_items(run, content, rng.choice(snake.eats), [(x, y)], exact=True)
+                break
     return out
 
 

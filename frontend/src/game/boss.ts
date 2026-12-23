@@ -46,6 +46,9 @@ export interface BossWords {
   regrow: string;
 }
 
+/** A rock the boss snake swallows when it meets it. */
+export const isFood = (boss: BossState | null, item: { mineral_id: string }): boolean => boss?.snake?.eats.includes(item.mineral_id) ?? false;
+
 const GOLEM_WORDS: BossWords = {
   armored: "Armored! Strip the inner plates",
   strip: "Strip the inner plates",
@@ -59,7 +62,7 @@ const SNAKE_WORDS: BossWords = {
   strip: "Break stones off the snake",
   exposed: "It's stunned! Grab its head!",
   take: "It's stunned: grab its head!",
-  regrow: "A stone regrows!",
+  regrow: "Gulp! It grows",
 };
 
 export const bossWords = (boss: BossState): BossWords => (boss.snake ? SNAKE_WORDS : GOLEM_WORDS);

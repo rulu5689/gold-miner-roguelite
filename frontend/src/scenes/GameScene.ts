@@ -20,7 +20,8 @@ import type { BossBody } from "../components/bossBody";
 import { Golem } from "../components/golem";
 import { RockSnake } from "../components/rockSnake";
 import { trinketLine } from "../game/trinkets";
-import { bossRadius, bossWords, guardsHeart, isPlate, isSolid, stripProgress } from "../game/boss";
+import { bossRadius, bossWords, guardsHeart, isFood, isPlate, isSolid, stripProgress } from "../game/boss";
+import { closeUp, LUMP_SPEED } from "../game/snake";
 
 /** A field item plus the flags the hook needs. */
 type HookItem = FieldItem & {
@@ -119,6 +120,8 @@ export class GameScene extends Phaser.Scene {
   private bossBody: BossBody | null = null;
   private golem: Golem | null = null;
   private snake: RockSnake | null = null;
+  /** Stones just growing at the snake's tail (their sprites are still popping up). */
+  private growing = new Set<number>();
   private bossClock = 0;
   private platesSeen = -1;
   private guardsLeft = 0;
@@ -158,6 +161,7 @@ export class GameScene extends Phaser.Scene {
     this.activeButtons = [];
     this.requests = Promise.resolve();
     this.bossBody = this.golem = this.snake = null;
+    this.growing.clear();
     this.bossClock = 0;
     this.platesSeen = -1;
     this.heartOpen = false;
@@ -436,18 +440,54 @@ export class GameScene extends Phaser.Scene {
     }
   }
 
-  /** The boss snake slides on, and its head and stones with it. */
+  /** The boss snake slides on, its stones close up behind it, and it swallows the rocks it reaches. */
   private moveSnake(dt: number): void {
-    if (!this.snake || this.bossWon) return;
-    this.snake.headless = !this.field.some((item) => item.behind === 0);
-    this.snake.update(dt);
-    for (const item of this.field) {
-      if (item.behind == null) continue;
-      const { x, y, heading } = this.snake.slither.at(item.behind);
+    const boss = this.run.boss;
+    if (!this.snake || !boss || this.bossWon) return;
+    const head = this.field.find((item) => item.behind === 0);
+    const stones = this.field.filter((item) => item.behind != null && item !== head);
+    const food = this.field.filter((item) => isFood(boss, item));
+    this.snake.headless = !head;
+    const tail = stones.reduce((far, item) => Math.max(far, item.behind!), 0);
+    closeUp(boss, stones, this.snake.update(dt, tail, food));
+    for (const item of head ? [head, ...stones] : stones) {
+      const { x, y, heading } = this.snake.slither.at(item.behind!);
       item.x = x;
       item.y = y;
-      this.sprites.get(item.id)?.setPosition(x, y).setRotation(heading);
+      const sprite = this.sprites.get(item.id)?.setPosition(x, y).setRotation(heading);
+      if (item !== head && !this.growing.has(item.id)) sprite?.setScale(this.snake.bulge(item.behind!) / ART_SCALE);
     }
+    if (!head || this.heartOpen) return; // stunned: no appetite
+    for (const rock of food) if (Math.hypot(rock.x - head.x, rock.y - head.y) <= head.radius + rock.radius) this.snakeEats(rock, head);
+  }
+
+  /** The snake swallows a rock; if it had lost any stones, one grows at its tail once the lump gets there. */
+  private snakeEats(rock: HookItem, head: HookItem): void {
+    const snake = this.snake!;
+    this.field = this.field.filter((item) => item !== rock);
+    const sprite = this.sprites.get(rock.id);
+    this.sprites.delete(rock.id);
+    if (sprite) {
+      sprite.setDepth(CREATURE_DEPTH - 0.6); // into its mouth, under the head
+      this.tweens.add({ targets: sprite, x: head.x, y: head.y, scale: 0.35 / ART_SCALE, duration: 200, ease: "Quad.in", onComplete: () => sprite.destroy() });
+    }
+    snake.gulp();
+    sound.grab("rock");
+    this.effects.dust(rock.x, rock.y, 0x9e9e9e, 14);
+    const at = this.bossAt;
+    void this.send(() => this.api.eat(this.run.run_id, rock.id, at)).then(({ spawned }) => {
+      if (this.bossWon || this.ended || spawned.length === 0) return;
+      this.popup(bossWords(this.run.boss!).regrow, "#ff8a80", head.x, head.y - 60, 24);
+      snake.regrow();
+      for (const stone of spawned) {
+        const item = this.toHookItem(stone);
+        this.field.push(item);
+        const grown = this.makeSprite(item).setScale(0);
+        this.sprites.set(item.id, grown);
+        this.growing.add(item.id);
+        this.tweens.add({ targets: grown, scale: 1 / ART_SCALE, delay: ((item.behind ?? 0) / LUMP_SPEED) * 1000, duration: 260, ease: "Back.out", onComplete: () => this.growing.delete(item.id) });
+      }
+    });
   }
 
   /** How far a boss snake has slid along its path: sent with everything the backend judges by position. */
@@ -608,7 +648,8 @@ export class GameScene extends Phaser.Scene {
   private collect(item: FieldItem, haulSize: number): void {
     this.swallow(item.id);
     if (this.gone.has(item.id)) return;
-    void this.send(() => (this.gone.has(item.id) ? Promise.resolve(null) : this.api.collect(this.run.run_id, item.id, haulSize))).then(
+    const at = this.bossAt;
+    void this.send(() => (this.gone.has(item.id) ? Promise.resolve(null) : this.api.collect(this.run.run_id, item.id, haulSize, at))).then(
       (res) => {
         if (!res) return;
         this.trackHaul(item, res);
@@ -841,6 +882,9 @@ export class GameScene extends Phaser.Scene {
       } else if (res.action === "barrels") {
         this.spawnItems(res.spawned, "fall");
         for (const barrel of res.spawned) this.popup("TNT!", "#ffcc80", barrel.x, barrel.y - 44, 24);
+      } else if (res.action === "rocks") {
+        this.spawnItems(res.spawned, "fall");
+        for (const rock of res.spawned) this.popup("Food! Take it first!", "#c5e1a5", rock.x, rock.y - 60, 22);
       } else if (res.action === "dash") {
         // The hiss comes first, so there's a moment to react
         sound.hiss();
@@ -947,7 +991,8 @@ export class GameScene extends Phaser.Scene {
     this.field = this.field.filter((item) => item !== rock);
     this.removeSprite(rock.id);
     this.effects.dust(rock.x, rock.y, parseInt(this.mineral(rock).color.slice(1), 16), 16);
-    void this.send(() => this.api.drill(this.run.run_id, rock.id));
+    const at = this.bossAt;
+    void this.send(() => this.api.drill(this.run.run_id, rock.id, at));
   }
 
   /** Remove destroyed items from the field, and from the hook if they were being carried. */

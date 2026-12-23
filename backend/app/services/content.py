@@ -183,6 +183,9 @@ def load_bosses() -> tuple[Boss, ...]:
                 raise RegisterError(f"boss {b.id}: unknown mineral {mineral_id!r}")
         if any(by_id[plate].category != "rock" for plate in plates):
             raise RegisterError(f"boss {b.id}: plates must be rocks (so blasts and drills work on them)")
+        for mineral_id in b.snake.eats if b.snake else []:
+            if mineral_id not in by_id or by_id[mineral_id].category != "rock":
+                raise RegisterError(f"boss {b.id}: a snake eats rocks, not {mineral_id!r}")
         if by_id[b.heart].category != "boss":
             raise RegisterError(f"boss {b.id}: the heart must have category 'boss'")
         if b.status != "live":

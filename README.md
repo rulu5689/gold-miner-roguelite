@@ -163,18 +163,19 @@ It stands near the bottom of the field with two layers of rock plates around its
 
 A snake of 20 stones winds around the whole field, past barrels of TNT. It never stops, so aim where it's going to be.
 
-- **Break 13 of its 20 stones:** set off a barrel while the body slides past and a well-timed blast takes three to five at once. The barrels stand on your side of its path, so the snake never covers the one it's passing. Where stones are gone you see its glowing spine.
-- **Its neck is heavy:** the 6 stones behind the head (weight 14) are too much for a plain hook. TNT, the Detonator, Blasting Cap and the Bore Drill don't care, and **Heavy Duty** lifts them. **Blasting Cap** is the best thing to bring: every stone you grab takes its neighbours along.
-- **Take the head:** with 7 stones or fewer left it's stunned (gold glow, circling stars) and crawls at about half speed. Hook the head and reel it in. Before that the hook bounces off ("Armored!").
-- **It fights back** every 7 seconds, in turn: it **spits rocks** into your lanes, the cave **drops two TNT barrels** (up to 5 at a time), it **hisses and dashes**, then **regrows a stone** (not while stunned).
+- **Break 11 of its 20 stones:** set off a barrel while the body slides past and a well-timed blast takes three to five at once. The barrels stand on your side of its path, so the snake never covers the one it's passing. The stones behind a gap slide forward, so **the snake gets shorter with every hit**.
+- **Don't let it eat:** big rocks lie on its path, with a pulsing ring around them. Each one it reaches it swallows, and it grows a stone at its tail (never past 20, and not while stunned). That's the only way it grows back. Hook, drill or blow up the rock first and it stays short.
+- **Its neck is heavy:** the 11 stones behind the head (weight 14) are too much for a plain hook. TNT, the Detonator, Blasting Cap and the Bore Drill don't care, and **Heavy Duty** lifts them. **Blasting Cap** is the best thing to bring: every stone you grab takes its neighbours along.
+- **Take the head:** with 9 stones or fewer left it's stunned (gold glow, circling stars) and crawls at about half speed. Hook the head and reel it in. Before that the hook bounces off ("Armored!").
+- **It fights back** every 7 seconds, in turn: a **big rock drops onto its path** (up to 3 at a time), the cave **drops two TNT barrels** (up to 5 at a time), it **hisses and dashes**, then it **spits small rocks** into your lanes.
 - **Winning** works like the golem: the head pays $2,600 (before bonuses) and drops a trinket, and any shortfall against the money target is forgiven. There's no random loot here either.
-- **How hard it is:** the same bot, which also misjudges how far to aim ahead, 40 fights each: a typical level-10 build wins 39 (in about 40 of its 65 s), that build without Heavy Duty 31, a plain hook 22, and the typical build plus Blasting Cap all 40 (in about 26 s). The first version (8 heavy stones, 16 to break, faster, 4 barrels) played too hard: the build without Heavy Duty won 6 of 20.
+- **How hard it is:** the same bot, which also misjudges how far to aim ahead, 40 fights each: a typical level-10 build wins 36 (in about 40 of its 65 s), that build without Heavy Duty 31, a plain hook 25, and the typical build plus Blasting Cap all 40 (in about 23 s). It eats about 2 rocks per fight. The first version (8 heavy stones, 16 to break, faster, 4 barrels) played too hard: the build without Heavy Duty won 6 of 20.
 
 ### How bosses work
 
 Bosses live in `backend/app/data/bosses.json` (`GET /config/bosses`); the rules are in `backend/app/engine/boss_engine.py`, their bodies and animations in `frontend/src/components/golem.ts` and `rockSnake.ts`. A boss is made of ordinary field items (plates and stones are rocks, the heart or head has category `boss`), so every hook, magnet, drill and blast already works on it. Dynamite refuses to destroy a heart you're carrying, because the level couldn't be won without it. Try them from **Practice** (their levels are marked BOSS). Levels 5 and 10 are no longer normal levels, so the seed pool's tuning doesn't apply to them.
 
-The snake moves, and the backend judges blasts by position, so both sides have to agree on where it is. The backend draws its loop from the run seed (`backend/app/engine/snake_path.py`) and sends it as evenly spaced points. The frontend slides the snake along them (`frontend/src/game/snake.ts`) and sends how far it has come (`boss_at`) with every grab, explosion, Detonator and attack; the backend then puts each stone where the player saw it.
+The snake moves, and the backend judges blasts by position, so both sides have to agree on where it is. The backend draws its loop from the run seed (`backend/app/engine/snake_path.py`) and sends it as evenly spaced points. The frontend slides the snake along them (`frontend/src/game/snake.ts`) and sends how far it has come (`boss_at`) with every grab, haul, explosion, Detonator, meal and attack; the backend then puts each stone where the player saw it. Closing up after a loss follows the same rule on both sides (`closeUp` and `_close_up`).
 
 ## Practice
 
@@ -428,6 +429,7 @@ Endpoints (full list at `/docs`):
 | `POST /game/runs/{id}/gold-rain` | Gold Rain Totem: returns the nuggets that fell |
 | `POST /game/runs/{id}/explode` | Hook touched barrel `{"item_id"}`; returns destroyed rock ids (and Demolitionist nuggets) |
 | `POST /game/runs/{id}/boss` | The boss's next attack; returns what it did and the items it spawned |
+| `POST /game/runs/{id}/eat` | A boss snake reached a rock on its path `{"item_id", "boss_at"}`; returns the rock it swallowed and the stone it grew, if any |
 | `POST /game/runs/{id}/finish-level` | Time is up; returns pass/fail, the next level and 3 upgrade choices |
 | `POST /game/runs/{id}/upgrades` | Pick one of the offered upgrades `{"upgrade_id"}` |
 | `POST /game/runs/{id}/trinkets` | Between levels: the trinkets to use, `{"trinket_ids": [...]}` (owned ones, at most `trinket_slots`); returns the run with its effects updated |

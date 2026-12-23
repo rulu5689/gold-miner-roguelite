@@ -30,8 +30,8 @@ export class GameApi {
   }
 
   /** `haulSize`: how many items the same throw brought back. */
-  collect(runId: string, itemId: number, haulSize = 1): Promise<CollectResult> {
-    return requestJson(this.baseUrl, `/game/runs/${runId}/collect`, post({ item_id: itemId, haul_size: haulSize }), this.fetchFn);
+  collect(runId: string, itemId: number, haulSize = 1, bossAt?: number): Promise<CollectResult> {
+    return requestJson(this.baseUrl, `/game/runs/${runId}/collect`, post({ item_id: itemId, haul_size: haulSize, boss_at: bossAt }), this.fetchFn);
   }
 
   /** Gold Rain Totem: nuggets fall into the field. */
@@ -42,6 +42,11 @@ export class GameApi {
   /** A boss level: the boss's next attack. */
   bossAction(runId: string, bossAt?: number): Promise<BossActionResult> {
     return requestJson(this.baseUrl, `/game/runs/${runId}/boss`, post({ boss_at: bossAt }), this.fetchFn);
+  }
+
+  /** A boss snake reached a rock on its path: it swallows it and may grow a stone (in `spawned`). */
+  eat(runId: string, itemId: number, bossAt?: number): Promise<{ destroyed_ids: number[]; spawned: FieldItem[] }> {
+    return requestJson(this.baseUrl, `/game/runs/${runId}/eat`, post({ item_id: itemId, boss_at: bossAt }), this.fetchFn);
   }
 
   explode(runId: string, itemId: number, bossAt?: number): Promise<{ destroyed_ids: number[]; spawned: FieldItem[] }> {
@@ -56,8 +61,8 @@ export class GameApi {
     return requestJson(this.baseUrl, `/game/runs/${runId}/shatter`, post({ item_id: itemId }), this.fetchFn);
   }
 
-  drill(runId: string, itemId: number): Promise<{ destroyed_ids: number[] }> {
-    return requestJson(this.baseUrl, `/game/runs/${runId}/drill`, post({ item_id: itemId }), this.fetchFn);
+  drill(runId: string, itemId: number, bossAt?: number): Promise<{ destroyed_ids: number[] }> {
+    return requestJson(this.baseUrl, `/game/runs/${runId}/drill`, post({ item_id: itemId, boss_at: bossAt }), this.fetchFn);
   }
 
   useActive(

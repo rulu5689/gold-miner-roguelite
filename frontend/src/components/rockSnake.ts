@@ -1,6 +1,6 @@
 import Phaser from "phaser";
 import { SNAKE_GLOW } from "../art/textures";
-import { Slither } from "../game/snake";
+import { LUMP_SPEED, Slither } from "../game/snake";
 import type { BossState } from "../game/types";
 import type { BossBody } from "./bossBody";
 
@@ -13,7 +13,13 @@ const BEAD = 11;
 const NECK_WIDTH = 17;
 const TAIL_WIDTH = 7;
 const RATTLES = 4;
+/** The spine sticks out this far past the middle of the last stone, px. */
+const TAIL_END = 34;
 const HURT_SECONDS = 0.16;
+/** The spine follows the last stone in or out at this speed, px/s. */
+const LENGTH_SPEED = 420;
+/** Food closer than this to its mouth makes the ring around it glow brighter, px. */
+const SMELLS = 420;
 
 /**
  * The Rock Snake's body: the glowing spine its stones ride on, its tongue and its rattle, redrawn every
@@ -22,8 +28,10 @@ const HURT_SECONDS = 0.16;
 export class RockSnake implements BossBody {
   readonly slither: Slither;
   private readonly g: Phaser.GameObjects.Graphics;
-  /** Length of the body, head to the last stone. */
-  private readonly length: number;
+  /** Length of the body as drawn, head to tail: it follows the last stone. */
+  private length: number;
+  /** Where the lump of a swallowed rock is, px behind the head (none: Infinity). */
+  private lump = Infinity;
   private clock = 0;
   private hurtLeft = 0;
   private shimmerLeft = 0;
@@ -38,18 +46,37 @@ export class RockSnake implements BossBody {
   ) {
     if (!boss.snake) throw new Error(`${boss.name} is not a snake`);
     this.slither = new Slither(boss.snake);
-    this.length = boss.snake.head_gap + boss.layers.reduce((sum, layer) => sum + layer.plates * layer.spacing, 0);
+    this.length = boss.snake.head_gap + boss.layers.reduce((sum, layer) => sum + layer.plates * layer.spacing, 0) - boss.layers[boss.layers.length - 1].spacing + TAIL_END;
     this.g = scene.add.graphics().setDepth(depth);
     this.draw();
   }
 
-  update(dt: number): void {
-    if (this.dead) return;
+  /**
+   * Slide on and redraw. `tail`: how far behind the head the last stone is; `food`: rocks on its path.
+   * Returns how far it got (px).
+   */
+  update(dt: number, tail: number, food: readonly { x: number; y: number; radius: number }[] = []): number {
+    if (this.dead) return 0;
     this.clock += dt;
     this.hurtLeft -= dt;
     this.shimmerLeft -= dt;
-    if (!this.headless) this.slither.update(dt);
+    this.lump += LUMP_SPEED * dt;
+    const target = tail + TAIL_END;
+    this.length += Phaser.Math.Clamp(target - this.length, -LENGTH_SPEED * dt, LENGTH_SPEED * dt);
+    const moved = this.headless ? 0 : this.slither.update(dt);
     this.draw();
+    this.drawFood(food);
+    return moved;
+  }
+
+  /** It swallowed a rock: a lump runs down its body. */
+  gulp(): void {
+    this.lump = 0;
+  }
+
+  /** How much a part this far behind the head bulges as the lump passes (1 = not at all). */
+  bulge(behind: number): number {
+    return 1 + 0.32 * Math.exp(-(((behind - this.lump) / 42) ** 2));
   }
 
   /** It rears back and spits from its mouth. */
@@ -89,7 +116,7 @@ export class RockSnake implements BossBody {
   private draw(): void {
     const g = this.g.clear();
     const hurt = this.hurtLeft > 0;
-    const width = (behind: number) => NECK_WIDTH + (TAIL_WIDTH - NECK_WIDTH) * (behind / this.length);
+    const width = (behind: number) => (NECK_WIDTH + (TAIL_WIDTH - NECK_WIDTH) * (behind / this.length)) * this.bulge(behind);
     const beads: { x: number; y: number; heading: number; behind: number }[] = [];
     for (let behind = this.length; behind >= 14; behind -= BEAD) beads.push({ ...this.slither.at(behind), behind });
     // Shadow, spine, ribs, then the light running along it
@@ -117,6 +144,17 @@ export class RockSnake implements BossBody {
     if (this.headless) return;
     if (this.slither.staggered) this.drawStunned(g);
     else this.drawTongue(g);
+  }
+
+  /** A ring around every rock it's going to swallow, brighter as it gets close. */
+  private drawFood(food: readonly { x: number; y: number; radius: number }[]): void {
+    if (this.slither.staggered || this.headless) return; // no appetite
+    const mouth = this.ahead(30);
+    const beat = 0.5 + 0.5 * Math.sin(this.clock * 5);
+    for (const rock of food) {
+      const near = Math.max(0, 1 - Math.hypot(rock.x - mouth.x, rock.y - mouth.y) / SMELLS);
+      this.g.lineStyle(3, SNAKE_GLOW, 0.3 + 0.25 * beat + 0.4 * near).strokeCircle(rock.x, rock.y, rock.radius + 7 + beat * 3);
+    }
   }
 
   /** Amber beads at the tip of the tail, shaking (harder while it dashes). */

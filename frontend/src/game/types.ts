@@ -190,7 +190,7 @@ export interface FieldItem {
   parent_id?: number | null;
   /** Turned to stone by Alchemist's Touch: worth (and counts as) a rock. */
   petrified?: boolean;
-  /** Rides on a boss snake, this far behind the tip of its path (0 = its head). */
+  /** Rides on a boss snake, this far behind its head along the path (0 = the head). */
   behind?: number | null;
 }
 
@@ -217,6 +217,10 @@ export interface SnakeState {
   dash_mult: number;
   dash_seconds: number;
   stagger_mult: number;
+  /** Stones behind a gap slide forward this many px for every px the snake travels, so it gets shorter. */
+  close_up: number;
+  /** Mineral ids of the rocks it swallows (each makes it a stone longer, up to its full length). */
+  eats: string[];
 }
 
 /**
@@ -251,7 +255,7 @@ export interface BossInfo {
 }
 
 export interface BossActionResult {
-  action: "throw" | "slam" | "regrow" | "barrels" | "dash" | "none";
+  action: "throw" | "slam" | "regrow" | "barrels" | "rocks" | "dash" | "none";
   spawned: FieldItem[];
 }
 

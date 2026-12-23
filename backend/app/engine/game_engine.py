@@ -236,7 +236,9 @@ def grab(run: RunState, item_id: int, content: GameContent, boss_at: float | Non
 # --- Collecting (triggers) -----------------------------------------------------------------------
 
 
-def collect_item(run: RunState, item_id: int, content: GameContent, haul_size: int = 1) -> CollectResult:
+def collect_item(
+    run: RunState, item_id: int, content: GameContent, haul_size: int = 1, boss_at: float | None = None
+) -> CollectResult:
     """The hook brought an item back to the miner. `haul_size` = items the same throw brought back."""
     item = _find_item(run, item_id)
     mineral = content.minerals_by_id[item.mineral_id]
@@ -245,6 +247,7 @@ def collect_item(run: RunState, item_id: int, content: GameContent, haul_size: i
     if item.weight > run.hook.max_lift_weight:
         raise GameRuleError("Item is too heavy to lift")
     boss_engine.check_heart(run, item)
+    boss_engine.move_to(run, boss_at)
     run.items.remove(item)
     e = run.effects
     result = CollectResult(value=0, critical=False)
@@ -398,13 +401,14 @@ def shatter(run: RunState, item_id: int, content: GameContent) -> list[FieldItem
     return _spawn(run, content, mineral.shatter_into, spots, parent_id=crystal.id)
 
 
-def drill_item(run: RunState, item_id: int, content: GameContent) -> list[int]:
+def drill_item(run: RunState, item_id: int, content: GameContent, boss_at: float | None = None) -> list[int]:
     """Bore Drill: the hook shredded a rock it passed through. No money."""
     item = _find_item(run, item_id)
     if run.hook.drill <= 0:
         raise GameRuleError("The hook cannot drill")
     if content.minerals_by_id[item.mineral_id].category != "rock":
         raise GameRuleError("Only rocks can be drilled")
+    boss_engine.move_to(run, boss_at)
     run.items.remove(item)
     return [item.id]
 
@@ -674,6 +678,14 @@ def boss_action(run: RunState, content: GameContent, boss_at: float | None = Non
     _require_playing(run)
     boss_engine.move_to(run, boss_at)
     return boss_engine.boss_action(run, content)
+
+
+def boss_eats(run: RunState, rock_id: int, content: GameContent, boss_at: float | None = None) -> BlastResult:
+    """A boss snake's head reached a rock: it swallows it, and grows a stone if it isn't at full length."""
+    _require_playing(run)
+    boss_engine.move_to(run, boss_at)
+    eaten, grown = boss_engine.eat(run, rock_id, content)
+    return BlastResult(destroyed=eaten, spawned=grown)
 
 
 def _set_theme(run: RunState, layout: LevelLayout) -> None:

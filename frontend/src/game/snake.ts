@@ -1,10 +1,26 @@
-import type { SnakeState } from "./types";
+import type { BossState, FieldItem, SnakeState } from "./types";
 
 /** After losing a stone the snake recoils: this much slower for this long. */
 const FLINCH_MULT = 0.35;
 const FLINCH_SECONDS = 0.45;
+/** A lump (a swallowed rock) runs down the body this fast, px/s. */
+export const LUMP_SPEED = 900;
 /** Half the distance over which the body's direction is measured, px. */
 const HEADING_SPAN = 9;
+
+/**
+ * While the snake travels `moved` px, stones behind a gap slide forward until they're back in line, so a
+ * snake that lost some really gets shorter. `stones` are the ones still riding on it. The backend
+ * (engine/boss_engine.py _close_up) does exactly the same, so both agree on what a blast hits.
+ */
+export function closeUp(boss: BossState, stones: Pick<FieldItem, "mineral_id" | "behind">[], moved: number): void {
+  if (!boss.snake) return;
+  let place = boss.snake.head_gap;
+  for (const stone of [...stones].sort((a, b) => a.behind! - b.behind!)) {
+    stone.behind = Math.max(place, stone.behind! - boss.snake.close_up * moved);
+    place += boss.layers.find((layer) => layer.plate === stone.mineral_id)?.spacing ?? 0;
+  }
+}
 
 /**
  * How a boss snake slides along its loop. The backend sends the loop as evenly spaced points; everything
@@ -34,10 +50,13 @@ export class Slither {
     return this.dashing ? speed * dash_mult : speed;
   }
 
-  update(dt: number): void {
-    this.travelled += this.speed * dt;
+  /** Slide on. Returns how far it got (px), for `closeUp`. */
+  update(dt: number): number {
+    const moved = this.speed * dt;
+    this.travelled += moved;
     if (this.flinchLeft > 0) this.flinchLeft -= dt;
     else if (this.dashLeft > 0) this.dashLeft -= dt;
+    return moved;
   }
 
   dash(): void {

@@ -4,7 +4,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field, model_validator
 
-BossAction = Literal["throw", "slam", "regrow", "barrels", "dash"]
+BossAction = Literal["throw", "slam", "regrow", "barrels", "rocks", "dash"]
 
 
 class PlateLayer(BaseModel):
@@ -35,6 +35,15 @@ class SnakeSpec(BaseModel):
     barrels: int = Field(default=0, ge=0, le=10)
     more_barrels: int = Field(default=0, ge=0)
     max_barrels: int = Field(default=0, ge=0)
+    #: When it loses stones the ones behind close up, so it gets shorter: they slide this many px forward
+    #: for every px it travels.
+    close_up: float = Field(gt=0)
+    #: Rocks it swallows when it meets them (mineral ids). Each one makes it a stone longer, up to its full length.
+    eats: list[str] = Field(min_length=1)
+    #: Such rocks on its path at the start; "rocks" drops this many more ahead of it, up to max_rocks at a time.
+    rocks: int = Field(default=0, ge=0, le=4)
+    more_rocks: int = Field(default=0, ge=0)
+    max_rocks: int = Field(default=0, ge=0)
 
 
 class Boss(BaseModel):
@@ -87,9 +96,13 @@ class Boss(BaseModel):
                 raise ValueError("expose_at must be below the number of stones on the snake")
             if any(layer.spacing <= 0 for layer in self.layers):
                 raise ValueError("a snake's layers need a spacing")
+            if {"regrow", "slam"} & set(self.actions):
+                raise ValueError("snakes don't slam, and only grow back by eating rocks")
+            if set(self.snake.eats) & set(self.throw_rocks):
+                raise ValueError("a snake can't spit the rocks it eats")  # they'd land where it never comes
             return self
-        if {"barrels", "dash"} & set(self.actions):
-            raise ValueError("only snakes dash and drop barrels")
+        if {"barrels", "rocks", "dash"} & set(self.actions):
+            raise ValueError("only snakes dash and drop things around their path")
         if self.expose_at >= self.layers[-1].plates:
             raise ValueError("expose_at must be below the number of plates on the innermost layer")
         radii = [layer.ring_radius for layer in self.layers]
