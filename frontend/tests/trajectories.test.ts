@@ -20,6 +20,7 @@ function throwAt(hook: Hook<Item>, angle: number, items: Item[]) {
   const tips: Point[] = [];
   const outbound: Point[] = [];
   const delivered: string[] = [];
+  const bumped: string[] = [];
   let bounced = 0;
   let field = [...items];
   for (let t = 0; t < 30 && (t === 0 || hook.state !== "swinging"); t += 1 / 60) {
@@ -29,8 +30,9 @@ function throwAt(hook: Hook<Item>, angle: number, items: Item[]) {
     if (hook.state === "shooting") outbound.push({ x: hook.tipX, y: hook.tipY });
     delivered.push(...ev.delivered.map((i) => i.name));
     bounced += ev.bounced.length;
+    bumped.push(...ev.bumped.map((i) => i.name));
   }
-  return { tips, outbound, delivered, bounced, back: hook.state === "swinging" };
+  return { tips, outbound, delivered, bounced, bumped, back: hook.state === "swinging" };
 }
 
 /** Distance of a point from the straight line the hook was aimed along. */
@@ -86,11 +88,19 @@ describe("trajectories", () => {
     const barrel = () => item("tnt", 480, 250, { radius: 16, small: false, homingTarget: false, solid: true });
     const result = throwAt(makeHook({ obstacleBounces: 3 }), 0, [barrel()]);
     expect(result.bounced).toBe(1);
+    expect(result.bumped).toEqual(["tnt"]); // reported, so the scene can set it off
     expect(result.delivered).toEqual([]);
     expect(throwAt(makeHook(), 0, [barrel()]).delivered).toEqual(["tnt"]);
     const onRock = throwAt(makeHook({ obstacleBounces: 3 }), 0, [rock("r", 480, 250)]);
     expect(onRock.bounced).toBe(0);
     expect(onRock.delivered).toEqual(["r"]);
+  });
+
+  it("Pinball Claw bumps each barrel only once, even in a tight cluster", () => {
+    const barrel = (name: string, x: number, y: number) => item(name, x, y, { radius: 16, small: false, homingTarget: false, solid: true });
+    const { bumped, back } = throwAt(makeHook({ obstacleBounces: 3 }), 0, [barrel("a", 480, 250), barrel("b", 470, 205), barrel("c", 492, 205)]);
+    expect(new Set(bumped).size).toBe(bumped.length);
+    expect(back).toBe(true);
   });
 
   it("Phase Hook passes through rocks to the gold behind", () => {

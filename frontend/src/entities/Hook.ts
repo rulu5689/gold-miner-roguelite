@@ -39,6 +39,8 @@ export interface HookEvents<T> {
   drilled: T[];
   /** Where the hook bounced (walls or obstacles), for effects. */
   bounced: Point[];
+  /** Barrels and snakes the Pinball Claw bounced off (the caller sets the barrels off). */
+  bumped: T[];
   /** Small loot the Kraken lashed out at and grabbed (also in `grabbed`), for the lash animation. */
   reached: T[];
 }
@@ -214,7 +216,7 @@ export class Hook<T extends Grabbable> {
     ghost.angle = this.angle;
     ghost.fire();
     const points: Point[] = [];
-    const events: HookEvents<T> = { grabbed: [], delivered: [], tooHeavy: [], drilled: [], bounced: [], reached: [] };
+    const events: HookEvents<T> = { grabbed: [], delivered: [], tooHeavy: [], drilled: [], bounced: [], bumped: [], reached: [] };
     let next = 0;
     while (ghost.state === "shooting" && ghost.flown < maxLength) {
       ghost.step(PREVIEW_STEP, items, events);
@@ -256,7 +258,7 @@ export class Hook<T extends Grabbable> {
   }
 
   update(dt: number, items: readonly T[]): HookEvents<T> {
-    const events: HookEvents<T> = { grabbed: [], delivered: [], tooHeavy: [], drilled: [], bounced: [], reached: [] };
+    const events: HookEvents<T> = { grabbed: [], delivered: [], tooHeavy: [], drilled: [], bounced: [], bumped: [], reached: [] };
     let remaining = dt;
     while (remaining > 0) {
       const step = Math.min(remaining, MAX_STEP);
@@ -391,7 +393,7 @@ export class Hook<T extends Grabbable> {
 
   private checkGrabs(items: readonly T[], events: HookEvents<T>): void {
     const p = this.params;
-    const free = (item: T) => !this.carried.includes(item) && !events.drilled.includes(item);
+    const free = (item: T) => !this.carried.includes(item) && !events.drilled.includes(item) && !events.bumped.includes(item);
     const ghosted = (item: T) => p.phase && item.solid;
     const distance = (item: T, from: Point = this.pos) => Math.hypot(item.x - from.x, item.y - from.y) - item.radius;
 
@@ -455,6 +457,7 @@ export class Hook<T extends Grabbable> {
   /** Pinball Claw: reflect off an obstacle's surface. */
   private bounceOff(obstacle: T, events: HookEvents<T>): void {
     this.obstacleBounces--;
+    events.bumped.push(obstacle);
     const nx0 = this.pos.x - obstacle.x;
     const ny0 = this.pos.y - obstacle.y;
     const n = Math.hypot(nx0, ny0) || 1;

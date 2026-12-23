@@ -73,7 +73,7 @@ Double Hook adds +1 capacity to the Black Hole and the Kraken.
 | Boomerang Line | Flies 30% faster in a big loop back toward the surface, grabbing as it goes (up to 2 items of any size), then snaps home | 2 (rare) |
 | Serpentine Line | Weaves in a wave about 90 px wide, 25% faster to make up for the longer path, and snaps at treasure on the line you aimed along; reels straight home | 1 |
 | Ricochet Hook | Bounces off the side and bottom walls once | 2 (rare) |
-| Pinball Claw | Bounces off TNT barrels and snakes (up to 3 bounces); rocks are grabbed as usual | 3 (rare) |
+| Pinball Claw | Bounces off TNT barrels (and sets them off) and snakes, up to 3 bounces; rocks are grabbed as usual | 3 (rare) |
 | Gravity Well | Bends gently toward the heaviest liftable treasure within 150 px; strength +1.5 | 1 |
 | Chain Hook | After a grab, a 50% chance to leap to the nearest item within 90 px and grab it too | 1 |
 | Orbiting Pebbles | A pebble circles the tip and snags small items without stopping the hook (up to 2 a throw) | 1 |

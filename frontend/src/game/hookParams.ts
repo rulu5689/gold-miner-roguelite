@@ -37,7 +37,7 @@ export interface HookParams {
   wave: number;
   /** Ricochet: bounces off the side and bottom walls. */
   wallBounces: number;
-  /** Pinball Claw: bounces off barrels and snakes (rocks are grabbed as usual). */
+  /** Pinball Claw: bounces off barrels (they blow up) and snakes; rocks are grabbed as usual. */
   obstacleBounces: number;
   /** Gravity Well: turn rate (rad/s) toward heavy treasure. */
   gravity: number;

@@ -260,7 +260,7 @@ export class GameScene extends Phaser.Scene {
     this.moveCreatures();
     this.moveSnake(dt);
 
-    const { grabbed, delivered, tooHeavy, drilled, bounced, reached } = this.hook.update(dt, this.field);
+    const { grabbed, delivered, tooHeavy, drilled, bounced, bumped, reached } = this.hook.update(dt, this.field);
     // Input can fire the hook between frames, so compare with where last frame ended.
     if (this.lastHookState === "swinging" && this.hook.state !== "swinging") this.onThrow();
     this.lastHookState = this.hook.state;
@@ -282,6 +282,11 @@ export class GameScene extends Phaser.Scene {
       this.effects.dust(b.x, b.y, 0xffe082, 5);
     }
     for (const rock of drilled) this.shred(rock);
+    for (const item of bumped) {
+      if (this.mineral(item).category !== "explosive") continue;
+      this.field = this.field.filter((i) => i !== item);
+      this.detonate(item); // a bumper: the hook is already on its way
+    }
     if (tooHeavy.length > 0) {
       const armored = tooHeavy.some((item) => this.isHeart(item));
       this.popup(armored ? bossWords(this.run.boss!).armored : "Too heavy!", "#ff8a80", this.hook.tipX, this.hook.tipY - 30);
