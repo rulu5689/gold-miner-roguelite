@@ -360,3 +360,63 @@ def test_greedy_gut_and_heirloom_stop_growing():
         if run.status == "choosing_upgrade":
             game_engine.choose_upgrade(run, run.upgrade_choices[0].id, content)
     assert run.heirloom_total == pytest.approx(game_engine.HEIRLOOM_MAX)
+
+
+# --- Trinkets with their own rules ---------------------------------------------------------------
+
+
+def test_gem_pouch_raises_gems_and_whatever_holds_one():
+    gems = ["diamond", "ruby", "crystal_shard", "mole_diamond"]
+    others = ["gold_large", "golden_scarab", "mole"]
+    values = {}
+    for trinkets in ([], ["gem_pouch"]):
+        run = make_run([item(i, m, 100 * i + 100, 400) for i, m in enumerate(gems + others)], trinkets=trinkets)
+        run.crits_disabled = True
+        for i, m in enumerate(gems + others):
+            run.crit_chance = 0  # a ruby adds some
+            values[m, bool(trinkets)] = game_engine.collect_item(run, i, content).value
+    bonus = content.trinkets_by_id["gem_pouch"].effects.gem_value
+    for m in gems:
+        assert values[m, True] == round(values[m, False] * (1 + bonus)), m
+    for m in others:
+        assert values[m, True] == values[m, False], m
+
+
+def test_gem_pouch_counts_gold_turned_into_a_gem():
+    upgrades = {"alchemists_touch": 1}
+    i = first_id_where(lambda r: r.transmuted, upgrades=upgrades)
+    run = make_run([item(i, "gold_small", 500, 500)], upgrades, ["gem_pouch"])
+    grabbed = game_engine.grab(run, i, content).value
+    bonus = content.trinkets_by_id["gem_pouch"].effects.gem_value
+    assert game_engine.collect_item(run, i, content).value == round(grabbed * (1 + bonus))
+
+
+def test_ruby_amulet_makes_crits_pay_triple():
+    for trinkets, times in (([], 2), (["ruby_amulet"], 3)):
+        run = make_run([item(0, "gold_large", 400, 400)], trinkets=trinkets)
+        run.crit_chance = 1.0
+        result = game_engine.collect_item(run, 0, content)
+        assert result.critical and result.value == 400 * times
+
+
+def test_dynamite_belt_adds_one_use_to_every_active():
+    upgrades = {"dynamite": 2, "turbo_reel": 1, "quick_reel": 1}
+    assert make_run([], upgrades).active_charges == {"dynamite": 2, "turbo_reel": 2}
+    assert make_run([], upgrades, ["dynamite_belt"]).active_charges == {"dynamite": 3, "turbo_reel": 3}
+
+
+@pytest.mark.parametrize("held, gained", [([], 1), (["lucky_charm", "copper_coin", "iron_winch"], 0)])
+def test_dynamite_belt_found_mid_level_works_at_once_unless_bagged(held, gained):
+    belt = content.trinkets_by_id["dynamite_belt"]
+    run = make_run([], {"turbo_reel": 1}, held)
+    left = run.active_charges["turbo_reel"] - 1
+    game_engine.use_active(run, "turbo_reel", content)
+    assert game_engine._gain_trinket(run, belt) == gained
+    assert run.active_charges == {"turbo_reel": left + gained} and (belt.id in run.equipped) == bool(gained)
+
+
+def test_only_lead_line_shows_the_aim():
+    assert make_run([], {"lead_line": 1}).hook.aim_line == 1
+    bent = {"ricochet_hook": 1, "boomerang_line": 1, "serpentine_line": 1}
+    run = make_run([], bent)
+    assert "wanderer" in run.transformations and run.hook.aim_line == 0

@@ -50,6 +50,8 @@ export interface Bounds {
 
 /** Max simulated time per sub-step, so a fast hook can't skip past small items. */
 const MAX_STEP = 1 / 480;
+/** The Lead Line's ghost throw runs every frame, so it takes bigger steps. */
+const PREVIEW_STEP = 1 / 240;
 /** Homing only locks onto treasure within this angle of where the hook is heading. */
 export const HOMING_CONE = 0.35;
 /** Gravity Well looks for heavy items within this angle and distance. */
@@ -125,6 +127,8 @@ export class Hook<T extends Grabbable> {
   /** Items stuck this throw (magnet, pebbles, lodestone). */
   private stuck = 0;
   private lodestoneLeft = 0;
+  /** False for the Lead Line's ghost throw, which steers but never grabs or bumps into anything. */
+  private touchesItems = true;
 
   constructor(
     readonly originX: number,
@@ -197,25 +201,21 @@ export class Hook<T extends Grabbable> {
     return true;
   }
 
-  /** Whether the hook's path isn't a straight line from the aim (curves, waves, wall bounces): worth previewing. */
-  get bends(): boolean {
-    const p = this.params;
-    return p.curveRadius > 0 || p.wave > 0 || p.wallBounces > 0;
-  }
-
   /**
-   * Where a throw at the current aim would go on an empty field (curves, waves and wall bounces
-   * included; homing, gravity and obstacles depend on what's there). Points every `spacing` px.
+   * Lead Line: where a throw at the current aim would go if nothing stopped it. It steers like a real
+   * throw (curves, waves, wall bounces, homing, gravity) but touches nothing. Points every `spacing`
+   * px. The default length reaches past the walls (up to ~1000 px away), so bounces show.
    */
-  previewPath(maxLength = 700, spacing = 16): Point[] {
+  previewPath(items: readonly T[] = [], maxLength = 1500, spacing = 16): Point[] {
     const ghost = new Hook<T>(this.originX, this.originY, this.params, this.bounds);
+    ghost.touchesItems = false;
     ghost.angle = this.angle;
     ghost.fire();
     const points: Point[] = [];
     const events: HookEvents<T> = { grabbed: [], delivered: [], tooHeavy: [], drilled: [], bounced: [], reached: [] };
     let next = 0;
     while (ghost.state === "shooting" && ghost.flown < maxLength) {
-      ghost.step(MAX_STEP, [], events);
+      ghost.step(PREVIEW_STEP, items, events);
       if (ghost.flown >= next) {
         points.push({ ...ghost.pos });
         next += spacing;
@@ -309,7 +309,7 @@ export class Hook<T extends Grabbable> {
     if (Math.hypot(this.pos.x - last.x, this.pos.y - last.y) >= TRAIL_SPACING) this.trail.push({ ...this.pos });
 
     const bouncesBefore = events.bounced.length;
-    this.checkGrabs(items, events);
+    if (this.touchesItems) this.checkGrabs(items, events);
     if (this.state === "shooting") this.checkWalls(events);
     if (events.bounced.length > bouncesBefore) {
       this.seekAfterBounce(items);

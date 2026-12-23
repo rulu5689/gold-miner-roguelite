@@ -84,10 +84,18 @@ class Effects(BaseModel):
     orbiters: float = 0
     #: Phase Hook: pass through rocks, barrels and snakes.
     phase: float = 0
+    #: Lead Line: 1 = a dotted line shows where the throw would go while you aim.
+    aim_line: float = 0
     # Run effects
     crit_chance: float = 0
+    #: Ruby Amulet: critical hits pay x(2 + this).
+    crit_mult: float = 0
     time_bonus: float = 0
     value_mult: float = 0
+    #: Gem Pouch: extra value for gems and anything holding one (added to value_mult).
+    gem_value: float = 0
+    #: Dynamite Belt: extra uses per level for every active enhancement.
+    extra_charges: float = 0
     #: Fraction of each haul's money that is lost (Sandworm eats it).
     loot_eaten: float = 0
     #: Rocks pay at least this much per unit of weight (Midas Claw: priced like gold).
@@ -244,3 +252,5 @@ class HookModifiers(BaseModel):
     orbiters: float = 0
     #: Phase Hook: pass through rocks, barrels and snakes.
     phase: float = 0
+    #: Lead Line: 1 = show where the throw would go while aiming.
+    aim_line: float = 0

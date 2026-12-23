@@ -55,6 +55,8 @@ export interface HookParams {
   stickCapacity: number;
   /** Kraken: once a throw, small loot within this many px of the tip gets lashed onto the hook (0 = off). */
   reach: number;
+  /** Lead Line: show where the throw would go while aiming. */
+  aimLine: boolean;
 }
 
 export const DEFAULT_HOOK_PARAMS: Readonly<HookParams> = {
@@ -84,6 +86,7 @@ export const DEFAULT_HOOK_PARAMS: Readonly<HookParams> = {
   magnetAll: false,
   stickCapacity: 0,
   reach: 0,
+  aimLine: false,
 };
 
 /** Applies the backend's upgrade modifiers to the base hook numbers. */
@@ -113,5 +116,6 @@ export function applyModifiers(base: Readonly<HookParams>, mods: HookModifiers):
     magnetAll: (mods.magnet_all ?? 0) > 0,
     stickCapacity: mods.stick_capacity ?? 0,
     reach: mods.reach ?? 0,
+    aimLine: (mods.aim_line ?? 0) > 0,
   };
 }

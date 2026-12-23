@@ -9,8 +9,12 @@ const PAD = 20;
 const SLOT_W = 176;
 const SLOT_H = 40;
 const SLOT_GAP = 10;
-const CHIP_H = 28;
 const CHIP_GAP = 8;
+/** Bag chips shrink when there are too many for three rows. */
+const CHIP_SIZES = [
+  { height: 28, rowGap: 6, font: 15, maxRows: 3 },
+  { height: 20, rowGap: 5, font: 12, maxRows: 4 },
+];
 const ROWS_Y = 32;
 
 export interface TrinketBarOptions {
@@ -123,26 +127,36 @@ export class TrinketBar {
     this.content.add(scene.add.graphics().lineStyle(1.5, 0xd4a017, 0.35).lineBetween(left - 18, 14, left - 18, TRINKET_BAR_H - 14));
     const bag = inBag(run);
     this.content.add(scene.add.text(left, 7, bag.length ? `In your bag  (${bag.length}, no effect)` : "Your bag is empty", textStyle(17, "#bcaaa4", { fontStyle: "bold" })));
-    let x = left;
-    let y = ROWS_Y;
-    for (const id of bag) {
-      const w = this.chipWidth(id);
-      if (x + w > TRINKET_BAR_W - PAD && x > left) {
-        x = left;
-        y += CHIP_H + 6;
-      }
-      this.chip(id, x, y, w, CHIP_H, 15);
-      x += w + CHIP_GAP;
-    }
+    this.drawBag(bag, left);
     this.message.setText(this.describe());
+  }
+
+  private drawBag(bag: string[], left: number): void {
+    for (const size of CHIP_SIZES) {
+      const spots: { id: string; x: number; w: number; row: number }[] = [];
+      let x = left;
+      let row = 0;
+      for (const id of bag) {
+        const w = this.chipWidth(id, size.font);
+        if (x + w > TRINKET_BAR_W - PAD && x > left) {
+          x = left;
+          row++;
+        }
+        spots.push({ id, x, w, row });
+        x += w + CHIP_GAP;
+      }
+      if (row >= size.maxRows && size !== CHIP_SIZES[CHIP_SIZES.length - 1]) continue;
+      for (const s of spots) this.chip(s.id, s.x, ROWS_Y + s.row * (size.height + size.rowGap), s.w, size.height, size.font);
+      return;
+    }
   }
 
   private label(id: string): string {
     return this.options.fresh.has(id) ? `${this.name(id)}  NEW` : this.name(id);
   }
 
-  private chipWidth(id: string): number {
-    const probe = this.scene.add.text(0, 0, this.label(id), textStyle(15));
+  private chipWidth(id: string, font: number): number {
+    const probe = this.scene.add.text(0, 0, this.label(id), textStyle(font));
     const w = probe.width + 22;
     probe.destroy();
     return w;

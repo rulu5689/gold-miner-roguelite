@@ -61,6 +61,7 @@ class CollectResult:
     spawned: list[FieldItem] = field(default_factory=list)
     destroyed: list[int] = field(default_factory=list)
     refilled: str | None = None
+    charges_added: int = 0
     hot: bool = False
     bonus: int = 0
     bonus_reason: str = ""
@@ -205,6 +206,7 @@ def grab(run: RunState, item_id: int, content: GameContent) -> GrabResult:
         roll = make_rng(run.seed, run.level, "transmute", item.id).random()
         if roll < e.transmute_chance:
             item.value *= 3
+            item.transmuted = True
             result.transmuted = True
         elif roll < 2 * e.transmute_chance:
             item.value = stone_value(item.weight)
@@ -253,7 +255,7 @@ def collect_item(run: RunState, item_id: int, content: GameContent, haul_size: i
         if available:
             rng = make_rng(run.seed, run.level, "boss-trinket")
             result.trinket = rng.choices(available, weights=[t.drop_weight for t in available], k=1)[0]
-            _gain_trinket(run, result.trinket)
+            result.charges_added = _gain_trinket(run, result.trinket)
             _recompute(run, content)
 
     # Streaks and rock-fed rules (a petrified nugget is a rock now)
@@ -268,7 +270,7 @@ def collect_item(run: RunState, item_id: int, content: GameContent, haul_size: i
     if mineral.category == "chest":
         trinket = _roll_chest_trinket(run, item, content)
         if trinket:
-            _gain_trinket(run, trinket)
+            result.charges_added = _gain_trinket(run, trinket)
             _recompute(run, content)
             result.trinket = trinket
             _after_haul(run, item, content, result)
@@ -277,10 +279,11 @@ def collect_item(run: RunState, item_id: int, content: GameContent, haul_size: i
     base = item.value
     if category == "rock" and run.rock_value_per_weight > 0:
         base = max(base, round(run.rock_value_per_weight * item.weight))
-    value = base * (1 + run.value_mult)
+    gem = mineral.category == "gem" or mineral.holds_gem or item.transmuted
+    value = base * (1 + run.value_mult + (e.gem_value if gem else 0))
     result.critical = make_rng(run.seed, run.level, "crit", item.id).random() < run.crit_chance
     if result.critical:
-        value *= 2
+        value *= 2 + e.crit_mult
     if run.gold_rush_items > 0:
         value *= run.gold_rush_mult
         run.gold_rush_items -= 1
@@ -337,7 +340,7 @@ def _feed_rock(run: RunState, rock: FieldItem, content: GameContent, result: Col
             available = trinket_pool(run, content)
             if available and rng.random() < CHEST_TRINKET_CHANCE:
                 trinket = rng.choices(available, weights=[t.drop_weight for t in available], k=1)[0]
-                _gain_trinket(run, trinket)
+                result.charges_added = _gain_trinket(run, trinket)
                 result.trinket = trinket
                 _recompute(run, content)
             else:
@@ -544,18 +547,24 @@ def equip_trinkets(run: RunState, trinket_ids: list[str], content: GameContent) 
     _recompute(run, content)
 
 
-def _gain_trinket(run: RunState, trinket: Trinket) -> None:
-    """A new trinket fills a free slot, or goes in the bag (call _recompute after)."""
+def _gain_trinket(run: RunState, trinket: Trinket) -> int:
+    """A new trinket fills a free slot, or goes in the bag (call _recompute after). Returns how many
+    uses every active gained (Dynamite Belt counts from this level on)."""
     run.trinkets.append(trinket.id)
-    if len(run.equipped) < run.trinket_slots:
-        run.equipped.append(trinket.id)
+    if len(run.equipped) >= run.trinket_slots:
+        return 0
+    run.equipped.append(trinket.id)
+    extra = int(trinket.effects.extra_charges)
+    for uid in run.active_charges:
+        run.active_charges[uid] += extra
+    return extra if run.active_charges else 0
 
 
 def _start_level(run: RunState, content: GameContent) -> None:
     """Reset per-level state: active uses refill, Gold Rush ends, streaks and rains reset."""
     run.status = "playing"
     run.active_charges = {
-        uid: (e.charges or 0) * stacks
+        uid: (e.charges or 0) * stacks + int(run.effects.extra_charges)
         for uid, stacks in run.upgrades.items()
         if (e := content.upgrades_by_id[uid]).kind == "active"
     }

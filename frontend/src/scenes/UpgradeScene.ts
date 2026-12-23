@@ -62,14 +62,14 @@ export class UpgradeScene extends Phaser.Scene {
 
     const transformations = (this.registry.get("transformations") as Transformation[] | undefined) ?? [];
     const cardY = hasTrinkets ? 238 : height / 2 - CARD_H / 2 + 50;
-    const families = choices.map((upgrade, i) => {
+    const painters = choices.map((upgrade, i) => {
       const x = (width - totalW) / 2 + i * (CARD_W + GAP);
       return this.drawCard(x, cardY, i + 1, upgrade, run.upgrades[upgrade.id] ?? 0, () => void choose(upgrade), i);
     });
-    // The cards' transformation progress depends on which trinkets are in use.
-    const paintFamilies = () => choices.forEach((upgrade, i) => families[i](familyProgress(upgrade, this.run, transformations)));
-    paintFamilies();
-    if (hasTrinkets) this.addTrinketBar((width - TRINKET_BAR_W) / 2, cardY + CARD_H + 24, transformations, paintFamilies);
+    // Transformation progress and uses per level depend on which trinkets are in use.
+    const paintCards = () => choices.forEach((upgrade, i) => painters[i](familyProgress(upgrade, this.run, transformations), this.run.effects.extra_charges));
+    paintCards();
+    if (hasTrinkets) this.addTrinketBar((width - TRINKET_BAR_W) / 2, cardY + CARD_H + 24, transformations, paintCards);
 
     const keys = ["ONE", "TWO", "THREE"];
     choices.forEach((upgrade, i) => this.input.keyboard?.once(`keydown-${keys[i]}`, () => void choose(upgrade)));
@@ -117,8 +117,8 @@ export class UpgradeScene extends Phaser.Scene {
     this.input.keyboard?.on("keydown-ENTER", () => bar.confirm());
   }
 
-  /** Draws an upgrade card; the function it returns sets the card's transformation lines. */
-  private drawCard(x: number, y: number, key: number, upgrade: Upgrade, owned: number, onPick: () => void, index: number): (family: string[]) => void {
+  /** Draws an upgrade card; the function it returns sets what depends on trinkets: transformation lines and uses per level. */
+  private drawCard(x: number, y: number, key: number, upgrade: Upgrade, owned: number, onPick: () => void, index: number): (family: string[], extraUses: number) => void {
     const theme = cardTheme(upgrade);
     const card = this.add.container(x, y + 30).setAlpha(0);
     this.tweens.add({ targets: card, y, alpha: 1, delay: index * 90, duration: 320, ease: "Cubic.out" });
@@ -151,10 +151,8 @@ export class UpgradeScene extends Phaser.Scene {
         .text(CARD_W / 2, 162, upgrade.description, textStyle(19, "#f3e5c0", { align: "center", wordWrap: { width: CARD_W - 44 } }))
         .setOrigin(0.5),
     );
-    if (upgrade.kind === "active") {
-      const uses = (upgrade.charges ?? 0) * (owned + 1);
-      card.add(this.add.text(CARD_W / 2, CARD_H - 70, `${uses} use${uses > 1 ? "s" : ""} per level`, textStyle(18, "#ffab91")).setOrigin(0.5));
-    }
+    const usesLine = this.add.text(CARD_W / 2, CARD_H - 70, "", textStyle(18, "#ffab91")).setOrigin(0.5);
+    card.add(usesLine);
     const familyLines = this.add.container(0, 0);
     card.add(familyLines);
     const level = upgrade.max_stacks === 1 ? "New" : owned === 0 ? `New · max ${upgrade.max_stacks}` : `Lv ${owned} → ${owned + 1} / ${upgrade.max_stacks}`;
@@ -171,7 +169,11 @@ export class UpgradeScene extends Phaser.Scene {
     });
     zone.on("pointerdown", onPick);
 
-    return (family) => {
+    return (family, extraUses) => {
+      if (upgrade.kind === "active") {
+        const uses = (upgrade.charges ?? 0) * (owned + 1) + extraUses;
+        usesLine.setText(`${uses} use${uses > 1 ? "s" : ""} per level`);
+      }
       familyLines.removeAll(true);
       family.forEach((line, k) => {
         const ready = line.endsWith("TRANSFORM!");

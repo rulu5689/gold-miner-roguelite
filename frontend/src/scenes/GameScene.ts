@@ -625,13 +625,18 @@ export class GameScene extends Phaser.Scene {
       const jackpot = haulSize >= 3 && res.effects.jackpot_mult > 0 ? "JACKPOT!  " : "";
       if (jackpot || res.value >= CHEER_VALUE * 2) sound.fanfare();
       if (res.critical) sound.crit();
-      if (res.critical) this.popup(`${jackpot}CRITICAL x2!  +$${res.value}${eaten}`, "#ff80ab", HOOK_ORIGIN.x + 50, y, 30);
+      if (res.critical) this.popup(`${jackpot}CRITICAL x${2 + res.effects.crit_mult}!  +$${res.value}${eaten}`, "#ff80ab", HOOK_ORIGIN.x + 50, y, 30);
       else this.popup(`${jackpot}+$${res.value}${eaten}`, jackpot ? "#ffd54f" : "#b9f6ca", HOOK_ORIGIN.x + 50, y, jackpot ? 32 : 28);
       y -= 36;
     }
     if (res.bonus > 0) {
       this.popup(`${res.bonus_reason}  +$${res.bonus}`, "#ffe082", HOOK_ORIGIN.x - 60, y, 24);
       y -= 32;
+    }
+    if (res.charges_added > 0) {
+      for (const id of Object.keys(this.run.active_charges)) this.run.active_charges[id] += res.charges_added;
+      this.popup(`+${res.charges_added} use of every active!`, "#ffab91", HOOK_ORIGIN.x, y, 22);
+      y -= 30;
     }
     if (res.refilled) {
       this.run.active_charges[res.refilled] = (this.run.active_charges[res.refilled] ?? 0) + 1;
@@ -1133,10 +1138,10 @@ export class GameScene extends Phaser.Scene {
     else if (this.run.hook_form === "black_hole") drawBlackHole(g, pose, this.time.now, h.params.vacuumRadius, h.state === "shooting");
     else drawClaw(g, pose);
     drawPebbles(g, h.pebbles);
-    // Curved, weaving or bouncing hooks: dotted preview of where this aim would go.
-    if (h.state === "swinging" && h.bends) {
-      const points = h.previewPath();
-      points.forEach((pt, i) => g.fillStyle(0xfff3d6, 0.55 * (1 - i / points.length)).fillCircle(pt.x, pt.y, 2.6));
+    // Lead Line: dots along where this aim would go.
+    if (h.state === "swinging" && h.params.aimLine) {
+      const points = h.previewPath(this.field);
+      points.forEach((pt, i) => g.fillStyle(0xfff3d6, 0.65 - 0.4 * (i / points.length)).fillCircle(pt.x, pt.y, 2.8));
     }
     // Kraken lash: a thin tentacle reaches out, wraps the loot and yanks it back.
     for (const [id, pull] of this.pulls) {

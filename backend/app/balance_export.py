@@ -40,7 +40,9 @@ def describe(build: dict, content) -> dict:
         "hook": hook_modifiers(effects).model_dump(),
         "run": {
             "crit_chance": 0.0 if no_crit else min(1.0, effects.crit_chance),
+            "crit_mult": effects.crit_mult,
             "value_mult": effects.value_mult,
+            "gem_value": effects.gem_value,
             "loot_eaten": min(0.9, effects.loot_eaten),
             "rock_value_per_weight": effects.rock_value_per_weight,
             "time_limit": LEVEL_DURATION_SECONDS + round(effects.time_bonus),

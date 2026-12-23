@@ -38,6 +38,8 @@ class FieldItem(BaseModel):
     parent_id: int | None = None
     #: Alchemist's Touch turned this nugget to stone: it's worth (and counts as) a rock.
     petrified: bool = False
+    #: Alchemist's Touch turned this nugget into a gem (Gem Pouch counts it).
+    transmuted: bool = False
 
 
 class RunState(BaseModel):
@@ -189,6 +191,8 @@ class CollectResponse(BaseModel):
     #: Items that appeared (Coin Fountain, Crystal Garden) and items removed (Knockout Coin).
     spawned: list[FieldItem] = Field(default_factory=list)
     destroyed_ids: list[int] = Field(default_factory=list)
+    #: Dynamite Belt, found mid-level: every active gained this many uses.
+    charges_added: int = 0
     #: Crit Cascade refilled this active.
     refilled: str | None = None
     #: Hot Streak: the next throw reels 3x faster.

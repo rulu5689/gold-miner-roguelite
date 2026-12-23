@@ -192,18 +192,20 @@ describe("aiming: you catch what you aim at", () => {
     }
   });
 
-  it("only hooks that bend get a path preview", () => {
-    expect(makeHook().bends).toBe(false);
-    expect(makeHook({ obstacleBounces: 3, gravity: 2 }).bends).toBe(false); // depend on the field
-    expect(makeHook({ wave: 1 }).bends).toBe(true);
-    expect(makeHook({ curveRadius: 340 }).bends).toBe(true);
-    expect(makeHook({ wallBounces: 1 }).bends).toBe(true);
+  it("Lead Line: a straight aim runs to the wall, a Ricochet aim shows what comes after the bounce", () => {
+    for (const a of [-1.1, 0, 0.5]) {
+      const straight = Object.assign(makeHook(), { angle: a }).previewPath();
+      const bank = Object.assign(makeHook({ wallBounces: 1 }), { angle: a }).previewPath();
+      const end = straight[straight.length - 1];
+      expect(Math.min(end.x, bounds.width - end.x, bounds.height - end.y), `aim ${a}`).toBeLessThan(20);
+      expect(bank.length, `aim ${a}`).toBeGreaterThan(straight.length + 10); // at least 160 px past the wall
+    }
   });
 
   it("the preview traces the real flight on an empty field", () => {
-    for (const params of [{ wave: 1 }, { curveRadius: 340 }, { wallBounces: 1 }]) {
+    for (const params of [{}, { wave: 1 }, { curveRadius: 340 }, { wallBounces: 1 }]) {
       for (const a of [-0.9, 0.4, 1.1]) {
-        const preview = Object.assign(makeHook(params), { angle: a }).previewPath(500);
+        const preview = Object.assign(makeHook(params), { angle: a }).previewPath();
         // Fly the same throw for real, recording every sub-step
         const real = Object.assign(makeHook(params), { angle: a });
         real.fire();
@@ -213,8 +215,26 @@ describe("aiming: you catch what you aim at", () => {
           real.update(1 / 480, []);
         }
         expect(preview.length).toBeGreaterThan(5);
-        for (const p of preview) expect(Math.min(...flight.map((f) => Math.hypot(f.x - p.x, f.y - p.y)))).toBeLessThan(2); // within one sub-step
+        for (const p of preview) expect(Math.min(...flight.map((f) => Math.hypot(f.x - p.x, f.y - p.y)))).toBeLessThan(4); // within one preview step (3 px)
       }
+    }
+  });
+
+  it("the preview steers like the throw: bank shots, gravity and homing", () => {
+    const cases: [Partial<HookParams>, number, Item][] = [
+      [{ wallBounces: 1 }, 0.5, item("bank", 880, 420)],
+      [{ gravity: 1 }, 0.3, item("heavy", 619, 440, { weight: 8 })],
+      [{ homing: 0.5 }, -0.4, item("prey", 302, 420)],
+    ];
+    for (const [params, angle, target] of cases) {
+      const hook = Object.assign(makeHook(params), { angle });
+      const nearest = (path: Point[]) => Math.min(...path.map((p) => Math.hypot(p.x - target.x, p.y - target.y)));
+      const before = structuredClone(target);
+      expect(nearest(hook.previewPath()), target.name).toBeGreaterThan(target.radius + 6); // out of grab range without steering
+      expect(nearest(hook.previewPath([target])), target.name).toBeLessThan(target.radius + 6);
+      expect(target).toEqual(before); // looking changes nothing
+      expect(hook.state).toBe("swinging");
+      expect(throwAt(makeHook(params), angle, [target]).delivered).toEqual([target.name]);
     }
   });
 
@@ -222,7 +242,7 @@ describe("aiming: you catch what you aim at", () => {
     for (const a of [-1.0, -0.5, 0.3, 0.9]) {
       const hook = makeHook({ curveRadius: 340, grabAnySize: true, capacity: 2 });
       hook.angle = a;
-      const spot = hook.previewPath(600)[15];
+      const spot = hook.previewPath([], 600)[15];
       const { delivered } = throwAt(makeHook({ curveRadius: 340, grabAnySize: true, capacity: 2 }), a, [item("seen", spot.x, spot.y)]);
       expect(delivered, `aim ${a}`).toContain("seen");
     }

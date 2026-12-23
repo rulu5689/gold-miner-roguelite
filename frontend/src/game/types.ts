@@ -56,6 +56,10 @@ export interface Effects {
   chain_radius: number;
   orbiters: number;
   phase: number;
+  aim_line: number;
+  crit_mult: number;
+  gem_value: number;
+  extra_charges: number;
   loot_eaten: number;
   rock_value_per_weight: number;
   no_crit: number;
@@ -158,6 +162,7 @@ export interface HookModifiers {
   lodestone_radius: number;
   magnet_all: number;
   reach: number;
+  aim_line: number;
 }
 
 /** A transformation from register 3: own `needs` of its members and you transform. */
@@ -284,6 +289,8 @@ export interface CollectResult {
   hook: HookModifiers;
   spawned: FieldItem[];
   destroyed_ids: number[];
+  /** Dynamite Belt found mid-level: every active gained this many uses. */
+  charges_added: number;
   refilled: string | null;
   hot: boolean;
   bonus: number;

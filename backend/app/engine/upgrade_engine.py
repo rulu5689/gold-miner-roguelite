@@ -12,6 +12,9 @@ CHOICES_PER_LEVEL = 3
 #: Effect keys the game applies today. Live entries may only use these.
 SUPPORTED_EFFECTS = frozenset(HookModifiers.model_fields) | {
     "crit_chance",
+    "crit_mult",
+    "gem_value",
+    "extra_charges",
     "time_bonus",
     "value_mult",
     "loot_eaten",

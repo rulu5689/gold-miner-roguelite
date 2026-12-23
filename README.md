@@ -22,7 +22,7 @@ keep their original name.*
 - **Active enhancements** appear as buttons in the bottom-right corner. Press **Q / W / E / R / T** (in the order you picked them) or click the button. Uses refill every level.
 - **Golden chests** have a 35% chance to hold a **trinket** instead of gold, less for every trinket you already own (×0.8 each), so a run collects about 6 by level 13. Trinkets last for the rest of the run and never repeat. **Three work at once**; the rest wait in your bag, and you swap them on the upgrade screen.
 
-Money from an item = value × (1 + value bonus), then ×2 on a critical hit, then ×2 again during Gold Rush, then minus whatever a hook form eats.
+Money from an item = value × (1 + value bonus), then ×2 on a critical hit (×3 with Ruby Amulet), then ×2 again during Gold Rush, then minus whatever a hook form eats.
 
 ## Upgrades
 
@@ -40,6 +40,7 @@ After each level you pick 1 of 3 from all **live** enhancements in register 1, p
 | Lucky Strike | Critical hit chance +10% | 3 |
 | Overtime | Every level lasts 5 seconds longer | 3 |
 | Midas Touch | All items worth 10% more | 3 |
+| Lead Line | While you aim, a dotted line shows where the throw will go: curves, wall bounces, homing and Gravity Well's pull included | 1 |
 
 **Active** (uses per level = uses × levels owned)
 
@@ -78,7 +79,7 @@ Double Hook adds +1 capacity to the Black Hole and the Kraken.
 | Orbiting Pebbles | A pebble circles the tip and snags small items without stopping the hook (up to 2 a throw) | 1 |
 | Phase Hook | Passes through rocks, barrels and snakes; shoots 10% slower | 4 (rare) |
 
-After any bounce the hook snaps toward the nearest treasure ahead, so bank shots find gold. Hooks that don't fly straight (Boomerang, Serpentine, Ricochet) show a dotted preview of their path while you aim. Forked Line (two tips at once) is still planned.
+After any bounce the hook snaps toward the nearest treasure ahead, so bank shots find gold. **Lead Line** (a separate upgrade) draws the path while you aim; it helps most with the hooks that don't fly straight. It shows where the hook would go if nothing stopped it, so rocks in the way, Pinball bounces and Chain Hook leaps aren't drawn. Forked Line (two tips at once) is still planned.
 
 **Payloads** (something extra happens when the hook grabs an item)
 
@@ -132,8 +133,8 @@ Live trinkets in register 2 (`drop_weight` decides how often each drops):
 | Rarity | Trinkets |
 |---|---|
 | Common | Lucky Charm (crit +5%), Leather Gloves (reel +5%), Miner's Lamp (grab +4 px), Copper Coin (value +5%) |
-| Rare | Miner's Watch (+5 s per level), Magnet Ring (magnet 45 px, 1 item a throw), Iron Winch (strength +1) |
-| Epic | Golden Gloves (reel +10%, value +10%) |
+| Rare | Miner's Watch (+5 s per level), Magnet Ring (magnet 45 px, 1 item a throw), Iron Winch (strength +1), Gem Pouch (gems +25%: diamonds, rubies, crystal shards, Diamond Moles, and gold turned into gems by Alchemist's Touch) |
+| Epic | Golden Gloves (reel +10%, value +10%), Ruby Amulet (critical hits pay ×3), Dynamite Belt (+1 use per level for every active) |
 | Legendary | Midas Crown (value +20%), Titan Winch (lift extra-heavy items, strength +2), Hourglass of Ages (+15 s per level) |
 
 **Slots:** you keep every trinket you find, but only **3 take effect** (`TRINKET_SLOTS` in `backend/app/schemas/run.py`). A new trinket goes into a free slot and works at once, or into your bag when all three are taken. Between levels, the upgrade screen shows the slots and the bag: click a trinket in the bag, then the one it should replace (or use ← → and Enter). Only trinkets in use count toward transformations, and the upgrade cards update as you swap. The bag still counts for the Hoarder achievement, for drop chances and for never finding the same one twice.

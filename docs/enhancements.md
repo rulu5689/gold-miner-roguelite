@@ -2,7 +2,7 @@
 
 Generated from `backend/app/data/enhancements.json` and `trinkets.json` by `python -m app.registers --markdown ../docs/enhancements.md`. Edit the JSON, then regenerate.
 
-45 live and 133 planned enhancements; 48 are game changers. Offer: `L3+` = offered from level 3; `rare (0.4)` = offered 40% as often as a normal pick.
+46 live and 133 planned enhancements; 48 are game changers. Offer: `L3+` = offered from level 3; `rare (0.4)` = offered 40% as often as a normal pick.
 
 ## Game changers
 
@@ -76,6 +76,7 @@ Ideas that change how the game plays, not just its numbers.
 | Turbo Reel | live | active, 2/level | 2 | Reel speed x2 for 5 seconds |  | 适合抓到大金块后使用 |
 | Gold Rush | live | active, 1/level | 1 | The next 3 items you bring back are worth double |  | 按个数而不是秒数，规则由后端决定。和暴击同时触发时相乘（x4） |
 | Detonator | live | active, 1/level | 2 | Explode at the hook tip, destroying rocks within 100 px |  | 复用炸药桶的爆炸规则（只炸石头） |
+| Lead Line | live | passive | 1 | While you aim, a dotted line shows where the throw will go, curves and wall bounces included |  | Live. Aim help, no stats: the simulator's bot already knows where it aims, so it can't measure this one. Used to come free with Ricochet, Boomerang and Serpentine; those hooks gain the most from it. |
 | Serpentine Line | live | passive | 1 | The hook snakes along a wave, sweeping a band about 90 px wide, and flies 25% faster to make up for the longer path |  | Needs: sine offset across the throw direction. Balance: a wide band is great with anything that triggers on contact. Live. The weave alone left gaps on the aim line (42% of small nuggets aimed at were missed), so it also snaps at treasure on the line you aimed along. Simulated: 1.05x (was 0.95x). |
 | Orbiting Pebbles | live | passive | 1 | Two pebbles circle the hook tip at 30 px and grab small items they touch (up to 2 a throw) without stopping the hook |  | Needs: two moving grab points around the tip. Balance: like a mobile magnet that works on any small item. Live. Simulated: 1.19x (1 pebble; 2 measured 1.30x). |
 | Chain Hook | live | passive | 1 | After grabbing something, the hook leaps once to the nearest item within 90 px and grabs that too |  | Needs: a second grab target chosen after the first. Balance: rocks count too, so it is double-edged. Live. Simulated: 1.19x. |
@@ -349,10 +350,10 @@ Specific pairs that do something extra together.
 | Miner's Watch | live | rare | 5 | Every level lasts 5 seconds longer |  |
 | Magnet Ring | live | rare | 5 | Small gold within 45 px of the hook is pulled in (1 item a throw) | 和 Magnetic Hook 叠加范围 |
 | Iron Winch | live | rare | 5 | Heavy loads slow you less |  |
-| Gem Pouch | planned | rare | 5 | Diamonds and rubies are worth 25% more | 需要新效果：按物品类别加价值（category = gem） |
+| Gem Pouch | live | rare | 5 | Gems are worth 25% more: diamonds, rubies, crystal shards, Diamond Moles | Alchemist's Touch 变出的宝石也算。模拟：普通局总收入约 +6%（Copper Coin 约 +4%） |
 | Golden Gloves | live | epic | 2 | Reel speed +10%, all items worth 10% more |  |
-| Ruby Amulet | planned | epic | 2 | Critical hits pay x3 instead of x2 | 需要新效果：暴击倍率 |
-| Dynamite Belt | planned | epic | 2 | +1 use per level for every active enhancement | 需要先做主动强化系统 |
+| Ruby Amulet | live | epic | 2 | Critical hits pay x3 instead of x2 | 模拟：普通局约 +6%；3 层 Lucky Strike 时约 +23% |
+| Dynamite Belt | live | epic | 2 | +1 use per level for every active enhancement | 每个主动强化 +1 次，不按层数叠加 |
 | Midas Crown | live | legendary | 1 | All items are worth 20% more |  |
 | Titan Winch | live | legendary | 1 | Lift extra-heavy items, and heavy loads slow you much less | 和 Heavy Duty 同时拥有时效果叠加 |
 | Hourglass of Ages | live | legendary | 1 | Every level lasts 15 seconds longer |  |

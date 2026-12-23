@@ -6,7 +6,7 @@
  *
  * For every throw the bot test-fires its most promising targets on a copy of the field and picks the
  * best money per second (including the wait for the swing to line up). Money follows the backend
- * rules, using expected values: crit = x(1 + chance), chests = 70% of their gold (about 30% are trinkets on average; fewer as a run collects them).
+ * rules, using expected values: crit = x(1 + chance * extra), chests = 70% of their gold (about 30% are trinkets on average; fewer as a run collects them).
  * Creatures move on their real paths and the bot aims where they are (it doesn't lead them). Snakes
  * bite (time lost); crystals shatter into shards around them (positions approximated; the backend
  * picks the real ones). Active enhancements are not simulated.
@@ -52,7 +52,9 @@ function gaussian(rand: () => number): number {
 
 interface RunEffects {
   crit_chance: number;
+  crit_mult: number;
   value_mult: number;
+  gem_value: number;
   loot_eaten: number;
   rock_value_per_weight: number;
   time_limit: number;
@@ -117,7 +119,8 @@ function money(item: SimItem, run: RunEffects): number {
   if (m.category === "explosive" || m.category === "hazard" || m.category === "crystal") return 0;
   let base = m.category === "chest" ? item.value * CHEST_GOLD_SHARE : item.value;
   if (m.category === "rock" && run.rock_value_per_weight > 0) base = Math.max(base, run.rock_value_per_weight * item.weight);
-  return base * (1 + run.value_mult) * (1 + run.crit_chance) * (1 - run.loot_eaten);
+  const gem = m.category === "gem" || m.holds_gem ? run.gem_value : 0;
+  return base * (1 + run.value_mult + gem) * (1 + run.crit_chance * (1 + run.crit_mult)) * (1 - run.loot_eaten);
 }
 
 /**
