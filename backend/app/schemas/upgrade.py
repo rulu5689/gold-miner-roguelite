@@ -74,12 +74,14 @@ class Effects(BaseModel):
     wave: float = 0
     #: Ricochet: bounces off the side and bottom walls.
     wall_bounces: float = 0
-    #: Pinball Claw: bounces off rocks, barrels and snakes.
+    #: Pinball Claw: bounces off barrels and snakes.
     obstacle_bounces: float = 0
     #: Gravity Well: turn rate (rad/s) toward heavy treasure.
     gravity: float = 0
     #: Chain Hook: after a grab, leap to the nearest item this close, px.
     chain_radius: float = 0
+    #: ... with this chance (0 to 1), once per throw.
+    chain_chance: float = 0
     #: Orbiting Pebbles: how many pebbles circle the tip.
     orbiters: float = 0
     #: Phase Hook: pass through rocks, barrels and snakes.
@@ -242,12 +244,14 @@ class HookModifiers(BaseModel):
     wave: float = 0
     #: Ricochet: bounces off the side and bottom walls.
     wall_bounces: float = 0
-    #: Pinball Claw: bounces off rocks, barrels and snakes.
+    #: Pinball Claw: bounces off barrels and snakes.
     obstacle_bounces: float = 0
     #: Gravity Well: turn rate (rad/s) toward heavy treasure.
     gravity: float = 0
     #: Chain Hook: after a grab, leap to the nearest item this close, px.
     chain_radius: float = 0
+    #: ... with this chance (0 to 1), once per throw.
+    chain_chance: float = 0
     #: Orbiting Pebbles: how many pebbles circle the tip.
     orbiters: float = 0
     #: Phase Hook: pass through rocks, barrels and snakes.

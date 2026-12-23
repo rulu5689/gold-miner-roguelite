@@ -17,7 +17,7 @@ export interface Grabbable {
   vacuumable: boolean;
   /** Bore Drill shreds this (rocks). */
   drillable: boolean;
-  /** Obstacles (rocks, barrels, snakes): Pinball Claw bounces off them, Phase Hook passes through them. */
+  /** Obstacles (rocks, barrels, snakes): Phase Hook passes through them, Pinball Claw bounces off all but rocks. */
   solid: boolean;
   /** Gold of any size: Magnetron's magnet pulls it, up to MAGNET_ALL_MAX_WEIGHT. */
   metal?: boolean;
@@ -135,6 +135,8 @@ export class Hook<T extends Grabbable> {
     readonly originY: number,
     public params: HookParams,
     readonly bounds: Bounds,
+    /** For things left to chance (Chain Hook). */
+    private readonly random: () => number = Math.random,
   ) {
     this.length = params.restLength;
   }
@@ -437,7 +439,7 @@ export class Hook<T extends Grabbable> {
     if (p.drill && hit.drillable) {
       // Bore Drill: shred the rock and keep going, however heavy it is.
       events.drilled.push(hit);
-    } else if (hit.solid && this.obstacleBounces > 0) {
+    } else if (hit.solid && !hit.drillable && this.obstacleBounces > 0) {
       this.bounceOff(hit, events);
     } else if (hit.weight > p.maxLiftWeight) {
       events.tooHeavy.push(hit);
@@ -483,8 +485,9 @@ export class Hook<T extends Grabbable> {
     // Keep going only while carrying small items (or anything, for some forms) and there is room.
     const canTakeMore = (item.small || this.anySize) && this.grabbedCount < this.params.capacity;
     if (canTakeMore) return;
-    // Chain Hook: leap once to the nearest item close by instead of reeling in.
-    const next = this.chainUsed || this.params.chainRadius <= 0 ? null : this.nearestFree(items, this.params.chainRadius, events);
+    // Chain Hook: with some luck, leap once to the nearest item close by instead of reeling in.
+    const lucky = !this.chainUsed && this.params.chainRadius > 0 && this.random() < this.params.chainChance;
+    const next = lucky ? this.nearestFree(items, this.params.chainRadius, events) : null;
     if (next) {
       this.chainTarget = next;
       this.chainUsed = true;

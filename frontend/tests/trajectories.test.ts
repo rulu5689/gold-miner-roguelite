@@ -82,11 +82,15 @@ describe("trajectories", () => {
     expect(throwAt(makeHook(), 1.0, [item("banked", target.x, target.y)]).delivered).toEqual([]);
   });
 
-  it("Pinball Claw bounces off rocks instead of grabbing them", () => {
-    const result = throwAt(makeHook({ obstacleBounces: 3 }), 0, [rock("r", 480, 250)]);
+  it("Pinball Claw bounces off barrels and snakes, and grabs rocks as usual", () => {
+    const barrel = () => item("tnt", 480, 250, { radius: 16, small: false, homingTarget: false, solid: true });
+    const result = throwAt(makeHook({ obstacleBounces: 3 }), 0, [barrel()]);
     expect(result.bounced).toBe(1);
     expect(result.delivered).toEqual([]);
-    expect(throwAt(makeHook(), 0, [rock("r", 480, 250)]).delivered).toEqual(["r"]);
+    expect(throwAt(makeHook(), 0, [barrel()]).delivered).toEqual(["tnt"]);
+    const onRock = throwAt(makeHook({ obstacleBounces: 3 }), 0, [rock("r", 480, 250)]);
+    expect(onRock.bounced).toBe(0);
+    expect(onRock.delivered).toEqual(["r"]);
   });
 
   it("Phase Hook passes through rocks to the gold behind", () => {
@@ -97,8 +101,16 @@ describe("trajectories", () => {
 
   it("Chain Hook leaps to a nearby item after a grab", () => {
     const items = () => [item("first", 480, 300, { small: false }), item("next", 545, 330, { small: false })];
-    expect(throwAt(makeHook({ chainRadius: 90 }), 0, items()).delivered.sort()).toEqual(["first", "next"]);
+    expect(throwAt(makeHook({ chainRadius: 90, chainChance: 1 }), 0, items()).delivered.sort()).toEqual(["first", "next"]);
     expect(throwAt(makeHook(), 0, items()).delivered).toEqual(["first"]);
+  });
+
+  it("Chain Hook only leaps when it's lucky", () => {
+    const items = () => [item("first", 480, 300, { small: false }), item("next", 545, 330, { small: false })];
+    const params = { ...DEFAULT_HOOK_PARAMS, chainRadius: 90, chainChance: 0.5 };
+    const delivered = (roll: number) => throwAt(new Hook<Item>(ORIGIN.x, ORIGIN.y, params, bounds, () => roll), 0, items()).delivered.length;
+    expect(delivered(0.49)).toBe(2);
+    expect(delivered(0.5)).toBe(1);
   });
 
   it("Orbiting Pebbles snag small items beside the path", () => {
@@ -163,7 +175,7 @@ describe("aiming: you catch what you aim at", () => {
     ricochet: { wallBounces: 1 },
     pinball: { obstacleBounces: 3 },
     gravity: { gravity: 2.0 },
-    chain: { chainRadius: 90 },
+    chain: { chainRadius: 90, chainChance: 1 },
     pebbles: { orbiters: 1, stickCapacity: 2 },
     phase: { phase: true },
   };

@@ -46,7 +46,7 @@
   {"id": "hook_collector", "name": "Hook Collector", "category": "build", "status": "live",
    "description": "Play with every hook form across your runs (5)", "stat": "hook_forms", "scope": "lifetime", "goal": 5},
   {"id": "trick_shot", "name": "Trick Shot", "category": "build", "status": "live",
-   "description": "Bounce the hook 3 times in one throw", "stat": "bounces_in_throw", "scope": "level", "goal": 3},
+   "description": "Bounce the hook twice in one throw", "stat": "bounces_in_throw", "scope": "level", "goal": 2},
   {"id": "chain_reaction", "name": "Chain Reaction", "category": "build", "status": "live",
    "description": "Destroy 4 rocks with a single explosion", "stat": "blast_rocks", "scope": "level", "goal": 4},
   {"id": "storm_caller", "name": "Storm Caller", "category": "build", "status": "live",

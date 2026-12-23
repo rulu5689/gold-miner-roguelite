@@ -54,6 +54,7 @@ export interface Effects {
   obstacle_bounces: number;
   gravity: number;
   chain_radius: number;
+  chain_chance: number;
   orbiters: number;
   phase: number;
   aim_line: number;
@@ -157,6 +158,7 @@ export interface HookModifiers {
   obstacle_bounces: number;
   gravity: number;
   chain_radius: number;
+  chain_chance: number;
   orbiters: number;
   phase: number;
   lodestone_radius: number;

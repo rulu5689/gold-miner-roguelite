@@ -73,9 +73,9 @@ Double Hook adds +1 capacity to the Black Hole and the Kraken.
 | Boomerang Line | Flies 30% faster in a big loop back toward the surface, grabbing as it goes (up to 2 items of any size), then snaps home | 2 (rare) |
 | Serpentine Line | Weaves in a wave about 90 px wide, 25% faster to make up for the longer path, and snaps at treasure on the line you aimed along; reels straight home | 1 |
 | Ricochet Hook | Bounces off the side and bottom walls once | 2 (rare) |
-| Pinball Claw | Bounces off rocks, barrels and snakes instead of grabbing them (up to 3 bounces) | 3 (rare) |
+| Pinball Claw | Bounces off TNT barrels and snakes (up to 3 bounces); rocks are grabbed as usual | 3 (rare) |
 | Gravity Well | Bends gently toward the heaviest liftable treasure within 150 px; strength +1.5 | 1 |
-| Chain Hook | After a grab, leaps to the nearest item within 90 px and grabs it too | 1 |
+| Chain Hook | After a grab, a 50% chance to leap to the nearest item within 90 px and grab it too | 1 |
 | Orbiting Pebbles | A pebble circles the tip and snags small items without stopping the hook (up to 2 a throw) | 1 |
 | Phase Hook | Passes through rocks, barrels and snakes; shoots 10% slower | 4 (rare) |
 
@@ -239,9 +239,10 @@ Passive uses `effects`. Active uses `action` (a name such as `add_time`), `param
 | `curve_radius` | Boomerang: the path curls with this radius, px | Yes |
 | `wave` | Serpentine: wave amplitude, radians | Yes |
 | `wall_bounces` | Bounces off the side and bottom walls | Yes |
-| `obstacle_bounces` | Bounces off rocks, barrels and snakes | Yes |
+| `obstacle_bounces` | Bounces off barrels and snakes | Yes |
 | `gravity` | Turn rate toward heavy treasure, rad/s | Yes |
 | `chain_radius` | After a grab, leap to an item this close, px | Yes |
+| `chain_chance` | Chance of that leap (0 to 1), once per throw | Yes |
 | `orbiters` | Pebbles circling the tip | Yes |
 | `phase` | 1 = pass through rocks, barrels and snakes | Yes |
 | `vacuum_radius` | Pull every liftable item (any size) within this distance, px | Yes |

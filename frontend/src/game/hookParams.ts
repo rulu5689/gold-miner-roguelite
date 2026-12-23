@@ -37,12 +37,14 @@ export interface HookParams {
   wave: number;
   /** Ricochet: bounces off the side and bottom walls. */
   wallBounces: number;
-  /** Pinball Claw: bounces off rocks, barrels and snakes. */
+  /** Pinball Claw: bounces off barrels and snakes (rocks are grabbed as usual). */
   obstacleBounces: number;
   /** Gravity Well: turn rate (rad/s) toward heavy treasure. */
   gravity: number;
   /** Chain Hook: after a grab, leap to the nearest item this close, px. */
   chainRadius: number;
+  /** ... with this chance (0 to 1), once per throw. */
+  chainChance: number;
   /** Orbiting Pebbles: how many pebbles circle the tip. */
   orbiters: number;
   /** Phase Hook: pass through rocks, barrels and snakes. */
@@ -80,6 +82,7 @@ export const DEFAULT_HOOK_PARAMS: Readonly<HookParams> = {
   obstacleBounces: 0,
   gravity: 0,
   chainRadius: 0,
+  chainChance: 0,
   orbiters: 0,
   phase: false,
   lodestoneRadius: 0,
@@ -110,6 +113,7 @@ export function applyModifiers(base: Readonly<HookParams>, mods: HookModifiers):
     obstacleBounces: mods.obstacle_bounces,
     gravity: mods.gravity,
     chainRadius: mods.chain_radius,
+    chainChance: mods.chain_chance,
     orbiters: mods.orbiters,
     phase: mods.phase > 0,
     lodestoneRadius: mods.lodestone_radius ?? 0,

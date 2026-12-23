@@ -163,6 +163,7 @@ describe("Hook upgrades", () => {
       obstacle_bounces: 0,
       gravity: 0,
       chain_radius: 0,
+      chain_chance: 0,
       orbiters: 0,
       phase: 0,
       lodestone_radius: 40,
