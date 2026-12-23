@@ -4,6 +4,7 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
+from app.core.config import _database_url
 from app.engine import game_engine
 from app.frontend import serve_frontend
 from app.services.content import game_content
@@ -67,3 +68,17 @@ def test_the_store_drops_idle_runs():
     with pytest.raises(RunNotFoundError):
         store.get("old")
     assert store.get("new").run_id == "new"
+
+
+@pytest.mark.parametrize("pasted", ["{}", " {}\n", "'{}'", "psql '{}'", 'psql "{}"', "DATABASE_URL={}"])
+def test_the_database_address_is_found_in_what_was_pasted(pasted):
+    address = "postgresql://me:p%40ss@ep-a-pooler.us-west-2.aws.neon.tech/neondb?sslmode=require&channel_binding=require"
+    assert _database_url(pasted.format(address)) == address
+
+
+def test_what_is_not_a_postgres_address():
+    assert _database_url(" ") is None
+    assert _database_url("sqlite:////my files/saves.db") == "sqlite:////my files/saves.db"
+    with pytest.raises(ValueError) as error:
+        _database_url("s3cret")
+    assert "s3cret" not in str(error.value)

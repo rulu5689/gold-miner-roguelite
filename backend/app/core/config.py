@@ -1,6 +1,7 @@
 """Application settings (read from environment variables)."""
 
 import os
+import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -9,6 +10,17 @@ BACKEND_DIR = Path(__file__).resolve().parents[2]
 
 def _split(value: str) -> list[str]:
     return [item.strip() for item in value.split(",") if item.strip()]
+
+
+def _database_url(value: str) -> str | None:
+    """The address in what was pasted: hosts also show it in quotes or as `psql 'postgresql://...'`."""
+    if not value.strip():
+        return None
+    if postgres := re.search(r"postgres(ql)?(\+\w+)?://[^\s'\"]+", value):
+        return postgres.group()
+    if "://" not in value:  # don't repeat the value: it may hold a password, and this ends up in logs
+        raise ValueError("DATABASE_URL isn't a database address. It should look like postgresql://user:password@host/name")
+    return value.strip()
 
 
 @dataclass(frozen=True)
@@ -24,7 +36,7 @@ class Settings:
     static_dir: str | None = field(default_factory=lambda: os.getenv("STATIC_DIR") or None)
     #: Saved runs and save codes: a file next to the code by default, a Postgres address when published.
     #: Empty: nothing survives a restart.
-    database_url: str | None = field(default_factory=lambda: os.getenv("DATABASE_URL", f"sqlite:///{BACKEND_DIR / 'saves.db'}").strip() or None)
+    database_url: str | None = field(default_factory=lambda: _database_url(os.getenv("DATABASE_URL", f"sqlite:///{BACKEND_DIR / 'saves.db'}")))
 
 
 settings = Settings()
