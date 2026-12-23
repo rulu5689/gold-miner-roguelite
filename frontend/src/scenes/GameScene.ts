@@ -14,8 +14,9 @@ import { applyModifiers, DEFAULT_HOOK_PARAMS } from "../game/hookParams";
 import { GROUND_Y, HOOK_ORIGIN } from "../game/layout";
 import { motionAt } from "../game/motion";
 import type { BurglarState, CollectResult, FieldItem, GrabResult, Mineral, RunState, Transformation, Trinket, Upgrade } from "../game/types";
-import { ActiveButton, Hud } from "../ui/hud";
+import { ActiveButton, Hud, pauseButton } from "../ui/hud";
 import { panel, textStyle } from "../ui/style";
+import { forTouch } from "../ui/touch";
 import type { BossBody } from "../components/bossBody";
 import { Goblin } from "../components/goblin";
 import { Golem } from "../components/golem";
@@ -218,6 +219,10 @@ export class GameScene extends Phaser.Scene {
     this.hud.setTransformations(this.transformationNames());
     this.hud.setTheme(this.run.practice ? `${this.run.archetype_name} · Practice` : this.run.archetype_name);
     this.createActiveButtons();
+    pauseButton(this, this.hud.root, () => {
+      sound.click();
+      this.pause();
+    });
     this.introduceLevel();
     this.trackLevelStart();
 
@@ -228,7 +233,7 @@ export class GameScene extends Phaser.Scene {
     this.input.keyboard?.on("keydown-ESC", () => this.pause());
     this.input.keyboard?.on("keydown-SPACE", fire);
     this.input.keyboard?.on("keydown-DOWN", fire);
-    // Clicking an active button must not also fire the hook.
+    // Pressing a button must not also fire the hook.
     this.input.on("pointerdown", (_p: Phaser.Input.Pointer, over: Phaser.GameObjects.GameObject[]) => {
       if (over.length === 0) fire();
     });
@@ -1108,7 +1113,7 @@ export class GameScene extends Phaser.Scene {
 
   private createActiveButtons(): void {
     const w = 250;
-    const h = 44;
+    const h = forTouch(64, 44);
     this.actives.forEach((_, i) => {
       const y = UI_HEIGHT - 14 - (this.actives.length - i) * (h + 8);
       this.activeButtons.push(new ActiveButton(this, this.hud.root, UI_WIDTH - 16 - w, y, w, h, ACTIVE_KEYS[i], () => this.useActive(i)));

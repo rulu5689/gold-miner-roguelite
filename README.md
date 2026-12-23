@@ -212,7 +212,7 @@ It agrees with the playtests so far (40 fights each, typical build, unless noted
 
 ## Practice
 
-Press **P** on the title screen to play any level (1–15) on its own: pick the level, a theme (or Any) and whether you start with the upgrades a typical run has by then or a plain hook. You get a pre-tested field (of that theme when the pool has one) and the same quota as in a run. Practice doesn't count toward achievements. Afterwards, Space practices again and Esc goes back to the title. Handy for trying a level and saying whether it's too hard, too easy or doesn't make sense.
+Press **Practice** (or **P**) on the title screen to play any level (1–15) on its own: pick the level, a theme (or Any) and whether you start with the upgrades a typical run has by then or a plain hook. You get a pre-tested field (of that theme when the pool has one) and the same quota as in a run. Practice doesn't count toward achievements. Afterwards, Space practices again and Esc goes back to the title. Handy for trying a level and saying whether it's too hard, too easy or doesn't make sense.
 
 ## Sound
 
@@ -220,7 +220,9 @@ Every sound is synthesised in code with Web Audio (`frontend/src/audio/`), like 
 
 ## Pause menu, achievements and the collection
 
-Press **Esc** in a level to pause: Resume, Items, Achievements, Options, Quit to title. On the title screen, **I** opens Items and **A** opens Achievements.
+Press **Esc** in a level to pause: Resume, Items, Achievements, Options, Quit to title. On the title screen, the buttons along the bottom open Practice, Items, Achievements and Options (keys **P**, **I**, **A**, **O**).
+
+**Phones and tablets** need no keyboard: the pause button next to the level panel does what Esc does, a tap throws the hook, and enhancements with uses are buttons at the bottom right. Texts and button sizes adapt through `frontend/src/ui/touch.ts` (`TOUCH`, `forTouch(touch, desktop)`): use it for any new hint that names a key, and for small buttons.
 
 - **Items:** every live enhancement, trinket and transformation. Items you've owned in any run are revealed; the rest show as ???. A gold border marks what you own this run (for trinkets, the ones in use; a brown border means it's in your bag), and locked trinkets say which achievement unlocks them.
 - **Achievements:** 30 of them in four groups (Progress, Skill, Builds, Odd Jobs), with progress bars. Some are hidden until unlocked. An unlock shows a toast over whatever screen you're on.

@@ -3,6 +3,7 @@ import type { Profile } from "../game/profile";
 import type { Achievement, RunState, Transformation, Trinket, Upgrade } from "../game/types";
 import { tabs } from "./menu";
 import { panel, RARITY_COLOR, textStyle, titleStyle } from "./style";
+import { forTouch } from "./touch";
 
 export interface ItemsContext {
   upgrades: Upgrade[];
@@ -52,8 +53,8 @@ export function itemsView(
   // Detail panel at the bottom, filled on hover
   const dy = 640;
   parent.add(panel(scene, width / 2 - 560, dy, 1120, 110, 0.9));
-  const title = scene.add.text(width / 2 - 536, dy + 14, "Hover an item to see what it does", textStyle(22, "#ffe082", { fontStyle: "bold" }));
-  const body = scene.add.text(width / 2 - 536, dy + 48, "", textStyle(17, "#f3e5c0", { wordWrap: { width: 1070 } }));
+  const title = scene.add.text(width / 2 - 536, dy + 14, forTouch("Tap an item to see what it does", "Hover an item to see what it does"), textStyle(22, "#ffe082", { fontStyle: "bold" }));
+  const body = scene.add.text(width / 2 - 536, dy + 48, "", textStyle(forTouch(20, 17), "#f3e5c0", { wordWrap: { width: 1070 } }));
   parent.add([title, body]);
   const show = (e: Entry) => {
     if (!e.known) {

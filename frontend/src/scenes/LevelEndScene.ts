@@ -2,7 +2,9 @@ import Phaser from "phaser";
 import { sound } from "../audio/sound";
 import { levelQuota } from "../game/practice";
 import type { LevelPlan, LevelResult } from "../game/types";
+import { MenuButton } from "../ui/menu";
 import { backdrop, uiCamera, panel, textStyle, titleStyle } from "../ui/style";
+import { forTouch } from "../ui/touch";
 
 export class LevelEndScene extends Phaser.Scene {
   constructor() {
@@ -64,7 +66,7 @@ export class LevelEndScene extends Phaser.Scene {
       .text(
         width / 2,
         height / 2 + 168,
-        run.practice ? "SPACE or click: practice again    ·    Esc: title" : passed ? "Press SPACE or click to continue" : "Press SPACE or click to try again",
+        `${forTouch("Tap", "Press SPACE or click")} to ${run.practice ? "practice again" : passed ? "continue" : "try again"}`,
         textStyle(24),
       )
       .setOrigin(0.5);
@@ -81,8 +83,14 @@ export class LevelEndScene extends Phaser.Scene {
     // Short delay so a key held at the end of the level doesn't skip this screen.
     this.time.delayedCall(400, () => {
       this.input.keyboard?.once("keydown-SPACE", next);
-      if (run.practice) this.input.keyboard?.once("keydown-ESC", () => this.scene.start("BootScene"));
-      this.input.once("pointerdown", next);
+      if (run.practice) {
+        const toTitle = () => this.scene.start("BootScene");
+        this.input.keyboard?.once("keydown-ESC", toTitle);
+        new MenuButton(this, this.add.container(0, 0), width / 2 - 150, height / 2 + ph / 2 + 24, 300, forTouch(76, 54), forTouch("Back to title", "Back to title  (Esc)"), toTitle, 22);
+      }
+      this.input.on("pointerdown", (_p: Phaser.Input.Pointer, over: Phaser.GameObjects.GameObject[]) => {
+        if (over.length === 0) next();
+      });
     });
   }
 }

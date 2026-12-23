@@ -15,6 +15,7 @@ const game = new Phaser.Game({
   height: GAME_HEIGHT,
   backgroundColor: "#0b0603",
   antialias: true,
+  input: { activePointers: 3 }, // two thumbs: a second finger counts while the first is still down
   scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
   // ToastScene last so achievement toasts draw over everything, the pause menu included.
   scene: [BootScene, GameScene, LevelEndScene, UpgradeScene, PracticeScene, PauseScene, ToastScene],

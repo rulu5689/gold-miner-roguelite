@@ -2,17 +2,24 @@ import type Phaser from "phaser";
 import { clickTrinket, inBag } from "../game/trinkets";
 import type { RunState, Trinket } from "../game/types";
 import { panel, RARITY_COLOR, textStyle } from "./style";
+import { forTouch, TOUCH } from "./touch";
 
 export const TRINKET_BAR_W = 1160;
-export const TRINKET_BAR_H = 138;
+export const TRINKET_BAR_H = forTouch(180, 138);
 const PAD = 20;
 const SLOT_W = 176;
-const SLOT_H = 40;
+const SLOT_H = forTouch(54, 40);
 const SLOT_GAP = 10;
 const CHIP_GAP = 8;
-/** Bag chips shrink when there are too many for three rows. */
+/** Bag chips shrink when there are too many to fit. */
 const CHIP_SIZES = [
-  { height: 28, rowGap: 6, font: 15, maxRows: 3 },
+  ...forTouch(
+    [
+      { height: 42, rowGap: 6, font: 17, maxRows: 3 },
+      { height: 32, rowGap: 4, font: 15, maxRows: 4 },
+    ],
+    [{ height: 28, rowGap: 6, font: 15, maxRows: 3 }],
+  ),
   { height: 20, rowGap: 5, font: 12, maxRows: 4 },
 ];
 const ROWS_Y = 32;
@@ -50,7 +57,7 @@ export class TrinketBar {
     this.root.add(panel(scene, 0, 0, TRINKET_BAR_W, TRINKET_BAR_H, 0.88));
     this.content = scene.add.container(0, 0);
     const slotsW = run.trinket_slots * (SLOT_W + SLOT_GAP) - SLOT_GAP;
-    this.message = scene.add.text(PAD, ROWS_Y + SLOT_H + 10, "", textStyle(16, "#f3e5c0", { wordWrap: { width: slotsW } }));
+    this.message = scene.add.text(PAD, ROWS_Y + SLOT_H + 10, "", textStyle(forTouch(19, 16), "#f3e5c0", { wordWrap: { width: slotsW } }));
     this.root.add([this.content, this.message]);
     this.draw();
   }
@@ -102,8 +109,8 @@ export class TrinketBar {
     const shown = focus ?? picked;
     if (shown) return `${this.name(shown)}: ${this.options.defs.get(shown)?.description ?? ""}`;
     if (inBag(run).length === 0) return "";
-    if (run.equipped.length < run.trinket_slots) return "You have a free slot: click a trinket in your bag to use it.";
-    return "Every slot is taken. Click a trinket in your bag to swap it in.";
+    if (run.equipped.length < run.trinket_slots) return `You have a free slot: ${forTouch("tap", "click")} a trinket in your bag to use it.`;
+    return `Every slot is taken. ${forTouch("Tap", "Click")} a trinket in your bag to swap it in.`;
   }
 
   private draw(): void {
@@ -111,7 +118,7 @@ export class TrinketBar {
     this.content.removeAll(true);
     this.borders.clear();
     const forms = this.options.transformationNames(run);
-    const inUse = this.picked ? `Now click the trinket ${this.name(this.picked)} should replace` : `Trinkets in use  ${run.equipped.length}/${run.trinket_slots}${forms.length ? `     ★ ${forms.join(" · ")}` : ""}`;
+    const inUse = this.picked ? `Now ${forTouch("tap", "click")} the trinket ${this.name(this.picked)} should replace` : `Trinkets in use  ${run.equipped.length}/${run.trinket_slots}${forms.length ? `     ★ ${forms.join(" · ")}` : ""}`;
     this.content.add(scene.add.text(PAD, 7, inUse, textStyle(17, this.picked ? "#ffb74d" : "#ffd54f", { fontStyle: "bold" })));
     for (let i = 0; i < run.trinket_slots; i++) {
       const x = PAD + i * (SLOT_W + SLOT_GAP);
@@ -181,7 +188,16 @@ export class TrinketBar {
     const text = scene.add.text(x + w / 2 + 3, y + h / 2, this.label(id), textStyle(size, active ? "#fff3d6" : "#cbbdb2")).setOrigin(0.5);
     if (text.width > w - 18) text.setScale((w - 18) / text.width);
     this.content.add(text);
-    const zone = scene.add.zone(x, y, w, h).setOrigin(0).setInteractive({ useHandCursor: true });
+    const reach = forTouch(active ? 12 : 2, 0);
+    const zone = scene.add.zone(x, y - reach, w, h + 2 * reach).setOrigin(0).setInteractive({ useHandCursor: true });
+    if (TOUCH) {
+      zone.on("pointerdown", () => {
+        this.focus = id; // no hover: what it does stays on show after the tap
+        this.click(id);
+      });
+      this.content.add(zone);
+      return;
+    }
     zone.on("pointerover", () => this.setFocus(id));
     zone.on("pointerout", () => this.focus === id && this.setFocus(null));
     zone.on("pointerdown", () => {

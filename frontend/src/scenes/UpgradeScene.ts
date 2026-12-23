@@ -4,6 +4,7 @@ import { sound } from "../audio/sound";
 import { familyProgress } from "../game/transformations";
 import type { RunState, Transformation, Trinket, Upgrade } from "../game/types";
 import { backdrop, uiCamera, textStyle, titleStyle, UI_FONT } from "../ui/style";
+import { forTouch } from "../ui/touch";
 import { TRINKET_BAR_W, TrinketBar } from "../ui/trinketBar";
 
 const CARD_W = 360;
@@ -61,7 +62,7 @@ export class UpgradeScene extends Phaser.Scene {
     };
 
     const transformations = (this.registry.get("transformations") as Transformation[] | undefined) ?? [];
-    const cardY = hasTrinkets ? 238 : height / 2 - CARD_H / 2 + 50;
+    const cardY = hasTrinkets ? forTouch(200, 238) : height / 2 - CARD_H / 2 + 50;
     const painters = choices.map((upgrade, i) => {
       const x = (width - totalW) / 2 + i * (CARD_W + GAP);
       return this.drawCard(x, cardY, i + 1, upgrade, run.upgrades[upgrade.id] ?? 0, () => void choose(upgrade), i);
@@ -69,17 +70,19 @@ export class UpgradeScene extends Phaser.Scene {
     // Transformation progress and uses per level depend on which trinkets are in use.
     const paintCards = () => choices.forEach((upgrade, i) => painters[i](familyProgress(upgrade, this.run, transformations), this.run.effects.extra_charges));
     paintCards();
-    if (hasTrinkets) this.addTrinketBar((width - TRINKET_BAR_W) / 2, cardY + CARD_H + 24, transformations, paintCards);
+    if (hasTrinkets) this.addTrinketBar((width - TRINKET_BAR_W) / 2, cardY + CARD_H + forTouch(18, 24), transformations, paintCards);
 
     const keys = ["ONE", "TWO", "THREE"];
     choices.forEach((upgrade, i) => this.input.keyboard?.once(`keydown-${keys[i]}`, () => void choose(upgrade)));
-    const hint = hasTrinkets ? "Pick a card: click or 1 / 2 / 3     ·     Swap trinkets: click, or ← → and Enter" : "Click a card or press 1 / 2 / 3";
+    const hint = hasTrinkets
+      ? forTouch("Tap a card to pick it     ·     Tap trinkets to swap them", "Pick a card: click or 1 / 2 / 3     ·     Swap trinkets: click, or ← → and Enter")
+      : forTouch("Tap a card to pick it", "Click a card or press 1 / 2 / 3");
     this.add.text(width / 2, hasTrinkets ? height - 36 : height - 60, hint, textStyle(hasTrinkets ? 19 : 22, "#d7ccc8")).setOrigin(0.5);
   }
 
   private showError(): void {
     this.error?.destroy();
-    this.error = this.add.text(this.cameras.main.midPoint.x, this.run.trinkets.length > 0 ? 192 : 232, "Could not reach the game server. Try again.", textStyle(22, "#ff8a80")).setOrigin(0.5);
+    this.error = this.add.text(this.cameras.main.midPoint.x, this.run.trinkets.length > 0 ? forTouch(174, 192) : 232, "Could not reach the game server. Try again.", textStyle(22, "#ff8a80")).setOrigin(0.5);
   }
 
   /** The trinket slots and bag; every change goes to the backend, one at a time. */
@@ -146,11 +149,8 @@ export class UpgradeScene extends Phaser.Scene {
     card.add(this.add.text(CARD_W - 80, 38, theme.tag, textStyle(15, theme.text, { fontStyle: "bold", strokeThickness: 3 })).setOrigin(0.5));
 
     card.add(this.add.text(CARD_W / 2, 92, upgrade.name, textStyle(32, "#ffd54f", { fontStyle: "bold" })).setOrigin(0.5));
-    card.add(
-      this.add
-        .text(CARD_W / 2, 162, upgrade.description, textStyle(19, "#f3e5c0", { align: "center", wordWrap: { width: CARD_W - 44 } }))
-        .setOrigin(0.5),
-    );
+    const about = this.add.text(CARD_W / 2, 162, upgrade.description, textStyle(19, "#f3e5c0", { align: "center", wordWrap: { width: CARD_W - 44 } })).setOrigin(0.5);
+    card.add(about);
     const usesLine = this.add.text(CARD_W / 2, CARD_H - 70, "", textStyle(18, "#ffab91")).setOrigin(0.5);
     card.add(usesLine);
     const familyLines = this.add.container(0, 0);
@@ -174,6 +174,12 @@ export class UpgradeScene extends Phaser.Scene {
         const uses = (upgrade.charges ?? 0) * (owned + 1) + extraUses;
         usesLine.setText(`${uses} use${uses > 1 ? "s" : ""} per level`);
       }
+      // The description gets the room between the name and the lines below it, as large as fits.
+      const top = 116;
+      const bottom = family.length > 0 ? CARD_H - 88 - family.length * 24 : CARD_H - (upgrade.kind === "active" ? 84 : 54);
+      let size = forTouch(24, 19);
+      while (about.setFontSize(size).height > bottom - top && size > 12) size--;
+      about.setY(Math.max(162, top + about.height / 2));
       familyLines.removeAll(true);
       family.forEach((line, k) => {
         const ready = line.endsWith("TRANSFORM!");

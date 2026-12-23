@@ -1,6 +1,7 @@
 import Phaser from "phaser";
 import { UI_HEIGHT, UI_SCALE, UI_WIDTH } from "../config";
 import { panel, textStyle } from "./style";
+import { forTouch } from "./touch";
 
 const DEPTH = 30;
 
@@ -133,6 +134,20 @@ export class Hud {
   }
 }
 
+/** The pause button, left of the level panel (Esc does the same). Lives in the HUD container. */
+export function pauseButton(scene: Phaser.Scene, parent: Phaser.GameObjects.Container, onPress: () => void): void {
+  const size = forTouch(84, 52);
+  const reach = forTouch(12, 0);
+  const x = UI_WIDTH - 16 - 310 - 14 - size;
+  const y = 14;
+  const g = panel(scene, x, y, size, size);
+  const bar = size / 8;
+  for (const side of [-1, 1]) g.fillStyle(0xffe082).fillRoundedRect(x + size / 2 + side * bar * 1.15 - bar / 2, y + size * 0.28, bar, size * 0.44, 3);
+  const zone = scene.add.zone(x - reach, 0, size + 2 * reach, y + size + reach).setOrigin(0).setInteractive({ useHandCursor: true });
+  zone.on("pointerdown", onPress);
+  parent.add([g, zone]);
+}
+
 /** A rounded button for an active enhancement: key badge, name and uses left. Lives in the HUD container. */
 export class ActiveButton {
   private bg: Phaser.GameObjects.Graphics;
@@ -152,9 +167,9 @@ export class ActiveButton {
   ) {
     this.bg = scene.add.graphics();
     const badge = scene.add
-      .text(x + 20, y + h / 2, key, textStyle(18, "#2a1607", { fontStyle: "bold", strokeThickness: 0, shadow: undefined }))
+      .text(x + 20, y + h / 2, forTouch("", key), textStyle(18, "#2a1607", { fontStyle: "bold", strokeThickness: 0, shadow: undefined }))
       .setOrigin(0.5);
-    this.label = scene.add.text(x + 42, y + h / 2, "", textStyle(18)).setOrigin(0, 0.5);
+    this.label = scene.add.text(x + 42, y + h / 2, "", textStyle(forTouch(21, 18))).setOrigin(0, 0.5);
     this.zone = scene.add.zone(x, y, w, h).setOrigin(0).setInteractive({ useHandCursor: true });
     this.zone.on("pointerdown", onPress);
     parent.add([this.bg, badge, this.label, this.zone]);

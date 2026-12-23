@@ -8,6 +8,7 @@ import { achievementsView } from "../ui/achievementsView";
 import { itemsView } from "../ui/itemsView";
 import { ButtonList, MenuButton } from "../ui/menu";
 import { panel, textStyle, titleStyle, uiCamera } from "../ui/style";
+import { forTouch } from "../ui/touch";
 
 type View = "menu" | "items" | "achievements" | "options" | "quit";
 
@@ -18,12 +19,20 @@ export interface PauseData {
   view?: View;
 }
 
-const CONTROLS: [string, string][] = [
-  ["Space / Down / Click", "Throw the hook"],
-  ["Q  W  E  R", "Use your active enhancements"],
-  ["Esc", "Pause menu (Esc again to go back)"],
-  ["1  2  3", "Pick an upgrade card"],
-];
+const CONTROLS: [string, string][] = forTouch<[string, string][]>(
+  [
+    ["Tap anywhere", "Throw the hook"],
+    ["Buttons at the bottom right", "Use your active enhancements"],
+    ["The ❚❚ button", "Pause menu"],
+    ["Tap a card", "Pick that upgrade"],
+  ],
+  [
+    ["Space / Down / Click", "Throw the hook"],
+    ["Q  W  E  R", "Use your active enhancements"],
+    ["Esc", "Pause menu (Esc again to go back)"],
+    ["1  2  3", "Pick an upgrade card"],
+  ],
+);
 
 /**
  * The Esc menu, drawn over the paused game: Resume, Items, Achievements, Options, Quit to title.
@@ -115,9 +124,9 @@ export class PauseScene extends Phaser.Scene {
     const w = 520;
     const row = (i: number) => 170 + i * 64;
 
-    // Volume: Left/Right in 10% steps; Enter or click cycles up and wraps to 0 after 100%
+    // Volume: Left/Right in 10% steps; Enter or a press in the middle cycles up and wraps to 0 after 100%
     const volume = (i: number, label: string, key: "masterVolume" | "musicVolume" | "sfxVolume") => {
-      const text = () => `${label}:  ◀  ${Math.round(s[key] * 100)}%  ▶`;
+      const text = () => `${label}:  ${Math.round(s[key] * 100)}%`;
       const set = (v: number) => {
         s[key] = Math.round(Math.max(0, Math.min(1, v)) * 10) / 10;
         save();
@@ -158,7 +167,7 @@ export class PauseScene extends Phaser.Scene {
       reset.setText("Progress erased");
       this.resetArmed = false;
     }, 22);
-    this.layer.add(this.add.text(left + w / 2, row(6) + 14, "Up/Down to choose, Left/Right to change volume", textStyle(15, "#a1887f")).setOrigin(0.5, 0));
+    this.layer.add(this.add.text(left + w / 2, row(6) + 14, forTouch("Tap ◀ or ▶ to change volume", "Up/Down to choose, Left/Right to change volume"), textStyle(15, "#a1887f")).setOrigin(0.5, 0));
 
     const rx = cx + 40;
     this.layer.add(this.add.text(rx + 230, 170, "Controls", textStyle(28, "#ffe082", { fontStyle: "bold" })).setOrigin(0.5, 0));

@@ -9,8 +9,10 @@ import { AchievementTracker } from "../game/achievements";
 import { loadProfile, saveProfile } from "../game/profile";
 import type { Mineral } from "../game/types";
 import type { ToastScene } from "./ToastScene";
+import { MenuButton } from "../ui/menu";
 import { backendStatusLabel } from "../ui/statusText";
 import { backdrop, uiCamera, textStyle, titleStyle } from "../ui/style";
+import { forTouch } from "../ui/touch";
 import { GAME_TITLE, UI_HEIGHT, UI_WIDTH } from "../config";
 
 export class BootScene extends Phaser.Scene {
@@ -83,23 +85,22 @@ export class BootScene extends Phaser.Scene {
     }
     this.showcase(this.registry.get("minerals") as Mineral[]);
 
-    prompt.setText("Press SPACE or click to start");
+    prompt.setText(forTouch("Tap to start", "Press SPACE or click to start"));
     const api = new GameApi(API_BASE_URL);
     const tracker = this.registry.get("tracker") as AchievementTracker;
-    const hint = `P  Practice a level      I  Items      A  Achievements ${tracker.unlockedIds().length}/${tracker.definitions.length}      Esc  pause in game`;
-    this.add.text(UI_WIDTH / 2, UI_HEIGHT - 50, hint, textStyle(20, "#d7ccc8")).setOrigin(0.5);
-    const openCollection = (view: "items" | "achievements") => {
+    this.registry.set("api", api);
+    const open = (view: "items" | "achievements" | "options") => {
       this.scene.pause();
       this.scene.launch("PauseScene", { view });
     };
-    this.input.keyboard?.on("keydown-I", () => openCollection("items"));
-    this.input.keyboard?.on("keydown-A", () => openCollection("achievements"));
-    this.input.keyboard?.on("keydown-P", () => {
-      this.registry.set("api", api);
-      this.scene.start("PracticeScene");
-    });
+    const practice = () => this.scene.start("PracticeScene");
+    this.addMenu([
+      ["Practice", "P", practice],
+      ["Items", "I", () => open("items")],
+      [`Achievements ${tracker.unlockedIds().length}/${tracker.definitions.length}`, "A", () => open("achievements")],
+      ["Options", "O", () => open("options")],
+    ]);
     this.tweens.add({ targets: prompt, alpha: 0.35, duration: 700, yoyo: true, repeat: -1 });
-    this.registry.set("api", api);
     let starting = false;
     const start = async () => {
       if (starting) return;
@@ -114,6 +115,24 @@ export class BootScene extends Phaser.Scene {
       }
     };
     this.input.keyboard?.on("keydown-SPACE", start);
-    this.input.on("pointerdown", start);
+    // Anywhere but a button starts a run.
+    this.input.on("pointerdown", (_p: Phaser.Input.Pointer, over: Phaser.GameObjects.GameObject[]) => {
+      if (over.length === 0) void start();
+    });
+  }
+
+  /** The row of buttons along the bottom; each one has a key too. */
+  private addMenu(items: [label: string, key: string, onPress: () => void][]): void {
+    const w = 300;
+    const h = forTouch(76, 54);
+    const gap = 22;
+    const left = (UI_WIDTH - items.length * w - (items.length - 1) * gap) / 2;
+    const layer = this.add.container(0, 0);
+    items.forEach(([label, key, onPress], i) => {
+      const button = new MenuButton(this, layer, left + i * (w + gap), UI_HEIGHT - 24 - h, w, h, forTouch(label, `${label}  (${key})`), onPress, 22);
+      button.zone.on("pointerover", () => button.setFocus(true));
+      button.zone.on("pointerout", () => button.setFocus(false));
+      this.input.keyboard?.on(`keydown-${key}`, onPress);
+    });
   }
 }

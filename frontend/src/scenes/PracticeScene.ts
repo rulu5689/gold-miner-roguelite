@@ -7,6 +7,7 @@ import { DEFAULT_PRACTICE, levelQuota, MAX_LEVEL, themesFor, type PracticeChoice
 import type { BossInfo, LevelPlan, Theme } from "../game/types";
 import { ButtonList, MenuButton } from "../ui/menu";
 import { backdrop, panel, textStyle, titleStyle, uiCamera } from "../ui/style";
+import { forTouch } from "../ui/touch";
 
 /**
  * Practice: pick a level, a theme and a build, and play that one level on a pre-tested field.
@@ -41,15 +42,15 @@ export class PracticeScene extends Phaser.Scene {
 
     const themeName = (id: string) => (id ? (themes.find((t) => t.id === id)?.name ?? id) : "Any");
     const label = {
-      level: () => `Level:  ◀  ${this.choice.level}${bossAt(this.choice.level) ? "  ·  BOSS" : ""}  ▶`,
-      theme: () => (bossAt(this.choice.level) ? "Theme:  the boss's lair" : `Theme:  ◀  ${themeName(this.choice.theme)}  ▶`),
-      build: () => `Upgrades:  ◀  ${this.choice.build === "typical" ? "Typical for this level" : "None (plain hook)"}  ▶`,
+      level: () => `Level:  ${this.choice.level}${bossAt(this.choice.level) ? "  ·  BOSS" : ""}`,
+      theme: () => (bossAt(this.choice.level) ? "Theme:  the boss's lair" : `Theme:  ${themeName(this.choice.theme)}`),
+      build: () => `Upgrades:  ${this.choice.build === "typical" ? "Typical for this level" : "None (plain hook)"}`,
     };
     const refresh = () => {
       const options = themesFor(themes, this.choice.level);
       if (!options.includes(this.choice.theme)) this.choice.theme = "";
       levelBtn.setText(label.level());
-      themeBtn.setText(label.theme());
+      themeBtn.setText(label.theme()).showArrows(!bossAt(this.choice.level));
       buildBtn.setText(label.build());
       const t = themes.find((x) => x.id === this.choice.theme);
       const quota = plan ? `Earn $${levelQuota(plan, this.choice.level).toLocaleString("en-US")} in 60 seconds.` : "";
@@ -80,7 +81,7 @@ export class PracticeScene extends Phaser.Scene {
     const buildBtn = new MenuButton(this, layer, cx - 330, 360, 660, 56, "", buildStep, 24, buildStep);
     const start = new MenuButton(this, layer, cx - 330, 600, 320, 60, "Play", () => void this.start(), 26);
     const back = new MenuButton(this, layer, cx + 10, 600, 320, 60, "Back", () => this.leave(), 26);
-    this.add.text(cx, 690, "Up/Down to choose  ·  Left/Right to change  ·  Enter to play  ·  Esc to go back", textStyle(15, "#a1887f")).setOrigin(0.5);
+    this.add.text(cx, 690, forTouch("Tap ◀ or ▶ to change", "Up/Down to choose  ·  Left/Right to change  ·  Enter to play  ·  Esc to go back"), textStyle(15, "#a1887f")).setOrigin(0.5);
     this.list = new ButtonList(this, [levelBtn, themeBtn, buildBtn, start, back]);
     this.list.focus(3);
     this.input.keyboard?.on("keydown-ESC", () => this.leave());
@@ -107,7 +108,7 @@ export class PracticeScene extends Phaser.Scene {
       this.scene.start("GameScene", run);
     } catch {
       this.starting = false;
-      this.add.text(UI_WIDTH / 2, 560, "Could not reach the backend.", textStyle(20, "#ff8a80")).setOrigin(0.5);
+      this.add.text(UI_WIDTH / 2, 560, "Could not reach the game server. Try again.", textStyle(20, "#ff8a80")).setOrigin(0.5);
     }
   }
 }
