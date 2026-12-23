@@ -160,6 +160,11 @@ class Effects(BaseModel):
     def used_fields(self) -> set[str]:
         return {name for name in type(self).model_fields if getattr(self, name) != 0}
 
+    @property
+    def extra_items(self) -> float:
+        """How many more items a throw can bring back at most (Chain Hook's leap is one)."""
+        return self.capacity + self.stick_capacity + (1 if self.chain_radius > 0 else 0)
+
 
 class Enhancement(BaseModel):
     """Register 1 entry.

@@ -50,7 +50,7 @@
   {"id": "chain_reaction", "name": "Chain Reaction", "category": "build", "status": "live",
    "description": "Destroy 4 rocks with a single explosion", "stat": "blast_rocks", "scope": "level", "goal": 4},
   {"id": "storm_caller", "name": "Storm Caller", "category": "build", "status": "live",
-   "description": "Unleash Static Charge's chain lightning 3 times in one level", "stat": "lightning", "scope": "level", "goal": 3},
+   "description": "Unleash Static Charge's lightning 3 times in one level", "stat": "lightning", "scope": "level", "goal": 3},
   {"id": "ding_ding_ding", "name": "Ding Ding Ding", "category": "build", "status": "live",
    "description": "Ring the Jackpot Bell (bring back 3+ items in one throw with the bell)", "stat": "jackpots", "scope": "lifetime", "goal": 1},
   {"id": "hoarder", "name": "Hoarder", "category": "build", "status": "live",

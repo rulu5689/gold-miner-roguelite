@@ -361,7 +361,7 @@ def test_kraken_modifiers():
     assert run.hook_form == "kraken"
     assert run.hook.grab_any_size == 1
     assert run.hook.capacity == 1 + fx("kraken").capacity + 1  # base + kraken + double hook
-    assert run.hook.capacity >= 4
+    assert run.hook.capacity == 3
     assert run.hook.reach == fx("kraken").reach > 0
 
 

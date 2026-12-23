@@ -58,8 +58,8 @@ const FIRST_HEIST_SECONDS = 1;
 const UNDERGROUND = -5000;
 /** The Rock Snake hisses this long before it dashes. */
 const DASH_WARNING_MS = 450;
-/** Static Charge: how many treasures the lightning pulls onto the hook. */
-const LIGHTNING_TARGETS = 3;
+/** Static Charge: how many treasures the lightning pulls onto the hook (no enhancement adds more than 1 item to a throw). */
+const LIGHTNING_TARGETS = 1;
 /** Tithe Shrine: what the shrine needs at the end of a level to give a trinket. */
 const SHRINE_PRICE = 500;
 /** Categories the lightning can pull (crystals would just shatter). */
@@ -696,7 +696,7 @@ export class GameScene extends Phaser.Scene {
     for (let i = 0; i < 3; i++) this.effects.sparkle(item.x + (Math.random() - 0.5) * 20, item.y + (Math.random() - 0.5) * 20);
   }
 
-  /** Static Charge: chain lightning pulls the nearest treasures onto the hook. */
+  /** Static Charge: lightning pulls the nearest treasure onto the hook. */
   private strike(): void {
     this.pendingLightning = false;
     const { tipX, tipY } = this.hook;
@@ -726,7 +726,7 @@ export class GameScene extends Phaser.Scene {
     }
     this.hook.attach(targets);
     this.field = this.field.filter((i) => !targets.includes(i));
-    this.popup("Chain lightning!", "#b3e5fc", tipX, tipY - 40, 26);
+    this.popup("Lightning!", "#b3e5fc", tipX, tipY - 40, 26);
     this.tracker.add("lightning");
     sound.zap();
   }

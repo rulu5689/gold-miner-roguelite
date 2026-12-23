@@ -33,7 +33,7 @@ After each level you pick 1 of 3 from all **live** enhancements in register 1, p
 | Upgrade | Effect per level | Max |
 |---|---|---|
 | Quick Reel | Reel speed +25% | 5 |
-| Magnetic Hook | Small gold within 65 px of the hook sticks to it, up to 2 items a throw (+2 items per level; reach stops at 80 px); the hook keeps going to what you aimed at | 3 |
+| Magnetic Hook | Small gold within 65 px of the hook sticks to it, 1 item a throw per level (reach stops at 80 px); the hook keeps going to what you aimed at | 3 |
 | Heavy Duty | Can lift extra-heavy items; heavy loads slow you less | 1 |
 | Double Hook | After grabbing a small item the hook keeps going and can grab one more small item; a bigger item stops it | 1 |
 | Precision | Hook shoots 5% slower, but grabs from 14 px further | 3 |
@@ -57,9 +57,9 @@ After each level you pick 1 of 3 from all **live** enhancements in register 1, p
 | Form | Upside | Drawback | From level |
 |---|---|---|---|
 | Sandworm | Shoots 2.5× faster, reels 2× faster, homes in on treasure ahead of it | Eats 22% of every haul | 3 |
-| Black Hole | Sucks in every liftable item within 35 px (creatures too) and carries up to 3 of any size | Rocks get sucked in too; shoots 45% slower, reels 20% slower | 4 |
+| Black Hole | Sucks in every liftable item within 35 px (creatures too) and carries up to 2 of any size | Rocks get sucked in too; shoots 45% slower, reels 20% slower | 4 |
 | Bore Drill | Shreds every rock it touches (boulders too) and keeps going | Shredded rocks earn nothing | 3 |
-| Kraken Tentacle | Grabs everything in its path, up to 3 items of any size; once a throw lashes out to snatch a small item up to 12 px from the tip (simulated: 1.41×); strength +1 | Rocks in the path get grabbed too | 3 |
+| Kraken Tentacle | Grabs everything in its path, up to 2 items of any size; once a throw lashes out to snatch a small item up to 12 px from the tip (simulated: 1.41×); strength +1 | Rocks in the path get grabbed too | 3 |
 | Midas Claw | Grabbed rocks turn to gold: they pay $24 per unit of weight (small $72, large $216, boulder $480) | Critical hits are disabled for the run (crit upgrades stop being offered) | 4 |
 
 The Black Hole never pulls TNT barrels. If it hits one directly, the barrel explodes but the hook keeps the rest of its load (rocks on the hook can be blown up).
@@ -76,7 +76,7 @@ Double Hook adds +1 capacity to the Black Hole and the Kraken.
 | Pinball Claw | Bounces off TNT barrels (and sets them off) and snakes, up to 3 bounces; rocks are grabbed as usual | 3 (rare) |
 | Gravity Well | Bends gently toward the heaviest liftable treasure within 150 px; strength +1.5 | 1 |
 | Chain Hook | After a grab, a 50% chance to leap to the nearest item within 90 px and grab it too | 1 |
-| Orbiting Pebbles | A pebble circles the tip and snags small items without stopping the hook (up to 2 a throw) | 1 |
+| Orbiting Pebbles | A pebble circles the tip and snags one small item a throw without stopping the hook | 1 |
 | Phase Hook | Passes through rocks, barrels and snakes (but catches a boss's plates and TNT); shoots 10% slower | 4 (rare) |
 
 After any bounce the hook snaps toward the nearest treasure ahead, so bank shots find gold. **Lead Line** (a separate upgrade) draws the path while you aim; it helps most with the hooks that don't fly straight. It shows where the hook would go if nothing stopped it, so rocks in the way, Pinball bounces and Chain Hook leaps aren't drawn. Forked Line (two tips at once) is still planned.
@@ -89,7 +89,7 @@ After any bounce the hook snaps toward the nearest treasure ahead, so bank shots
 | Alchemist's Touch | A gamble on every gold nugget you grab: 15% become a gem worth 3×, and an equal 15% turn to stone, worth a rock of the same weight (stone counts as a rock: it breaks Hot Streak, feeds Scrap Baron and Mimic Pup) |
 | Echo Grab | 12% of grabs leave a copy of the item in the same spot |
 | Leech Line | Every treasure grabbed adds 0.6 s to the clock (max 2) |
-| Static Charge | Every 5th grab fires chain lightning that pulls the 3 nearest treasures onto the hook |
+| Static Charge | Every 5th grab fires lightning that pulls the nearest treasure onto the hook |
 | Prism Claw | Grabbing a gem makes the 3 nearest gold nuggets worth +50% |
 | Lodestone Core | On the way back, the carried item pulls one small nugget within 30 px onto itself |
 
@@ -110,13 +110,15 @@ After any bounce the hook snaps toward the nearest treasure ahead, so bank shots
 | Crystal Garden | Collecting a crystal's last shard grows a new crystal somewhere else (once per crystal) |
 | Mimic Pup | Every 3 rocks you bring back, it coughs up a golden chest roll (trinket or $100–700) |
 
+**One more item per pick:** whatever an enhancement, trinket or transformation does, each pick adds **at most 1 item to a throw**. A plain hook brings back 1; the Kraken, the Black Hole, Double Hook, Boomerang Line, Chain Hook, each level of Magnetic Hook, Orbiting Pebbles, Lodestone Core, Magnet Ring, Magnetron and Static Charge's lightning each make it 1 more. So big hauls come from building toward them, and no single pick takes over the game. The register check rejects entries that break this (`Effects.extra_items`).
+
 **Magnet limits:** however many magnet sources you stack, the pull reaches at most 80 px, and magnets, pebbles and the lodestone together stick at most 4 items to the hook per throw. (Before these limits, a late Magnetron build swept a 430 px band and took a quarter of the field in one throw.)
 
 **Transformations** (own 3 different items of a family and you transform; trinkets count while they are in a slot; the upgrade cards show your progress, e.g. "Magnetron 2 → 3/3")
 
 | Transformation | Family members (any 3) | Effect |
 |---|---|---|
-| Magnetron | Magnetic Hook, Lodestone Core, Orbiting Pebbles, Magnet Ring (trinket), ... | The magnet pulls medium gold too, not just small (never gems, chests, pots, creatures or rocks), reaches further (to the 80 px cap) and holds 2 more items |
+| Magnetron | Magnetic Hook, Lodestone Core, Orbiting Pebbles, Magnet Ring (trinket), ... | The magnet pulls medium gold too, not just small (never gems, chests, pots, creatures or rocks), reaches further (to the 80 px cap) and holds 1 more item |
 | Demolitionist | Dynamite, Detonator, Blasting Cap, ... | Explosions are 30% bigger; every blast that destroys a rock leaves 2 nuggets behind |
 | Tycoon | Midas Touch, Greedy Gut, Tithe Shrine, Coin Fountain, Gold Rush, Jackpot Bell, Scrap Baron, ... | Every $1,000 earned in a level adds 2 s to the clock |
 | Chronomancer | Overtime, Time Freeze, Leech Line, Miner's Watch, Hourglass of Ages, ... | The timer stops while the hook is reeling in treasure |
@@ -214,7 +216,7 @@ Press **P** on the title screen to play any level (1–15) on its own: pick the 
 
 ## Sound
 
-Every sound is synthesised in code with Web Audio (`frontend/src/audio/`), like the art: no audio files. Throws whoosh, the winch clicks while reeling (lower and louder with heavy loads), grabs clunk (rocks thud), coins ding when the money lands (brighter for bigger hauls), crits chime, big hauls and jackpots get a fanfare, plus explosions, snake hisses, shattering crystals, bounces, chain lightning, transformations, achievements, the last-10-seconds tick and level jingles. Background music is a seeded groove in A minor pentatonic (`audio/music.ts`), new for every level, that gets busier in the last 10 seconds and ducks under the pause menu. Volume, music and sound effects levels are in Options. Sound starts after your first click or key press (browsers require it).
+Every sound is synthesised in code with Web Audio (`frontend/src/audio/`), like the art: no audio files. Throws whoosh, the winch clicks while reeling (lower and louder with heavy loads), grabs clunk (rocks thud), coins ding when the money lands (brighter for bigger hauls), crits chime, big hauls and jackpots get a fanfare, plus explosions, snake hisses, shattering crystals, bounces, lightning, transformations, achievements, the last-10-seconds tick and level jingles. Background music is a seeded groove in A minor pentatonic (`audio/music.ts`), new for every level, that gets busier in the last 10 seconds and ducks under the pause menu. Volume, music and sound effects levels are in Options. Sound starts after your first click or key press (browsers require it).
 
 ## Pause menu, achievements and the collection
 
@@ -520,6 +522,8 @@ cd frontend && npm run balance -- balance-input.json human
 **Difficulty target** (human-mode bot, which still plays better than most people): the plain hook passes levels 1–4 in ~30–50 s and then starts failing; a typical run climbs steadily from ~26 s on level 1 to ~55 s on level 10. Each level's abundance is tuned toward that curve with the simulator. Latest run (the 16 pool maps per level): plain hook 25, 36, 38, 44 s on levels 1–4, then failing (4 of 16 at level 5, all 16 by level 9); typical run 25, 29, 31, 34, 38, 42, 45, 49, 51, 53 s, never missing. (Level 5 is measured as a normal level; in the game it's the boss.)
 
 In this bigger, busier world misses are more common, which spreads the `speed` numbers out: passives measure ~1.05–1.20× and hook forms 1.21–1.39×.
+
+**After the rule of 1 more item per pick:** Kraken 1.52 → 1.41× (still the strongest single pick), Black Hole 1.21 → 1.12×, Orbiting Pebbles 1.14 → 1.06×, Magnetic Hook 1.08 → 1.04×; a Magnetron build stays at 1.39×, because it was already held to 4 stuck items. The typical run's times barely moved, so the quotas and the seed pool stayed as they were.
 
 **Known gaps** (from the latest run):
 - Double Hook (0.96×) and Precision (1.06×) are below target and need a redesign rather than new numbers.

@@ -10,6 +10,7 @@ from app.services.content import (
     RegisterError,
     check_enhancement,
     check_trinket,
+    game_content,
     load_enhancements,
     load_trinkets,
     load_upgrades,
@@ -20,6 +21,17 @@ client = TestClient(app)
 
 def passive(**kw):
     return Enhancement(id="x", name="X", description="d", kind="passive", status="live", **kw)
+
+
+def test_one_pick_adds_at_most_one_item_to_a_throw():
+    """The balance rule that keeps any single pick from taking over the game."""
+    content = game_content()
+    for entry in (*content.upgrades, *content.trinkets, *content.transformations):
+        assert entry.effects.extra_items <= 1, entry.id
+    check_enhancement(passive(effects={"capacity": 1}))
+    for greedy in ({"capacity": 1, "stick_capacity": 1}, {"stick_capacity": 2}, {"capacity": 1, "chain_radius": 90}):
+        with pytest.raises(RegisterError, match="1 at most"):
+            check_enhancement(passive(effects=greedy))
 
 
 def test_register_files_are_valid():

@@ -44,6 +44,12 @@ def _load(filename: str, model):
     return tuple(entries)
 
 
+def check_extra_items(entry: Enhancement | Trinket | Transformation) -> None:
+    """Balance rule: one pick adds at most one item to a throw, so no single one takes over the game."""
+    if entry.effects.extra_items > 1:
+        raise RegisterError(f"{entry.id}: adds {entry.effects.extra_items:g} items to a throw; one pick may add 1 at most")
+
+
 def check_enhancement(e: Enhancement) -> None:
     """Live entries must only use what the game supports today."""
     if e.status != "live":
@@ -61,6 +67,7 @@ def check_enhancement(e: Enhancement) -> None:
         raise RegisterError(f"{e.id}: effects {sorted(unsupported)} are not supported yet; keep it planned")
     if e.hook_form is not None and e.hook_form not in SUPPORTED_HOOK_FORMS:
         raise RegisterError(f"{e.id}: hook form {e.hook_form!r} is not implemented yet; keep it planned")
+    check_extra_items(e)
 
 
 def check_trinket(t: Trinket) -> None:
@@ -71,6 +78,7 @@ def check_trinket(t: Trinket) -> None:
         raise RegisterError(f"{t.id}: effects {sorted(unsupported)} are not supported yet; keep it planned")
     if not t.effects.used_fields():
         raise RegisterError(f"{t.id}: a live trinket needs at least one effect")
+    check_extra_items(t)
 
 
 @lru_cache
@@ -113,6 +121,8 @@ def load_transformations() -> tuple[Transformation, ...]:
         unsupported = t.effects.used_fields() - SUPPORTED_EFFECTS
         if t.status == "live" and unsupported:
             raise RegisterError(f"{t.id}: effects {sorted(unsupported)} are not supported yet; keep it planned")
+        if t.status == "live":
+            check_extra_items(t)
     for e in load_enhancements():
         for syn in e.synergies:
             if syn.partner not in known:
