@@ -79,7 +79,7 @@ export class UpgradeScene extends Phaser.Scene {
 
   private showError(): void {
     this.error?.destroy();
-    this.error = this.add.text(this.cameras.main.midPoint.x, this.run.trinkets.length > 0 ? 192 : 232, "Could not reach the backend. Try again.", textStyle(22, "#ff8a80")).setOrigin(0.5);
+    this.error = this.add.text(this.cameras.main.midPoint.x, this.run.trinkets.length > 0 ? 192 : 232, "Could not reach the game server. Try again.", textStyle(22, "#ff8a80")).setOrigin(0.5);
   }
 
   /** The trinket slots and bag; every change goes to the backend, one at a time. */

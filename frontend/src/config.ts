@@ -1,8 +1,11 @@
 /** The game's name (a working title: change it here, in index.html and the backend app name). */
 export const GAME_TITLE = "One More Rock";
 
-export const API_BASE_URL: string =
-  import.meta.env.VITE_API_BASE_URL ?? "http://localhost:8001";
+/** `npm run dev` (true) or the published game (false), where players shouldn't see talk of backends. */
+export const IS_DEV: boolean = import.meta.env.DEV;
+
+/** Published, the backend serves the game itself, so the API is on the same address. */
+export const API_BASE_URL: string = import.meta.env.VITE_API_BASE_URL ?? (IS_DEV ? "http://localhost:8001" : "");
 
 /** World size in game units (the canvas scales to fit the window). Must match backend level_engine.py. */
 export const GAME_WIDTH = 1872;

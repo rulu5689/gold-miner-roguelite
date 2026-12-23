@@ -1,0 +1,9 @@
+# Hosting on Render (https://render.com): one web service built from the Dockerfile.
+services:
+  - type: web
+    name: one-more-rock
+    runtime: docker
+    plan: free # "starter" keeps it awake
+    region: oregon # can't be changed later; pick the one closest to your players
+    healthCheckPath: /health
+    autoDeployTrigger: "off" # go live by hand (Manual Deploy), after playtesting

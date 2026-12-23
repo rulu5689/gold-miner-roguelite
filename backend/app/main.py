@@ -3,6 +3,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.api import config, game, player
 from app.core.config import settings
+from app.frontend import serve_frontend
 from app.schemas.health import HealthResponse
 
 app = FastAPI(title=settings.app_name, version=settings.version)
@@ -22,3 +23,7 @@ app.include_router(player.router)
 @app.get("/health", response_model=HealthResponse)
 def health() -> HealthResponse:
     return HealthResponse(status="ok")
+
+
+if settings.static_dir:
+    serve_frontend(app, settings.static_dir)

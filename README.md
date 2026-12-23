@@ -496,6 +496,25 @@ and, when the backend is up, **Backend connected** (otherwise "Backend not conne
 The backend URL defaults to `http://localhost:8001`. To change it, copy
 `frontend/.env.example` to `frontend/.env` and set `VITE_API_BASE_URL`.
 
+## Publishing
+
+Online, the game is **one service**: the backend answers the API and also serves the built frontend (`backend/app/frontend.py`), so there's one address, no CORS and nothing to configure. The `Dockerfile` builds both. To try it exactly as players would get it (needs Docker):
+
+```bash
+docker build -t one-more-rock . && docker run --rm -p 10000:10000 one-more-rock
+```
+
+Then open <http://localhost:10000>.
+
+**On Render** (`render.yaml` describes the service): open <https://render.com/deploy?repo=https://github.com/rulu5689/gold-miner-roguelite>, sign in with GitHub and confirm. Pushing to `main` does **not** update the live game: press *Manual Deploy* in the Render dashboard once you've playtested a version. Any other host that runs a Dockerfile works too; it should set `PORT` or use 10000.
+
+Good to know:
+
+- **Runs live in the server's memory.** A restart, a new version or a free server falling asleep ends the runs in progress (players see "Lost connection to the game server"). Achievements and settings are kept in each player's browser. Saving runs needs a database, which is a later milestone.
+- **One server process only**, for the same reason. In a test container with half a CPU, 100 simulated players at once got answers in about 8 ms (95% within half a second) and used 77 MB.
+- The store drops runs nobody touched for 24 hours, and the ones left alone longest above 2,000 (`backend/app/services/run_store.py`).
+- `THIRD_PARTY_NOTICES.md` ships with the game as `/THIRD_PARTY_NOTICES.txt`, as Phaser's licence asks.
+
 ## Balancing
 
 `frontend/scripts/balance.ts` is a balance simulator. A bot plays real levels (from the backend's level generator) with the real hook code, once per build, and reports how much faster each build earns the level's quota than a plain hook.

@@ -5,7 +5,7 @@ import { Effects } from "../art/effects";
 import { ART_SCALE, backgroundTexture, effectTextures, mineralTexture } from "../art/textures";
 import { drawBlackHole, drawClaw, drawDrill, drawKraken, drawLash, drawMidasClaw, drawPebbles, drawSandworm, type HookPose } from "../components/drawHook";
 import { Miner } from "../components/miner";
-import { GAME_HEIGHT, GAME_WIDTH, UI_HEIGHT, UI_SCALE, UI_WIDTH } from "../config";
+import { GAME_HEIGHT, GAME_WIDTH, IS_DEV, UI_HEIGHT, UI_SCALE, UI_WIDTH } from "../config";
 import { Hook, type HookState } from "../entities/Hook";
 import { sound } from "../audio/sound";
 import type { AchievementTracker } from "../game/achievements";
@@ -1257,7 +1257,7 @@ export class GameScene extends Phaser.Scene {
     this.ended = true;
     panel(this, UI_WIDTH / 2 - 330, UI_HEIGHT / 2 - 70, 660, 140, 0.95).setDepth(50).setScale(UI_SCALE);
     this.add
-      .text(GAME_WIDTH / 2, GAME_HEIGHT / 2, "Lost connection to the backend.\nRestart it and refresh the page.", textStyle(28, "#ff8a80", { align: "center" }))
+      .text(GAME_WIDTH / 2, GAME_HEIGHT / 2, IS_DEV ? "Lost connection to the backend.\nRestart it and refresh the page." : "Lost connection to the game server.\nRefresh the page to start a new run.", textStyle(28, "#ff8a80", { align: "center" }))
       .setOrigin(0.5)
       .setScale(UI_SCALE)
       .setDepth(51);

@@ -3,7 +3,7 @@ import { fetchAchievements, fetchLevelPlan, fetchMinerals, fetchBosses, fetchThe
 import { GameApi } from "../api/game";
 import { checkBackendHealth } from "../api/health";
 import { ART_SCALE, mineralTexture } from "../art/textures";
-import { API_BASE_URL } from "../config";
+import { API_BASE_URL, IS_DEV } from "../config";
 import { sound } from "../audio/sound";
 import { AchievementTracker } from "../game/achievements";
 import { loadProfile, saveProfile } from "../game/profile";
@@ -27,8 +27,8 @@ export class BootScene extends Phaser.Scene {
     this.add.text(width / 2, height / 2 - 70, "ROGUELITE", textStyle(40, "#ffe0b2", { fontStyle: "bold", letterSpacing: 12 })).setOrigin(0.5);
     this.tweens.add({ targets: title, y: title.y - 6, duration: 1600, yoyo: true, repeat: -1, ease: "Sine.inOut" });
 
-    this.add.text(width / 2, height / 2 + 120, "Frontend running", textStyle(22, "#e8e0d0")).setOrigin(0.5);
-    const backendText = this.add.text(width / 2, height / 2 + 155, backendStatusLabel("checking"), textStyle(22, "#bdbdbd")).setOrigin(0.5);
+    if (IS_DEV) this.add.text(width / 2, height / 2 + 120, "Frontend running", textStyle(22, "#e8e0d0")).setOrigin(0.5);
+    const backendText = this.add.text(width / 2, height / 2 + 155, IS_DEV ? backendStatusLabel("checking") : "Loading...", textStyle(22, "#bdbdbd")).setOrigin(0.5);
     const prompt = this.add.text(width / 2, height / 2 + 230, "", textStyle(30, "#ffffff", { fontStyle: "bold" })).setOrigin(0.5);
 
     void this.connect(backendText, prompt);
@@ -51,10 +51,10 @@ export class BootScene extends Phaser.Scene {
 
   private async connect(backendText: Phaser.GameObjects.Text, prompt: Phaser.GameObjects.Text): Promise<void> {
     const status = await checkBackendHealth(API_BASE_URL);
-    backendText.setText(backendStatusLabel(status));
+    backendText.setText(IS_DEV ? backendStatusLabel(status) : "");
     backendText.setColor(status === "connected" ? "#a5d6a7" : "#ff8a80");
     if (status !== "connected") {
-      prompt.setText("Start the backend, then refresh this page").setColor("#ff8a80");
+      prompt.setText(IS_DEV ? "Start the backend, then refresh this page" : "Can't reach the game server. Refresh the page in a minute.").setColor("#ff8a80");
       return;
     }
 
@@ -78,7 +78,7 @@ export class BootScene extends Phaser.Scene {
       sound.attach("context" in this.sound ? (this.sound as Phaser.Sound.WebAudioSoundManager).context : null);
       sound.setVolumes({ master: settings.masterVolume, music: settings.musicVolume, sfx: settings.sfxVolume });
     } catch {
-      prompt.setText("Could not load game data from the backend").setColor("#ff8a80");
+      prompt.setText(IS_DEV ? "Could not load game data from the backend" : "Could not load the game. Refresh the page to try again.").setColor("#ff8a80");
       return;
     }
     this.showcase(this.registry.get("minerals") as Mineral[]);
@@ -110,7 +110,7 @@ export class BootScene extends Phaser.Scene {
         this.scene.start("GameScene", run);
       } catch {
         starting = false;
-        prompt.setText("Could not start a run. Is the backend running?").setColor("#ff8a80");
+        prompt.setText(IS_DEV ? "Could not start a run. Is the backend running?" : "Could not start a run. Try again in a moment.").setColor("#ff8a80");
       }
     };
     this.input.keyboard?.on("keydown-SPACE", start);
