@@ -152,23 +152,23 @@ Levels 5 and 10 are boss levels. You pass one only by beating its boss.
 It stands near the bottom of the field with two layers of rock plates around its glowing gold heart: 12 grey outer plates, then 7 copper inner ones.
 
 - **Break through the outer layer:** the outer plates stand shoulder to shoulder, so no hook fits between them. They have no counter of their own: they're simply in the way, so open a hole where you need it.
-- **Strip the inner layer:** 4 of the 7 inner plates have to go. All plates are rocks (weight 5), so hook them, blow them off with TNT, the Detonator or Blasting Cap, or drill through them with the Bore Drill. A TNT barrel stands beside the golem on purpose. Phase Hook, which passes through ordinary rocks, does catch plates (otherwise it could never win).
-- **Take the heart:** once 3 inner plates or fewer are left, the heart is exposed (it glows, and the golem staggers). Before that the hook just bounces off it ("Armored!").
-- **It fights back** every 7 seconds, in turn: it **hurls rocks** into your lanes, **slams** the ground (shaking 3 gold nuggets loose), hurls rocks again, then **regrows a plate** (outer layer first, and only while the heart is still covered).
+- **Strip the inner layer:** 3 of the 7 inner plates have to go. All plates are rocks (weight 5), so hook them, blow them off with TNT, the Detonator or Blasting Cap, or drill through them with the Bore Drill. A TNT barrel stands beside the golem on purpose. Phase Hook, which passes through ordinary rocks, does catch plates (otherwise it could never win).
+- **Take the heart:** once 4 inner plates or fewer are left, the heart is exposed (it glows, and the golem staggers). Before that the hook just bounces off it ("Armored!").
+- **It fights back** every 8 seconds, in turn: it **hurls rocks** into your lanes, **slams** the ground (shaking 3 gold nuggets loose), hurls rocks again, then **regrows a plate** (outer layer first, and only while the heart is still covered).
 - **Winning:** bring the heart back. That ends the level: the heart pays $1,500 (before bonuses) and always drops a trinket, and any shortfall against the money target is forgiven. If time runs out with the golem standing, the run ends.
 - **The field is the golem's alone:** no random loot, just the golem, its TNT and whatever its attacks bring (thrown rocks, slammed-loose nuggets). The heart, the plates and those nuggets are the level's only money, which is why the shortfall is forgiven (you carry less into level 6).
-- **How hard it is:** a bot with human-like aim, 40 fights each on the 60 s clock, wins 32 with a typical level-5 build (in about 43 s), 30 with a plain hook and 38 with the typical build plus Heavy Duty. The same typical build won 36 against the previous version (one ring of 10, 7 to strip) and 39 against the first one (one ring of 8, 5 to strip), which played a bit too easy. Setting `expose_at` to 2 is the hard mode: 21 of 40. With extra time the bot always wins, so no fight is a dead end.
+- **How hard it is:** a bot with a slightly shaky hand, 40 fights each on the 60 s clock, wins 33 with a typical level-5 build (in about 42 s), 27 with a plain hook and 38 with the typical build plus Heavy Duty. The bot's aim is set so that it agrees with playtests: it wins 38 against the first version (one ring of 8 plates), which played a bit too easy, and 20 against the version before this one (`expose_at` 3, an attack every 7 s), which played too hard.
 
 ### Level 10: the Rock Snake
 
 A snake of 20 stones winds around the whole field, past barrels of TNT. It never stops, so aim where it's going to be.
 
-- **Break 16 of its 20 stones:** set off a barrel while the body slides past and a well-timed blast takes three to five at once. The barrels stand on your side of its path, so the snake never covers the one it's passing. Where stones are gone you see its glowing spine.
-- **Its neck is heavy:** the 8 stones behind the head (weight 14) are too much for a plain hook. TNT, the Detonator, Blasting Cap and the Bore Drill don't care, and **Heavy Duty** lifts them. **Blasting Cap** is the best thing to bring: every stone you grab takes its neighbours along.
-- **Take the head:** with 4 stones or fewer left it's stunned (gold glow, circling stars) and crawls at about half speed. Hook the head and reel it in. Before that the hook bounces off ("Armored!").
-- **It fights back** every 6 seconds, in turn: it **spits rocks** into your lanes, the cave **drops a TNT barrel** (up to 4 at a time), it **hisses and dashes**, then **regrows a stone** (not while stunned).
+- **Break 13 of its 20 stones:** set off a barrel while the body slides past and a well-timed blast takes three to five at once. The barrels stand on your side of its path, so the snake never covers the one it's passing. Where stones are gone you see its glowing spine.
+- **Its neck is heavy:** the 6 stones behind the head (weight 14) are too much for a plain hook. TNT, the Detonator, Blasting Cap and the Bore Drill don't care, and **Heavy Duty** lifts them. **Blasting Cap** is the best thing to bring: every stone you grab takes its neighbours along.
+- **Take the head:** with 7 stones or fewer left it's stunned (gold glow, circling stars) and crawls at about half speed. Hook the head and reel it in. Before that the hook bounces off ("Armored!").
+- **It fights back** every 7 seconds, in turn: it **spits rocks** into your lanes, the cave **drops two TNT barrels** (up to 5 at a time), it **hisses and dashes**, then **regrows a stone** (not while stunned).
 - **Winning** works like the golem: the head pays $2,600 (before bonuses) and drops a trinket, and any shortfall against the money target is forgiven. There's no random loot here either.
-- **How hard it is:** the same kind of bot (human-like aim, leading its throws), 40 fights each: a typical level-10 build wins 37 (in about 47 of its 65 s), that build without Heavy Duty 26, a plain hook 14, and the typical build plus Blasting Cap all 40 (in about 27 s). `expose_at` 3 is the hard mode. With extra time the bot always wins.
+- **How hard it is:** the same bot, which also misjudges how far to aim ahead, 40 fights each: a typical level-10 build wins 39 (in about 40 of its 65 s), that build without Heavy Duty 31, a plain hook 22, and the typical build plus Blasting Cap all 40 (in about 26 s). The first version (8 heavy stones, 16 to break, faster, 4 barrels) played too hard: the build without Heavy Duty won 6 of 20.
 
 ### How bosses work
 

@@ -12,17 +12,17 @@
         {"plate": "golem_plate", "plates": 12, "ring_radius": 123},
         {"plate": "golem_core_plate", "plates": 7, "ring_radius": 68}
       ],
-      "expose_at": 3,
+      "expose_at": 4,
       "field_share": 0,
       "rock_share": 0,
       "keep_clear": 200,
       "tnt_nearby": 1,
-      "action_every": 7,
+      "action_every": 8,
       "actions": ["throw", "slam", "throw", "regrow"],
       "throw_rocks": ["rock_large", "rock_small"],
       "slam_nuggets": 3,
       "regrow_plates": 1,
-      "notes": "Two layers: 12 outer plates stand shoulder to shoulder (no gap fits a hook), so open a hole first; then 4 of the 7 inner plates have to go. Bot with human aim, 40 fights each, 60 s: a typical level-5 build wins 32 (about 43 s), a plain hook 30, typical + Heavy Duty 38. For comparison, the same build won 36 against one ring of 10 (7 to strip) and 39 against the first version (one ring of 8, 5 to strip, attacks every 8 s), which played a bit too easy. expose_at 2 is the hard setting: 21 of 40. Given 150 s the bot always wins, so no layout is a dead end. Plates are rocks, so TNT, Detonator, Blasting Cap and Bore Drill all strip them; a TNT barrel stands beside the golem on purpose. Regrowing heals the outer layer first and stops once the heart is exposed (the golem is staggered). The field holds nothing but the golem, its TNT and what its attacks spawn (playtest: random loot made it feel like a normal level)."
+      "notes": "Two layers: 12 outer plates stand shoulder to shoulder (no gap fits a hook), so open a hole first; then 3 of the 7 inner plates have to go. Bot with a slightly shaky hand (aim off by 0.07 rad), 40 fights each, 60 s: a typical level-5 build wins 33 (about 42 s), a plain hook 27, typical + Heavy Duty 38. The bot agrees with playtests: it wins 38 against the first version (one ring of 8, 5 to strip), which played a bit too easy, and 20 against the one before this (expose_at 3, attacks every 7 s), which played too hard. A second TNT barrel makes no difference. Plates are rocks, so TNT, Detonator, Blasting Cap and Bore Drill all strip them; a TNT barrel stands beside the golem on purpose. Regrowing heals the outer layer first and stops once the heart is exposed (the golem is staggered). The field holds nothing but the golem, its TNT and what its attacks spawn (playtest: random loot made it feel like a normal level)."
     },
     {
       "id": "rock_snake",
@@ -32,29 +32,29 @@
       "levels": [10],
       "heart": "snake_head",
       "layers": [
-        {"plate": "snake_neck_stone", "plates": 8, "spacing": 56},
-        {"plate": "snake_body_stone", "plates": 6, "spacing": 50},
+        {"plate": "snake_neck_stone", "plates": 6, "spacing": 56},
+        {"plate": "snake_body_stone", "plates": 8, "spacing": 50},
         {"plate": "snake_tail_stone", "plates": 6, "spacing": 42}
       ],
-      "expose_at": 4,
+      "expose_at": 7,
       "snake": {
-        "speed": 90,
+        "speed": 70,
         "head_gap": 62,
         "dash_mult": 2.4,
         "dash_seconds": 1.6,
         "stagger_mult": 0.55,
-        "barrels": 4,
-        "more_barrels": 1,
-        "max_barrels": 4
+        "barrels": 5,
+        "more_barrels": 2,
+        "max_barrels": 5
       },
       "field_share": 0,
       "rock_share": 0,
       "keep_clear": 0,
-      "action_every": 6,
+      "action_every": 7,
       "actions": ["throw", "barrels", "dash", "regrow"],
       "throw_rocks": ["rock_large", "rock_small"],
       "regrow_plates": 1,
-      "notes": "20 stones, 16 to break. The 8 neck stones (weight 14) are too heavy for a plain hook: they need TNT, a Detonator, Blasting Cap, Bore Drill or Heavy Duty. Bot with human aim that leads its throws, 40 fights each: a typical level-10 build wins 37 (about 47 s of 65), the same build without Heavy Duty 26, a plain hook 14 (60 s), typical + Blasting Cap 40 (27 s). Given 180 s the plain hook wins all 40, so no layout is a dead end. With sloppier aim (0.06 rad instead of 0.04) the typical build wins 14 of 20. expose_at 3 is the hard setting (sloppy aim: 12 of 20). A first version (14 stones, 9 to break, 5 barrels) fell in 25 s. Barrels stand on the winch's side of the path, so the snake never covers the one it is passing, and new ones keep dropping in."
+      "notes": "20 stones, 13 to break. The 6 neck stones (weight 14) are too heavy for a plain hook: they need TNT, a Detonator, Blasting Cap, Bore Drill or Heavy Duty. Bot with a slightly shaky hand (0.07 rad) that also misjudges its lead, 40 fights each: a typical level-10 build wins 39 (about 40 s of 65), the same build without Heavy Duty 31, a plain hook 22 (60 s), typical + Blasting Cap 40 (26 s). The first version (8 heavy stones, 16 to break, speed 90, 4 barrels, attacks every 6 s) played too hard: the build without Heavy Duty won 6 of 20. Barrels stand on the winch's side of the path, so the snake never covers the one it is passing, and new ones keep dropping in, so no layout is a dead end."
     }
   ]
 }
