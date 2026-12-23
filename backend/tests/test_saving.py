@@ -175,6 +175,16 @@ def test_old_runs_are_cleaned_up(url, monkeypatch):
     assert [database.load_run(k) is not None for k in ("new", "r0", "r1", "r2", "r3")] == [False, False, False, True, True]
 
 
+def test_there_is_a_limit_to_the_save_codes(url, monkeypatch):
+    now = [1000.0]
+    database = Database(url, clock=lambda: now[0])
+    monkeypatch.setattr(db, "MAX_SAVES", 2)
+    for code in ("A", "B", "A", "C"):  # A is used again, so B is the oldest
+        now[0] += db.CLEAN_EVERY_SECONDS
+        database.save_player(code, "{}")
+    assert [code for code in "ABC" if database.load_player(code)] == ["A", "C"]
+
+
 def test_a_run_from_a_very_different_version_is_gone(url):
     database = Database(url)
     database.save_run("a" * 32, '{"level": "what"}')
@@ -283,8 +293,21 @@ def test_odd_saves_are_refused(saves):
         {**SAVE, "profile": {**profile, "version": 2}},
         {**SAVE, "run": {**SAVE["run"], "run_id": "../etc"}},
         {**SAVE, "run": {**SAVE["run"], "time_left": -1}},
+        {**SAVE, "profile": {**profile, "discovered": ["x" * 64] * 500}},  # each part fits, all of it is too much
     ):
         assert client.post("/player/saves", json=bad).status_code == 422
+
+
+def test_a_save_with_everything_in_it_fits(saves):
+    content = game_content()
+    found = [x.id for x in (*content.upgrades, *content.trinkets, *content.transformations)]
+    unlocked = {a["id"]: 1766500000000 for a in client.get("/config/achievements").json()}
+    stats = {f"some_statistic_{i}": 123456789 for i in range(60)}
+    tally = {"values": stats, "sets": {"hook_forms": found[-20:]}}
+    profile = {"version": 1, "achievements": unlocked, "lifetime": stats, "seen": tally["sets"], "records": stats, "discovered": found}
+    full = {"profile": profile, "run": {**SAVE["run"], "level_tally": tally, "run_tally": tally}}
+    assert len(found) > 50 and len(unlocked) >= 30
+    assert client.post("/player/saves", json=full).status_code == 201
 
 
 def test_without_a_database_there_are_no_save_codes(monkeypatch):

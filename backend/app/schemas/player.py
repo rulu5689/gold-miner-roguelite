@@ -6,7 +6,10 @@ shape and size. There's no name, email or anything else personal in it.
 
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, Field, StringConstraints
+from pydantic import BaseModel, Field, StringConstraints, model_validator
+
+#: Characters. Real saves are around 5,000; more than this is somebody filling up the database.
+MAX_SAVE_SIZE = 32_000
 
 Id = Annotated[str, StringConstraints(min_length=1, max_length=64)]
 Number = Annotated[float, Field(ge=0, le=1e15, allow_inf_nan=False)]
@@ -47,6 +50,12 @@ class SavedRun(BaseModel):
 class PlayerSave(BaseModel):
     profile: SavedProfile
     run: SavedRun | None = None
+
+    @model_validator(mode="after")
+    def _not_too_big(self) -> "PlayerSave":
+        if len(self.model_dump_json()) > MAX_SAVE_SIZE:
+            raise ValueError("This save is too big")
+        return self
 
 
 class SaveCode(BaseModel):

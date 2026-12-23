@@ -489,7 +489,7 @@ Endpoints (full list at `/docs`):
 | `POST /player/saves` | Save progress under a new code |
 | `GET`, `PUT /player/saves/{code}` | Load or update the progress under a code |
 
-Runs and save codes are kept in `backend/saves.db` (SQLite, created on the first save, not in git). Set `DATABASE_URL` to use another database, for example `postgresql://...`, or to nothing (`DATABASE_URL=""`) to keep runs in memory only. Runs are dropped after 30 days without play, or the oldest above 20,000; codes after a year without use.
+Runs and save codes are kept in `backend/saves.db` (SQLite, created on the first save, not in git). Set `DATABASE_URL` to use another database, for example `postgresql://...`, or to nothing (`DATABASE_URL=""`) to keep runs in memory only. Runs are dropped after 30 days without play and codes after a year without use, or the oldest ones when there are more than 20,000 of either. That stays well within the 1 GB of a free database (20,000 runs take about 130 MB).
 
 Check it: <http://localhost:8001/health> returns `{"status":"ok"}`. API docs: <http://localhost:8001/docs>.
 

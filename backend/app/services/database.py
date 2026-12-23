@@ -8,6 +8,7 @@ request wait for it, so the game can carry on without.
 import logging
 import time
 from collections.abc import Callable
+from contextlib import suppress
 from threading import Lock
 from typing import TypeVar
 
@@ -18,12 +19,14 @@ log = logging.getLogger("uvicorn.error")
 T = TypeVar("T")
 
 DAY = 24 * 3600
-#: Runs nobody continued for this long are dropped, and so are the oldest ones above this many (about 15 KB each).
+# Free databases are small (Neon: 1 GB, then nothing can be saved any more), so both tables have a limit.
+#: Runs nobody continued for this long are dropped, and so are the oldest ones above this many (about 7 KB each).
 KEEP_RUNS_SECONDS = 30 * DAY
 MAX_RUNS = 20_000
-#: Save codes nobody used for this long are dropped.
+#: The same for save codes nobody used (a few KB each, at most MAX_SAVE_SIZE in schemas/player.py).
 KEEP_SAVES_SECONDS = 365 * DAY
-CLEAN_EVERY_SECONDS = 3600
+MAX_SAVES = 20_000
+CLEAN_EVERY_SECONDS = 600
 #: After a failure, leave the database alone this long.
 REST_SECONDS = 10
 
@@ -56,9 +59,7 @@ class Database:
 
     def save_run(self, run_id: str, data: str) -> None:
         self._do(lambda c: self._put(c, "runs", run_id, data))
-        if self._clock() >= self._clean_at:
-            self._clean_at = self._clock() + CLEAN_EVERY_SECONDS
-            self._do(self._clean)
+        self._clean_now_and_then()
 
     def load_run(self, run_id: str) -> str | None:
         return self._do(lambda c: c.execute(select(_runs.c.data).where(_runs.c.id == run_id)).scalar())
@@ -70,6 +71,7 @@ class Database:
 
     def save_player(self, code: str, data: str) -> None:
         self._do(lambda c: self._put(c, "saves", code, data))
+        self._clean_now_and_then()
 
     def load_player(self, code: str) -> str | None:
         return self._do(lambda c: c.execute(select(_saves.c.data).where(_saves.c.id == code)).scalar())
@@ -86,13 +88,19 @@ class Database:
             {"id": key, "data": data, "now": self._clock()},
         )
 
+    def _clean_now_and_then(self) -> None:
+        if self._clock() >= self._clean_at:
+            self._clean_at = self._clock() + CLEAN_EVERY_SECONDS
+            with suppress(StorageError):  # logged there; what was being saved is saved
+                self._do(self._clean)
+
     def _clean(self, c: Connection) -> None:
-        now = self._clock()
-        c.execute(delete(_saves).where(_saves.c.updated_at < now - KEEP_SAVES_SECONDS))
-        c.execute(delete(_runs).where(_runs.c.updated_at < now - KEEP_RUNS_SECONDS))
-        too_old = c.execute(select(_runs.c.updated_at).order_by(_runs.c.updated_at.desc()).offset(MAX_RUNS).limit(1)).scalar()
-        if too_old is not None:
-            c.execute(delete(_runs).where(_runs.c.updated_at <= too_old))
+        for table, keep_seconds, most in ((_runs, KEEP_RUNS_SECONDS, MAX_RUNS), (_saves, KEEP_SAVES_SECONDS, MAX_SAVES)):
+            used = table.c.updated_at
+            c.execute(delete(table).where(used < self._clock() - keep_seconds))
+            too_old = c.execute(select(used).order_by(used.desc()).offset(most).limit(1)).scalar()
+            if too_old is not None:
+                c.execute(delete(table).where(used <= too_old))
 
     def _prepare(self, connection: Connection) -> None:
         """Create the tables if they aren't there. One request does it, any others wait for that."""
