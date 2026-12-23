@@ -168,10 +168,11 @@ def load_bosses() -> tuple[Boss, ...]:
     by_id = minerals_by_id()
     seen_levels: dict[int, str] = {}
     for b in bosses:
-        for mineral_id in [b.plate, b.heart, *b.throw_rocks]:
+        plates = [layer.plate for layer in b.layers]
+        for mineral_id in [*plates, b.heart, *b.throw_rocks]:
             if mineral_id not in by_id:
                 raise RegisterError(f"boss {b.id}: unknown mineral {mineral_id!r}")
-        if by_id[b.plate].category != "rock":
+        if any(by_id[plate].category != "rock" for plate in plates):
             raise RegisterError(f"boss {b.id}: plates must be rocks (so blasts and drills work on them)")
         if by_id[b.heart].category != "boss":
             raise RegisterError(f"boss {b.id}: the heart must have category 'boss'")

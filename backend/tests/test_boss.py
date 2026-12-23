@@ -7,37 +7,54 @@ import pytest
 from app.engine import boss_engine, game_engine
 from app.engine.boss_engine import BossRuleError
 from app.engine.level_engine import item_reachable
+from app.schemas.boss import Boss
 from app.services.content import game_content
+
+#: Frontend game/hookParams.ts DEFAULT_HOOK_PARAMS.grabRadius.
+HOOK_GRAB_RADIUS = 6
 
 content = game_content()
 GOLEM = next(b for b in content.bosses if b.id == "rock_golem")
+OUTER, INNER = GOLEM.layers
 
 
 def golem_run(seed: int = 7, build: str = "none"):
     return game_engine.new_practice_run("boss", seed, content, GOLEM.levels[0], build=build)
 
 
-def plates(run):
-    return [i for i in run.items if i.mineral_id == GOLEM.plate]
+def plates(run, layer=INNER):
+    return [i for i in run.items if i.mineral_id == layer.plate]
 
 
 def heart(run):
     return next(i for i in run.items if i.mineral_id == GOLEM.heart)
 
 
-def test_golem_level_has_plates_around_a_heart():
+def test_golem_level_has_two_layers_of_plates_around_a_heart():
     run = golem_run()
     assert run.boss is not None and run.boss.id == "rock_golem"
     assert run.archetype_name == "Rock Golem"
     h = heart(run)
-    assert len(plates(run)) == GOLEM.plates
-    for p in plates(run):
-        assert math.hypot(p.x - h.x, p.y - h.y) == pytest.approx(GOLEM.ring_radius)
+    for layer in GOLEM.layers:
+        ring = plates(run, layer)
+        assert len(ring) == layer.plates
+        for p in ring:
+            assert math.hypot(p.x - h.x, p.y - h.y) == pytest.approx(layer.ring_radius)
+    # No two plates overlap, and neither do the plates and the heart
+    body = [*plates(run, OUTER), *plates(run, INNER), h]
+    for i, a in enumerate(body):
+        assert all(math.hypot(a.x - b.x, a.y - b.y) >= a.radius + b.radius for b in body[i + 1 :])
     # Everything is in reach, and normal items keep their distance
     assert all(item_reachable(i) for i in run.items)
-    others = [i for i in run.items if i.mineral_id not in (GOLEM.plate, GOLEM.heart, "tnt_barrel")]
+    others = [i for i in run.items if i.mineral_id not in (OUTER.plate, INNER.plate, GOLEM.heart, "tnt_barrel")]
     assert all(math.hypot(i.x - h.x, i.y - h.y) > GOLEM.keep_clear for i in others)
     assert sum(1 for i in run.items if i.mineral_id == "tnt_barrel" and math.hypot(i.x - h.x, i.y - h.y) < 250) >= GOLEM.tnt_nearby
+
+
+def test_the_outer_layer_has_no_gap_a_plain_hook_fits_through():
+    ring = plates(golem_run(), OUTER)
+    gap = math.hypot(ring[0].x - ring[1].x, ring[0].y - ring[1].y) - 2 * ring[0].radius
+    assert gap <= 2 * HOOK_GRAB_RADIUS
 
 
 def test_boss_level_has_no_random_loot():
@@ -45,7 +62,8 @@ def test_boss_level_has_no_random_loot():
     for seed in range(5):
         run = golem_run(seed=seed)
         ids = sorted(i.mineral_id for i in run.items)
-        assert ids == sorted([GOLEM.plate] * GOLEM.plates + [GOLEM.heart] + ["tnt_barrel"] * GOLEM.tnt_nearby)
+        armour = [OUTER.plate] * OUTER.plates + [INNER.plate] * INNER.plates
+        assert ids == sorted(armour + [GOLEM.heart] + ["tnt_barrel"] * GOLEM.tnt_nearby)
 
 
 def test_only_boss_levels_have_a_boss():
@@ -60,11 +78,13 @@ def test_only_boss_levels_have_a_boss():
             game_engine.choose_upgrade(run, run.upgrade_choices[0].id, content)
 
 
-def test_heart_is_locked_until_enough_plates_are_gone():
+def test_heart_is_locked_until_enough_inner_plates_are_gone():
     run = golem_run()
+    for p in plates(run, OUTER):  # the outer layer alone doesn't free it
+        game_engine.collect_item(run, p.id, content)
     with pytest.raises(BossRuleError):
         game_engine.grab(run, heart(run).id, content)
-    for p in plates(run)[: GOLEM.plates - GOLEM.expose_at - 1]:
+    for p in plates(run)[: INNER.plates - GOLEM.expose_at - 1]:
         game_engine.collect_item(run, p.id, content)
     with pytest.raises(BossRuleError):
         game_engine.collect_item(run, heart(run).id, content)
@@ -76,9 +96,10 @@ def test_heart_is_locked_until_enough_plates_are_gone():
 def test_blasts_strip_plates():
     run = golem_run()
     h = heart(run)
-    blast = game_engine._blast(run, h.x, h.y - GOLEM.ring_radius, 60, content)
+    blast = game_engine._blast(run, h.x, h.y - OUTER.ring_radius, 60, content)
     assert len(blast.destroyed) >= 2
-    assert len(plates(run)) == GOLEM.plates - len(blast.destroyed)
+    left = len(plates(run, OUTER)) + len(plates(run, INNER))
+    assert left == OUTER.plates + INNER.plates - len(blast.destroyed)
 
 
 def test_collecting_the_heart_wins_the_level_and_drops_a_trinket():
@@ -127,14 +148,17 @@ def test_attacks_cycle_and_are_limited():
         game_engine.boss_action(run, content)
 
 
-def test_regrow_refills_an_empty_slot_but_not_once_the_heart_is_exposed():
+def test_regrow_heals_the_outer_layer_first_but_nothing_once_the_heart_is_exposed():
     run = golem_run()
-    gone = plates(run)[0]
-    run.items.remove(gone)
-    run.boss.actions_done = GOLEM.actions.index("regrow")
-    res = game_engine.boss_action(run, content)
-    assert res.action == "regrow"
-    assert (res.spawned[0].x, res.spawned[0].y) == pytest.approx((gone.x, gone.y))
+    lost_inner, lost_outer = plates(run, INNER)[0], plates(run, OUTER)[0]
+    run.items.remove(lost_inner)
+    run.items.remove(lost_outer)
+    for gone in (lost_outer, lost_inner):
+        run.boss.actions_done = GOLEM.actions.index("regrow")
+        res = game_engine.boss_action(run, content)
+        assert res.action == "regrow"
+        assert res.spawned[0].mineral_id == gone.mineral_id
+        assert (res.spawned[0].x, res.spawned[0].y) == pytest.approx((gone.x, gone.y))
 
     run = golem_run()
     for p in plates(run)[GOLEM.expose_at :]:
@@ -149,6 +173,16 @@ def test_attacks_spawn_reachable_items_and_are_seeded():
         ra, rb = game_engine.boss_action(a, content), game_engine.boss_action(b, content)
         assert [(i.mineral_id, i.x, i.y) for i in ra.spawned] == [(i.mineral_id, i.x, i.y) for i in rb.spawned]
         assert all(item_reachable(i) for i in ra.spawned)
+
+
+def test_bad_layers_are_rejected():
+    data = GOLEM.model_dump()
+    with pytest.raises(ValueError, match="outermost"):
+        Boss.model_validate({**data, "layers": data["layers"][::-1]})
+    with pytest.raises(ValueError, match="own kind"):
+        Boss.model_validate({**data, "layers": [data["layers"][0], {**data["layers"][1], "plate": OUTER.plate}]})
+    with pytest.raises(ValueError, match="expose_at"):
+        Boss.model_validate({**data, "expose_at": INNER.plates})
 
 
 def test_no_attacks_without_a_boss():

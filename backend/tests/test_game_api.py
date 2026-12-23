@@ -27,13 +27,14 @@ def test_full_run_flow():
 def test_boss_level_flow():
     run = client.post("/game/runs", json={"seed": 4, "practice": {"level": 5, "build": "none"}}).json()
     assert run["boss"]["name"] == "Rock Golem"
-    plates = [i for i in run["items"] if i["mineral_id"] == "golem_plate"]
+    inner = run["boss"]["layers"][-1]
+    plates = [i for i in run["items"] if i["mineral_id"] == inner["plate"]]
     heart = next(i for i in run["items"] if i["mineral_id"] == "golem_heart")
     rid = run["run_id"]
     assert client.post(f"/game/runs/{rid}/collect", json={"item_id": heart["id"]}).status_code == 400  # covered
     attack = client.post(f"/game/runs/{rid}/boss").json()
     assert attack["action"] in ("throw", "slam", "regrow")
-    for plate in plates[: run["boss"]["plates_total"] - run["boss"]["expose_at"]]:
+    for plate in plates[: inner["plates"] - run["boss"]["expose_at"]]:
         assert client.post(f"/game/runs/{rid}/collect", json={"item_id": plate["id"]}).status_code == 200
     res = client.post(f"/game/runs/{rid}/collect", json={"item_id": heart["id"]}).json()
     assert res["boss_defeated"] is True

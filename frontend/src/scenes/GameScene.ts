@@ -17,6 +17,7 @@ import type { CollectResult, FieldItem, GrabResult, Mineral, RunState, Transform
 import { ActiveButton, Hud } from "../ui/hud";
 import { panel, textStyle } from "../ui/style";
 import { Golem } from "../components/golem";
+import { bossRadius, innerLayer, isPlate, isSolid, stripProgress } from "../game/boss";
 
 /** A field item plus the flags the hook needs. */
 type HookItem = FieldItem & {
@@ -113,6 +114,7 @@ export class GameScene extends Phaser.Scene {
   private golem: Golem | null = null;
   private bossClock = 0;
   private platesSeen = -1;
+  private innerLeft = 0;
   private heartOpen = false;
   private bossWon = false;
   private heartPulse: Phaser.Tweens.Tween | null = null;
@@ -269,7 +271,7 @@ export class GameScene extends Phaser.Scene {
     for (const rock of drilled) this.shred(rock);
     if (tooHeavy.length > 0) {
       const armored = tooHeavy.some((item) => this.isHeart(item));
-      this.popup(armored ? "Armored! Strip more plates" : "Too heavy!", "#ff8a80", this.hook.tipX, this.hook.tipY - 30);
+      this.popup(armored ? "Armored! Strip the inner plates" : "Too heavy!", "#ff8a80", this.hook.tipX, this.hook.tipY - 30);
       sound.tooHeavy();
       if (armored) this.effects.sparkle(this.hook.tipX, this.hook.tipY);
     }
@@ -391,7 +393,7 @@ export class GameScene extends Phaser.Scene {
       homingTarget: TREASURE.has(m.category),
       vacuumable: m.category !== "explosive" && m.category !== "hazard",
       drillable: m.category === "rock",
-      solid: m.category === "rock" || m.category === "explosive" || m.category === "hazard",
+      solid: isSolid(m.category, isPlate(this.run.boss, item), this.run.hook.phase > 0),
       metal: m.category === "gold",
     };
   }
@@ -400,7 +402,7 @@ export class GameScene extends Phaser.Scene {
     const key = mineralTexture(this, this.mineral(item), item.id, variant);
     const sprite = this.add.image(item.x, item.y, key).setScale(1 / ART_SCALE).setDepth(item.motion ? CREATURE_DEPTH : ITEM_DEPTH);
     const boss = this.run.boss;
-    if (boss && item.mineral_id === boss.plate) sprite.setRotation(Math.atan2(item.y - boss.y, item.x - boss.x) + Math.PI / 2);
+    if (boss && isPlate(boss, item)) sprite.setRotation(Math.atan2(item.y - boss.y, item.x - boss.x) + Math.PI / 2);
     return sprite;
   }
 
@@ -724,24 +726,22 @@ export class GameScene extends Phaser.Scene {
   }
 
   /** Plates not yet brought back or destroyed (carried ones still count, as they do for the backend). */
-  private platesLeft(): number {
-    const plate = this.run.boss?.plate;
-    if (!plate) return 0;
-    const onField = this.field.filter((i) => i.mineral_id === plate).length;
-    return onField + this.hook.carried.filter((i) => i.mineral_id === plate && !this.gone.has(i.id)).length;
+  private platesLeft(counts: (item: FieldItem) => boolean): number {
+    return this.field.filter(counts).length + this.hook.carried.filter((i) => counts(i) && !this.gone.has(i.id)).length;
   }
 
   /**
    * Keep the heart in step with the plates: while it's covered it can't be lifted (the hook bounces
-   * off with "Armored!"), and once few enough plates are left it glows and the golem staggers.
+   * off with "Armored!"), and once few enough inner plates are left it glows and the golem staggers.
    */
   private updateBoss(): void {
     const boss = this.run.boss;
     if (!boss || this.bossWon) return;
-    const left = this.platesLeft();
+    const left = this.platesLeft((i) => isPlate(boss, i));
     if (this.platesSeen >= 0 && left < this.platesSeen) this.golem?.hurt();
     this.platesSeen = left;
-    const open = left <= boss.expose_at;
+    this.innerLeft = this.platesLeft((i) => i.mineral_id === innerLayer(boss).plate);
+    const open = this.innerLeft <= boss.expose_at;
     const heart = this.field.find((i) => this.isHeart(i));
     if (heart) heart.weight = open ? this.mineral(heart).weight : 999;
     if (open === this.heartOpen && this.heartPulse !== null) return;
@@ -789,12 +789,12 @@ export class GameScene extends Phaser.Scene {
           this.effects.shake(180, 0.003);
           sound.explosion();
           this.spawnItems(res.spawned, "pop");
-          this.popup("Gold shaken loose!", "#ffe082", boss.x, boss.y + boss.ring_radius + 60, 22);
+          this.popup("Gold shaken loose!", "#ffe082", boss.x, boss.y + bossRadius(boss) + 60, 22);
         });
       } else if (res.action === "regrow") {
         this.golem?.regrow();
         this.spawnItems(res.spawned, "pop");
-        this.popup("Plates regrow!", "#ff8a80", boss.x, boss.y - boss.ring_radius - 50, 24);
+        this.popup("Plates regrow!", "#ff8a80", boss.x, boss.y - bossRadius(boss) - 50, 24);
         sound.shatter();
       }
     });
@@ -807,7 +807,7 @@ export class GameScene extends Phaser.Scene {
     this.bossWon = true;
     this.heartPulse?.stop();
     // Any plates still on the golem crumble with it (the level is about to end anyway).
-    const loose = this.field.filter((i) => i.mineral_id === boss.plate);
+    const loose = this.field.filter((i) => isPlate(boss, i));
     loose.forEach((plate, i) =>
       this.time.delayedCall(150 + i * 80, () => {
         this.effects.dust(plate.x, plate.y, 0x8d6e63, 10);
@@ -1089,15 +1089,14 @@ export class GameScene extends Phaser.Scene {
     this.updateActiveButtons();
   }
 
-  /** Boss level: "Strip plates 3/5" until the heart is exposed, then "Grab the heart!". */
+  /** Boss level: "Strip the inner plates 1/4" until the heart is exposed, then "grab it!". */
   private bossGoal(): { text: string; share: number; done: boolean } | undefined {
     const boss = this.run.boss;
     if (!boss) return undefined;
     if (this.bossWon) return { text: `${boss.name} defeated!  ✓`, share: 1, done: true };
-    const toStrip = boss.plates_total - boss.expose_at;
-    const stripped = Math.min(toStrip, Math.max(0, boss.plates_total - Math.max(0, this.platesSeen)));
+    const { stripped, toStrip } = stripProgress(boss, this.innerLeft);
     if (this.heartOpen) return { text: "Heart exposed: grab it!", share: 1, done: false };
-    return { text: `Strip the plates  ${stripped}/${toStrip}`, share: stripped / toStrip, done: false };
+    return { text: `Strip the inner plates  ${stripped}/${toStrip}`, share: stripped / toStrip, done: false };
   }
 
   private trinketSummary(): string {

@@ -1,8 +1,9 @@
 """Boss levels: building a boss out of field items, its attacks, and when its heart can be taken.
 
-A boss is plates (rocks) in a ring around a heart. Because they are ordinary field items, every hook,
-magnet, drill and blast already works on them. The heart can only be grabbed and collected once
-`expose_at` plates or fewer are left. See app/data/bosses.json.
+A boss is plates (rocks) in one or more rings around a heart. Because they are ordinary field items,
+every hook, magnet, drill and blast already works on them. Outer layers are physical cover; the heart
+can only be grabbed and collected once `expose_at` plates or fewer are left on the innermost layer.
+See app/data/bosses.json.
 """
 
 import math
@@ -11,7 +12,7 @@ from dataclasses import dataclass, field
 from app.core.rng import make_rng
 from app.engine.game_content import GameContent
 from app.engine.level_engine import FIELD_AREA, HOOK_X, into_reach
-from app.schemas.boss import Boss, BossState
+from app.schemas.boss import Boss, BossState, PlateLayer
 from app.schemas.run import FieldItem, RunState
 
 #: Where the boss stands: its heart this far above the bottom of the field, within this distance of
@@ -40,24 +41,22 @@ def boss_for_level(level: int, content: GameContent) -> Boss | None:
     return next((b for b in content.bosses if level in b.levels), None)
 
 
-def plate_slots(state: BossState) -> list[tuple[float, float]]:
-    """Where the plates sit: evenly around the heart, the first one straight above it."""
-    n = state.plates_total
+def plate_slots(state: BossState, layer: PlateLayer) -> list[tuple[float, float]]:
+    """Where a layer's plates sit: evenly around the heart, the first one straight above it."""
+    n = layer.plates
     return [
-        (state.x + math.cos(-math.pi / 2 + 2 * math.pi * i / n) * state.ring_radius,
-         state.y + math.sin(-math.pi / 2 + 2 * math.pi * i / n) * state.ring_radius)
+        (state.x + math.cos(-math.pi / 2 + 2 * math.pi * i / n) * layer.ring_radius,
+         state.y + math.sin(-math.pi / 2 + 2 * math.pi * i / n) * layer.ring_radius)
         for i in range(n)
     ]
 
 
-def plates_left(run: RunState) -> int:
-    if run.boss is None:
-        return 0
-    return sum(1 for item in run.items if item.mineral_id == run.boss.plate)
+def plates_left(run: RunState, layer: PlateLayer) -> int:
+    return sum(1 for item in run.items if item.mineral_id == layer.plate)
 
 
 def heart_exposed(run: RunState) -> bool:
-    return run.boss is not None and plates_left(run) <= run.boss.expose_at
+    return run.boss is not None and plates_left(run, run.boss.inner) <= run.boss.expose_at
 
 
 def is_heart(run: RunState, item: FieldItem) -> bool:
@@ -81,11 +80,9 @@ def add_boss(run: RunState, boss: Boss, content: GameContent) -> None:
         name=boss.name,
         x=x,
         y=y,
-        plate=boss.plate,
         heart=boss.heart,
-        plates_total=boss.plates,
+        layers=boss.layers,
         expose_at=boss.expose_at,
-        ring_radius=boss.ring_radius,
         action_every=boss.action_every,
     )
     by_id = content.minerals_by_id
@@ -105,10 +102,12 @@ def add_boss(run: RunState, boss: Boss, content: GameContent) -> None:
             kept.append(item)
             total += item.value
     run.items = kept
-    _new_items(run, content, boss.plate, plate_slots(run.boss), exact=True)
+    for layer in boss.layers:
+        _new_items(run, content, layer.plate, plate_slots(run.boss, layer), exact=True)
     _new_items(run, content, boss.heart, [(x, y)], exact=True)
     side = 1 if x < HOOK_X else -1  # the barrel stands on the side nearer the middle
-    spots = [(x + side * (boss.ring_radius + 95), y - 25), (x - side * (boss.ring_radius + 95), y - 25)]
+    away = run.boss.radius + 95
+    spots = [(x + side * away, y - 25), (x - side * away, y - 25)]
     _new_items(run, content, TNT, spots[: boss.tnt_nearby])
     run.archetype, run.archetype_name, run.archetype_blurb = boss.id, boss.name, boss.blurb
 
@@ -129,15 +128,18 @@ def boss_action(run: RunState, content: GameContent) -> BossActionResult:
     rng = make_rng(run.seed, run.level, "boss-action", state.actions_done)
 
     if action == "regrow":
-        missing = [s for s in plate_slots(state) if not _occupied(run, s)]
-        if heart_exposed(run) or not missing:
+        # The outermost damaged layer heals first: it closes the gap you made rather than undoing
+        # progress on the plates that count.
+        damaged = [(layer, gaps) for layer in state.layers if (gaps := _gaps(run, layer))]
+        if heart_exposed(run) or not damaged:
             action = "throw"  # staggered, or nothing to regrow
         else:
-            rng.shuffle(missing)
-            return BossActionResult("regrow", _new_items(run, content, state.plate, missing[: boss.regrow_plates], exact=True))
+            layer, gaps = damaged[0]
+            rng.shuffle(gaps)
+            return BossActionResult("regrow", _new_items(run, content, layer.plate, gaps[: boss.regrow_plates], exact=True))
     if action == "throw":
         spots = [
-            (HOOK_X + rng.uniform(-450, 450), rng.uniform(FIELD_AREA.top + 70, state.y - state.ring_radius - 90))
+            (HOOK_X + rng.uniform(-450, 450), rng.uniform(FIELD_AREA.top + 70, state.y - state.radius - 90))
             for _ in boss.throw_rocks
         ]
         spawned = []
@@ -148,7 +150,7 @@ def boss_action(run: RunState, content: GameContent) -> BossActionResult:
     spots = []
     for _ in range(boss.slam_nuggets):
         a = rng.uniform(-math.pi * 0.95, math.pi * 0.95) + math.pi / 2  # anywhere but straight above
-        d = state.ring_radius + rng.uniform(SLAM_NEAR, SLAM_FAR)
+        d = state.radius + rng.uniform(SLAM_NEAR, SLAM_FAR)
         spots.append((state.x + math.cos(a) * d, state.y + math.sin(a) * d * 0.7))
     return BossActionResult("slam", _new_items(run, content, NUGGET, spots))
 
@@ -158,8 +160,10 @@ def defeat(run: RunState) -> None:
         run.boss.defeated = True
 
 
-def _occupied(run: RunState, spot: tuple[float, float]) -> bool:
-    return any(item.mineral_id == run.boss.plate and math.hypot(item.x - spot[0], item.y - spot[1]) < 12 for item in run.items)
+def _gaps(run: RunState, layer: PlateLayer) -> list[tuple[float, float]]:
+    """The layer's slots with no plate in them."""
+    plates = [item for item in run.items if item.mineral_id == layer.plate]
+    return [(x, y) for x, y in plate_slots(run.boss, layer) if not any(math.hypot(p.x - x, p.y - y) < 12 for p in plates)]
 
 
 def _new_items(

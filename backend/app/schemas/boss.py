@@ -7,8 +7,18 @@ from pydantic import BaseModel, Field, model_validator
 BossAction = Literal["throw", "slam", "regrow"]
 
 
+class PlateLayer(BaseModel):
+    """One ring of armour plates around the heart."""
+
+    #: Mineral id of this layer's plates (a different one per layer, so they look and count apart).
+    plate: str
+    plates: int = Field(ge=1, le=16)
+    #: Distance of the plates from the heart (world px).
+    ring_radius: float = Field(gt=0)
+
+
 class Boss(BaseModel):
-    """A boss built from field items: `plates` armour plates (rocks) in a ring around a heart."""
+    """A boss built from field items: rings of armour plates (rocks) around a heart."""
 
     id: str
     name: str
@@ -17,13 +27,11 @@ class Boss(BaseModel):
     status: Literal["live", "planned"] = "live"
     #: Levels this boss replaces the normal field on.
     levels: list[int] = Field(min_length=1)
-    #: Mineral ids of the armour plates and the heart.
-    plate: str
+    #: Mineral id of the heart.
     heart: str
-    plates: int = Field(ge=1, le=16)
-    #: Distance of the plates from the heart (world px).
-    ring_radius: float = Field(gt=0)
-    #: The heart can be lifted once this many plates or fewer are left.
+    #: The armour, outermost layer first. Outer layers are cover: the hook has to get past them.
+    layers: list[PlateLayer] = Field(min_length=1)
+    #: The heart can be lifted once this many plates or fewer are left on the innermost layer.
     expose_at: int = Field(ge=0)
     #: Share of the level's normal field value that stays around the boss (0: the field is the boss's alone).
     field_share: float = Field(ge=0, le=1)
@@ -46,8 +54,13 @@ class Boss(BaseModel):
 
     @model_validator(mode="after")
     def check(self) -> "Boss":
-        if self.expose_at >= self.plates:
-            raise ValueError("expose_at must be below the number of plates")
+        if self.expose_at >= self.layers[-1].plates:
+            raise ValueError("expose_at must be below the number of plates on the innermost layer")
+        radii = [layer.ring_radius for layer in self.layers]
+        if any(outer <= inner for outer, inner in zip(radii, radii[1:])):
+            raise ValueError("layers go from the outermost to the innermost ring")
+        if len({layer.plate for layer in self.layers}) < len(self.layers):
+            raise ValueError("each layer needs its own kind of plate")
         return self
 
 
@@ -64,12 +77,21 @@ class BossState(BaseModel):
     #: Where the heart is (the plates ring it).
     x: float
     y: float
-    plate: str
     heart: str
-    plates_total: int
+    #: The armour at the start of the level, outermost layer first.
+    layers: list[PlateLayer]
     expose_at: int
-    ring_radius: float
     action_every: float
     #: Attacks so far this level.
     actions_done: int = 0
     defeated: bool = False
+
+    @property
+    def inner(self) -> PlateLayer:
+        """The layer that covers the heart."""
+        return self.layers[-1]
+
+    @property
+    def radius(self) -> float:
+        """Distance of the outermost plates from the heart."""
+        return self.layers[0].ring_radius

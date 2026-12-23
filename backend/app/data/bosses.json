@@ -1,27 +1,28 @@
 {
-  "notes": "Boss levels. A boss is built from field items, so every hook, magnet, drill and blast works on it: armour plates are rocks arranged in a ring, and the heart in the middle can only be lifted once enough plates are gone. Collecting the heart defeats the boss and passes the level (any shortfall against the money target is forgiven). Attacks happen every `action_every` seconds, cycling through `actions`; the backend picks every spot from the run seed.",
+  "notes": "Boss levels. A boss is built from field items, so every hook, magnet, drill and blast works on it: armour plates are rocks arranged in rings (`layers`, outermost first), and the heart in the middle can only be lifted once `expose_at` plates or fewer are left on the innermost layer. Outer layers have no rule of their own: they are simply in the way. Collecting the heart defeats the boss and passes the level (any shortfall against the money target is forgiven). Attacks happen every `action_every` seconds, cycling through `actions`; the backend picks every spot from the run seed.",
   "bosses": [
     {
       "id": "rock_golem",
       "name": "Rock Golem",
-      "blurb": "Rip off its rock plates, then hook its gold heart.",
+      "blurb": "Break through its outer plates, strip the inner ones, then hook its gold heart.",
       "status": "live",
       "levels": [5],
-      "plate": "golem_plate",
       "heart": "golem_heart",
-      "plates": 10,
-      "ring_radius": 90,
+      "layers": [
+        {"plate": "golem_plate", "plates": 12, "ring_radius": 123},
+        {"plate": "golem_core_plate", "plates": 7, "ring_radius": 68}
+      ],
       "expose_at": 3,
       "field_share": 0,
       "rock_share": 0,
-      "keep_clear": 170,
+      "keep_clear": 200,
       "tnt_nearby": 1,
       "action_every": 7,
       "actions": ["throw", "slam", "throw", "regrow"],
       "throw_rocks": ["rock_large", "rock_small"],
       "slam_nuggets": 3,
       "regrow_plates": 1,
-      "notes": "Plain hook: about 7 plates (weight 5) and the heart (weight 6) to reel in, on a 60 s clock (playtest: 8 plates / 5 to strip / attacks every 8 s was a bit too easy). Plates are rocks, so TNT, Detonator, Blasting Cap and Bore Drill all strip them; a TNT barrel stands beside the golem on purpose. Regrowing stops once the heart is exposed (the golem is staggered). The field holds nothing but the golem, its TNT and what its attacks spawn (playtest: random loot made it feel like a normal level)."
+      "notes": "Two layers: 12 outer plates stand shoulder to shoulder (no gap fits a hook), so open a hole first; then 4 of the 7 inner plates have to go. Bot with human aim, 40 fights each, 60 s: a typical level-5 build wins 32 (about 43 s), a plain hook 30, typical + Heavy Duty 38. For comparison, the same build won 36 against one ring of 10 (7 to strip) and 39 against the first version (one ring of 8, 5 to strip, attacks every 8 s), which played a bit too easy. expose_at 2 is the hard setting: 21 of 40. Given 150 s the bot always wins, so no layout is a dead end. Plates are rocks, so TNT, Detonator, Blasting Cap and Bore Drill all strip them; a TNT barrel stands beside the golem on purpose. Regrowing heals the outer layer first and stops once the heart is exposed (the golem is staggered). The field holds nothing but the golem, its TNT and what its attacks spawn (playtest: random loot made it feel like a normal level)."
     }
   ]
 }

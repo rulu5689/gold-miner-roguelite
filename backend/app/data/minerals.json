@@ -18,5 +18,6 @@
   {"id": "crystal_cluster", "name": "Crystal Cluster", "category": "crystal", "size": "medium", "shape": "crystal", "radius": 20, "weight": 5, "value": 540, "color": "#b388ff", "spawn_weight": 4, "quota_weight": 0.5, "min_level": 2, "shatter_into": "crystal_shard", "shatter_count": 3},
   {"id": "crystal_shard", "name": "Crystal Shard", "category": "gem", "size": "small", "shape": "shard", "radius": 10, "weight": 1, "value": 180, "color": "#b388ff", "spawn_weight": 1, "min_level": 1, "spawns": false},
   {"id": "golem_plate", "name": "Golem Plate", "category": "rock", "size": "medium", "shape": "plate", "radius": 26, "weight": 5, "value": 40, "color": "#857b70", "spawn_weight": 1, "min_level": 1, "spawns": false},
+  {"id": "golem_core_plate", "name": "Golem Core Plate", "category": "rock", "size": "medium", "shape": "plate", "radius": 26, "weight": 5, "value": 40, "color": "#a4552f", "spawn_weight": 1, "min_level": 1, "spawns": false},
   {"id": "golem_heart", "name": "Golem Heart", "category": "boss", "size": "medium", "shape": "heart", "radius": 30, "weight": 6, "value": 1500, "color": "#ffc23c", "spawn_weight": 1, "min_level": 1, "spawns": false}
 ]

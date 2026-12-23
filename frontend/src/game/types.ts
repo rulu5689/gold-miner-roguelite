@@ -187,20 +187,27 @@ export interface FieldItem {
   petrified?: boolean;
 }
 
-/** The boss on a boss level: plates (rocks) ring its heart, which can be taken once few are left. */
+/** One ring of a boss's armour plates. */
+export interface PlateLayer {
+  /** Mineral id of this layer's plates. */
+  plate: string;
+  plates: number;
+  ring_radius: number;
+}
+
+/** The boss on a boss level: rings of plates (rocks) around its heart, which can be taken once few are left. */
 export interface BossState {
   id: string;
   name: string;
   /** Where the heart is. */
   x: number;
   y: number;
-  /** Mineral ids of the plates and the heart. */
-  plate: string;
+  /** Mineral id of the heart. */
   heart: string;
-  plates_total: number;
-  /** The heart can be lifted once this many plates or fewer are left. */
+  /** The armour at the start of the level, outermost layer first. */
+  layers: PlateLayer[];
+  /** The heart can be lifted once this many plates or fewer are left on the innermost layer. */
   expose_at: number;
-  ring_radius: number;
   /** Seconds between attacks. */
   action_every: number;
   actions_done: number;

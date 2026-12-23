@@ -142,14 +142,15 @@ Upgrade data lives in register 1, `backend/app/data/enhancements.json` (see **Re
 
 ## Boss levels
 
-**Level 5 is a boss level: the Rock Golem.** It stands near the bottom of the field with 10 rock plates around its glowing gold heart.
+**Level 5 is a boss level: the Rock Golem.** It stands near the bottom of the field with two layers of rock plates around its glowing gold heart: 12 grey outer plates, then 7 copper inner ones.
 
-- **Strip the plates:** they're rocks (weight 5), so hook them, or blow them off with TNT, the Detonator or Blasting Cap, or drill through them with the Bore Drill. A TNT barrel stands beside the golem on purpose.
-- **Take the heart:** once 3 plates or fewer are left, the heart is exposed (it glows, and the golem staggers). Before that the hook just bounces off it ("Armored!").
-- **It fights back** every 7 seconds, in turn: it **hurls rocks** into your lanes, **slams** the ground (shaking 3 gold nuggets loose), hurls rocks again, then **regrows a plate** (only while the heart is still covered).
+- **Break through the outer layer:** the outer plates stand shoulder to shoulder, so no hook fits between them. They have no counter of their own: they're simply in the way, so open a hole where you need it.
+- **Strip the inner layer:** 4 of the 7 inner plates have to go. All plates are rocks (weight 5), so hook them, blow them off with TNT, the Detonator or Blasting Cap, or drill through them with the Bore Drill. A TNT barrel stands beside the golem on purpose. Phase Hook, which passes through ordinary rocks, does catch plates (otherwise it could never win).
+- **Take the heart:** once 3 inner plates or fewer are left, the heart is exposed (it glows, and the golem staggers). Before that the hook just bounces off it ("Armored!").
+- **It fights back** every 7 seconds, in turn: it **hurls rocks** into your lanes, **slams** the ground (shaking 3 gold nuggets loose), hurls rocks again, then **regrows a plate** (outer layer first, and only while the heart is still covered).
 - **Winning:** bring the heart back. That ends the level: the heart pays $1,500 (before bonuses) and always drops a trinket, and any shortfall against the money target is forgiven. If time runs out with the golem standing, the run ends.
 - **The field is the golem's alone:** no random loot, just the golem, its TNT and whatever its attacks bring (thrown rocks, slammed-loose nuggets). The heart, the plates and those nuggets are the level's only money, which is why the shortfall is forgiven (you carry less into level 6).
-- A plain hook needs about 3–4 s per plate and 4 s for the heart: with aiming time and a regrown plate or two, 7 plates plus the heart should take about 40–50 s of the 60 (an estimate from single-throw timings, not a measured fight). (The first version, 8 plates with 5 to strip and attacks every 8 s, played a bit too easy.)
+- **How hard it is:** a bot with human-like aim, 40 fights each on the 60 s clock, wins 32 with a typical level-5 build (in about 43 s), 30 with a plain hook and 38 with the typical build plus Heavy Duty. The same typical build won 36 against the previous version (one ring of 10, 7 to strip) and 39 against the first one (one ring of 8, 5 to strip), which played a bit too easy. Setting `expose_at` to 2 is the hard mode: 21 of 40. With extra time the bot always wins, so no fight is a dead end.
 
 Bosses live in `backend/app/data/bosses.json` (`GET /config/bosses`); the rules are in `backend/app/engine/boss_engine.py`, the golem's body and animations in `frontend/src/components/golem.ts`. A boss is made of ordinary field items (plates are rocks, the heart has category `boss`), so every hook, magnet, drill and blast already works on it. Try it from **Practice** (level 5 is marked BOSS). Level 5 is no longer a normal level, so the seed pool's level 5 tuning doesn't apply to it.
 
