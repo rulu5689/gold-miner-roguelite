@@ -181,7 +181,7 @@ A goblin in a mask who lives in five burrows around the field and steals the gol
 - **Hook him:** with his sack empty he's out of breath: slower, stealing nothing, and light enough to reel in.
 - **He never attacks.** The fight is a race: you against his pockets.
 - **Winning** works like the other bosses: he pays $4,000 (before bonuses) and drops a trinket, and any shortfall against the money target is forgiven.
-- **How hard it is:** a bot that aims like a person (see below) wins 46 of 60 with a typical level-15 build (in about 40 of its 65 s), 27 with a plain hook and 48 with the typical build plus Blasting Cap.
+- **How hard it is:** a bot that aims like a person (see below) wins 41 of 60 with a typical level-15 build (in about 41 of its 65 s), 25 with a plain hook and 45 with the typical build plus Blasting Cap.
 
 ### How bosses work
 
@@ -205,7 +205,8 @@ It agrees with the playtests so far (40 fights each, typical build, unless noted
 | Snake, first version | 6 of 20 | "hard" |
 | Snake now | 29 | |
 | Burglar, first version | 17 | moving bosses are "much harder to aim" at |
-| Burglar now | 46 of 60 | |
+| Burglar, second version (bigger) | 46 of 60 | "make it slightly harder" |
+| Burglar now | 41 of 60 | |
 
 ## Practice
 

@@ -24,5 +24,5 @@
   {"id": "snake_body_stone", "name": "Snake Body Stone", "category": "rock", "size": "medium", "shape": "stone_scale", "radius": 27, "weight": 6, "value": 70, "color": "#6d7a5b", "spawn_weight": 1, "min_level": 1, "spawns": false},
   {"id": "snake_tail_stone", "name": "Snake Tail Stone", "category": "rock", "size": "medium", "shape": "stone_scale", "radius": 22, "weight": 4, "value": 45, "color": "#8a9470", "spawn_weight": 1, "min_level": 1, "spawns": false},
   {"id": "snake_head", "name": "Rock Snake Head", "category": "boss", "size": "medium", "shape": "snake_head", "radius": 36, "weight": 8, "value": 2600, "color": "#4d5a48", "spawn_weight": 1, "min_level": 1, "spawns": false},
-  {"id": "goblin", "name": "Nugget Burglar", "category": "boss", "size": "medium", "shape": "goblin", "radius": 40, "weight": 5, "value": 4000, "color": "#7fa650", "spawn_weight": 1, "min_level": 1, "spawns": false}
+  {"id": "goblin", "name": "Nugget Burglar", "category": "boss", "size": "medium", "shape": "goblin", "radius": 36, "weight": 5, "value": 4000, "color": "#7fa650", "spawn_weight": 1, "min_level": 1, "spawns": false}
 ]
