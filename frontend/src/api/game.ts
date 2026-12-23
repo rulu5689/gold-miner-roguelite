@@ -1,4 +1,4 @@
-import type { BossActionResult, CollectResult, FieldItem, GrabResult, LevelResult, PracticeRequest, RunState, UseActiveResult } from "../game/types";
+import type { BlastResult, BossActionResult, CollectResult, FieldItem, GrabResult, LevelResult, PracticeRequest, RunState, UseActiveResult } from "../game/types";
 import { requestJson } from "./client";
 
 const post = (body?: unknown): RequestInit => ({
@@ -49,7 +49,17 @@ export class GameApi {
     return requestJson(this.baseUrl, `/game/runs/${runId}/eat`, post({ item_id: itemId, boss_at: bossAt }), this.fetchFn);
   }
 
-  explode(runId: string, itemId: number, bossAt?: number): Promise<{ destroyed_ids: number[]; spawned: FieldItem[] }> {
+  /** A burglar boss stuffed a nugget into his sack. */
+  steal(runId: string, itemId: number, bossAt?: number): Promise<BlastResult> {
+    return requestJson(this.baseUrl, `/game/runs/${runId}/steal`, post({ item_id: itemId, boss_at: bossAt }), this.fetchFn);
+  }
+
+  /** The hook ran into a burglar boss: loot falls out of his sack (in `spawned`). */
+  hitBurglar(runId: string, bossAt?: number): Promise<BlastResult> {
+    return requestJson(this.baseUrl, `/game/runs/${runId}/hit`, post({ boss_at: bossAt }), this.fetchFn);
+  }
+
+  explode(runId: string, itemId: number, bossAt?: number): Promise<BlastResult> {
     return requestJson(this.baseUrl, `/game/runs/${runId}/explode`, post({ item_id: itemId, boss_at: bossAt }), this.fetchFn);
   }
 

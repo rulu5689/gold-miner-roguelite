@@ -77,6 +77,18 @@ def eat(run_id: str, body: ItemRequest) -> ExplodeResponse:
     return _handle(game_service.eat, run_id, body.item_id, body.boss_at)
 
 
+@router.post("/runs/{run_id}/steal", response_model=ExplodeResponse)
+def steal(run_id: str, body: ItemRequest) -> ExplodeResponse:
+    """A burglar boss stuffed nugget `item_id` into his sack."""
+    return _handle(game_service.steal, run_id, body.item_id, body.boss_at)
+
+
+@router.post("/runs/{run_id}/hit", response_model=ExplodeResponse)
+def hit(run_id: str, body: BossActionRequest | None = None) -> ExplodeResponse:
+    """The hook ran into a burglar boss: loot falls out of his sack (in `spawned`)."""
+    return _handle(game_service.hit, run_id, body.boss_at if body else None)
+
+
 @router.post("/runs/{run_id}/explode", response_model=ExplodeResponse)
 def explode(run_id: str, body: ItemRequest) -> ExplodeResponse:
     return _handle(game_service.explode, run_id, body.item_id, body.boss_at)

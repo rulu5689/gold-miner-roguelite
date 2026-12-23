@@ -13,14 +13,15 @@ import { ACTIVE_KEYS, canUseActive } from "../game/actives";
 import { applyModifiers, DEFAULT_HOOK_PARAMS } from "../game/hookParams";
 import { GROUND_Y, HOOK_ORIGIN } from "../game/layout";
 import { motionAt } from "../game/motion";
-import type { CollectResult, FieldItem, GrabResult, Mineral, RunState, Transformation, Trinket, Upgrade } from "../game/types";
+import type { BurglarState, CollectResult, FieldItem, GrabResult, Mineral, RunState, Transformation, Trinket, Upgrade } from "../game/types";
 import { ActiveButton, Hud } from "../ui/hud";
 import { panel, textStyle } from "../ui/style";
 import type { BossBody } from "../components/bossBody";
+import { Goblin } from "../components/goblin";
 import { Golem } from "../components/golem";
 import { RockSnake } from "../components/rockSnake";
 import { trinketLine } from "../game/trinkets";
-import { bossRadius, bossWords, guardsHeart, isFood, isPlate, isSolid, stripProgress } from "../game/boss";
+import { bossRadius, bossWords, guardsHeart, isFood, isPlate, isSolid, stripGoal, stripProgress } from "../game/boss";
 import { closeUp, LUMP_SPEED } from "../game/snake";
 
 /** A field item plus the flags the hook needs. */
@@ -51,6 +52,10 @@ const HOT_REEL = 3;
 /** Gold Rain Totem: seconds between showers (the backend caps showers per level). */
 const GOLD_RAIN_EVERY = 20;
 const GOLD_RAINS_PER_LEVEL = 3;
+/** The Nugget Burglar's first heist starts this long after the level does. */
+const FIRST_HEIST_SECONDS = 1;
+/** While he's in a burrow he's kept here, where nothing can touch him. */
+const UNDERGROUND = -5000;
 /** The Rock Snake hisses this long before it dashes. */
 const DASH_WARNING_MS = 450;
 /** Static Charge: how many treasures the lightning pulls onto the hook. */
@@ -116,10 +121,11 @@ export class GameScene extends Phaser.Scene {
   private targetReached = false;
   private timeLeft = 0;
   private ended = false;
-  /** Boss level: its body (a golem or a snake), seconds toward its next attack, plates left, and whether it's beaten. */
+  /** Boss level: its body (a golem, a snake or a goblin), seconds toward its next attack, plates left, and whether it's beaten. */
   private bossBody: BossBody | null = null;
   private golem: Golem | null = null;
   private snake: RockSnake | null = null;
+  private goblin: Goblin | null = null;
   /** Stones just growing at the snake's tail (their sprites are still popping up). */
   private growing = new Set<number>();
   private bossClock = 0;
@@ -160,7 +166,7 @@ export class GameScene extends Phaser.Scene {
     this.targetReached = false;
     this.activeButtons = [];
     this.requests = Promise.resolve();
-    this.bossBody = this.golem = this.snake = null;
+    this.bossBody = this.golem = this.snake = this.goblin = null;
     this.growing.clear();
     this.bossClock = 0;
     this.platesSeen = -1;
@@ -189,7 +195,11 @@ export class GameScene extends Phaser.Scene {
     this.add.image(0, 0, decorTexture(this, this.run.seed, this.run.level)).setOrigin(0);
     this.miner = new Miner(this, HOOK_ORIGIN.x, HOOK_ORIGIN.y, GROUND_Y);
 
-    if (this.run.boss?.snake) this.bossBody = this.snake = new RockSnake(this, this.run.boss, CREATURE_DEPTH - 0.5);
+    if (this.run.boss?.burglar) {
+      const size = this.minerals.get(this.run.boss.heart)!.radius;
+      this.bossBody = this.goblin = new Goblin(this, this.run.boss, size, ITEM_DEPTH, CREATURE_DEPTH + 0.5);
+      this.bossClock = this.run.boss.action_every - FIRST_HEIST_SECONDS;
+    } else if (this.run.boss?.snake) this.bossBody = this.snake = new RockSnake(this, this.run.boss, CREATURE_DEPTH - 0.5);
     else if (this.run.boss) this.bossBody = this.golem = new Golem(this, this.run.boss.x, this.run.boss.y, ITEM_DEPTH - 2);
     for (const item of this.field) this.sprites.set(item.id, this.makeSprite(item));
 
@@ -259,6 +269,7 @@ export class GameScene extends Phaser.Scene {
     this.clock += dt;
     this.moveCreatures();
     this.moveSnake(dt);
+    this.moveGoblin(dt);
 
     const { grabbed, delivered, tooHeavy, drilled, bounced, bumped, reached } = this.hook.update(dt, this.field);
     // Input can fire the hook between frames, so compare with where last frame ended.
@@ -289,7 +300,8 @@ export class GameScene extends Phaser.Scene {
     }
     if (tooHeavy.length > 0) {
       const armored = tooHeavy.some((item) => this.isHeart(item));
-      this.popup(armored ? bossWords(this.run.boss!).armored : "Too heavy!", "#ff8a80", this.hook.tipX, this.hook.tipY - 30);
+      if (armored && this.goblin) this.hitGoblin();
+      else this.popup(armored ? bossWords(this.run.boss!).armored : "Too heavy!", "#ff8a80", this.hook.tipX, this.hook.tipY - 30);
       sound.tooHeavy();
       if (armored) this.effects.sparkle(this.hook.tipX, this.hook.tipY);
     }
@@ -422,6 +434,7 @@ export class GameScene extends Phaser.Scene {
     const key = mineralTexture(this, this.mineral(item), item.id, variant);
     const sprite = this.add.image(item.x, item.y, key).setScale(1 / ART_SCALE).setDepth(item.motion ? CREATURE_DEPTH : ITEM_DEPTH);
     const boss = this.run.boss;
+    if (boss?.burglar && this.isHeart(item)) sprite.setDepth(CREATURE_DEPTH + 0.5).setVisible(false);
     if (item.behind != null) sprite.setDepth(CREATURE_DEPTH + 0.5 - item.behind / 10000); // the head on top, then the neck
     else if (boss && isPlate(boss, item)) sprite.setRotation(Math.atan2(item.y - boss.y, item.x - boss.x) + Math.PI / 2);
     return sprite;
@@ -495,9 +508,78 @@ export class GameScene extends Phaser.Scene {
     });
   }
 
-  /** How far a boss snake has slid along its path: sent with everything the backend judges by position. */
+  /** How far a boss snake has slid, or a burglar has run, along its path: sent with everything the backend judges by position. */
   private get bossAt(): number | undefined {
-    return this.snake?.slither.travelled;
+    return this.goblin ? this.goblin.heist.at : this.snake?.slither.travelled;
+  }
+
+  // --- The Nugget Burglar -----------------------------------------------------------------------
+
+  /** The goblin runs on: out of a burrow, to the nugget he's after, into another burrow. */
+  private moveGoblin(dt: number): void {
+    const goblin = this.goblin;
+    if (!goblin || this.bossWon) return;
+    const him = this.field.find((item) => this.isHeart(item));
+    const carried = him ? undefined : this.hook.carried.find((item) => this.isHeart(item));
+    goblin.caught = !him;
+    const loot = this.field.find((item) => item.id === goblin.heist.state.target);
+    const event = goblin.update(dt, this.sprites.get((him ?? carried)?.id ?? -1), loot);
+    if (him) {
+      const { x, y } = goblin.heist.position;
+      him.x = goblin.heist.hidden ? UNDERGROUND : x;
+      him.y = goblin.heist.hidden ? UNDERGROUND : y;
+      if (event === "out" || event === "dived") this.effects.dust(x, y, 0x8d6e63, 14);
+      if (event === "robbed") this.popup("Hey! Mine!", "#c5e1a5", x, y - 60, 24);
+      if (event === "stole" && loot) this.goblinSteals(loot, x, y);
+    }
+  }
+
+  /** He has stuffed the nugget into his sack. */
+  private goblinSteals(loot: HookItem, x: number, y: number): void {
+    const at = this.bossAt;
+    this.field = this.field.filter((item) => item !== loot); // the hook can't have it any more
+    void this.send(() => this.api.steal(this.run.run_id, loot.id, at)).then(({ destroyed_ids, burglar }) => {
+      this.setSack(burglar);
+      if (destroyed_ids.length === 0) {
+        if (!this.gone.has(loot.id)) this.field.push(loot); // no room in his sack
+        return;
+      }
+      this.gone.add(loot.id);
+      const sprite = this.sprites.get(loot.id);
+      this.sprites.delete(loot.id);
+      if (sprite) this.tweens.add({ targets: sprite, x, y: y - 30, scale: 0, duration: 180, ease: "Quad.in", onComplete: () => sprite.destroy() });
+      this.popup(bossWords(this.run.boss!).regrow, "#ff8a80", x, y - 60, 24);
+      sound.pop();
+    });
+  }
+
+  /** The hook ran into him: it can't lift him yet, but loot falls out of his sack. */
+  private hitGoblin(): void {
+    const { x, y } = this.goblin!.heist.position;
+    const at = this.bossAt;
+    this.goblin!.heist.scare();
+    this.effects.sparkle(x, y);
+    void this.send(() => this.api.hitBurglar(this.run.run_id, at)).then((res) => this.spillLoot(res.spawned, res.burglar));
+  }
+
+  /** What a hit or a blast knocked out of his sack flies out of it. Returns the rest of `spawned`. */
+  private spillLoot(spawned: FieldItem[], burglar: BurglarState | null): FieldItem[] {
+    if (!this.goblin || !burglar) return spawned;
+    const lost = Math.max(0, this.goblin.heist.state.sack.length - burglar.sack.length);
+    this.setSack(burglar);
+    if (lost === 0) return spawned;
+    const { x, y } = this.goblin.heist.position;
+    this.goblin.heist.scare();
+    this.spawnItems(spawned.slice(-lost), "fly", { x, y: y - 20 });
+    this.popup(`Oof! ${lost} nugget${lost > 1 ? "s" : ""} fell out`, "#ffe082", x, y - 62, 24);
+    sound.yelp();
+    return spawned.slice(0, -lost);
+  }
+
+  /** The backend says what's in his sack now (where he is on his route is up to us). */
+  private setSack(burglar: BurglarState | null): void {
+    if (!this.goblin || !burglar) return;
+    this.goblin.heist.state = { ...this.goblin.heist.state, sack: burglar.sack, target: burglar.target };
   }
 
   /** Snake: it bites, the hook yanks back empty, and the clock loses some seconds. */
@@ -582,7 +664,8 @@ export class GameScene extends Phaser.Scene {
       this.tracker.best("blast_rocks", res.destroyed_ids.length);
     }
     for (const [id, value] of Object.entries(res.boosted)) this.shimmer(Number(id), value);
-    if (res.spawned.length > 0) this.spawnItems(res.spawned, "pop");
+    const spawned = this.spillLoot(res.spawned, res.burglar);
+    if (spawned.length > 0) this.spawnItems(spawned, "pop");
     if (res.echoed) this.popup("Echo!", "#b3e5fc", item.x, item.y - 30, 22);
     if (res.transmuted || res.echoed || Object.keys(res.boosted).length > 0) sound.sparkle();
     if (res.lightning) this.pendingLightning = true;
@@ -822,8 +905,8 @@ export class GameScene extends Phaser.Scene {
   private updateBoss(): void {
     const boss = this.run.boss;
     if (!boss || this.bossWon) return;
-    this.guardsLeft = this.platesLeft((i) => guardsHeart(boss, i));
-    const left = boss.snake ? this.guardsLeft : this.platesLeft((i) => isPlate(boss, i));
+    this.guardsLeft = this.goblin ? this.goblin.heist.state.sack.length : this.platesLeft((i) => guardsHeart(boss, i));
+    const left = boss.snake || this.goblin ? this.guardsLeft : this.platesLeft((i) => isPlate(boss, i));
     if (this.platesSeen >= 0 && left < this.platesSeen) this.bossBody?.hurt();
     this.platesSeen = left;
     const open = this.guardsLeft <= boss.expose_at;
@@ -852,16 +935,25 @@ export class GameScene extends Phaser.Scene {
     }
   }
 
-  /** Every few seconds the boss attacks: hurls rocks, regrows plates, slams loose some gold (golem) or dashes (snake). */
+  /** Every few seconds the boss attacks: hurls rocks, regrows plates, slams loose some gold (golem), dashes (snake) or goes stealing (goblin). */
   private bossTick(dt: number): void {
     const boss = this.run.boss;
     if (!boss || this.bossWon || this.timerPaused) return;
+    if (this.goblin && (this.goblin.caught || this.goblin.heist.phase !== "hidden" || this.goblin.heist.waiting)) return;
     this.bossClock += dt;
     if (this.bossClock < boss.action_every) return;
     this.bossClock -= boss.action_every;
     const at = this.bossAt;
+    if (this.goblin) this.goblin.heist.waiting = true;
     void this.send(() => this.api.bossAction(this.run.run_id, at)).then((res) => {
       if (this.bossWon || this.ended) return;
+      if (res.action === "heist") {
+        this.goblin?.heist.begin(res.burglar!);
+        this.spawnItems(res.spawned, "fall");
+        for (const barrel of res.spawned) this.popup("TNT!", "#ffcc80", barrel.x, barrel.y - 44, 24);
+        sound.cackle();
+        return;
+      }
       const { x, y } = this.snake?.slither.at(0) ?? boss;
       const above = y - (this.snake ? 0 : bossRadius(boss)) - 50;
       if (res.action === "throw") {
@@ -977,10 +1069,10 @@ export class GameScene extends Phaser.Scene {
     this.effects.explosion(barrel.x, barrel.y, radius);
     this.tracker.add("barrels");
     const at = this.bossAt;
-    void this.send(() => this.api.explode(this.run.run_id, barrel.id, at)).then(({ destroyed_ids, spawned }) => {
+    void this.send(() => this.api.explode(this.run.run_id, barrel.id, at)).then(({ destroyed_ids, spawned, burglar }) => {
       this.removeDestroyed(destroyed_ids);
       this.tracker.best("blast_rocks", destroyed_ids.length);
-      this.spawnItems(spawned, "fly", barrel);
+      this.spawnItems(this.spillLoot(spawned, burglar), "fly", barrel);
     });
   }
 
@@ -1079,7 +1171,8 @@ export class GameScene extends Phaser.Scene {
       this.run.gold_rush_mult = res.params.mult ?? this.run.gold_rush_mult;
       if (res.destroyed_ids.length > 0) this.removeDestroyed(res.destroyed_ids);
       if (res.action === "explode_at_hook") this.tracker.best("blast_rocks", res.destroyed_ids.length);
-      if (res.spawned.length > 0) this.spawnItems(res.spawned, "fly", { x: body.x ?? HOOK_ORIGIN.x, y: body.y ?? HOOK_ORIGIN.y });
+      const spawned = this.spillLoot(res.spawned, res.burglar);
+      if (spawned.length > 0) this.spawnItems(spawned, "fly", { x: body.x ?? HOOK_ORIGIN.x, y: body.y ?? HOOK_ORIGIN.y });
     });
   }
 
@@ -1200,10 +1293,9 @@ export class GameScene extends Phaser.Scene {
     const boss = this.run.boss;
     if (!boss) return undefined;
     if (this.bossWon) return { text: `${boss.name} defeated!  ✓`, share: 1, done: true };
+    if (this.heartOpen) return { text: bossWords(boss).take, share: 1, done: false };
     const { stripped, toStrip } = stripProgress(boss, this.guardsLeft);
-    const words = bossWords(boss);
-    if (this.heartOpen) return { text: words.take, share: 1, done: false };
-    return { text: `${words.strip}  ${stripped}/${toStrip}`, share: stripped / toStrip, done: false };
+    return { text: stripGoal(boss, this.guardsLeft), share: stripped / toStrip, done: false };
   }
 
   private trinketSummary(): string {

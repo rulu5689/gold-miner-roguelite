@@ -31,6 +31,7 @@ const boss: BossState = {
   ],
   expose_at: 4,
   snake,
+  burglar: null,
   action_every: 6,
   actions_done: 0,
   defeated: false,

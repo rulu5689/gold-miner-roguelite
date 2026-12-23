@@ -69,8 +69,8 @@ def test_boss_level_has_no_random_loot():
 def test_only_boss_levels_have_a_boss():
     run = game_engine.new_run("r", 3, content)
     at = {level: b.id for b in content.bosses for level in b.levels}
-    assert at == {5: "rock_golem", 10: "rock_snake"}
-    for _ in range(11):
+    assert at == {5: "rock_golem", 10: "rock_snake", 15: "nugget_burglar"}
+    for _ in range(16):
         assert (run.boss.id if run.boss else None) == at.get(run.level)
         run.money = 10**9
         if run.boss:
@@ -146,8 +146,9 @@ def test_attacks_cycle_and_are_limited():
     allowed = math.ceil(run.time_limit / GOLEM.action_every) + boss_engine.SPARE_ACTIONS
     for _ in range(allowed - len(GOLEM.actions)):
         game_engine.boss_action(run, content)
-    with pytest.raises(BossRuleError):
-        game_engine.boss_action(run, content)
+    # Then it just stands there (an error would look like a lost connection in the game)
+    res = game_engine.boss_action(run, content)
+    assert res.action == "none" and res.spawned == []
 
 
 def test_regrow_heals_the_outer_layer_first_but_nothing_once_the_heart_is_exposed():

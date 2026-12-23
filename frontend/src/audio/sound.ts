@@ -196,6 +196,17 @@ class Sound {
     this.noise(0.18, { type: "bandpass", freq: 900, to: 500, q: 2, gain: 0.08 });
   }
 
+  /** The Nugget Burglar looks out of his burrow: a sneaky little cackle. */
+  cackle(): void {
+    [620, 700, 590, 680, 560].forEach((f, i) => this.tone(f, 0.09, { type: "sawtooth", gain: 0.05, to: f * 0.8, at: i * 0.085, filter: 1900 }));
+  }
+
+  /** ... and gets hit: a yelp, and loot clinking on the ground. */
+  yelp(): void {
+    this.tone(520, 0.22, { type: "sawtooth", gain: 0.09, to: 980, filter: 2400 });
+    for (let i = 0; i < 4; i++) this.tone(2300 + Math.random() * 1200, 0.12, { gain: 0.05, at: 0.1 + i * 0.06 });
+  }
+
   shatter(): void {
     for (let i = 0; i < 6; i++) this.tone(2200 + Math.random() * 2600, 0.25, { gain: 0.05, at: i * 0.035 });
     this.noise(0.15, { type: "highpass", freq: 5000, gain: 0.1 });

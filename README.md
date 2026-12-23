@@ -145,7 +145,7 @@ Upgrade data lives in register 1, `backend/app/data/enhancements.json` (see **Re
 
 ## Boss levels
 
-Levels 5 and 10 are boss levels. You pass one only by beating its boss.
+Levels 5, 10 and 15 are boss levels. You pass one only by beating its boss.
 
 ### Level 5: the Rock Golem
 
@@ -171,11 +171,25 @@ A snake of 20 stones winds around the whole field, past barrels of TNT. It never
 - **Winning** works like the golem: the head pays $2,600 (before bonuses) and drops a trinket, and any shortfall against the money target is forgiven. There's no random loot here either.
 - **How hard it is:** the same bot, which also misjudges how far to aim ahead, 40 fights each: a typical level-10 build wins 36 (in about 40 of its 65 s), that build without Heavy Duty 31, a plain hook 25, and the typical build plus Blasting Cap all 40 (in about 23 s). It eats about 2 rocks per fight. The first version (8 heavy stones, 16 to break, faster, 4 barrels) played too hard: the build without Heavy Duty won 6 of 20.
 
+### Level 15: the Nugget Burglar
+
+A goblin in a mask who lives in five burrows around the field and steals the gold lying about.
+
+- **Watch the burrows:** two yellow eyes show which one he'll come out of, about a second ahead, and a ring marks the nugget he's after. He runs to it, spends 1.7 seconds stuffing it into his sack (the best moment to hit him), then dives into another burrow. He's safe while he's down there, for about a second.
+- **Empty his sack:** it holds 8 nuggets at the start. The hook can't lift him yet, but every hit **knocks out 3**, and TNT, the Detonator or Blasting Cap going off beside him **knocks out 5**. Barrels stand next to nuggets he may come for.
+- **Reel in what he drops:** the nuggets land around him and they're yours to take. Whatever you leave lying he may come back for, and each one he stuffs refills his sack (10 at most). Take the nugget he's after before he gets there and he only shakes his fist.
+- **Hook him:** with his sack empty he's out of breath: slower, stealing nothing, and light enough to reel in.
+- **He never attacks.** The fight is a race: you against his pockets.
+- **Winning** works like the other bosses: he pays $4,000 (before bonuses) and drops a trinket, and any shortfall against the money target is forgiven.
+- **How hard it is:** the same bot, 80 fights each: a typical level-15 build wins 67 (in about 36 of its 65 s), a plain hook 56, and the typical build plus Blasting Cap 76. Heavy Duty makes no difference here.
+
 ### How bosses work
 
-Bosses live in `backend/app/data/bosses.json` (`GET /config/bosses`); the rules are in `backend/app/engine/boss_engine.py`, their bodies and animations in `frontend/src/components/golem.ts` and `rockSnake.ts`. A boss is made of ordinary field items (plates and stones are rocks, the heart or head has category `boss`), so every hook, magnet, drill and blast already works on it. Dynamite refuses to destroy a heart you're carrying, because the level couldn't be won without it. Try them from **Practice** (their levels are marked BOSS). Levels 5 and 10 are no longer normal levels, so the seed pool's tuning doesn't apply to them.
+Bosses live in `backend/app/data/bosses.json` (`GET /config/bosses`); the rules are in `backend/app/engine/boss_engine.py`, their bodies and animations in `frontend/src/components/golem.ts`, `rockSnake.ts` and `goblin.ts`. A boss is made of ordinary field items (plates and stones are rocks, the heart or head has category `boss`), so every hook, magnet, drill and blast already works on it. Dynamite refuses to destroy a heart you're carrying, because the level couldn't be won without it. Try them from **Practice** (their levels are marked BOSS). Levels 5, 10 and 15 are no longer normal levels, so the seed pool's tuning doesn't apply to them.
 
 The snake moves, and the backend judges blasts by position, so both sides have to agree on where it is. The backend draws its loop from the run seed (`backend/app/engine/snake_path.py`) and sends it as evenly spaced points. The frontend slides the snake along them (`frontend/src/game/snake.ts`) and sends how far it has come (`boss_at`) with every grab, haul, explosion, Detonator, meal and attack; the backend then puts each stone where the player saw it. Closing up after a loss follows the same rule on both sides (`closeUp` and `_close_up`).
+
+The burglar works the same way with a simpler path: for every heist the backend (`backend/app/engine/burglar.py`) picks a route (burrow, nugget, burrow), the frontend runs him along it (`frontend/src/game/burglar.ts`), and `boss_at` is how far he has come. The backend checks that he's really at a nugget before he may take it, and that he's out of his burrow when he's hit.
 
 ## Practice
 
@@ -431,6 +445,8 @@ Endpoints (full list at `/docs`):
 | `POST /game/runs/{id}/explode` | Hook touched barrel `{"item_id"}`; returns destroyed rock ids (and Demolitionist nuggets) |
 | `POST /game/runs/{id}/boss` | The boss's next attack; returns what it did and the items it spawned |
 | `POST /game/runs/{id}/eat` | A boss snake reached a rock on its path `{"item_id", "boss_at"}`; returns the rock it swallowed and the stone it grew, if any |
+| `POST /game/runs/{id}/steal` | A burglar boss stuffed a nugget into his sack `{"item_id", "boss_at"}`; returns the nugget if he got it, and what's in his sack |
+| `POST /game/runs/{id}/hit` | The hook hit a burglar boss `{"boss_at"}`; returns the nuggets that fell out of his sack |
 | `POST /game/runs/{id}/finish-level` | Time is up; returns pass/fail, the next level and 3 upgrade choices |
 | `POST /game/runs/{id}/upgrades` | Pick one of the offered upgrades `{"upgrade_id"}` |
 | `POST /game/runs/{id}/trinkets` | Between levels: the trinkets to use, `{"trinket_ids": [...]}` (owned ones, at most `trinket_slots`); returns the run with its effects updated |

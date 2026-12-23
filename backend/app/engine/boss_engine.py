@@ -1,7 +1,7 @@
 """Boss levels: building a boss out of field items, its attacks, and when its heart can be taken.
 
 A boss is plates (rocks) around a heart. Because they are ordinary field items, every hook, magnet,
-drill and blast already works on them. There are two kinds:
+drill and blast already works on them. There are three kinds:
 
 - Rings (the Rock Golem): it stands still. Outer layers are physical cover; the heart can only be
   grabbed and collected once `expose_at` plates or fewer are left on the innermost layer.
@@ -10,6 +10,8 @@ drill and blast already works on them. There are two kinds:
   up, so it gets shorter; it only grows back by swallowing big rocks that lie on its path. The head can be
   taken once `expose_at` stones or fewer are left. The frontend moves it and says how far it has come (`boss_at`)
   whenever a rule depends on it; `move_to` then puts every stone where it is, so blasts just work.
+- Burglars (the Nugget Burglar): the heart is a goblin, the armour is the loot in his sack. His rules are
+  in engine/burglar.py.
 
 See app/data/bosses.json.
 """
@@ -17,11 +19,13 @@ See app/data/bosses.json.
 import math
 import random
 from collections.abc import Callable
-from dataclasses import dataclass, field
 
 from app.core.rng import make_rng
+from app.engine import burglar
+from app.engine.boss_parts import TNT, BossActionResult, BossRuleError
+from app.engine.boss_parts import new_items as _new_items
 from app.engine.game_content import GameContent
-from app.engine.level_engine import FIELD_AREA, HOOK_X, into_reach, reachable
+from app.engine.level_engine import FIELD_AREA, HOOK_X, reachable
 from app.engine.snake_path import distance_to_path, make_path, point_at, winch_side
 from app.schemas.boss import Boss, BossState, PlateLayer, SnakeState
 from app.schemas.run import FieldItem, RunState
@@ -33,7 +37,6 @@ BOSS_SIDEWAYS = 330
 #: Gold nuggets shaken loose by a slam land this far beyond the plates.
 SLAM_NEAR, SLAM_FAR = 55, 130
 NUGGET = "gold_small"
-TNT = "tnt_barrel"
 #: A snake's TNT stands this far off its path (px): clear of the body, well within a blast of it.
 TNT_OFF_PATH = 78
 #: Things on a snake's field keep this far from its path, and from each other.
@@ -51,16 +54,6 @@ MOUTH_SLACK = 15
 SPIT_FROM, SPIT_TO = FIELD_AREA.top + 50, FIELD_AREA.bottom - 60
 #: Attacks allowed beyond what the clock explains (network jitter, a paused game).
 SPARE_ACTIONS = 2
-
-
-class BossRuleError(ValueError):
-    """A request the boss rules don't allow."""
-
-
-@dataclass
-class BossActionResult:
-    action: str
-    spawned: list[FieldItem] = field(default_factory=list)
 
 
 def boss_for_level(level: int, content: GameContent) -> Boss | None:
@@ -89,7 +82,9 @@ def body_slots(layers: list[PlateLayer], head_gap: float) -> list[tuple[str, flo
 
 def move_to(run: RunState, travelled: float | None = None) -> None:
     """Put a snake's head and stones where they are after sliding this far (None: where it last was).
-    It never goes backwards. Does nothing without a snake."""
+    It never goes backwards. The same for a burglar on his route. Bosses that stand still stay put."""
+    if run.boss and run.boss.burglar:
+        return burglar.move_to(run, travelled)
     snake = run.boss.snake if run.boss else None
     if snake is None:
         return
@@ -153,6 +148,8 @@ def stones_left(run: RunState) -> int:
 def heart_exposed(run: RunState) -> bool:
     if run.boss is None:
         return False
+    if run.boss.burglar:
+        return burglar.tired(run)
     left = stones_left(run) if run.boss.snake else plates_left(run, run.boss.inner)
     return left <= run.boss.expose_at
 
@@ -164,14 +161,16 @@ def is_heart(run: RunState, item: FieldItem) -> bool:
 def check_heart(run: RunState, item: FieldItem) -> None:
     """The heart can't be taken while it's still covered by plates (or the head while the body is whole)."""
     if is_heart(run, item) and not heart_exposed(run):
-        raise BossRuleError(f"The {run.boss.name} is still armored")
+        raise BossRuleError(f"The {run.boss.name} can't be taken yet")
 
 
 def add_boss(run: RunState, boss: Boss, content: GameContent) -> None:
     """Turn the level just generated into a boss level: thin the field out, clear room around the boss,
     and place its plates, its heart and its TNT."""
     rng = make_rng(run.seed, run.level, "boss", boss.id)
-    if boss.snake:
+    if boss.burglar:
+        burglar.add(run, boss, content, rng)
+    elif boss.snake:
         _add_snake(run, boss, content, rng)
     else:
         _add_golem(run, boss, content, rng)
@@ -251,12 +250,16 @@ def boss_action(run: RunState, content: GameContent) -> BossActionResult:
     if state.defeated:
         return BossActionResult(action="none")
     allowed = math.ceil(run.time_limit / state.action_every) + SPARE_ACTIONS
-    if state.actions_done >= allowed:
-        raise BossRuleError("The boss has no more attacks this level")
+    if state.actions_done >= allowed and not state.burglar:
+        # Time won during the level (Leech Line, Tycoon) can outlast its attacks: it just runs out of them.
+        # A burglar always comes out again, or he could never be caught.
+        return BossActionResult(action="none")
     boss = next(b for b in content.bosses if b.id == state.id)
     action = boss.actions[state.actions_done % len(boss.actions)]
     state.actions_done += 1
     rng = make_rng(run.seed, run.level, "boss-action", state.actions_done)
+    if state.burglar:
+        return burglar.heist(run, content, rng)
     if state.snake:
         return _snake_action(run, boss, action, content, rng)
 
@@ -387,18 +390,3 @@ def _gaps(run: RunState, layer: PlateLayer) -> list[tuple[float, float]]:
     """The layer's slots with no plate in them."""
     plates = [item for item in run.items if item.mineral_id == layer.plate]
     return [(x, y) for x, y in plate_slots(run.boss, layer) if not any(math.hypot(p.x - x, p.y - y) < 12 for p in plates)]
-
-
-def _new_items(
-    run: RunState, content: GameContent, mineral_id: str, spots: list[tuple[float, float]], exact: bool = False
-) -> list[FieldItem]:
-    m = content.minerals_by_id[mineral_id]
-    out = []
-    for sx, sy in spots:
-        sx = min(max(sx, FIELD_AREA.left + 10), FIELD_AREA.right - 10)
-        sy = min(max(sy, FIELD_AREA.top + 10), FIELD_AREA.bottom - 10)
-        x, y = (sx, sy) if exact else into_reach(sx, sy)
-        out.append(FieldItem(id=run.next_item_id, mineral_id=m.id, x=x, y=y, radius=m.radius, weight=m.weight, value=m.value))
-        run.next_item_id += 1
-    run.items.extend(out)
-    return out

@@ -4,7 +4,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field, model_validator
 
-BossAction = Literal["throw", "slam", "regrow", "barrels", "rocks", "dash"]
+BossAction = Literal["throw", "slam", "regrow", "barrels", "rocks", "dash", "heist"]
 
 
 class PlateLayer(BaseModel):
@@ -46,11 +46,38 @@ class SnakeSpec(BaseModel):
     max_rocks: int = Field(default=0, ge=0)
 
 
-class Boss(BaseModel):
-    """A boss built from field items: armour (rocks) that has to go before its heart can be taken.
+class BurglarSpec(BaseModel):
+    """What makes a boss a burglar: he runs from burrow to burrow and steals nuggets. His armour is the
+    loot in his sack; hits knock it out, and stealing fills it up again."""
 
-    Without `snake` the armour stands in rings around the heart; with it, the heart is the snake's head
-    and the armour follows it in a row (`layers` from the neck to the tail).
+    #: World px per second on the run.
+    speed: float = Field(gt=0)
+    #: ... with his sack empty (out of breath), and right after a hit (in a panic).
+    tired_mult: float = Field(gt=0, le=1)
+    flee_mult: float = Field(ge=1)
+    #: He looks out of his burrow this long before he runs, and stops this long to stuff a nugget in his sack.
+    peek_seconds: float = Field(gt=0)
+    stuff_seconds: float = Field(gt=0)
+    #: Loot in his sack at the start (mineral ids), and the most he can carry.
+    sack: list[str] = Field(min_length=1)
+    sack_max: int = Field(ge=1)
+    #: Loot that falls out when the hook hits him, and when a blast does.
+    hook_spills: int = Field(ge=1)
+    blast_spills: int = Field(ge=1)
+    #: Nuggets lying around at the start (mineral ids).
+    nuggets: list[str] = Field(default_factory=list)
+    #: TNT at the start; every `barrel_every` heists another one drops, up to max_barrels at a time.
+    barrels: int = Field(default=0, ge=0, le=5)
+    barrel_every: int = Field(default=1, ge=1)
+    max_barrels: int = Field(default=0, ge=0)
+
+
+class Boss(BaseModel):
+    """A boss built from field items: armour that has to go before its heart can be taken.
+
+    Usually the armour is rocks in rings around the heart. With `snake`, the heart is the snake's head and
+    the armour follows it in a row (`layers` from the neck to the tail). With `burglar`, the heart is a
+    goblin and the armour is the loot in his sack (no `layers`).
     """
 
     id: str
@@ -63,11 +90,12 @@ class Boss(BaseModel):
     #: Mineral id of the heart.
     heart: str
     #: The armour, outermost layer first. Outer layers are cover: the hook has to get past them.
-    layers: list[PlateLayer] = Field(min_length=1)
+    layers: list[PlateLayer] = Field(default_factory=list)
     #: The heart can be lifted once this many plates or fewer are left (rings: on the innermost layer;
-    #: snakes: on the whole body).
+    #: snakes: on the whole body; burglars: nuggets in the sack).
     expose_at: int = Field(ge=0)
     snake: SnakeSpec | None = None
+    burglar: BurglarSpec | None = None
     #: Share of the level's normal field value that stays around the boss (0: the field is the boss's alone).
     field_share: float = Field(ge=0, le=1)
     #: Share of the field's rocks that stay (so rocky themes don't bury the boss).
@@ -76,7 +104,7 @@ class Boss(BaseModel):
     keep_clear: float = Field(ge=0)
     #: TNT barrels placed beside the boss (a blast strips several plates).
     tnt_nearby: int = Field(default=0, ge=0, le=2)
-    #: Seconds between attacks, and the attacks in order (repeating).
+    #: Seconds between attacks (burglars: in hiding between heists), and the attacks in order (repeating).
     action_every: float = Field(gt=0)
     actions: list[BossAction] = Field(min_length=1)
     #: "throw": rocks it hurls into the field (mineral ids, one of each).
@@ -89,6 +117,18 @@ class Boss(BaseModel):
 
     @model_validator(mode="after")
     def check(self) -> "Boss":
+        if self.burglar:
+            if self.snake or self.layers:
+                raise ValueError("a burglar's armour is his sack, not plates")
+            if set(self.actions) != {"heist"}:
+                raise ValueError("burglars only go on heists")
+            if self.expose_at >= len(self.burglar.sack) or len(self.burglar.sack) > self.burglar.sack_max:
+                raise ValueError("the sack must hold more than expose_at and at most sack_max")
+            return self
+        if not self.layers:
+            raise ValueError("a boss needs armour")
+        if "heist" in self.actions:
+            raise ValueError("only burglars go on heists")
         if len({layer.plate for layer in self.layers}) < len(self.layers):
             raise ValueError("each layer needs its own kind of plate")
         if self.snake:
@@ -134,12 +174,25 @@ class SnakeState(SnakeSpec):
     travelled: float = 0
 
 
+class BurglarState(BurglarSpec):
+    """A burglar on the current level. `sack` is what he's carrying now."""
+
+    #: His burrows.
+    holes: list[tuple[float, float]]
+    #: The heist he's on: out of a burrow, to a stop (the nugget he's after), into another burrow.
+    route: list[tuple[float, float]] = Field(min_length=3, max_length=3)
+    #: The nugget he's after (item id). None: nothing, or a hit made him drop the idea.
+    target: int | None = None
+    #: How far along the route he is (px). The frontend runs him and says so whenever a rule needs it.
+    travelled: float = 0
+
+
 class BossState(BaseModel):
     """The boss on the current level."""
 
     id: str
     name: str
-    #: Where the heart is (rings: the plates stand around it; snakes: the head when last heard of).
+    #: Where the heart is (rings: the plates stand around it; snakes, burglars: when last heard of).
     x: float
     y: float
     heart: str
@@ -147,6 +200,7 @@ class BossState(BaseModel):
     layers: list[PlateLayer]
     expose_at: int
     snake: SnakeState | None = None
+    burglar: BurglarState | None = None
     action_every: float
     #: Attacks so far this level.
     actions_done: int = 0

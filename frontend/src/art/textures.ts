@@ -755,6 +755,187 @@ function glowing(ctx: Ctx, blur: number, draw: () => void): void {
   ctx.restore();
 }
 
+/** The Nugget Burglar, facing right: big ears, a mask, a striped jersey and a crooked grin. (Boots are drawn live.) */
+function drawGoblin(ctx: Ctx, cx: number, cy: number, r: number, skin: string): void {
+  const at = (x: number, y: number): [number, number] => [cx + x * r, cy + y * r];
+  const oval = (x: number, y: number, w: number, h: number, turn = 0) => {
+    ctx.beginPath();
+    ctx.ellipse(cx + x * r, cy + y * r, w * r, h * r, turn, 0, Math.PI * 2);
+  };
+  const ear = (side: number, tip: [number, number], a: [number, number], b: [number, number], inner: boolean) => {
+    ctx.beginPath();
+    ctx.moveTo(...at(...a));
+    ctx.quadraticCurveTo(...at((a[0] + tip[0]) / 2, tip[1] - 0.16), ...at(...tip));
+    ctx.quadraticCurveTo(...at((b[0] + tip[0]) / 2 - side * 0.05, tip[1] + 0.32), ...at(...b));
+    ctx.closePath();
+    ctx.fillStyle = inner ? "#c98b6b" : shade(skin, -0.18);
+    ctx.fill();
+  };
+  // Jersey: a round belly with charcoal stripes
+  withShadow(ctx, r, () => {
+    ctx.fillStyle = "#efe6d0";
+    oval(0, 0.56, 0.56, 0.52);
+    ctx.fill();
+  });
+  ctx.save();
+  oval(0, 0.56, 0.56, 0.52);
+  ctx.clip();
+  ctx.strokeStyle = "#2f3136";
+  ctx.lineWidth = r * 0.13;
+  for (const y of [0.22, 0.48, 0.74, 1.0]) {
+    ctx.beginPath();
+    ctx.moveTo(...at(-0.7, y));
+    ctx.quadraticCurveTo(...at(0, y + 0.16), ...at(0.7, y));
+    ctx.stroke();
+  }
+  const round = ctx.createLinearGradient(cx - r * 0.6, 0, cx + r * 0.6, 0);
+  round.addColorStop(0, "rgba(0,0,0,0.4)");
+  round.addColorStop(0.45, "rgba(0,0,0,0)");
+  round.addColorStop(1, "rgba(0,0,0,0.28)");
+  ctx.fillStyle = round;
+  ctx.fillRect(cx - r, cy, r * 2, r * 1.2);
+  ctx.restore();
+  // Arms: one back to hold the sack, one grabbing ahead
+  ctx.lineCap = "round";
+  for (const [from, bend, to] of [
+    [[-0.38, 0.34], [-0.72, 0.42], [-0.82, 0.1]],
+    [[0.36, 0.42], [0.72, 0.62], [0.96, 0.36]],
+  ] as [number, number][][]) {
+    ctx.strokeStyle = "#2f3136";
+    ctx.lineWidth = r * 0.24;
+    ctx.beginPath();
+    ctx.moveTo(...at(...from));
+    ctx.quadraticCurveTo(...at(...bend), ...at(...to));
+    ctx.stroke();
+    ctx.fillStyle = shade(skin, 0.05);
+    oval(to[0], to[1], 0.16, 0.15);
+    ctx.fill();
+  }
+  // Ears behind the head
+  ear(-1, [-1.34, -0.62], [-0.42, -0.62], [-0.42, -0.14], false);
+  ear(-1, [-1.14, -0.56], [-0.46, -0.52], [-0.46, -0.24], true);
+  ear(1, [1.3, -0.84], [0.5, -0.66], [0.56, -0.24], false);
+  ear(1, [1.12, -0.75], [0.56, -0.58], [0.6, -0.34], true);
+  // Head
+  withShadow(ctx, r * 0.6, () => {
+    const face = ctx.createRadialGradient(cx + r * 0.2, cy - r * 0.62, r * 0.1, cx + r * 0.08, cy - r * 0.32, r * 0.8);
+    face.addColorStop(0, shade(skin, 0.32));
+    face.addColorStop(0.6, skin);
+    face.addColorStop(1, shade(skin, -0.38));
+    ctx.fillStyle = face;
+    oval(0.08, -0.32, 0.62, 0.56);
+    ctx.fill();
+  });
+  // Woolly hat, pulled down, with a turned-up rim
+  ctx.fillStyle = "#3a3f58";
+  ctx.beginPath();
+  ctx.moveTo(...at(-0.52, -0.58));
+  ctx.bezierCurveTo(...at(-0.46, -1.3), ...at(0.52, -1.36), ...at(0.66, -0.62));
+  ctx.closePath();
+  ctx.fill();
+  ctx.strokeStyle = "#565d80";
+  ctx.lineWidth = r * 0.17;
+  ctx.beginPath();
+  ctx.moveTo(...at(-0.5, -0.6));
+  ctx.quadraticCurveTo(...at(0.1, -0.86), ...at(0.65, -0.64));
+  ctx.stroke();
+  // Mask and eyes
+  ctx.strokeStyle = "#191a1f";
+  ctx.lineWidth = r * 0.3;
+  ctx.beginPath();
+  ctx.moveTo(...at(-0.36, -0.36));
+  ctx.quadraticCurveTo(...at(0.12, -0.5), ...at(0.58, -0.4));
+  ctx.stroke();
+  for (const [x, w] of [[0.0, 0.14], [0.42, 0.13]]) {
+    ctx.fillStyle = "#ffe066";
+    oval(x, -0.42, w, 0.12);
+    ctx.fill();
+    ctx.fillStyle = "#1b1204";
+    oval(x + 0.05, -0.41, 0.05, 0.065);
+    ctx.fill();
+  }
+  // Long nose, crooked grin, one tooth
+  ctx.fillStyle = shade(skin, 0.12);
+  ctx.beginPath();
+  ctx.moveTo(...at(0.2, -0.34));
+  ctx.quadraticCurveTo(...at(0.78, -0.36), ...at(0.92, -0.12));
+  ctx.quadraticCurveTo(...at(0.62, 0.02), ...at(0.2, -0.12));
+  ctx.closePath();
+  ctx.fill();
+  ctx.strokeStyle = shade(skin, -0.5, 0.7);
+  ctx.lineWidth = Math.max(1, r * 0.04);
+  ctx.stroke();
+  ctx.strokeStyle = "#2b1810";
+  ctx.lineWidth = r * 0.07;
+  ctx.beginPath();
+  ctx.moveTo(...at(-0.18, 0));
+  ctx.quadraticCurveTo(...at(0.2, 0.2), ...at(0.52, 0.02));
+  ctx.stroke();
+  fillPoly(ctx, [at(0.02, 0.07), at(0.15, 0.1), at(0.09, 0.22)], "#fff6d8");
+}
+
+/** A burlap sack tied at the neck, patched, with gold peeping out. */
+function drawLootSack(ctx: Ctx, cx: number, cy: number, r: number): void {
+  const at = (x: number, y: number): [number, number] => [cx + x * r, cy + y * r];
+  for (const [x, y, s] of [[-0.12, -0.82, 0.17], [0.16, -0.88, 0.2], [0.03, -1.0, 0.16]]) {
+    const gold = ctx.createRadialGradient(cx + (x - 0.05) * r, cy + (y - 0.06) * r, 0, cx + x * r, cy + y * r, s * r);
+    gold.addColorStop(0, "#fff3b0");
+    gold.addColorStop(0.5, "#f5c022");
+    gold.addColorStop(1, "#b67d00");
+    ctx.fillStyle = gold;
+    ctx.beginPath();
+    ctx.arc(cx + x * r, cy + y * r, s * r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  const outline = () => {
+    ctx.beginPath();
+    ctx.moveTo(...at(-0.24, -0.72));
+    ctx.bezierCurveTo(...at(-0.34, -0.5), ...at(-1.02, -0.3), ...at(-0.98, 0.34));
+    ctx.bezierCurveTo(...at(-0.94, 0.98), ...at(0.94, 0.98), ...at(0.98, 0.34));
+    ctx.bezierCurveTo(...at(1.02, -0.3), ...at(0.36, -0.5), ...at(0.26, -0.72));
+    ctx.closePath();
+  };
+  withShadow(ctx, r, () => {
+    const cloth = ctx.createRadialGradient(cx - r * 0.3, cy - r * 0.2, r * 0.1, cx, cy + r * 0.2, r * 1.15);
+    cloth.addColorStop(0, "#d3ac74");
+    cloth.addColorStop(0.55, "#a87f4a");
+    cloth.addColorStop(1, "#5f4322");
+    ctx.fillStyle = cloth;
+    outline();
+    ctx.fill();
+  });
+  ctx.save();
+  outline();
+  ctx.clip();
+  ctx.strokeStyle = "rgba(70, 45, 20, 0.28)";
+  ctx.lineWidth = Math.max(1, r * 0.03);
+  for (let k = -8; k <= 8; k++) {
+    ctx.beginPath();
+    ctx.moveTo(...at(k * 0.14 - 0.5, -0.8));
+    ctx.lineTo(...at(k * 0.14 + 0.5, 1));
+    ctx.moveTo(...at(k * 0.14 + 0.5, -0.8));
+    ctx.lineTo(...at(k * 0.14 - 0.5, 1));
+    ctx.stroke();
+  }
+  ctx.restore();
+  // Rope round the neck, a stitched patch
+  ctx.strokeStyle = "#e4cf9c";
+  ctx.lineWidth = r * 0.1;
+  ctx.lineCap = "round";
+  ctx.beginPath();
+  ctx.moveTo(...at(-0.29, -0.6));
+  ctx.quadraticCurveTo(...at(0, -0.5), ...at(0.31, -0.6));
+  ctx.stroke();
+  fillPoly(ctx, [at(0.18, 0.14), at(0.6, 0.06), at(0.66, 0.44), at(0.24, 0.52)], "#8c5a3c");
+  ctx.strokeStyle = "#e9d8ae";
+  ctx.lineWidth = Math.max(1, r * 0.045);
+  ctx.setLineDash([r * 0.09, r * 0.07]);
+  ctx.beginPath();
+  [at(0.18, 0.14), at(0.6, 0.06), at(0.66, 0.44), at(0.24, 0.52), at(0.18, 0.14)].forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+  ctx.stroke();
+  ctx.setLineDash([]);
+}
+
 /** One stone of the snake's back, seen from above and heading right: a boulder with a ridge and a glowing seam. */
 function drawStoneScale(ctx: Ctx, cx: number, cy: number, r: number, base: string, rand: () => number): void {
   // Shield shape: a blunt front, sides that sweep back to a point
@@ -1000,10 +1181,21 @@ export function mineralTexture(scene: Phaser.Scene, mineral: Mineral, shape = 0,
         return drawStoneScale(ctx, c, c, r, mineral.color, rand);
       case "snake_head":
         return drawSnakeHead(ctx, c, c, r, mineral.color, rand);
+      case "goblin":
+        return drawGoblin(ctx, c, c, r, mineral.color);
       default:
         return mineral.category === "rock" ? drawRock(ctx, c, c, r, mineral.color, rand) : drawNugget(ctx, c, c, r, mineral.color, rand);
     }
   });
+  return key;
+}
+
+/** The Nugget Burglar's sack of loot, for a goblin of this radius (the scene scales it with what's in it). */
+export function lootSackTexture(scene: Phaser.Scene, radius: number): string {
+  const key = "boss:loot-sack";
+  const r = radius * ART_SCALE;
+  const size = Math.ceil(r * 3.2);
+  paint(scene, key, size, size, (ctx) => drawLootSack(ctx, size / 2, size / 2, r));
   return key;
 }
 

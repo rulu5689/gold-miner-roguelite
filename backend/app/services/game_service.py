@@ -4,6 +4,7 @@ import secrets
 import uuid
 
 from app.engine import game_engine
+from app.schemas.boss import BurglarState
 from app.schemas.run import (
     BossActionResponse,
     CollectResponse,
@@ -57,6 +58,7 @@ def grab(run_id: str, item_id: int, boss_at: float | None = None) -> GrabRespons
         destroyed_ids=result.destroyed,
         spawned=result.spawned,
         boosted=result.boosted,
+        burglar=_burglar(run),
     )
 
 
@@ -99,7 +101,7 @@ def explode(run_id: str, item_id: int, boss_at: float | None = None) -> ExplodeR
     run = store.get(run_id)
     blast = game_engine.explode(run, item_id, game_content(), boss_at)
     store.save(run)
-    return ExplodeResponse(destroyed_ids=blast.destroyed, spawned=blast.spawned)
+    return ExplodeResponse(destroyed_ids=blast.destroyed, spawned=blast.spawned, burglar=_burglar(run))
 
 
 def shatter(run_id: str, item_id: int) -> ShatterResponse:
@@ -114,6 +116,24 @@ def eat(run_id: str, item_id: int, boss_at: float | None = None) -> ExplodeRespo
     meal = game_engine.boss_eats(run, item_id, game_content(), boss_at)
     store.save(run)
     return ExplodeResponse(destroyed_ids=meal.destroyed, spawned=meal.spawned)
+
+
+def _burglar(run: RunState) -> BurglarState | None:
+    return run.boss.burglar if run.boss else None
+
+
+def steal(run_id: str, item_id: int, boss_at: float | None = None) -> ExplodeResponse:
+    run = store.get(run_id)
+    theft = game_engine.burglar_steals(run, item_id, game_content(), boss_at)
+    store.save(run)
+    return ExplodeResponse(destroyed_ids=theft.destroyed, burglar=_burglar(run))
+
+
+def hit(run_id: str, boss_at: float | None = None) -> ExplodeResponse:
+    run = store.get(run_id)
+    result = game_engine.burglar_hit(run, game_content(), boss_at)
+    store.save(run)
+    return ExplodeResponse(destroyed_ids=[], spawned=result.spawned, burglar=_burglar(run))
 
 
 def drill(run_id: str, item_id: int, boss_at: float | None = None) -> ExplodeResponse:
@@ -135,6 +155,7 @@ def use_active(run_id: str, body: UseActiveRequest) -> UseActiveResponse:
         destroyed_ids=result.destroyed_ids,
         spawned=result.spawned,
         gold_rush_items=run.gold_rush_items,
+        burglar=_burglar(run),
     )
 
 
@@ -159,7 +180,7 @@ def boss_action(run_id: str, boss_at: float | None = None) -> BossActionResponse
     run = store.get(run_id)
     result = game_engine.boss_action(run, game_content(), boss_at)
     store.save(run)
-    return BossActionResponse(action=result.action, spawned=result.spawned)
+    return BossActionResponse(action=result.action, spawned=result.spawned, burglar=_burglar(run))
 
 
 def equip_trinkets(run_id: str, trinket_ids: list[str]) -> RunState:

@@ -120,7 +120,7 @@ def test_drill_endpoint():
     state.upgrades["bore_drill"] = 1
     game_engine._recompute(state, game_content())
     res = client.post(f"/game/runs/{rid}/drill", json={"item_id": rock["id"]})
-    assert res.status_code == 200 and res.json() == {"destroyed_ids": [rock["id"]], "spawned": []}
+    assert res.status_code == 200 and res.json() == {"destroyed_ids": [rock["id"]], "spawned": [], "burglar": None}
 
 
 def test_shatter_endpoint():

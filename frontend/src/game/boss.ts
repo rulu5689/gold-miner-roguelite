@@ -14,6 +14,7 @@ export const isPlate = (boss: BossState | null, item: { mineral_id: string }): b
  * snake any stone still riding on it (one on the hook is already off, as it is for the backend).
  */
 export function guardsHeart(boss: BossState, item: Pick<FieldItem, "mineral_id" | "behind">): boolean {
+  if (boss.burglar) return false; // what guards him is in his sack, not on the field
   if (boss.snake) return isPlate(boss, item) && item.behind != null;
   return item.mineral_id === innerLayer(boss).plate;
 }
@@ -30,6 +31,11 @@ export function isSolid(category: string, item: Pick<FieldItem, "mineral_id">, b
 
 /** Boss level goal: how many of the plates that count are off, out of how many must go. */
 export function stripProgress(boss: BossState, left: number): { stripped: number; toStrip: number } {
+  if (boss.burglar) {
+    // Against a full sack, so the bar drops when he steals
+    const toStrip = boss.burglar.sack_max - boss.expose_at;
+    return { stripped: Math.min(toStrip, Math.max(0, boss.burglar.sack_max - left)), toStrip };
+  }
   const plates = boss.snake ? boss.layers.reduce((sum, layer) => sum + layer.plates, 0) : innerLayer(boss).plates;
   const toStrip = plates - boss.expose_at;
   return { stripped: Math.min(toStrip, Math.max(0, plates - left)), toStrip };
@@ -66,4 +72,19 @@ const SNAKE_WORDS: BossWords = {
   regrow: "Gulp! It grows",
 };
 
-export const bossWords = (boss: BossState): BossWords => (boss.snake ? SNAKE_WORDS : GOLEM_WORDS);
+const BURGLAR_WORDS: BossWords = {
+  armored: "Oof!",
+  strip: "Empty his sack",
+  exposed: "Sack's empty! Hook him!",
+  take: "His sack is empty: hook him!",
+  regrow: "Stolen!",
+};
+
+export const bossWords = (boss: BossState): BossWords => (boss.burglar ? BURGLAR_WORDS : boss.snake ? SNAKE_WORDS : GOLEM_WORDS);
+
+/** The goal in the HUD while there's armour to strip. */
+export function stripGoal(boss: BossState, left: number): string {
+  if (boss.burglar) return `${bossWords(boss).strip}: ${left} left`;
+  const { stripped, toStrip } = stripProgress(boss, left);
+  return `${bossWords(boss).strip}  ${stripped}/${toStrip}`;
+}

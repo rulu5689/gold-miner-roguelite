@@ -165,7 +165,7 @@ def test_the_head_is_locked_until_enough_stones_are_gone():
     row = stones(run)
     for s in row[: STONES - SNAKE.expose_at - 1]:
         run.items.remove(s)
-    with pytest.raises(BossRuleError, match="armored"):
+    with pytest.raises(BossRuleError, match="can't be taken yet"):
         game_engine.grab(run, head(run).id, content)
     assert head(run).behind == 0  # still on the snake
     game_engine.grab(run, row[-1].id, content)

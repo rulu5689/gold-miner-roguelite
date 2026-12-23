@@ -9,7 +9,7 @@ import math
 from dataclasses import dataclass, field
 
 from app.core.rng import make_rng
-from app.engine import boss_engine
+from app.engine import boss_engine, burglar
 from app.engine.difficulty_engine import LEVEL_DURATION_SECONDS
 from app.engine.game_content import GameContent
 from app.engine.level_engine import FIELD_AREA, WORLD_WIDTH, LevelLayout, build_level, into_reach, pick_archetype, shatter_positions
@@ -192,6 +192,7 @@ def grab(run: RunState, item_id: int, content: GameContent, boss_at: float | Non
     boss_engine.check_heart(run, item)
     boss_engine.move_to(run, boss_at)
     item.behind = None  # off the snake, onto the hook
+    item.hooked = True
     e = run.effects
     result = GrabResult(value=item.value)
     treasure = mineral.category in TREASURE
@@ -642,6 +643,8 @@ def _blast(
             d = rng.uniform(15, 45)
             spots.append(_clamp(x + math.cos(a) * d, y + math.sin(a) * d))
         spawned = _spawn(run, content, NUGGET, spots)
+    if run.boss and run.boss.burglar:
+        spawned += burglar.blasted(run, content, x, y, radius)
     return BlastResult(destroyed=[item.id for item in destroyed], spawned=spawned)
 
 
@@ -686,6 +689,25 @@ def boss_eats(run: RunState, rock_id: int, content: GameContent, boss_at: float 
     boss_engine.move_to(run, boss_at)
     eaten, grown = boss_engine.eat(run, rock_id, content)
     return BlastResult(destroyed=eaten, spawned=grown)
+
+
+def _burglar_level(run: RunState, boss_at: float | None) -> None:
+    _require_playing(run)
+    if run.boss is None or run.boss.burglar is None:
+        raise GameRuleError("There is no burglar on this level")
+    boss_engine.move_to(run, boss_at)
+
+
+def burglar_steals(run: RunState, item_id: int, content: GameContent, boss_at: float | None = None) -> BlastResult:
+    """A burglar boss stuffed nugget `item_id` into his sack."""
+    _burglar_level(run, boss_at)
+    return BlastResult(destroyed=burglar.steal(run, item_id, content), spawned=[])
+
+
+def burglar_hit(run: RunState, content: GameContent, boss_at: float | None = None) -> BlastResult:
+    """The hook ran into a burglar boss: loot falls out of his sack."""
+    _burglar_level(run, boss_at)
+    return BlastResult(destroyed=[], spawned=burglar.hit(run, content))
 
 
 def _set_theme(run: RunState, layout: LevelLayout) -> None:

@@ -6,7 +6,7 @@ export interface Mineral {
   /** "boss": a boss's heart (backend app/data/bosses.json). */
   category: "gold" | "gem" | "chest" | "rock" | "explosive" | "creature" | "hazard" | "crystal" | "pot" | "boss";
   size: "small" | "medium" | "large" | "huge";
-  shape: "circle" | "diamond" | "ruby" | "chest" | "barrel" | "mole" | "mole_gem" | "snake" | "scarab" | "crystal" | "shard" | "pot" | "plate" | "heart" | "stone_scale" | "snake_head";
+  shape: "circle" | "diamond" | "ruby" | "chest" | "barrel" | "mole" | "mole_gem" | "snake" | "scarab" | "crystal" | "shard" | "pot" | "plate" | "heart" | "stone_scale" | "snake_head" | "goblin";
   radius: number;
   weight: number;
   value: number;
@@ -225,9 +225,30 @@ export interface SnakeState {
   eats: string[];
 }
 
+/** A boss burglar (backend schemas/boss.py BurglarState): the goblin running from burrow to burrow. */
+export interface BurglarState {
+  speed: number;
+  tired_mult: number;
+  flee_mult: number;
+  peek_seconds: number;
+  stuff_seconds: number;
+  /** Loot in his sack now (mineral ids), and the most he can carry. */
+  sack: string[];
+  sack_max: number;
+  /** His burrows. */
+  holes: [number, number][];
+  /** Out of a burrow, to a stop, into another burrow. */
+  route: [number, number][];
+  /** The nugget he's after (item id). */
+  target: number | null;
+  /** How far along the route he is, px. */
+  travelled: number;
+}
+
 /**
  * The boss on a boss level. Plates (rocks) guard its heart, which can be taken once few are left: in rings
- * around it, or (with `snake`) in a row behind it, the heart being the snake's head.
+ * around it, or (with `snake`) in a row behind it, the heart being the snake's head. With
+ * `burglar` the heart is the goblin and what guards him is the loot in his sack (no layers).
  */
 export interface BossState {
   id: string;
@@ -242,7 +263,8 @@ export interface BossState {
   /** The heart can be lifted once this many plates or fewer are left (rings: on the innermost layer). */
   expose_at: number;
   snake: SnakeState | null;
-  /** Seconds between attacks. */
+  burglar: BurglarState | null;
+  /** Seconds between attacks (burglars: in hiding between heists). */
   action_every: number;
   actions_done: number;
   defeated: boolean;
@@ -257,8 +279,17 @@ export interface BossInfo {
 }
 
 export interface BossActionResult {
-  action: "throw" | "slam" | "regrow" | "barrels" | "rocks" | "dash" | "none";
+  action: "throw" | "slam" | "regrow" | "barrels" | "rocks" | "dash" | "heist" | "none";
   spawned: FieldItem[];
+  burglar: BurglarState | null;
+}
+
+/** What a blast, a hit on a burglar or his theft did. */
+export interface BlastResult {
+  destroyed_ids: number[];
+  spawned: FieldItem[];
+  /** The burglar on this level after it (his sack may have changed). */
+  burglar: BurglarState | null;
 }
 
 export interface RunState {
@@ -345,6 +376,7 @@ export interface GrabResult {
   spawned: FieldItem[];
   /** Item id -> new value (Prism Claw). JSON object keys are strings. */
   boosted: Record<string, number>;
+  burglar: BurglarState | null;
 }
 
 export interface UseActiveResult {
@@ -355,6 +387,7 @@ export interface UseActiveResult {
   destroyed_ids: number[];
   spawned: FieldItem[];
   gold_rush_items: number;
+  burglar: BurglarState | null;
 }
 
 export interface LevelResult {

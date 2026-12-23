@@ -2,7 +2,7 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field
 
-from app.schemas.boss import BossState
+from app.schemas.boss import BossState, BurglarState
 from app.schemas.trinket import Trinket
 from app.schemas.upgrade import Effects, Enhancement, HookModifiers
 
@@ -42,6 +42,8 @@ class FieldItem(BaseModel):
     transmuted: bool = False
     #: Rides on a boss snake, this far behind its head along the path (0 = the head). None once it's off.
     behind: float | None = None
+    #: The player's hook has it (it stays listed until it's hauled in), so nobody else can take it.
+    hooked: bool = False
 
 
 class RunState(BaseModel):
@@ -141,13 +143,14 @@ class CreateRunRequest(BaseModel):
     achievements: list[str] = Field(default_factory=list, max_length=500)
 
 
-#: How far a boss snake has slid along its path when something happened (see SnakeState.travelled).
+#: How far a boss snake has slid along its path, or a burglar has run along his route, when something
+#: happened (see SnakeState.travelled and BurglarState.travelled).
 BossAt = Annotated[float, Field(ge=0, allow_inf_nan=False)]
 
 
 class ItemRequest(BaseModel):
     item_id: int
-    #: Sent on a snake boss level.
+    #: Sent on the level of a boss that moves.
     boss_at: BossAt | None = None
 
 
@@ -181,6 +184,7 @@ class GrabResponse(BaseModel):
     spawned: list[FieldItem] = Field(default_factory=list)
     #: Items whose value changed (Prism Claw): item id -> new value.
     boosted: dict[int, int] = Field(default_factory=dict)
+    burglar: BurglarState | None = None
 
 
 class SpawnResponse(BaseModel):
@@ -223,9 +227,11 @@ class CollectResponse(BaseModel):
 
 class BossActionResponse(BaseModel):
     #: "throw" (rocks hurled into the field), "slam" (nuggets shaken loose), "regrow" (plates grow
-    #: back), "barrels" (a snake's TNT is topped up), "rocks" (food drops on its path), "dash" (it speeds up) or "none" (the boss is defeated).
+    #: back), "barrels" (a snake's TNT is topped up), "rocks" (food drops on its path), "dash" (it speeds up),
+    #: "heist" (a burglar sets out on the route in `burglar`) or "none" (defeated, or out of attacks).
     action: str
     spawned: list[FieldItem] = Field(default_factory=list)
+    burglar: BurglarState | None = None
 
 
 class ChooseUpgradeRequest(BaseModel):
@@ -255,6 +261,7 @@ class UseActiveResponse(BaseModel):
     destroyed_ids: list[int] = Field(default_factory=list)
     spawned: list[FieldItem] = Field(default_factory=list)
     gold_rush_items: int
+    burglar: BurglarState | None = None
 
 
 class ShatterResponse(BaseModel):
@@ -264,8 +271,10 @@ class ShatterResponse(BaseModel):
 
 class ExplodeResponse(BaseModel):
     destroyed_ids: list[int]
-    #: Demolitionist: gold left behind by the blast.
+    #: Demolitionist: gold left behind by the blast. A burglar boss: loot knocked out of his sack.
     spawned: list[FieldItem] = Field(default_factory=list)
+    #: The burglar on this level after this (his sack may have changed).
+    burglar: BurglarState | None = None
 
 
 class LevelResult(BaseModel):
