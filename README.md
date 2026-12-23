@@ -20,7 +20,7 @@ keep their original name.*
 - After each level you pass, **choose 1 of 3 upgrades** (click a card or press 1/2/3). Upgrades stack.
 - **Critical hits**: each item you bring back has a chance to be worth double. Every **ruby** you collect adds +5% crit chance for the rest of the run.
 - **Active enhancements** appear as buttons in the bottom-right corner. Press **Q / W / E / R / T** (in the order you picked them) or click the button. Uses refill every level.
-- **Golden chests** have a 35% chance to hold a **trinket** instead of gold, less for every trinket you already own (×0.8 each), so a run collects about 6 by level 13. Trinkets last for the rest of the run and never repeat.
+- **Golden chests** have a 35% chance to hold a **trinket** instead of gold, less for every trinket you already own (×0.8 each), so a run collects about 6 by level 13. Trinkets last for the rest of the run and never repeat. **Three work at once**; the rest wait in your bag, and you swap them on the upgrade screen.
 
 Money from an item = value × (1 + value bonus), then ×2 on a critical hit, then ×2 again during Gold Rush, then minus whatever a hook form eats.
 
@@ -111,7 +111,7 @@ After any bounce the hook snaps toward the nearest treasure ahead, so bank shots
 
 **Magnet limits:** however many magnet sources you stack, the pull reaches at most 80 px, and magnets, pebbles and the lodestone together stick at most 4 items to the hook per throw. (Before these limits, a late Magnetron build swept a 430 px band and took a quarter of the field in one throw.)
 
-**Transformations** (own 3 different items of a family and you transform; the upgrade cards show your progress, e.g. "Magnetron 2 → 3/3")
+**Transformations** (own 3 different items of a family and you transform; trinkets count while they are in a slot; the upgrade cards show your progress, e.g. "Magnetron 2 → 3/3")
 
 | Transformation | Family members (any 3) | Effect |
 |---|---|---|
@@ -136,7 +136,9 @@ Live trinkets in register 2 (`drop_weight` decides how often each drops):
 | Epic | Golden Gloves (reel +10%, value +10%) |
 | Legendary | Midas Crown (value +20%), Titan Winch (lift extra-heavy items, strength +2), Hourglass of Ages (+15 s per level) |
 
-Trinket and upgrade effects add up. Time bonuses apply from the next level; everything else applies immediately.
+**Slots:** you keep every trinket you find, but only **3 take effect** (`TRINKET_SLOTS` in `backend/app/schemas/run.py`). A new trinket goes into a free slot and works at once, or into your bag when all three are taken. Between levels, the upgrade screen shows the slots and the bag: click a trinket in the bag, then the one it should replace (or use ← → and Enter). Only trinkets in use count toward transformations, and the upgrade cards update as you swap. The bag still counts for the Hoarder achievement, for drop chances and for never finding the same one twice.
+
+Trinket and upgrade effects add up. Time bonuses apply from the next level; everything else applies as soon as the trinket is in a slot.
 
 Upgrade data lives in register 1, `backend/app/data/enhancements.json` (see **Registers** below).
 
@@ -166,7 +168,7 @@ Every sound is synthesised in code with Web Audio (`frontend/src/audio/`), like 
 
 Press **Esc** in a level to pause: Resume, Items, Achievements, Options, Quit to title. On the title screen, **I** opens Items and **A** opens Achievements.
 
-- **Items:** every live enhancement, trinket and transformation. Items you've owned in any run are revealed; the rest show as ???. A gold border marks what you own this run, and locked trinkets say which achievement unlocks them.
+- **Items:** every live enhancement, trinket and transformation. Items you've owned in any run are revealed; the rest show as ???. A gold border marks what you own this run (for trinkets, the ones in use; a brown border means it's in your bag), and locked trinkets say which achievement unlocks them.
 - **Achievements:** 30 of them in four groups (Progress, Skill, Builds, Odd Jobs), with progress bars. Some are hidden until unlocked. An unlock shows a toast over whatever screen you're on.
 - **Options:** volume, music and sound effects levels (Left/Right), screen shake, reduced particles, the controls, and reset progress.
 
@@ -407,6 +409,7 @@ Endpoints (full list at `/docs`):
 | `POST /game/runs/{id}/explode` | Hook touched barrel `{"item_id"}`; returns destroyed rock ids (and Demolitionist nuggets) |
 | `POST /game/runs/{id}/finish-level` | Time is up; returns pass/fail, the next level and 3 upgrade choices |
 | `POST /game/runs/{id}/upgrades` | Pick one of the offered upgrades `{"upgrade_id"}` |
+| `POST /game/runs/{id}/trinkets` | Between levels: the trinkets to use, `{"trinket_ids": [...]}` (owned ones, at most `trinket_slots`); returns the run with its effects updated |
 | `POST /game/runs/{id}/drill` | Bore Drill shredded rock `{"item_id"}` |
 | `POST /game/runs/{id}/shatter` | Hook hit crystal `{"item_id"}`; returns the shards it broke into |
 | `POST /game/runs/{id}/actives` | Use an active `{"enhancement_id", "item_ids"?, "x"?, "y"?}`; returns uses left and destroyed items |

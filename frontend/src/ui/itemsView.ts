@@ -2,7 +2,7 @@ import type Phaser from "phaser";
 import type { Profile } from "../game/profile";
 import type { Achievement, RunState, Transformation, Trinket, Upgrade } from "../game/types";
 import { tabs } from "./menu";
-import { panel, textStyle, titleStyle } from "./style";
+import { panel, RARITY_COLOR, textStyle, titleStyle } from "./style";
 
 export interface ItemsContext {
   upgrades: Upgrade[];
@@ -21,6 +21,8 @@ interface Entry {
   description: string;
   color: number;
   owned: number;
+  /** Owned, but in the bag: a trinket that has no effect right now. */
+  bagged?: boolean;
   known: boolean;
   /** Why it can't be found yet (achievement-locked trinkets). */
   locked: string;
@@ -29,7 +31,6 @@ interface Entry {
 const COLS = 8;
 const TILE_W = 150;
 const TILE_H = 54;
-const RARITY_COLOR: Record<Trinket["rarity"], number> = { common: 0x9e9e9e, rare: 0x42a5f5, epic: 0xab47bc, legendary: 0xffb300 };
 
 /** The Items screen: every live enhancement, trinket and transformation, what you own this run, and what you've found so far. */
 export function itemsView(
@@ -44,7 +45,7 @@ export function itemsView(
   const entries = groups[tab];
   const known = entries.filter((e) => e.known).length;
   parent.add(scene.add.text(width / 2, 62, "Items", titleStyle(54)).setOrigin(0.5));
-  parent.add(scene.add.text(width / 2, 112, `Found ${known} / ${entries.length}${ctx.run ? "   ·   gold border = owned this run" : ""}`, textStyle(20, "#f3e5c0")).setOrigin(0.5));
+  parent.add(scene.add.text(width / 2, 112, `Found ${known} / ${entries.length}${ctx.run ? (tab === 1 ? "   ·   gold border = in use, brown border = in your bag" : "   ·   gold border = owned this run") : ""}`, textStyle(20, "#f3e5c0")).setOrigin(0.5));
   const labels = ["Enhancements", "Trinkets", "Transformations"].map((l, i) => `${l} ${groups[i].filter((e) => e.known).length}/${groups[i].length}`);
   tabs(scene, parent, width / 2 - 330, 140, labels, tab, onTab);
 
@@ -60,8 +61,8 @@ export function itemsView(
       body.setText(e.locked ? `Locked. ${e.locked}` : "Not found yet. Own it in a run to add it to your collection.");
       return;
     }
-    title.setText(`${e.name}   ·   ${e.kind}${e.owned ? `   ·   owned${e.owned > 1 ? ` ×${e.owned}` : ""}` : ""}`);
-    body.setText(e.description);
+    title.setText(`${e.name}   ·   ${e.kind}${e.bagged ? "   ·   in your bag" : e.owned ? `   ·   owned${e.owned > 1 ? ` ×${e.owned}` : ""}` : ""}`);
+    body.setText(e.bagged ? `${e.description}. No effect while it's in your bag: swap it in on the upgrade screen after a level.` : e.description);
   };
 
   const left = width / 2 - (COLS * (TILE_W + 10) - 10) / 2;
@@ -72,7 +73,7 @@ export function itemsView(
     const g = scene.add.graphics();
     g.fillStyle(e.known ? 0x3b2414 : 0x1c120b, 0.95).fillRoundedRect(x, y, TILE_W, TILE_H, 10);
     g.fillStyle(e.known ? e.color : 0x3e3530, 0.9).fillRoundedRect(x, y, 8, TILE_H, { tl: 10, bl: 10, tr: 0, br: 0 });
-    g.lineStyle(e.owned ? 3 : 1.5, e.owned ? 0xffd54f : 0x5d4037).strokeRoundedRect(x, y, TILE_W, TILE_H, 10);
+    g.lineStyle(e.owned ? 3 : 1.5, e.bagged ? 0xa1887f : e.owned ? 0xffd54f : 0x5d4037).strokeRoundedRect(x, y, TILE_W, TILE_H, 10);
     parent.add(g);
     const name = e.known ? e.name : e.locked ? "Locked" : "???";
     parent.add(scene.add.text(x + 18, y + TILE_H / 2, name, textStyle(14, e.known ? "#fff3d6" : "#8d7f74", { wordWrap: { width: TILE_W - 40 } })).setOrigin(0, 0.5));
@@ -117,6 +118,7 @@ function trinketEntries(ctx: ItemsContext): Entry[] {
         description: t.description,
         color: RARITY_COLOR[t.rarity],
         owned,
+        bagged: owned > 0 && !ctx.run?.equipped.includes(t.id),
         known: !locked && (owned > 0 || ctx.profile.discovered.includes(t.id)),
         locked,
       };
@@ -125,7 +127,7 @@ function trinketEntries(ctx: ItemsContext): Entry[] {
 
 function transformationEntries(ctx: ItemsContext): Entry[] {
   const names = new Map<string, string>([...ctx.upgrades, ...ctx.trinkets].map((i) => [i.id, i.name]));
-  const owned = new Set([...Object.keys(ctx.run?.upgrades ?? {}), ...(ctx.run?.trinkets ?? [])]);
+  const owned = new Set([...Object.keys(ctx.run?.upgrades ?? {}), ...(ctx.run?.equipped ?? [])]); // trinkets in the bag don't count
   return ctx.transformations
     .filter((t) => t.status === "live")
     .map((t) => {

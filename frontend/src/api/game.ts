@@ -67,6 +67,11 @@ export class GameApi {
     return requestJson(this.baseUrl, `/game/runs/${runId}/actives`, post(body), this.fetchFn);
   }
 
+  /** Between levels: the trinkets to use (the rest go in the bag). */
+  equipTrinkets(runId: string, trinketIds: string[]): Promise<RunState> {
+    return requestJson(this.baseUrl, `/game/runs/${runId}/trinkets`, post({ trinket_ids: trinketIds }), this.fetchFn);
+  }
+
   chooseUpgrade(runId: string, upgradeId: string): Promise<RunState> {
     return requestJson(this.baseUrl, `/game/runs/${runId}/upgrades`, post({ upgrade_id: upgradeId }), this.fetchFn);
   }

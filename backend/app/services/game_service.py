@@ -72,6 +72,7 @@ def collect(run_id: str, item_id: int, haul_size: int = 1) -> CollectResponse:
         gold_rush_items=run.gold_rush_items,
         eaten=result.eaten,
         trinket=result.trinket,
+        equipped=run.equipped,
         hook=run.hook,
         spawned=result.spawned,
         destroyed_ids=result.destroyed,
@@ -151,6 +152,13 @@ def boss_action(run_id: str) -> BossActionResponse:
     result = game_engine.boss_action(run, game_content())
     store.save(run)
     return BossActionResponse(action=result.action, spawned=result.spawned)
+
+
+def equip_trinkets(run_id: str, trinket_ids: list[str]) -> RunState:
+    run = store.get(run_id)
+    game_engine.equip_trinkets(run, trinket_ids, game_content())
+    store.save(run)
+    return run
 
 
 def choose_upgrade(run_id: str, upgrade_id: str) -> RunState:

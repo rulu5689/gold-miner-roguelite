@@ -1,0 +1,179 @@
+import type Phaser from "phaser";
+import { clickTrinket, inBag } from "../game/trinkets";
+import type { RunState, Trinket } from "../game/types";
+import { panel, RARITY_COLOR, textStyle } from "./style";
+
+export const TRINKET_BAR_W = 1160;
+export const TRINKET_BAR_H = 138;
+const PAD = 20;
+const SLOT_W = 176;
+const SLOT_H = 40;
+const SLOT_GAP = 10;
+const CHIP_H = 28;
+const CHIP_GAP = 8;
+const ROWS_Y = 32;
+
+export interface TrinketBarOptions {
+  defs: ReadonlyMap<string, Trinket>;
+  /** Names of active transformations (a trinket may be holding one together). */
+  transformationNames: (run: RunState) => string[];
+  /** Trinkets found since the last visit, marked NEW. */
+  fresh: ReadonlySet<string>;
+  /** No swaps right now (an upgrade was just picked). */
+  locked: () => boolean;
+  /** The player changed what's in use. */
+  onChange: (equipped: string[]) => void;
+}
+
+/** The trinkets on the upgrade screen: the slots in use on the left, the bag on the right. Click to swap. */
+export class TrinketBar {
+  private readonly root: Phaser.GameObjects.Container;
+  private readonly content: Phaser.GameObjects.Container;
+  private readonly message: Phaser.GameObjects.Text;
+  private picked: string | null = null;
+  /** The trinket under the mouse or chosen with the arrow keys. */
+  private focus: string | null = null;
+  private borders = new Map<string, (focused: boolean) => void>();
+
+  constructor(
+    private readonly scene: Phaser.Scene,
+    x: number,
+    y: number,
+    private run: RunState,
+    private readonly options: TrinketBarOptions,
+  ) {
+    this.root = scene.add.container(x, y);
+    this.root.add(panel(scene, 0, 0, TRINKET_BAR_W, TRINKET_BAR_H, 0.88));
+    this.content = scene.add.container(0, 0);
+    const slotsW = run.trinket_slots * (SLOT_W + SLOT_GAP) - SLOT_GAP;
+    this.message = scene.add.text(PAD, ROWS_Y + SLOT_H + 10, "", textStyle(16, "#f3e5c0", { wordWrap: { width: slotsW } }));
+    this.root.add([this.content, this.message]);
+    this.draw();
+  }
+
+  /** Show the run as the backend now has it. */
+  update(run: RunState): void {
+    this.run = run;
+    this.draw();
+  }
+
+  /** Arrow keys: step through the trinkets, slots first. */
+  move(step: -1 | 1): void {
+    const ids = [...this.run.equipped, ...inBag(this.run)];
+    const at = this.focus ? ids.indexOf(this.focus) : -1;
+    this.setFocus(ids[at < 0 ? (step > 0 ? 0 : ids.length - 1) : (at + step + ids.length) % ids.length]);
+  }
+
+  /** Enter: click the trinket the arrow keys are on. */
+  confirm(): void {
+    if (this.focus) this.click(this.focus);
+  }
+
+  private click(id: string): void {
+    if (this.options.locked()) return;
+    const before = this.run.equipped;
+    const { equipped, picked } = clickTrinket(this.run, this.picked, id);
+    // After a swap the keyboard stays on the same slot, now holding the other trinket.
+    if (this.picked && equipped !== before) this.focus = this.picked;
+    this.picked = picked;
+    this.run = { ...this.run, equipped };
+    this.draw();
+    if (equipped !== before) this.options.onChange(equipped);
+  }
+
+  private setFocus(id: string | null): void {
+    const last = this.focus;
+    this.focus = id;
+    if (last) this.borders.get(last)?.(false);
+    if (id) this.borders.get(id)?.(true);
+    this.message.setText(this.describe());
+  }
+
+  private name(id: string): string {
+    return this.options.defs.get(id)?.name ?? id;
+  }
+
+  private describe(): string {
+    const { run, picked, focus } = this;
+    const shown = focus ?? picked;
+    if (shown) return `${this.name(shown)}: ${this.options.defs.get(shown)?.description ?? ""}`;
+    if (inBag(run).length === 0) return "";
+    if (run.equipped.length < run.trinket_slots) return "You have a free slot: click a trinket in your bag to use it.";
+    return "Every slot is taken. Click a trinket in your bag to swap it in.";
+  }
+
+  private draw(): void {
+    const { scene, run } = this;
+    this.content.removeAll(true);
+    this.borders.clear();
+    const forms = this.options.transformationNames(run);
+    const inUse = this.picked ? `Now click the trinket ${this.name(this.picked)} should replace` : `Trinkets in use  ${run.equipped.length}/${run.trinket_slots}${forms.length ? `     ★ ${forms.join(" · ")}` : ""}`;
+    this.content.add(scene.add.text(PAD, 7, inUse, textStyle(17, this.picked ? "#ffb74d" : "#ffd54f", { fontStyle: "bold" })));
+    for (let i = 0; i < run.trinket_slots; i++) {
+      const x = PAD + i * (SLOT_W + SLOT_GAP);
+      const id = run.equipped[i];
+      if (id) this.chip(id, x, ROWS_Y, SLOT_W, SLOT_H, 17);
+      else {
+        this.content.add(scene.add.graphics().fillStyle(0x000000, 0.3).fillRoundedRect(x, ROWS_Y, SLOT_W, SLOT_H, 10).lineStyle(1.5, 0x8d6e63, 0.6).strokeRoundedRect(x, ROWS_Y, SLOT_W, SLOT_H, 10));
+        this.content.add(scene.add.text(x + SLOT_W / 2, ROWS_Y + SLOT_H / 2, "Empty slot", textStyle(15, "#8d7f74")).setOrigin(0.5));
+      }
+    }
+
+    const left = PAD + run.trinket_slots * (SLOT_W + SLOT_GAP) + 24;
+    this.content.add(scene.add.graphics().lineStyle(1.5, 0xd4a017, 0.35).lineBetween(left - 18, 14, left - 18, TRINKET_BAR_H - 14));
+    const bag = inBag(run);
+    this.content.add(scene.add.text(left, 7, bag.length ? `In your bag  (${bag.length}, no effect)` : "Your bag is empty", textStyle(17, "#bcaaa4", { fontStyle: "bold" })));
+    let x = left;
+    let y = ROWS_Y;
+    for (const id of bag) {
+      const w = this.chipWidth(id);
+      if (x + w > TRINKET_BAR_W - PAD && x > left) {
+        x = left;
+        y += CHIP_H + 6;
+      }
+      this.chip(id, x, y, w, CHIP_H, 15);
+      x += w + CHIP_GAP;
+    }
+    this.message.setText(this.describe());
+  }
+
+  private label(id: string): string {
+    return this.options.fresh.has(id) ? `${this.name(id)}  NEW` : this.name(id);
+  }
+
+  private chipWidth(id: string): number {
+    const probe = this.scene.add.text(0, 0, this.label(id), textStyle(15));
+    const w = probe.width + 22;
+    probe.destroy();
+    return w;
+  }
+
+  private chip(id: string, x: number, y: number, w: number, h: number, size: number): void {
+    const { scene } = this;
+    const active = this.run.equipped.includes(id);
+    const color = RARITY_COLOR[this.options.defs.get(id)?.rarity ?? "common"];
+    const g = scene.add.graphics();
+    const paint = (focused: boolean) => {
+      const held = id === this.picked;
+      const target = this.picked !== null && active; // the next click swaps this one out
+      g.clear();
+      g.fillStyle(active ? 0x4a3019 : 0x1c120b, active ? 1 : 0.9).fillRoundedRect(x, y, w, h, 10);
+      g.fillStyle(color, active ? 0.95 : 0.5).fillRoundedRect(x, y, 7, h, { tl: 10, bl: 10, tr: 0, br: 0 });
+      g.lineStyle(focused || held ? 3 : 2, held ? 0xffd54f : focused ? 0xfff3d6 : target ? 0xffb74d : color, focused || held || target ? 1 : active ? 0.9 : 0.45).strokeRoundedRect(x, y, w, h, 10);
+    };
+    paint(id === this.focus);
+    this.borders.set(id, paint);
+    this.content.add(g);
+    const text = scene.add.text(x + w / 2 + 3, y + h / 2, this.label(id), textStyle(size, active ? "#fff3d6" : "#cbbdb2")).setOrigin(0.5);
+    if (text.width > w - 18) text.setScale((w - 18) / text.width);
+    this.content.add(text);
+    const zone = scene.add.zone(x, y, w, h).setOrigin(0).setInteractive({ useHandCursor: true });
+    zone.on("pointerover", () => this.setFocus(id));
+    zone.on("pointerout", () => this.focus === id && this.setFocus(null));
+    zone.on("pointerdown", () => {
+      this.click(id);
+      this.setFocus(null); // the trinkets may have moved: highlight again when the mouse does
+    });
+    this.content.add(zone);
+  }
+}

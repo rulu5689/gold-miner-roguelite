@@ -253,7 +253,7 @@ def collect_item(run: RunState, item_id: int, content: GameContent, haul_size: i
         if available:
             rng = make_rng(run.seed, run.level, "boss-trinket")
             result.trinket = rng.choices(available, weights=[t.drop_weight for t in available], k=1)[0]
-            run.trinkets.append(result.trinket.id)
+            _gain_trinket(run, result.trinket)
             _recompute(run, content)
 
     # Streaks and rock-fed rules (a petrified nugget is a rock now)
@@ -268,7 +268,7 @@ def collect_item(run: RunState, item_id: int, content: GameContent, haul_size: i
     if mineral.category == "chest":
         trinket = _roll_chest_trinket(run, item, content)
         if trinket:
-            run.trinkets.append(trinket.id)
+            _gain_trinket(run, trinket)
             _recompute(run, content)
             result.trinket = trinket
             _after_haul(run, item, content, result)
@@ -337,7 +337,7 @@ def _feed_rock(run: RunState, rock: FieldItem, content: GameContent, result: Col
             available = trinket_pool(run, content)
             if available and rng.random() < CHEST_TRINKET_CHANCE:
                 trinket = rng.choices(available, weights=[t.drop_weight for t in available], k=1)[0]
-                run.trinkets.append(trinket.id)
+                _gain_trinket(run, trinket)
                 result.trinket = trinket
                 _recompute(run, content)
             else:
@@ -489,7 +489,7 @@ def finish_level(run: RunState, content: GameContent) -> LevelEnd:
             if available:
                 rng = make_rng(run.seed, run.level, "shrine")
                 end.shrine_trinket = rng.choices(available, weights=[t.drop_weight for t in available], k=1)[0]
-                run.trinkets.append(end.shrine_trinket.id)
+                _gain_trinket(run, end.shrine_trinket)
                 run.shrine -= SHRINE_PRICE
         if e.heirloom_bonus > 0 and not run.used_active and run.heirloom_total < HEIRLOOM_MAX:
             gain = min(e.heirloom_bonus, HEIRLOOM_MAX - run.heirloom_total)
@@ -529,6 +529,28 @@ def choose_upgrade(run: RunState, upgrade_id: str, content: GameContent) -> None
     _start_level(run, content)
 
 
+def equip_trinkets(run: RunState, trinket_ids: list[str], content: GameContent) -> None:
+    """Between levels: choose which owned trinkets take effect (the rest wait in the bag)."""
+    if run.status != "choosing_upgrade":
+        raise GameRuleError("Trinkets can only be swapped between levels")
+    if len(set(trinket_ids)) != len(trinket_ids):
+        raise GameRuleError("The same trinket can't fill two slots")
+    if len(trinket_ids) > run.trinket_slots:
+        raise GameRuleError(f"Only {run.trinket_slots} trinkets can be in use at once")
+    missing = [t for t in trinket_ids if t not in run.trinkets]
+    if missing:
+        raise GameRuleError(f"Trinkets not owned: {', '.join(missing)}")
+    run.equipped = list(trinket_ids)
+    _recompute(run, content)
+
+
+def _gain_trinket(run: RunState, trinket: Trinket) -> None:
+    """A new trinket fills a free slot, or goes in the bag (call _recompute after)."""
+    run.trinkets.append(trinket.id)
+    if len(run.equipped) < run.trinket_slots:
+        run.equipped.append(trinket.id)
+
+
 def _start_level(run: RunState, content: GameContent) -> None:
     """Reset per-level state: active uses refill, Gold Rush ends, streaks and rains reset."""
     run.status = "playing"
@@ -545,10 +567,10 @@ def _start_level(run: RunState, content: GameContent) -> None:
 
 
 def _recompute(run: RunState, content: GameContent) -> None:
-    """Refresh everything derived from upgrades, trinkets, transformations and run-long bonuses."""
-    forms = active_transformations(run.upgrades, run.trinkets, content.transformations)
+    """Refresh everything derived from upgrades, equipped trinkets, transformations and run-long bonuses."""
+    forms = active_transformations(run.upgrades, run.equipped, content.transformations)
     run.transformations = [t.id for t in forms]
-    effects = total_effects(run.upgrades, content.upgrades_by_id, run.trinkets, content.trinkets_by_id, forms)
+    effects = total_effects(run.upgrades, content.upgrades_by_id, run.equipped, content.trinkets_by_id, forms)
     run.effects = effects
     run.hook = hook_modifiers(effects)
     run.crits_disabled = effects.no_crit > 0

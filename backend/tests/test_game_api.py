@@ -24,6 +24,23 @@ def test_full_run_flow():
     assert result["passed"] is (treasure["value"] >= run["target"])
 
 
+def test_equip_trinkets_endpoint():
+    from app.services import game_service
+
+    run = client.post("/game/runs", json={"seed": 5}).json()
+    assert run["equipped"] == [] and run["trinket_slots"] == 3
+    url = f"/game/runs/{run['run_id']}/trinkets"
+    state = game_service.store.get(run["run_id"])
+    state.trinkets, state.money = ["lucky_charm", "copper_coin"], state.target
+    game_service.store.save(state)
+    assert client.post(url, json={"trinket_ids": ["copper_coin"]}).status_code == 400  # mid-level
+    client.post(f"/game/runs/{run['run_id']}/finish-level")
+    after = client.post(url, json={"trinket_ids": ["copper_coin"]}).json()
+    assert after["equipped"] == ["copper_coin"] and after["value_mult"] > 0
+    assert client.post(url, json={"trinket_ids": ["hourglass"]}).status_code == 400  # not owned
+    assert client.post("/game/runs/nope/trinkets", json={"trinket_ids": []}).status_code == 404
+
+
 def test_boss_level_flow():
     run = client.post("/game/runs", json={"seed": 4, "practice": {"level": 5, "build": "none"}}).json()
     assert run["boss"]["name"] == "Rock Golem"

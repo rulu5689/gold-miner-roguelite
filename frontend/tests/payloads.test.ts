@@ -109,18 +109,18 @@ describe("familyProgress", () => {
   const planned = { ...magnetron, id: "beast", name: "Beastmaster", status: "planned" } as Transformation;
   const card = (id: string) => ({ id }) as Upgrade;
 
-  it("counts upgrades and trinkets the run owns", () => {
-    expect(familyProgress(card("lodestone_core"), { upgrades: {}, trinkets: [] }, [magnetron])).toEqual(["Magnetron 0 → 1/3"]);
-    const run = { upgrades: { magnetic_hook: 1 }, trinkets: ["magnet_ring"] };
+  it("counts upgrades owned and trinkets in use", () => {
+    expect(familyProgress(card("lodestone_core"), { upgrades: {}, equipped: [] }, [magnetron])).toEqual(["Magnetron 0 → 1/3"]);
+    const run = { upgrades: { magnetic_hook: 1 }, equipped: ["magnet_ring"] };
     expect(familyProgress(card("lodestone_core"), run, [magnetron])).toEqual(["Magnetron 2 → 3/3  TRANSFORM!"]);
   });
 
   it("ignores owned cards, other families, planned and finished transformations", () => {
-    const run = { upgrades: { magnetic_hook: 1 }, trinkets: [] };
+    const run = { upgrades: { magnetic_hook: 1 }, equipped: [] };
     expect(familyProgress(card("magnetic_hook"), run, [magnetron])).toEqual([]);
     expect(familyProgress(card("quick_reel"), run, [magnetron])).toEqual([]);
     expect(familyProgress(card("lodestone_core"), run, [planned])).toEqual([]);
-    const done = { upgrades: { magnetic_hook: 1, lodestone_core: 1, orbiting_pebbles: 1 }, trinkets: [] };
+    const done = { upgrades: { magnetic_hook: 1, lodestone_core: 1, orbiting_pebbles: 1 }, equipped: [] };
     expect(familyProgress(card("magnet_ring"), done, [magnetron])).toEqual([]);
   });
 });

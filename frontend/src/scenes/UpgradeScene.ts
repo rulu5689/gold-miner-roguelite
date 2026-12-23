@@ -2,8 +2,9 @@ import Phaser from "phaser";
 import type { GameApi } from "../api/game";
 import { sound } from "../audio/sound";
 import { familyProgress } from "../game/transformations";
-import type { RunState, Transformation, Upgrade } from "../game/types";
+import type { RunState, Transformation, Trinket, Upgrade } from "../game/types";
 import { backdrop, uiCamera, textStyle, titleStyle, UI_FONT } from "../ui/style";
+import { TRINKET_BAR_W, TrinketBar } from "../ui/trinketBar";
 
 const CARD_W = 360;
 const CARD_H = 340;
@@ -16,9 +17,14 @@ function cardTheme(upgrade: Upgrade): { tag: string; color: number; text: string
   return { tag: "PASSIVE", color: 0x64b5f6, text: "#90caf9" };
 }
 
-/** After passing a level: pick 1 of the upgrades the backend offered. */
+/** After passing a level: swap trinkets, then pick 1 of the upgrades the backend offered. */
 export class UpgradeScene extends Phaser.Scene {
   private choosing = false;
+  /** The run as the backend last confirmed it. */
+  private run!: RunState;
+  /** Trinket changes still on their way to the backend (picking an upgrade waits for them). */
+  private saving: Promise<void> = Promise.resolve();
+  private error: Phaser.GameObjects.Text | null = null;
 
   constructor() {
     super("UpgradeScene");
@@ -26,13 +32,18 @@ export class UpgradeScene extends Phaser.Scene {
 
   create(run: RunState): void {
     this.choosing = false;
+    this.run = run;
+    this.saving = Promise.resolve();
+    this.error = null;
     const { width, height } = uiCamera(this);
     const api = this.registry.get("api") as GameApi;
     backdrop(this, 0.65);
     this.cameras.main.fadeIn(250, 0, 0, 0);
 
-    this.add.text(width / 2, 110, "Choose an upgrade", titleStyle(62)).setOrigin(0.5);
-    this.add.text(width / 2, 175, `Next: Level ${run.level}   ·   Target $${run.target}   ·   You have $${run.money}`, textStyle(24, "#f3e5c0")).setOrigin(0.5);
+    // With trinkets to manage, everything moves up to make room for them.
+    const hasTrinkets = run.trinkets.length > 0;
+    this.add.text(width / 2, hasTrinkets ? 78 : 110, "Choose an upgrade", titleStyle(62)).setOrigin(0.5);
+    this.add.text(width / 2, hasTrinkets ? 140 : 175, `Next: Level ${run.level}   ·   Target $${run.target}   ·   You have $${run.money}`, textStyle(24, "#f3e5c0")).setOrigin(0.5);
 
     const choices = run.upgrade_choices;
     const totalW = choices.length * CARD_W + (choices.length - 1) * GAP;
@@ -40,27 +51,74 @@ export class UpgradeScene extends Phaser.Scene {
       if (this.choosing) return;
       this.choosing = true;
       sound.fanfare([72, 79]);
+      await this.saving;
       try {
         this.scene.start("GameScene", await api.chooseUpgrade(run.run_id, upgrade.id));
       } catch {
         this.choosing = false;
-        this.add.text(width / 2, height - 60, "Could not reach the backend. Try again.", textStyle(22, "#ff8a80")).setOrigin(0.5);
+        this.showError();
       }
     };
 
     const transformations = (this.registry.get("transformations") as Transformation[] | undefined) ?? [];
-    choices.forEach((upgrade, i) => {
+    const cardY = hasTrinkets ? 238 : height / 2 - CARD_H / 2 + 50;
+    const families = choices.map((upgrade, i) => {
       const x = (width - totalW) / 2 + i * (CARD_W + GAP);
-      const family = familyProgress(upgrade, run, transformations);
-      this.drawCard(x, height / 2 - CARD_H / 2 + 50, i + 1, upgrade, run.upgrades[upgrade.id] ?? 0, family, () => void choose(upgrade), i);
+      return this.drawCard(x, cardY, i + 1, upgrade, run.upgrades[upgrade.id] ?? 0, () => void choose(upgrade), i);
     });
+    // The cards' transformation progress depends on which trinkets are in use.
+    const paintFamilies = () => choices.forEach((upgrade, i) => families[i](familyProgress(upgrade, this.run, transformations)));
+    paintFamilies();
+    if (hasTrinkets) this.addTrinketBar((width - TRINKET_BAR_W) / 2, cardY + CARD_H + 24, transformations, paintFamilies);
 
     const keys = ["ONE", "TWO", "THREE"];
     choices.forEach((upgrade, i) => this.input.keyboard?.once(`keydown-${keys[i]}`, () => void choose(upgrade)));
-    this.add.text(width / 2, height - 60, "Click a card or press 1 / 2 / 3", textStyle(22, "#d7ccc8")).setOrigin(0.5);
+    const hint = hasTrinkets ? "Pick a card: click or 1 / 2 / 3     ·     Swap trinkets: click, or ← → and Enter" : "Click a card or press 1 / 2 / 3";
+    this.add.text(width / 2, hasTrinkets ? height - 36 : height - 60, hint, textStyle(hasTrinkets ? 19 : 22, "#d7ccc8")).setOrigin(0.5);
   }
 
-  private drawCard(x: number, y: number, key: number, upgrade: Upgrade, owned: number, family: string[], onPick: () => void, index: number): void {
+  private showError(): void {
+    this.error?.destroy();
+    this.error = this.add.text(this.cameras.main.midPoint.x, this.run.trinkets.length > 0 ? 192 : 232, "Could not reach the backend. Try again.", textStyle(22, "#ff8a80")).setOrigin(0.5);
+  }
+
+  /** The trinket slots and bag; every change goes to the backend, one at a time. */
+  private addTrinketBar(x: number, y: number, transformations: Transformation[], onSaved: () => void): void {
+    const api = this.registry.get("api") as GameApi;
+    const { run_id, trinkets } = this.run;
+    const seen = this.registry.get("trinketsSeen") as { run: string; ids: string[] } | undefined;
+    const known = new Set(seen?.run === run_id ? seen.ids : []);
+    this.registry.set("trinketsSeen", { run: run_id, ids: [...trinkets] });
+    const names = new Map(transformations.map((t) => [t.id, t.name]));
+    let changes = 0;
+    const bar = new TrinketBar(this, x, y, this.run, {
+      defs: new Map(((this.registry.get("trinkets") as Trinket[] | undefined) ?? []).map((t) => [t.id, t])),
+      transformationNames: (run) => run.transformations.map((id) => names.get(id) ?? id),
+      fresh: new Set(trinkets.filter((id) => !known.has(id))),
+      locked: () => this.choosing,
+      onChange: (equipped) => {
+        sound.click();
+        const change = ++changes;
+        this.saving = this.saving.then(async () => {
+          try {
+            this.run = await api.equipTrinkets(run_id, equipped);
+            this.error?.destroy();
+          } catch {
+            this.showError();
+          }
+          if (change !== changes || !this.scene.isActive()) return; // a newer click is on its way
+          bar.update(this.run);
+          onSaved();
+        });
+      },
+    });
+    this.input.keyboard?.on("keydown-LEFT", () => bar.move(-1));
+    this.input.keyboard?.on("keydown-RIGHT", () => bar.move(1));
+    this.input.keyboard?.on("keydown-ENTER", () => bar.confirm());
+  }
+
+  /** Draws an upgrade card; the function it returns sets the card's transformation lines. */
+  private drawCard(x: number, y: number, key: number, upgrade: Upgrade, owned: number, onPick: () => void, index: number): (family: string[]) => void {
     const theme = cardTheme(upgrade);
     const card = this.add.container(x, y + 30).setAlpha(0);
     this.tweens.add({ targets: card, y, alpha: 1, delay: index * 90, duration: 320, ease: "Cubic.out" });
@@ -97,11 +155,8 @@ export class UpgradeScene extends Phaser.Scene {
       const uses = (upgrade.charges ?? 0) * (owned + 1);
       card.add(this.add.text(CARD_W / 2, CARD_H - 70, `${uses} use${uses > 1 ? "s" : ""} per level`, textStyle(18, "#ffab91")).setOrigin(0.5));
     }
-    family.forEach((line, k) => {
-      const ready = line.endsWith("TRANSFORM!");
-      const style = textStyle(17, ready ? "#ffd54f" : "#ce93d8", { fontStyle: ready ? "bold" : "normal" });
-      card.add(this.add.text(CARD_W / 2, CARD_H - 100 - k * 24, `★ ${line}`, style).setOrigin(0.5));
-    });
+    const familyLines = this.add.container(0, 0);
+    card.add(familyLines);
     const level = upgrade.max_stacks === 1 ? "New" : owned === 0 ? `New · max ${upgrade.max_stacks}` : `Lv ${owned} → ${owned + 1} / ${upgrade.max_stacks}`;
     card.add(this.add.text(CARD_W / 2, CARD_H - 36, level, textStyle(18, "#a5d6a7")).setOrigin(0.5));
 
@@ -115,5 +170,14 @@ export class UpgradeScene extends Phaser.Scene {
       this.tweens.add({ targets: card, y, duration: 120 });
     });
     zone.on("pointerdown", onPick);
+
+    return (family) => {
+      familyLines.removeAll(true);
+      family.forEach((line, k) => {
+        const ready = line.endsWith("TRANSFORM!");
+        const style = textStyle(17, ready ? "#ffd54f" : "#ce93d8", { fontStyle: ready ? "bold" : "normal" });
+        familyLines.add(this.add.text(CARD_W / 2, CARD_H - 100 - k * 24, `★ ${line}`, style).setOrigin(0.5));
+      });
+    };
   }
 }

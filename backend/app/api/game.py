@@ -10,6 +10,7 @@ from app.schemas.run import (
     CollectRequest,
     CollectResponse,
     CreateRunRequest,
+    EquipTrinketsRequest,
     ExplodeResponse,
     GrabResponse,
     ItemRequest,
@@ -82,6 +83,12 @@ def finish_level(run_id: str) -> LevelResult:
 @router.post("/runs/{run_id}/upgrades", response_model=RunState)
 def choose_upgrade(run_id: str, body: ChooseUpgradeRequest) -> RunState:
     return _handle(game_service.choose_upgrade, run_id, body.upgrade_id)
+
+
+@router.post("/runs/{run_id}/trinkets", response_model=RunState)
+def equip_trinkets(run_id: str, body: EquipTrinketsRequest) -> RunState:
+    """Between levels: which trinkets are in use."""
+    return _handle(game_service.equip_trinkets, run_id, body.trinket_ids)
 
 
 @router.post("/runs/{run_id}/shatter", response_model=ShatterResponse)

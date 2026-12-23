@@ -55,7 +55,7 @@ export class LevelEndScene extends Phaser.Scene {
     if (passed && money > target) extras.push({ text: `+$${money - target} carried over`, color: "#a5d6a7" });
     if (boss_defeated && money < target) extras.push({ text: "Beating the boss covers the target", color: "#a5d6a7" });
     if (boss_name && !boss_defeated) extras.push({ text: "Boss levels are won by taking the boss's heart", color: "#ffab91" });
-    if (shrine_trinket) extras.push({ text: `Tithe Shrine gave you ${shrine_trinket.name}!`, color: "#e1bee7" });
+    if (shrine_trinket) extras.push({ text: `Tithe Shrine gave you ${shrine_trinket.name}!${run.equipped.includes(shrine_trinket.id) ? "" : " It's in your bag."}`, color: "#e1bee7" });
     if (heirloom > 0) extras.push({ text: `Family Heirloom: +${Math.round(heirloom * 100)}% to all values`, color: "#ffe082" });
     extras.forEach(({ text, color }, i) => this.add.text(width / 2, by + 40 + i * 26, text, textStyle(20, color)).setOrigin(0.5));
 

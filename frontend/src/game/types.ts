@@ -247,7 +247,11 @@ export interface RunState {
   status: "playing" | "choosing_upgrade" | "game_over";
   items: FieldItem[];
   upgrades: Record<string, number>;
+  /** Trinkets owned, in the order found. */
   trinkets: string[];
+  /** The ones that take effect (at most `trinket_slots`); the rest are in the bag. */
+  equipped: string[];
+  trinket_slots: number;
   active_charges: Record<string, number>;
   gold_rush_items: number;
   gold_rush_mult: number;
@@ -275,6 +279,8 @@ export interface CollectResult {
   gold_rush_items: number;
   eaten: number;
   trinket: Trinket | null;
+  /** The trinkets in use now. */
+  equipped: string[];
   hook: HookModifiers;
   spawned: FieldItem[];
   destroyed_ids: number[];

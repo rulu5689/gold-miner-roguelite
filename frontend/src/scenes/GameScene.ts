@@ -17,6 +17,7 @@ import type { CollectResult, FieldItem, GrabResult, Mineral, RunState, Transform
 import { ActiveButton, Hud } from "../ui/hud";
 import { panel, textStyle } from "../ui/style";
 import { Golem } from "../components/golem";
+import { trinketLine } from "../game/trinkets";
 import { bossRadius, innerLayer, isPlate, isSolid, stripProgress } from "../game/boss";
 
 /** A field item plus the flags the hook needs. */
@@ -612,9 +613,11 @@ export class GameScene extends Phaser.Scene {
     let y = GROUND_Y - 55;
     if (res.trinket) {
       this.run.trinkets.push(res.trinket.id);
+      this.run.equipped = res.equipped;
       this.trinketDefs.set(res.trinket.id, res.trinket);
       this.hud.setTrinkets(this.trinketSummary());
-      this.popup(`Trinket: ${res.trinket.name}!`, "#e1bee7", HOOK_ORIGIN.x, y, 30);
+      const bagged = !res.equipped.includes(res.trinket.id);
+      this.popup(`Trinket: ${res.trinket.name}!${bagged ? "  (in your bag)" : ""}`, "#e1bee7", HOOK_ORIGIN.x, y, 30);
       y -= 36;
     }
     if (!res.trinket || res.value > 0) {
@@ -1100,8 +1103,7 @@ export class GameScene extends Phaser.Scene {
   }
 
   private trinketSummary(): string {
-    const names = this.run.trinkets.map((id) => this.trinketDefs.get(id)?.name ?? id);
-    return names.length ? `Trinkets: ${names.join(" · ")}` : "";
+    return trinketLine(this.run, this.trinketDefs);
   }
 
   private upgradeSummary(): string {

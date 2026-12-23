@@ -7,6 +7,10 @@ from app.schemas.trinket import Trinket
 from app.schemas.upgrade import Effects, Enhancement, HookModifiers
 
 
+#: How many trinkets can take effect at once.
+TRINKET_SLOTS = 3
+
+
 class Motion(BaseModel):
     """A creature's path: x = x0 + sway * sin(speed * t + phase), y = y0 + bob * sin(2 * speed * t + phase).
 
@@ -63,8 +67,12 @@ class RunState(BaseModel):
     items: list[FieldItem]
     #: Enhancement id -> number of stacks owned (passive and active).
     upgrades: dict[str, int] = Field(default_factory=dict)
-    #: Trinket ids owned, in the order found.
+    #: Trinket ids owned, in the order found. Owning one isn't enough: only `equipped` ones work.
     trinkets: list[str] = Field(default_factory=list)
+    #: The trinkets that take effect (at most `trinket_slots`), swapped between levels. The rest are
+    #: in the bag.
+    equipped: list[str] = Field(default_factory=list)
+    trinket_slots: int = TRINKET_SLOTS
     #: Active enhancement id -> uses left this level.
     active_charges: dict[str, int] = Field(default_factory=dict)
     #: Gold Rush: how many more collected items get `gold_rush_mult`.
@@ -73,7 +81,7 @@ class RunState(BaseModel):
     #: Crit chance earned from items (rubies) during the run.
     crit_from_items: float = 0
 
-    # Derived from upgrades + trinkets (+ rubies); stored so the frontend can use them directly.
+    # Derived from upgrades + equipped trinkets (+ rubies); stored so the frontend can use them directly.
     hook: HookModifiers = Field(default_factory=HookModifiers)
     #: Chance (0-1) that a collected item is worth double.
     crit_chance: float = 0
@@ -90,7 +98,7 @@ class RunState(BaseModel):
 
     #: Id for the next item created mid-level (crystal shards, fountains, echoes, ...).
     next_item_id: int = 0
-    #: Every effect the run has (upgrades + trinkets + transformations), summed.
+    #: Every effect the run has (upgrades + equipped trinkets + transformations), summed.
     effects: Effects = Field(default_factory=Effects)
     #: Transformations currently active.
     transformations: list[str] = Field(default_factory=list)
@@ -174,6 +182,8 @@ class CollectResponse(BaseModel):
     eaten: int = 0
     #: Set when a golden chest (or the Mimic Pup) dropped a trinket.
     trinket: Trinket | None = None
+    #: The trinkets in use now (a new one goes to the bag when every slot is taken).
+    equipped: list[str] = Field(default_factory=list)
     #: Current hook modifiers (changes when a trinket affects the hook).
     hook: HookModifiers
     #: Items that appeared (Coin Fountain, Crystal Garden) and items removed (Knockout Coin).
@@ -203,6 +213,11 @@ class BossActionResponse(BaseModel):
 
 class ChooseUpgradeRequest(BaseModel):
     upgrade_id: str
+
+
+class EquipTrinketsRequest(BaseModel):
+    #: Every trinket that should be in use (owned ones, at most the run's `trinket_slots`).
+    trinket_ids: list[str] = Field(max_length=50)
 
 
 class UseActiveRequest(BaseModel):

@@ -2,7 +2,7 @@ import pytest
 
 from app.engine import game_engine
 from app.engine.game_engine import GameRuleError
-from app.schemas.run import FieldItem
+from app.schemas.run import TRINKET_SLOTS, FieldItem
 from app.services.content import game_content
 
 content = game_content()
@@ -28,6 +28,7 @@ def make_run(items, upgrades=None, trinkets=None):
     run.items = items
     run.upgrades = upgrades or {}
     run.trinkets = trinkets or []
+    run.equipped = list(run.trinkets)
     game_engine._recompute(run, content)
     game_engine._start_level(run, content)
     return run
@@ -163,12 +164,72 @@ def test_chests_drop_trinkets_or_gold_deterministically():
     ]
 
 
-def test_chest_trinket_effect_applies_immediately():
+def test_chest_trinkets_fill_the_slots_then_the_bag():
     run = make_run([item(i, "gold_chest", 40 + 30 * i, 300) for i in range(30)])
     for i in range(30):
         game_engine.collect_item(run, i, content)
-    expected = game_engine.total_effects(run.upgrades, content.upgrades_by_id, run.trinkets, content.trinkets_by_id)
-    assert run.value_mult == pytest.approx(expected.value_mult)
+        # The first three work immediately; the rest wait in the bag
+        assert run.equipped == run.trinkets[:TRINKET_SLOTS]
+        assert run.effects == game_engine.total_effects(run.upgrades, content.upgrades_by_id, run.equipped, content.trinkets_by_id)
+    assert len(run.trinkets) > TRINKET_SLOTS == 3
+
+
+# --- Trinket slots -----------------------------------------------------------
+
+
+def between_levels(trinkets, upgrades=None):
+    """A run on the upgrade screen, with the first three of `trinkets` in use."""
+    run = make_run([], upgrades=upgrades, trinkets=trinkets)
+    run.equipped = trinkets[:TRINKET_SLOTS]
+    game_engine._recompute(run, content)
+    run.money = run.target
+    game_engine.finish_level(run, content)
+    assert run.status == "choosing_upgrade"
+    return run
+
+
+def test_swapping_trinkets_changes_what_takes_effect():
+    run = between_levels(["lucky_charm", "leather_gloves", "copper_coin", "hourglass"])
+    assert run.time_limit == 60 and run.crit_chance == pytest.approx(tfx("lucky_charm").crit_chance)
+    game_engine.equip_trinkets(run, ["hourglass", "copper_coin"], content)
+    assert run.time_limit == 60 + tfx("hourglass").time_bonus
+    assert run.crit_chance == 0 and run.hook.reel_speed_mult == 1
+    assert run.value_mult == pytest.approx(tfx("copper_coin").value_mult)
+    assert len(run.trinkets) == 4  # nothing is lost
+    # The choice holds through the upgrade pick and into the level
+    game_engine.choose_upgrade(run, run.upgrade_choices[0].id, content)
+    assert run.equipped == ["hourglass", "copper_coin"] and run.effects.time_bonus >= tfx("hourglass").time_bonus
+
+
+@pytest.mark.parametrize(
+    "ids, why",
+    [
+        (["lucky_charm", "leather_gloves", "copper_coin", "hourglass"], "Only 3"),
+        (["lucky_charm", "lucky_charm"], "two slots"),
+        (["midas_crown"], "not owned"),
+    ],
+)
+def test_bad_trinket_choices_are_refused(ids, why):
+    run = between_levels(["lucky_charm", "leather_gloves", "copper_coin", "hourglass"])
+    with pytest.raises(GameRuleError, match=why):
+        game_engine.equip_trinkets(run, ids, content)
+    assert run.equipped == ["lucky_charm", "leather_gloves", "copper_coin"]
+
+
+def test_trinkets_cant_be_swapped_during_a_level():
+    run = make_run([], trinkets=["lucky_charm"])
+    with pytest.raises(GameRuleError, match="between levels"):
+        game_engine.equip_trinkets(run, [], content)
+
+
+def test_only_trinkets_in_use_count_toward_transformations():
+    trinkets = ["lucky_charm", "leather_gloves", "copper_coin", "magnet_ring"]
+    run = between_levels(trinkets, upgrades={"magnetic_hook": 1, "lodestone_core": 1})
+    assert "magnetron" not in run.transformations  # the ring is in the bag
+    game_engine.equip_trinkets(run, ["magnet_ring", "copper_coin"], content)
+    assert "magnetron" in run.transformations
+    game_engine.equip_trinkets(run, ["copper_coin"], content)
+    assert "magnetron" not in run.transformations
 
 
 # --- Actives -----------------------------------------------------------------
