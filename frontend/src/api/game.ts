@@ -24,9 +24,9 @@ export class GameApi {
     return requestJson(this.baseUrl, "/game/runs", post(body), this.fetchFn);
   }
 
-  /** The hook grabbed an item: on-grab enhancements fire. */
-  grab(runId: string, itemId: number): Promise<GrabResult> {
-    return requestJson(this.baseUrl, `/game/runs/${runId}/grab`, post({ item_id: itemId }), this.fetchFn);
+  /** The hook grabbed an item: on-grab enhancements fire. `bossAt`: how far a boss snake had slid by then. */
+  grab(runId: string, itemId: number, bossAt?: number): Promise<GrabResult> {
+    return requestJson(this.baseUrl, `/game/runs/${runId}/grab`, post({ item_id: itemId, boss_at: bossAt }), this.fetchFn);
   }
 
   /** `haulSize`: how many items the same throw brought back. */
@@ -40,12 +40,12 @@ export class GameApi {
   }
 
   /** A boss level: the boss's next attack. */
-  bossAction(runId: string): Promise<BossActionResult> {
-    return requestJson(this.baseUrl, `/game/runs/${runId}/boss`, post(), this.fetchFn);
+  bossAction(runId: string, bossAt?: number): Promise<BossActionResult> {
+    return requestJson(this.baseUrl, `/game/runs/${runId}/boss`, post({ boss_at: bossAt }), this.fetchFn);
   }
 
-  explode(runId: string, itemId: number): Promise<{ destroyed_ids: number[]; spawned: FieldItem[] }> {
-    return requestJson(this.baseUrl, `/game/runs/${runId}/explode`, post({ item_id: itemId }), this.fetchFn);
+  explode(runId: string, itemId: number, bossAt?: number): Promise<{ destroyed_ids: number[]; spawned: FieldItem[] }> {
+    return requestJson(this.baseUrl, `/game/runs/${runId}/explode`, post({ item_id: itemId, boss_at: bossAt }), this.fetchFn);
   }
 
   finishLevel(runId: string): Promise<LevelResult> {
@@ -62,7 +62,7 @@ export class GameApi {
 
   useActive(
     runId: string,
-    body: { enhancement_id: string; item_ids?: number[]; x?: number; y?: number },
+    body: { enhancement_id: string; item_ids?: number[]; x?: number; y?: number; boss_at?: number },
   ): Promise<UseActiveResult> {
     return requestJson(this.baseUrl, `/game/runs/${runId}/actives`, post(body), this.fetchFn);
   }

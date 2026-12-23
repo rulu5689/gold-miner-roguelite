@@ -41,9 +41,9 @@ def get_run(run_id: str) -> RunState:
     return store.get(run_id)
 
 
-def grab(run_id: str, item_id: int) -> GrabResponse:
+def grab(run_id: str, item_id: int, boss_at: float | None = None) -> GrabResponse:
     run = store.get(run_id)
-    result = game_engine.grab(run, item_id, game_content())
+    result = game_engine.grab(run, item_id, game_content(), boss_at)
     store.save(run)
     return GrabResponse(
         item_id=item_id,
@@ -95,9 +95,9 @@ def gold_rain(run_id: str) -> SpawnResponse:
     return SpawnResponse(spawned=spawned)
 
 
-def explode(run_id: str, item_id: int) -> ExplodeResponse:
+def explode(run_id: str, item_id: int, boss_at: float | None = None) -> ExplodeResponse:
     run = store.get(run_id)
-    blast = game_engine.explode(run, item_id, game_content())
+    blast = game_engine.explode(run, item_id, game_content(), boss_at)
     store.save(run)
     return ExplodeResponse(destroyed_ids=blast.destroyed, spawned=blast.spawned)
 
@@ -118,7 +118,7 @@ def drill(run_id: str, item_id: int) -> ExplodeResponse:
 
 def use_active(run_id: str, body: UseActiveRequest) -> UseActiveResponse:
     run = store.get(run_id)
-    result = game_engine.use_active(run, body.enhancement_id, game_content(), body.item_ids, body.x, body.y)
+    result = game_engine.use_active(run, body.enhancement_id, game_content(), body.item_ids, body.x, body.y, body.boss_at)
     store.save(run)
     return UseActiveResponse(
         enhancement_id=result.enhancement.id,
@@ -148,9 +148,9 @@ def finish_level(run_id: str) -> LevelResult:
     )
 
 
-def boss_action(run_id: str) -> BossActionResponse:
+def boss_action(run_id: str, boss_at: float | None = None) -> BossActionResponse:
     run = store.get(run_id)
-    result = game_engine.boss_action(run, game_content())
+    result = game_engine.boss_action(run, game_content(), boss_at)
     store.save(run)
     return BossActionResponse(action=result.action, spawned=result.spawned)
 

@@ -1,5 +1,5 @@
 {
-  "notes": "Boss levels. A boss is built from field items, so every hook, magnet, drill and blast works on it: armour plates are rocks arranged in rings (`layers`, outermost first), and the heart in the middle can only be lifted once `expose_at` plates or fewer are left on the innermost layer. Outer layers have no rule of their own: they are simply in the way. Collecting the heart defeats the boss and passes the level (any shortfall against the money target is forgiven). Attacks happen every `action_every` seconds, cycling through `actions`; the backend picks every spot from the run seed.",
+  "notes": "Boss levels. A boss is built from field items, so every hook, magnet, drill and blast works on it: armour plates are rocks arranged in rings (`layers`, outermost first), and the heart in the middle can only be lifted once `expose_at` plates or fewer are left on the innermost layer. Outer layers have no rule of their own: they are simply in the way. With `snake`, the heart is the head of a snake instead, the layers are stones riding behind it (neck to tail, `spacing` px each) and all of them count toward `expose_at`; it slides along a seeded loop (engine/snake_path.py). Collecting the heart defeats the boss and passes the level (any shortfall against the money target is forgiven). Attacks happen every `action_every` seconds, cycling through `actions`; the backend picks every spot from the run seed.",
   "bosses": [
     {
       "id": "rock_golem",
@@ -23,6 +23,38 @@
       "slam_nuggets": 3,
       "regrow_plates": 1,
       "notes": "Two layers: 12 outer plates stand shoulder to shoulder (no gap fits a hook), so open a hole first; then 4 of the 7 inner plates have to go. Bot with human aim, 40 fights each, 60 s: a typical level-5 build wins 32 (about 43 s), a plain hook 30, typical + Heavy Duty 38. For comparison, the same build won 36 against one ring of 10 (7 to strip) and 39 against the first version (one ring of 8, 5 to strip, attacks every 8 s), which played a bit too easy. expose_at 2 is the hard setting: 21 of 40. Given 150 s the bot always wins, so no layout is a dead end. Plates are rocks, so TNT, Detonator, Blasting Cap and Bore Drill all strip them; a TNT barrel stands beside the golem on purpose. Regrowing heals the outer layer first and stops once the heart is exposed (the golem is staggered). The field holds nothing but the golem, its TNT and what its attacks spawn (playtest: random loot made it feel like a normal level)."
+    },
+    {
+      "id": "rock_snake",
+      "name": "Rock Snake",
+      "blurb": "Set off TNT beside its body, then hook its head.",
+      "status": "live",
+      "levels": [10],
+      "heart": "snake_head",
+      "layers": [
+        {"plate": "snake_neck_stone", "plates": 8, "spacing": 56},
+        {"plate": "snake_body_stone", "plates": 6, "spacing": 50},
+        {"plate": "snake_tail_stone", "plates": 6, "spacing": 42}
+      ],
+      "expose_at": 4,
+      "snake": {
+        "speed": 90,
+        "head_gap": 62,
+        "dash_mult": 2.4,
+        "dash_seconds": 1.6,
+        "stagger_mult": 0.55,
+        "barrels": 4,
+        "more_barrels": 1,
+        "max_barrels": 4
+      },
+      "field_share": 0,
+      "rock_share": 0,
+      "keep_clear": 0,
+      "action_every": 6,
+      "actions": ["throw", "barrels", "dash", "regrow"],
+      "throw_rocks": ["rock_large", "rock_small"],
+      "regrow_plates": 1,
+      "notes": "20 stones, 16 to break. The 8 neck stones (weight 14) are too heavy for a plain hook: they need TNT, a Detonator, Blasting Cap, Bore Drill or Heavy Duty. Bot with human aim that leads its throws, 40 fights each: a typical level-10 build wins 37 (about 47 s of 65), the same build without Heavy Duty 26, a plain hook 14 (60 s), typical + Blasting Cap 40 (27 s). Given 180 s the plain hook wins all 40, so no layout is a dead end. With sloppier aim (0.06 rad instead of 0.04) the typical build wins 14 of 20. expose_at 3 is the hard setting (sloppy aim: 12 of 20). A first version (14 stones, 9 to break, 5 barrels) fell in 25 s. Barrels stand on the winch's side of the path, so the snake never covers the one it is passing, and new ones keep dropping in."
     }
   ]
 }

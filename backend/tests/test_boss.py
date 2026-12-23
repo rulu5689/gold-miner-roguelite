@@ -68,8 +68,10 @@ def test_boss_level_has_no_random_loot():
 
 def test_only_boss_levels_have_a_boss():
     run = game_engine.new_run("r", 3, content)
-    for _ in range(9):
-        assert (run.boss is not None) == (run.level in GOLEM.levels)
+    at = {level: b.id for b in content.bosses for level in b.levels}
+    assert at == {5: "rock_golem", 10: "rock_snake"}
+    for _ in range(11):
+        assert (run.boss.id if run.boss else None) == at.get(run.level)
         run.money = 10**9
         if run.boss:
             run.boss.defeated = True
@@ -183,6 +185,18 @@ def test_bad_layers_are_rejected():
         Boss.model_validate({**data, "layers": [data["layers"][0], {**data["layers"][1], "plate": OUTER.plate}]})
     with pytest.raises(ValueError, match="expose_at"):
         Boss.model_validate({**data, "expose_at": INNER.plates})
+
+
+def test_dynamite_cannot_destroy_the_heart():
+    # Losing it would make the level unwinnable.
+    run = golem_run()
+    for p in plates(run)[GOLEM.expose_at :]:
+        run.items.remove(p)
+    game_engine.grab(run, heart(run).id, content)
+    run.active_charges["dynamite"] = 1
+    with pytest.raises(game_engine.GameRuleError):
+        game_engine.use_active(run, "dynamite", content, item_ids=[heart(run).id])
+    assert heart(run) and run.active_charges["dynamite"] == 1  # not spent
 
 
 def test_no_attacks_without_a_boss():

@@ -182,14 +182,16 @@ def new_practice_run(
 # --- Grabbing (payloads) -------------------------------------------------------------------------
 
 
-def grab(run: RunState, item_id: int, content: GameContent) -> GrabResult:
+def grab(run: RunState, item_id: int, content: GameContent, boss_at: float | None = None) -> GrabResult:
     """The hook grabbed an item (treasure or rock). Applies on-grab effects; the item stays on the field
-    until it is collected."""
+    until it is collected. `boss_at`: how far a boss snake had slid (it moves, and blasts need to know)."""
     item = _find_item(run, item_id)
     mineral = content.minerals_by_id[item.mineral_id]
     if mineral.category in ("explosive", "hazard", "crystal"):
         raise GameRuleError(f"{mineral.name} has its own rule, not a grab")
     boss_engine.check_heart(run, item)
+    boss_engine.move_to(run, boss_at)
+    item.behind = None  # off the snake, onto the hook
     e = run.effects
     result = GrabResult(value=item.value)
     treasure = mineral.category in TREASURE
@@ -374,12 +376,13 @@ def _after_haul(run: RunState, item: FieldItem, content: GameContent, result: Co
 # --- Explosions, crystals, drills ----------------------------------------------------------------
 
 
-def explode(run: RunState, item_id: int, content: GameContent) -> BlastResult:
+def explode(run: RunState, item_id: int, content: GameContent, boss_at: float | None = None) -> BlastResult:
     """The hook touched an explosive. Removes it and nearby rocks."""
     barrel = _find_item(run, item_id)
     mineral = content.minerals_by_id[barrel.mineral_id]
     if mineral.category != "explosive" or mineral.explosion_radius is None:
         raise GameRuleError("Item is not an explosive")
+    boss_engine.move_to(run, boss_at)
     run.items.remove(barrel)
     return _blast(run, barrel.x, barrel.y, mineral.explosion_radius, content)
 
@@ -432,6 +435,7 @@ def use_active(
     item_ids: list[int] | None = None,
     x: float | None = None,
     y: float | None = None,
+    boss_at: float | None = None,
 ) -> ActiveResult:
     """The player triggered an active enhancement."""
     _require_playing(run)
@@ -447,7 +451,10 @@ def use_active(
         case "destroy_carried":
             if not item_ids:
                 raise GameRuleError("The hook is not carrying anything")
-            for item in [_find_item(run, i) for i in item_ids]:
+            carried = [_find_item(run, i) for i in item_ids]
+            if any(boss_engine.is_heart(run, item) for item in carried):
+                raise GameRuleError("A boss's heart can't be blown up")  # the level couldn't be won any more
+            for item in carried:
                 run.items.remove(item)
                 result.destroyed_ids.append(item.id)
         case "value_boost":
@@ -456,6 +463,7 @@ def use_active(
         case "explode_at_hook":
             if x is None or y is None:
                 raise GameRuleError("Hook position is required")
+            boss_engine.move_to(run, boss_at)
             blast = _blast(run, x, y, params["radius"], content)
             result.destroyed_ids, result.spawned = blast.destroyed, blast.spawned
         case "add_time" | "boost_reel":
@@ -662,8 +670,9 @@ def _add_boss(run: RunState, content: GameContent) -> None:
         boss_engine.add_boss(run, boss, content)
 
 
-def boss_action(run: RunState, content: GameContent) -> boss_engine.BossActionResult:
+def boss_action(run: RunState, content: GameContent, boss_at: float | None = None) -> boss_engine.BossActionResult:
     _require_playing(run)
+    boss_engine.move_to(run, boss_at)
     return boss_engine.boss_action(run, content)
 
 

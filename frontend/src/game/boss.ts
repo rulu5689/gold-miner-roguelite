@@ -1,13 +1,22 @@
-import type { BossState, PlateLayer } from "./types";
+import type { BossState, FieldItem, PlateLayer } from "./types";
 
-/** The layer that covers the heart (layers go from the outermost to the innermost). */
+/** Rings: the layer that covers the heart (layers go from the outermost to the innermost). */
 export const innerLayer = (boss: BossState): PlateLayer => boss.layers[boss.layers.length - 1];
 
-/** Distance of the outermost plates from the heart. */
+/** Rings: distance of the outermost plates from the heart. */
 export const bossRadius = (boss: BossState): number => boss.layers[0].ring_radius;
 
 export const isPlate = (boss: BossState | null, item: { mineral_id: string }): boolean =>
   boss !== null && boss.layers.some((layer) => layer.plate === item.mineral_id);
+
+/**
+ * Whether this item still counts as the boss's armour: for a golem a plate of its innermost layer, for a
+ * snake any stone still riding on it (one on the hook is already off, as it is for the backend).
+ */
+export function guardsHeart(boss: BossState, item: Pick<FieldItem, "mineral_id" | "behind">): boolean {
+  if (boss.snake) return isPlate(boss, item) && item.behind != null;
+  return item.mineral_id === innerLayer(boss).plate;
+}
 
 /**
  * Obstacles that Pinball Claw bounces off and Phase Hook passes through. Phase Hook does catch a
@@ -18,9 +27,39 @@ export function isSolid(category: string, plate: boolean, phase: boolean): boole
   return category === "rock" || category === "explosive" || category === "hazard";
 }
 
-/** Boss level goal: how many inner plates are off, out of how many must go. */
-export function stripProgress(boss: BossState, innerLeft: number): { stripped: number; toStrip: number } {
-  const inner = innerLayer(boss);
-  const toStrip = inner.plates - boss.expose_at;
-  return { stripped: Math.min(toStrip, Math.max(0, inner.plates - innerLeft)), toStrip };
+/** Boss level goal: how many of the plates that count are off, out of how many must go. */
+export function stripProgress(boss: BossState, left: number): { stripped: number; toStrip: number } {
+  const plates = boss.snake ? boss.layers.reduce((sum, layer) => sum + layer.plates, 0) : innerLayer(boss).plates;
+  const toStrip = plates - boss.expose_at;
+  return { stripped: Math.min(toStrip, Math.max(0, plates - left)), toStrip };
 }
+
+/** What the game says about each kind of boss. */
+export interface BossWords {
+  /** The hook touched the heart too early. */
+  armored: string;
+  /** The goal in the HUD while there's armour to strip (followed by "1/4"). */
+  strip: string;
+  /** The heart can be taken: the popup, and the goal in the HUD. */
+  exposed: string;
+  take: string;
+  regrow: string;
+}
+
+const GOLEM_WORDS: BossWords = {
+  armored: "Armored! Strip the inner plates",
+  strip: "Strip the inner plates",
+  exposed: "Heart exposed! Grab it!",
+  take: "Heart exposed: grab it!",
+  regrow: "Plates regrow!",
+};
+
+const SNAKE_WORDS: BossWords = {
+  armored: "Armored! Break its body first",
+  strip: "Break stones off the snake",
+  exposed: "It's stunned! Grab its head!",
+  take: "It's stunned: grab its head!",
+  regrow: "A stone regrows!",
+};
+
+export const bossWords = (boss: BossState): BossWords => (boss.snake ? SNAKE_WORDS : GOLEM_WORDS);

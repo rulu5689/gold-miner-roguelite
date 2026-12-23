@@ -190,6 +190,12 @@ class Sound {
   }
 
   /** A crystal shatters: a shower of glassy pings. */
+  /** The Rock Snake is about to dash. */
+  hiss(): void {
+    this.noise(0.5, { type: "bandpass", freq: 3200, to: 5200, q: 1.4, gain: 0.14, attack: 0.12 });
+    this.noise(0.18, { type: "bandpass", freq: 900, to: 500, q: 2, gain: 0.08 });
+  }
+
   shatter(): void {
     for (let i = 0; i < 6; i++) this.tone(2200 + Math.random() * 2600, 0.25, { gain: 0.05, at: i * 0.035 });
     this.noise(0.15, { type: "highpass", freq: 5000, gain: 0.1 });

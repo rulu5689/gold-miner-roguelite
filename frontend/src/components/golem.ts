@@ -1,12 +1,13 @@
 import Phaser from "phaser";
 import { ART_SCALE, GOLEM_PARTS, golemTextures } from "../art/textures";
+import type { BossBody } from "./bossBody";
 
 /**
  * The Rock Golem's body: scenery behind its plates and heart (those are field items the hook grabs).
  * Torso, head and two arms are separate images so it can breathe, throw, slam, flinch, stagger and
  * fall apart.
  */
-export class Golem {
+export class Golem implements BossBody {
   private readonly torso: Phaser.GameObjects.Image;
   private readonly head: Phaser.GameObjects.Image;
   private readonly arms: [Phaser.GameObjects.Image, Phaser.GameObjects.Image];

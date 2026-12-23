@@ -737,6 +737,158 @@ function golemBoulder(ctx: Ctx, cx: number, cy: number, r: number, rand: () => n
   ctx.restore();
 }
 
+// --- Boss: the Rock Snake --------------------------------------------------------------------
+
+/** What glows inside the snake: its eyes, its seams and its spine. */
+export const SNAKE_GLOW = 0xb6ff5c;
+const SNAKE_GLOW_CSS = "#b6ff5c";
+
+function glowing(ctx: Ctx, blur: number, draw: () => void): void {
+  ctx.save();
+  ctx.strokeStyle = SNAKE_GLOW_CSS;
+  ctx.fillStyle = SNAKE_GLOW_CSS;
+  ctx.shadowColor = SNAKE_GLOW_CSS;
+  ctx.shadowBlur = blur;
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+  draw();
+  ctx.restore();
+}
+
+/** One stone of the snake's back, seen from above and heading right: a boulder with a ridge and a glowing seam. */
+function drawStoneScale(ctx: Ctx, cx: number, cy: number, r: number, base: string, rand: () => number): void {
+  // Shield shape: a blunt front, sides that sweep back to a point
+  const outline: [number, number][] = [
+    [0.92, -0.3], [0.92, 0.3], [0.5, 0.86], [-0.25, 0.96], [-0.72, 0.6], [-1, 0], [-0.72, -0.6], [-0.25, -0.96], [0.5, -0.86],
+  ];
+  const pts = outline.map(([x, y]) => [cx + (x + (rand() - 0.5) * 0.1) * r, cy + (y + (rand() - 0.5) * 0.1) * r] as [number, number]);
+  withShadow(ctx, r, () => fillPoly(ctx, pts, shade(base, -0.45)));
+  const body = ctx.createLinearGradient(cx, cy - r, cx, cy + r);
+  body.addColorStop(0, shade(base, -0.4));
+  body.addColorStop(0.35, shade(base, 0.12));
+  body.addColorStop(0.5, shade(base, 0.38));
+  body.addColorStop(0.65, shade(base, 0.12));
+  body.addColorStop(1, shade(base, -0.5));
+  fillPoly(ctx, pts, body);
+  ctx.save();
+  ctx.beginPath();
+  pts.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+  ctx.closePath();
+  ctx.clip();
+  // Chips and moss
+  for (let i = 0; i < 7; i++) {
+    const a = rand() * Math.PI * 2;
+    const d = Math.sqrt(rand()) * r * 0.85;
+    ctx.fillStyle = i % 3 ? shade(base, rand() * 0.5 - 0.35, 0.55) : "rgba(122, 160, 70, 0.5)";
+    ctx.beginPath();
+    ctx.ellipse(cx + Math.cos(a) * d, cy + Math.sin(a) * d, r * (0.08 + rand() * 0.13), r * (0.05 + rand() * 0.09), rand() * 3, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  // Two facets that sweep back from the ridge
+  ctx.strokeStyle = shade(base, -0.6, 0.6);
+  ctx.lineWidth = Math.max(1, r * 0.06);
+  for (const side of [-1, 1]) {
+    ctx.beginPath();
+    ctx.moveTo(cx + r * 0.55, cy);
+    ctx.lineTo(cx - r * 0.1, cy + side * r * 0.95);
+    ctx.stroke();
+  }
+  ctx.restore();
+  // Glowing chevron: points the way it's going
+  glowing(ctx, r * 0.3, () => {
+    ctx.globalAlpha = 0.85;
+    ctx.lineWidth = Math.max(1.4, r * 0.08);
+    ctx.beginPath();
+    ctx.moveTo(cx - r * 0.42, cy - r * 0.34);
+    ctx.lineTo(cx - r * 0.02, cy);
+    ctx.lineTo(cx - r * 0.42, cy + r * 0.34);
+    ctx.stroke();
+  });
+  ctx.lineWidth = Math.max(1, r * 0.07);
+  ctx.strokeStyle = shade(base, -0.7, 0.85);
+  ctx.beginPath();
+  pts.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+  ctx.closePath();
+  ctx.stroke();
+}
+
+/** The snake's head from above, heading right: a rocky wedge with brow ridges, glowing slit eyes and fangs. */
+function drawSnakeHead(ctx: Ctx, cx: number, cy: number, r: number, base: string, rand: () => number): void {
+  const half: [number, number][] = [[1.28, 0.16], [1.12, 0.42], [0.62, 0.62], [0.2, 0.98], [-0.35, 1.02], [-0.82, 0.72], [-1.02, 0.3]];
+  const pts = [...half, ...half.map(([x, y]) => [x, -y] as [number, number]).reverse()].map(([x, y]) => [cx + x * r, cy + y * r] as [number, number]);
+  // Fangs stick out from under the snout
+  ctx.fillStyle = "#f4ecd2";
+  for (const side of [-1, 1]) {
+    ctx.beginPath();
+    ctx.moveTo(cx + r * 0.98, cy + side * r * 0.4);
+    ctx.lineTo(cx + r * 1.42, cy + side * r * 0.44);
+    ctx.lineTo(cx + r * 1.08, cy + side * r * 0.2);
+    ctx.fill();
+  }
+  withShadow(ctx, r, () => fillPoly(ctx, pts, shade(base, -0.45)));
+  const body = ctx.createLinearGradient(cx, cy - r, cx, cy + r);
+  body.addColorStop(0, shade(base, -0.35));
+  body.addColorStop(0.4, shade(base, 0.22));
+  body.addColorStop(0.5, shade(base, 0.45));
+  body.addColorStop(0.6, shade(base, 0.22));
+  body.addColorStop(1, shade(base, -0.45));
+  fillPoly(ctx, pts, body);
+  // Plates on the skull
+  ctx.strokeStyle = shade(base, -0.6, 0.65);
+  ctx.lineWidth = Math.max(1, r * 0.05);
+  const line = (...p: [number, number][]) => {
+    ctx.beginPath();
+    p.forEach(([x, y], i) => (i ? ctx.lineTo(cx + x * r, cy + y * r) : ctx.moveTo(cx + x * r, cy + y * r)));
+    ctx.stroke();
+  };
+  line([1.2, 0], [0.55, 0], [-0.1, -0.4], [-0.75, -0.62]);
+  line([0.55, 0], [-0.1, 0.4], [-0.75, 0.62]);
+  line([-0.1, -0.4], [-0.35, 0], [-0.1, 0.4]);
+  line([-0.35, 0], [-0.98, 0]);
+  for (let i = 0; i < 9; i++) {
+    ctx.fillStyle = shade(base, rand() * 0.5 - 0.35, 0.5);
+    ctx.beginPath();
+    ctx.ellipse(cx + (rand() * 1.5 - 0.8) * r, cy + (rand() - 0.5) * 1.3 * r, r * (0.04 + rand() * 0.07), r * (0.03 + rand() * 0.05), rand() * 3, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  // Eyes under heavy brows, with slit pupils
+  for (const side of [-1, 1]) {
+    const ex = cx + r * 0.42;
+    const ey = cy + side * r * 0.45;
+    ctx.fillStyle = "#1c2217";
+    ctx.beginPath();
+    ctx.ellipse(ex, ey, r * 0.27, r * 0.17, side * 0.4, 0, Math.PI * 2);
+    ctx.fill();
+    glowing(ctx, r * 0.4, () => {
+      ctx.beginPath();
+      ctx.ellipse(ex + r * 0.02, ey, r * 0.19, r * 0.11, side * 0.4, 0, Math.PI * 2);
+      ctx.fill();
+    });
+    ctx.fillStyle = "#10150b";
+    ctx.beginPath();
+    ctx.ellipse(ex + r * 0.05, ey, r * 0.035, r * 0.1, side * 0.4, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = shade(base, -0.55);
+    ctx.lineWidth = r * 0.11;
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.moveTo(cx + r * 0.12, cy + side * r * 0.66);
+    ctx.lineTo(cx + r * 0.72, cy + side * r * 0.35);
+    ctx.stroke();
+    // Nostril
+    ctx.fillStyle = "#171c12";
+    ctx.beginPath();
+    ctx.ellipse(cx + r * 1.08, cy + side * r * 0.14, r * 0.07, r * 0.04, side * 0.5, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.lineWidth = Math.max(1, r * 0.06);
+  ctx.strokeStyle = shade(base, -0.7, 0.9);
+  ctx.beginPath();
+  pts.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+  ctx.closePath();
+  ctx.stroke();
+}
+
 /** World-size layout of the golem's parts, relative to its heart (the frontend positions them). */
 export const GOLEM_PARTS = {
   torso: { width: 380, height: 390, originY: 0.46 },
@@ -806,7 +958,7 @@ export function golemTextures(scene: Phaser.Scene): { torso: string; head: strin
 }
 
 export function mineralTexture(scene: Phaser.Scene, mineral: Mineral, shape = 0, variant?: "gold" | "gem" | "rock"): string {
-  const irregular = mineral.shape === "circle";
+  const irregular = mineral.shape === "circle" || mineral.shape === "stone_scale";
   const v = irregular ? shape % SHAPE_VARIANTS : 0;
   const key = `mineral:${mineral.id}:${v}${variant ? `:${variant}` : ""}`;
   const r = mineral.radius * ART_SCALE;
@@ -844,6 +996,10 @@ export function mineralTexture(scene: Phaser.Scene, mineral: Mineral, shape = 0,
         return drawPlate(ctx, c, c, r, mineral.color, rand);
       case "heart":
         return drawGolemHeart(ctx, c, c, r, mineral.color);
+      case "stone_scale":
+        return drawStoneScale(ctx, c, c, r, mineral.color, rand);
+      case "snake_head":
+        return drawSnakeHead(ctx, c, c, r, mineral.color, rand);
       default:
         return mineral.category === "rock" ? drawRock(ctx, c, c, r, mineral.color, rand) : drawNugget(ctx, c, c, r, mineral.color, rand);
     }

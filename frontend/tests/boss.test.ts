@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { Hook, type Grabbable } from "../src/entities/Hook";
-import { bossRadius, innerLayer, isPlate, isSolid, stripProgress } from "../src/game/boss";
+import { bossRadius, guardsHeart, innerLayer, isPlate, isSolid, stripProgress } from "../src/game/boss";
 import { DEFAULT_HOOK_PARAMS } from "../src/game/hookParams";
 import type { BossState } from "../src/game/types";
 
@@ -11,10 +11,11 @@ const boss: BossState = {
   y: 800,
   heart: "golem_heart",
   layers: [
-    { plate: "golem_plate", plates: 12, ring_radius: 123 },
-    { plate: "golem_core_plate", plates: 7, ring_radius: 68 },
+    { plate: "golem_plate", plates: 12, ring_radius: 123, spacing: 0 },
+    { plate: "golem_core_plate", plates: 7, ring_radius: 68, spacing: 0 },
   ],
   expose_at: 3,
+  snake: null,
   action_every: 7,
   actions_done: 0,
   defeated: false,
@@ -34,6 +35,8 @@ describe("boss armour", () => {
     expect(stripProgress(boss, 7)).toEqual({ stripped: 0, toStrip: 4 });
     expect(stripProgress(boss, 5)).toEqual({ stripped: 2, toStrip: 4 });
     expect(stripProgress(boss, 0)).toEqual({ stripped: 4, toStrip: 4 });
+    expect(guardsHeart(boss, { mineral_id: "golem_core_plate" })).toBe(true);
+    expect(guardsHeart(boss, { mineral_id: "golem_plate" })).toBe(false);
   });
 });
 

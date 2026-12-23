@@ -16,9 +16,11 @@ import { motionAt } from "../game/motion";
 import type { CollectResult, FieldItem, GrabResult, Mineral, RunState, Transformation, Trinket, Upgrade } from "../game/types";
 import { ActiveButton, Hud } from "../ui/hud";
 import { panel, textStyle } from "../ui/style";
+import type { BossBody } from "../components/bossBody";
 import { Golem } from "../components/golem";
+import { RockSnake } from "../components/rockSnake";
 import { trinketLine } from "../game/trinkets";
-import { bossRadius, innerLayer, isPlate, isSolid, stripProgress } from "../game/boss";
+import { bossRadius, bossWords, guardsHeart, isPlate, isSolid, stripProgress } from "../game/boss";
 
 /** A field item plus the flags the hook needs. */
 type HookItem = FieldItem & {
@@ -48,6 +50,8 @@ const HOT_REEL = 3;
 /** Gold Rain Totem: seconds between showers (the backend caps showers per level). */
 const GOLD_RAIN_EVERY = 20;
 const GOLD_RAINS_PER_LEVEL = 3;
+/** The Rock Snake hisses this long before it dashes. */
+const DASH_WARNING_MS = 450;
 /** Static Charge: how many treasures the lightning pulls onto the hook. */
 const LIGHTNING_TARGETS = 3;
 /** Tithe Shrine: what the shrine needs at the end of a level to give a trinket. */
@@ -111,11 +115,13 @@ export class GameScene extends Phaser.Scene {
   private targetReached = false;
   private timeLeft = 0;
   private ended = false;
-  /** Boss level: the golem's body, seconds toward its next attack, plates left, and whether it's beaten. */
+  /** Boss level: its body (a golem or a snake), seconds toward its next attack, plates left, and whether it's beaten. */
+  private bossBody: BossBody | null = null;
   private golem: Golem | null = null;
+  private snake: RockSnake | null = null;
   private bossClock = 0;
   private platesSeen = -1;
-  private innerLeft = 0;
+  private guardsLeft = 0;
   private heartOpen = false;
   private bossWon = false;
   private heartPulse: Phaser.Tweens.Tween | null = null;
@@ -151,7 +157,7 @@ export class GameScene extends Phaser.Scene {
     this.targetReached = false;
     this.activeButtons = [];
     this.requests = Promise.resolve();
-    this.golem = null;
+    this.bossBody = this.golem = this.snake = null;
     this.bossClock = 0;
     this.platesSeen = -1;
     this.heartOpen = false;
@@ -179,7 +185,8 @@ export class GameScene extends Phaser.Scene {
     this.add.image(0, 0, decorTexture(this, this.run.seed, this.run.level)).setOrigin(0);
     this.miner = new Miner(this, HOOK_ORIGIN.x, HOOK_ORIGIN.y, GROUND_Y);
 
-    if (this.run.boss) this.golem = new Golem(this, this.run.boss.x, this.run.boss.y, ITEM_DEPTH - 2);
+    if (this.run.boss?.snake) this.bossBody = this.snake = new RockSnake(this, this.run.boss, CREATURE_DEPTH - 0.5);
+    else if (this.run.boss) this.bossBody = this.golem = new Golem(this, this.run.boss.x, this.run.boss.y, ITEM_DEPTH - 2);
     for (const item of this.field) this.sprites.set(item.id, this.makeSprite(item));
 
     const params = applyModifiers(DEFAULT_HOOK_PARAMS, this.run.hook);
@@ -247,6 +254,7 @@ export class GameScene extends Phaser.Scene {
 
     this.clock += dt;
     this.moveCreatures();
+    this.moveSnake(dt);
 
     const { grabbed, delivered, tooHeavy, drilled, bounced, reached } = this.hook.update(dt, this.field);
     // Input can fire the hook between frames, so compare with where last frame ended.
@@ -272,13 +280,14 @@ export class GameScene extends Phaser.Scene {
     for (const rock of drilled) this.shred(rock);
     if (tooHeavy.length > 0) {
       const armored = tooHeavy.some((item) => this.isHeart(item));
-      this.popup(armored ? "Armored! Strip the inner plates" : "Too heavy!", "#ff8a80", this.hook.tipX, this.hook.tipY - 30);
+      this.popup(armored ? bossWords(this.run.boss!).armored : "Too heavy!", "#ff8a80", this.hook.tipX, this.hook.tipY - 30);
       sound.tooHeavy();
       if (armored) this.effects.sparkle(this.hook.tipX, this.hook.tipY);
     }
     if (grabbed.length > 0) {
       this.field = this.field.filter((item) => !grabbed.includes(item));
       for (const item of grabbed) {
+        item.behind = null; // off the snake, if it was riding on one
         const m = this.mineral(item);
         if (m.category === "explosive") this.detonate(item);
         else if (m.category === "hazard") this.bite(item);
@@ -351,7 +360,8 @@ export class GameScene extends Phaser.Scene {
       } else {
         // Loot sways a little on the rope, more when the hook moves
         const sway = this.hook.state === "swinging" ? 0.04 : 0.12;
-        sprite.setRotation(Math.sin(now * 0.009 + i * 1.7) * sway);
+        const upright = this.mineral(item).shape === "snake_head" ? -Math.PI / 2 : 0; // hangs by its snout
+        sprite.setRotation(upright + Math.sin(now * 0.009 + i * 1.7) * sway);
       }
     });
   }
@@ -403,7 +413,8 @@ export class GameScene extends Phaser.Scene {
     const key = mineralTexture(this, this.mineral(item), item.id, variant);
     const sprite = this.add.image(item.x, item.y, key).setScale(1 / ART_SCALE).setDepth(item.motion ? CREATURE_DEPTH : ITEM_DEPTH);
     const boss = this.run.boss;
-    if (boss && isPlate(boss, item)) sprite.setRotation(Math.atan2(item.y - boss.y, item.x - boss.x) + Math.PI / 2);
+    if (item.behind != null) sprite.setDepth(CREATURE_DEPTH + 0.5 - item.behind / 10000); // the head on top, then the neck
+    else if (boss && isPlate(boss, item)) sprite.setRotation(Math.atan2(item.y - boss.y, item.x - boss.x) + Math.PI / 2);
     return sprite;
   }
 
@@ -423,6 +434,25 @@ export class GameScene extends Phaser.Scene {
       const wobble = this.mineral(item).shape === "snake" ? Math.sin(this.clock * 9 + item.id) * 0.06 : Math.abs(Math.sin(this.clock * 8 + item.id)) * 0.05;
       sprite.setScale((1 / ART_SCALE) * (1 + wobble), (1 / ART_SCALE) * (1 - wobble));
     }
+  }
+
+  /** The boss snake slides on, and its head and stones with it. */
+  private moveSnake(dt: number): void {
+    if (!this.snake || this.bossWon) return;
+    this.snake.headless = !this.field.some((item) => item.behind === 0);
+    this.snake.update(dt);
+    for (const item of this.field) {
+      if (item.behind == null) continue;
+      const { x, y, heading } = this.snake.slither.at(item.behind);
+      item.x = x;
+      item.y = y;
+      this.sprites.get(item.id)?.setPosition(x, y).setRotation(heading);
+    }
+  }
+
+  /** How far a boss snake has slid along its path: sent with everything the backend judges by position. */
+  private get bossAt(): number | undefined {
+    return this.snake?.slither.travelled;
   }
 
   /** Snake: it bites, the hook yanks back empty, and the clock loses some seconds. */
@@ -487,7 +517,8 @@ export class GameScene extends Phaser.Scene {
 
   /** Tell the backend about a grab; on-grab enhancements answer. */
   private grab(item: HookItem): void {
-    void this.send(() => this.api.grab(this.run.run_id, item.id)).then((res) => this.applyGrab(item, res));
+    const at = this.bossAt;
+    void this.send(() => this.api.grab(this.run.run_id, item.id, at)).then((res) => this.applyGrab(item, res));
   }
 
   private applyGrab(item: HookItem, res: GrabResult): void {
@@ -740,22 +771,22 @@ export class GameScene extends Phaser.Scene {
 
   /**
    * Keep the heart in step with the plates: while it's covered it can't be lifted (the hook bounces
-   * off with "Armored!"), and once few enough inner plates are left it glows and the golem staggers.
+   * off with "Armored!"), and once few enough of the plates that count are left the boss staggers.
    */
   private updateBoss(): void {
     const boss = this.run.boss;
     if (!boss || this.bossWon) return;
-    const left = this.platesLeft((i) => isPlate(boss, i));
-    if (this.platesSeen >= 0 && left < this.platesSeen) this.golem?.hurt();
+    this.guardsLeft = this.platesLeft((i) => guardsHeart(boss, i));
+    const left = boss.snake ? this.guardsLeft : this.platesLeft((i) => isPlate(boss, i));
+    if (this.platesSeen >= 0 && left < this.platesSeen) this.bossBody?.hurt();
     this.platesSeen = left;
-    this.innerLeft = this.platesLeft((i) => i.mineral_id === innerLayer(boss).plate);
-    const open = this.innerLeft <= boss.expose_at;
+    const open = this.guardsLeft <= boss.expose_at;
     const heart = this.field.find((i) => this.isHeart(i));
     if (heart) heart.weight = open ? this.mineral(heart).weight : 999;
     if (open === this.heartOpen && this.heartPulse !== null) return;
     const first = this.heartPulse === null;
     this.heartOpen = open;
-    this.golem?.setStaggered(open);
+    this.bossBody?.setStaggered(open);
     const sprite = heart ? this.sprites.get(heart.id) : undefined;
     this.heartPulse?.stop();
     if (sprite) {
@@ -764,28 +795,31 @@ export class GameScene extends Phaser.Scene {
         sprite.clearTint();
         this.heartPulse = this.tweens.add({ targets: sprite, scale: 1.15 / ART_SCALE, duration: 420, yoyo: true, repeat: -1, ease: "Sine.inOut" });
       } else {
-        sprite.setTint(0x8a6a3a);
+        if (this.golem) sprite.setTint(0x8a6a3a);
         this.heartPulse = this.tweens.add({ targets: sprite, alpha: 1, duration: 1 });
       }
     }
     if (!first && open && heart) {
-      this.popup("Heart exposed! Grab it!", "#ffd54f", heart.x, heart.y - 70, 30);
+      this.popup(bossWords(boss).exposed, "#ffd54f", heart.x, heart.y - 70, 30);
       for (let i = 0; i < 6; i++) this.effects.sparkle(heart.x + (Math.random() - 0.5) * 60, heart.y + (Math.random() - 0.5) * 60);
       sound.fanfare([67, 71, 74]);
     }
   }
 
-  /** Every few seconds the boss attacks: hurls rocks, slams loose some gold, or regrows plates. */
+  /** Every few seconds the boss attacks: hurls rocks, regrows plates, slams loose some gold (golem) or dashes (snake). */
   private bossTick(dt: number): void {
     const boss = this.run.boss;
     if (!boss || this.bossWon || this.timerPaused) return;
     this.bossClock += dt;
     if (this.bossClock < boss.action_every) return;
     this.bossClock -= boss.action_every;
-    void this.send(() => this.api.bossAction(this.run.run_id)).then((res) => {
+    const at = this.bossAt;
+    void this.send(() => this.api.bossAction(this.run.run_id, at)).then((res) => {
       if (this.bossWon || this.ended) return;
+      const { x, y } = this.snake?.slither.at(0) ?? boss;
+      const above = y - (this.snake ? 0 : bossRadius(boss)) - 50;
       if (res.action === "throw") {
-        const hand = this.golem?.throwRock() ?? { x: boss.x, y: boss.y };
+        const hand = this.bossBody?.throwRock() ?? { x, y };
         sound.throwHook();
         this.time.delayedCall(260, () => {
           this.spawnItems(res.spawned, "fly", hand);
@@ -800,21 +834,29 @@ export class GameScene extends Phaser.Scene {
           this.popup("Gold shaken loose!", "#ffe082", boss.x, boss.y + bossRadius(boss) + 60, 22);
         });
       } else if (res.action === "regrow") {
-        this.golem?.regrow();
+        this.bossBody?.regrow();
         this.spawnItems(res.spawned, "pop");
-        this.popup("Plates regrow!", "#ff8a80", boss.x, boss.y - bossRadius(boss) - 50, 24);
+        this.popup(bossWords(boss).regrow, "#ff8a80", x, above, 24);
         sound.shatter();
+      } else if (res.action === "barrels") {
+        this.spawnItems(res.spawned, "fall");
+        for (const barrel of res.spawned) this.popup("TNT!", "#ffcc80", barrel.x, barrel.y - 44, 24);
+      } else if (res.action === "dash") {
+        // The hiss comes first, so there's a moment to react
+        sound.hiss();
+        this.popup("Hsss!", "#c5e1a5", x, above, 28);
+        this.time.delayedCall(DASH_WARNING_MS, () => this.snake?.slither.dash());
       }
     });
   }
 
-  /** The heart is in: the golem falls apart, and the level ends shortly after. */
+  /** The heart is in: the boss falls apart, and the level ends shortly after. */
   private bossDefeated(): void {
     const boss = this.run.boss;
     if (!boss || this.bossWon) return;
     this.bossWon = true;
     this.heartPulse?.stop();
-    // Any plates still on the golem crumble with it (the level is about to end anyway).
+    // Any plates still on it crumble with it (the level is about to end anyway).
     const loose = this.field.filter((i) => isPlate(boss, i));
     loose.forEach((plate, i) =>
       this.time.delayedCall(150 + i * 80, () => {
@@ -824,7 +866,7 @@ export class GameScene extends Phaser.Scene {
     );
     loose.forEach((plate) => this.gone.add(plate.id));
     this.field = this.field.filter((i) => !loose.includes(i));
-    this.golem?.crumble((x, y) => {
+    this.bossBody?.crumble((x, y) => {
       this.effects.dust(x, y, 0x8d6e63, 20);
       sound.grab("rock");
     });
@@ -885,7 +927,8 @@ export class GameScene extends Phaser.Scene {
     const radius = (this.mineral(barrel).explosion_radius ?? 0) * (1 + this.run.effects.blast_mult);
     this.effects.explosion(barrel.x, barrel.y, radius);
     this.tracker.add("barrels");
-    void this.send(() => this.api.explode(this.run.run_id, barrel.id)).then(({ destroyed_ids, spawned }) => {
+    const at = this.bossAt;
+    void this.send(() => this.api.explode(this.run.run_id, barrel.id, at)).then(({ destroyed_ids, spawned }) => {
       this.removeDestroyed(destroyed_ids);
       this.tracker.best("blast_rocks", destroyed_ids.length);
       this.spawnItems(spawned, "fly", barrel);
@@ -943,10 +986,14 @@ export class GameScene extends Phaser.Scene {
     if (!active || !active.action || this.ended) return;
     const charges = this.run.active_charges[active.id] ?? 0;
     if (charges <= 0 || !canUseActive(active.action, this.hook.state, this.hook.carried.length)) return;
+    if (active.action === "destroy_carried" && this.hook.carried.some((item) => this.isHeart(item))) {
+      this.popup("Not that one: reel it in!", "#ffcc80", HOOK_ORIGIN.x, GROUND_Y - 55, 26);
+      return;
+    }
     this.run.active_charges[active.id] = charges - 1;
     sound.power();
 
-    const body: { enhancement_id: string; item_ids?: number[]; x?: number; y?: number } = { enhancement_id: active.id };
+    const body: Parameters<GameApi["useActive"]>[1] = { enhancement_id: active.id };
     const p = active.params;
     switch (active.action) {
       case "destroy_carried": {
@@ -971,6 +1018,7 @@ export class GameScene extends Phaser.Scene {
       case "explode_at_hook":
         body.x = this.hook.tipX;
         body.y = this.hook.tipY;
+        body.boss_at = this.bossAt;
         this.effects.explosion(body.x, body.y, p.radius * (1 + this.run.effects.blast_mult));
         break;
     }
@@ -1097,14 +1145,15 @@ export class GameScene extends Phaser.Scene {
     this.updateActiveButtons();
   }
 
-  /** Boss level: "Strip the inner plates 1/4" until the heart is exposed, then "grab it!". */
+  /** Boss level: "Strip the inner plates 1/4" until the heart is exposed, then "grab it!" (a snake has its own words). */
   private bossGoal(): { text: string; share: number; done: boolean } | undefined {
     const boss = this.run.boss;
     if (!boss) return undefined;
     if (this.bossWon) return { text: `${boss.name} defeated!  ✓`, share: 1, done: true };
-    const { stripped, toStrip } = stripProgress(boss, this.innerLeft);
-    if (this.heartOpen) return { text: "Heart exposed: grab it!", share: 1, done: false };
-    return { text: `Strip the inner plates  ${stripped}/${toStrip}`, share: stripped / toStrip, done: false };
+    const { stripped, toStrip } = stripProgress(boss, this.guardsLeft);
+    const words = bossWords(boss);
+    if (this.heartOpen) return { text: words.take, share: 1, done: false };
+    return { text: `${words.strip}  ${stripped}/${toStrip}`, share: stripped / toStrip, done: false };
   }
 
   private trinketSummary(): string {

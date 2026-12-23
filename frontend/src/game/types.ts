@@ -6,7 +6,7 @@ export interface Mineral {
   /** "boss": a boss's heart (backend app/data/bosses.json). */
   category: "gold" | "gem" | "chest" | "rock" | "explosive" | "creature" | "hazard" | "crystal" | "pot" | "boss";
   size: "small" | "medium" | "large" | "huge";
-  shape: "circle" | "diamond" | "ruby" | "chest" | "barrel" | "mole" | "mole_gem" | "snake" | "scarab" | "crystal" | "shard" | "pot" | "plate" | "heart";
+  shape: "circle" | "diamond" | "ruby" | "chest" | "barrel" | "mole" | "mole_gem" | "snake" | "scarab" | "crystal" | "shard" | "pot" | "plate" | "heart" | "stone_scale" | "snake_head";
   radius: number;
   weight: number;
   value: number;
@@ -190,17 +190,39 @@ export interface FieldItem {
   parent_id?: number | null;
   /** Turned to stone by Alchemist's Touch: worth (and counts as) a rock. */
   petrified?: boolean;
+  /** Rides on a boss snake, this far behind the tip of its path (0 = its head). */
+  behind?: number | null;
 }
 
-/** One ring of a boss's armour plates. */
+/** One ring of a boss's armour plates, or one stretch of stones along a snake. */
 export interface PlateLayer {
   /** Mineral id of this layer's plates. */
   plate: string;
   plates: number;
+  /** Rings: distance from the heart. */
   ring_radius: number;
+  /** Snakes: length of body each stone takes up. */
+  spacing: number;
 }
 
-/** The boss on a boss level: rings of plates (rocks) around its heart, which can be taken once few are left. */
+/** A boss snake: the closed loop it slides along (evenly spaced points) and how it moves. See game/snake.ts. */
+export interface SnakeState {
+  path: [number, number][];
+  path_step: number;
+  /** How far the head had slid along the path when the backend last heard. */
+  travelled: number;
+  /** px/s along the path. */
+  speed: number;
+  head_gap: number;
+  dash_mult: number;
+  dash_seconds: number;
+  stagger_mult: number;
+}
+
+/**
+ * The boss on a boss level. Plates (rocks) guard its heart, which can be taken once few are left: in rings
+ * around it, or (with `snake`) in a row behind it, the heart being the snake's head.
+ */
 export interface BossState {
   id: string;
   name: string;
@@ -211,8 +233,9 @@ export interface BossState {
   heart: string;
   /** The armour at the start of the level, outermost layer first. */
   layers: PlateLayer[];
-  /** The heart can be lifted once this many plates or fewer are left on the innermost layer. */
+  /** The heart can be lifted once this many plates or fewer are left (rings: on the innermost layer). */
   expose_at: number;
+  snake: SnakeState | null;
   /** Seconds between attacks. */
   action_every: number;
   actions_done: number;
@@ -228,7 +251,7 @@ export interface BossInfo {
 }
 
 export interface BossActionResult {
-  action: "throw" | "slam" | "regrow" | "none";
+  action: "throw" | "slam" | "regrow" | "barrels" | "dash" | "none";
   spawned: FieldItem[];
 }
 

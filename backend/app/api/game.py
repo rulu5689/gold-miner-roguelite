@@ -5,6 +5,7 @@ from fastapi import APIRouter, HTTPException
 from app.engine.boss_engine import BossRuleError
 from app.engine.game_engine import GameRuleError
 from app.schemas.run import (
+    BossActionRequest,
     BossActionResponse,
     ChooseUpgradeRequest,
     CollectRequest,
@@ -50,7 +51,7 @@ def get_run(run_id: str) -> RunState:
 @router.post("/runs/{run_id}/grab", response_model=GrabResponse)
 def grab(run_id: str, body: ItemRequest) -> GrabResponse:
     """The hook grabbed item `item_id` (on-grab enhancements fire here)."""
-    return _handle(game_service.grab, run_id, body.item_id)
+    return _handle(game_service.grab, run_id, body.item_id, body.boss_at)
 
 
 @router.post("/runs/{run_id}/collect", response_model=CollectResponse)
@@ -65,14 +66,14 @@ def gold_rain(run_id: str) -> SpawnResponse:
 
 
 @router.post("/runs/{run_id}/boss", response_model=BossActionResponse)
-def boss_action(run_id: str) -> BossActionResponse:
+def boss_action(run_id: str, body: BossActionRequest | None = None) -> BossActionResponse:
     """The boss's next attack (asked every few seconds on a boss level)."""
-    return _handle(game_service.boss_action, run_id)
+    return _handle(game_service.boss_action, run_id, body.boss_at if body else None)
 
 
 @router.post("/runs/{run_id}/explode", response_model=ExplodeResponse)
 def explode(run_id: str, body: ItemRequest) -> ExplodeResponse:
-    return _handle(game_service.explode, run_id, body.item_id)
+    return _handle(game_service.explode, run_id, body.item_id, body.boss_at)
 
 
 @router.post("/runs/{run_id}/finish-level", response_model=LevelResult)

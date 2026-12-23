@@ -19,5 +19,9 @@
   {"id": "crystal_shard", "name": "Crystal Shard", "category": "gem", "size": "small", "shape": "shard", "radius": 10, "weight": 1, "value": 180, "color": "#b388ff", "spawn_weight": 1, "min_level": 1, "spawns": false},
   {"id": "golem_plate", "name": "Golem Plate", "category": "rock", "size": "medium", "shape": "plate", "radius": 26, "weight": 5, "value": 40, "color": "#857b70", "spawn_weight": 1, "min_level": 1, "spawns": false},
   {"id": "golem_core_plate", "name": "Golem Core Plate", "category": "rock", "size": "medium", "shape": "plate", "radius": 26, "weight": 5, "value": 40, "color": "#a4552f", "spawn_weight": 1, "min_level": 1, "spawns": false},
-  {"id": "golem_heart", "name": "Golem Heart", "category": "boss", "size": "medium", "shape": "heart", "radius": 30, "weight": 6, "value": 1500, "color": "#ffc23c", "spawn_weight": 1, "min_level": 1, "spawns": false}
+  {"id": "golem_heart", "name": "Golem Heart", "category": "boss", "size": "medium", "shape": "heart", "radius": 30, "weight": 6, "value": 1500, "color": "#ffc23c", "spawn_weight": 1, "min_level": 1, "spawns": false},
+  {"id": "snake_neck_stone", "name": "Snake Neck Stone", "category": "rock", "size": "medium", "shape": "stone_scale", "radius": 31, "weight": 14, "value": 110, "color": "#56624f", "spawn_weight": 1, "min_level": 1, "spawns": false},
+  {"id": "snake_body_stone", "name": "Snake Body Stone", "category": "rock", "size": "medium", "shape": "stone_scale", "radius": 27, "weight": 6, "value": 70, "color": "#6d7a5b", "spawn_weight": 1, "min_level": 1, "spawns": false},
+  {"id": "snake_tail_stone", "name": "Snake Tail Stone", "category": "rock", "size": "medium", "shape": "stone_scale", "radius": 22, "weight": 4, "value": 45, "color": "#8a9470", "spawn_weight": 1, "min_level": 1, "spawns": false},
+  {"id": "snake_head", "name": "Rock Snake Head", "category": "boss", "size": "medium", "shape": "snake_head", "radius": 36, "weight": 8, "value": 2600, "color": "#4d5a48", "spawn_weight": 1, "min_level": 1, "spawns": false}
 ]

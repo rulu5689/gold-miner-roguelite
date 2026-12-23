@@ -145,7 +145,11 @@ Upgrade data lives in register 1, `backend/app/data/enhancements.json` (see **Re
 
 ## Boss levels
 
-**Level 5 is a boss level: the Rock Golem.** It stands near the bottom of the field with two layers of rock plates around its glowing gold heart: 12 grey outer plates, then 7 copper inner ones.
+Levels 5 and 10 are boss levels. You pass one only by beating its boss.
+
+### Level 5: the Rock Golem
+
+It stands near the bottom of the field with two layers of rock plates around its glowing gold heart: 12 grey outer plates, then 7 copper inner ones.
 
 - **Break through the outer layer:** the outer plates stand shoulder to shoulder, so no hook fits between them. They have no counter of their own: they're simply in the way, so open a hole where you need it.
 - **Strip the inner layer:** 4 of the 7 inner plates have to go. All plates are rocks (weight 5), so hook them, blow them off with TNT, the Detonator or Blasting Cap, or drill through them with the Bore Drill. A TNT barrel stands beside the golem on purpose. Phase Hook, which passes through ordinary rocks, does catch plates (otherwise it could never win).
@@ -155,7 +159,22 @@ Upgrade data lives in register 1, `backend/app/data/enhancements.json` (see **Re
 - **The field is the golem's alone:** no random loot, just the golem, its TNT and whatever its attacks bring (thrown rocks, slammed-loose nuggets). The heart, the plates and those nuggets are the level's only money, which is why the shortfall is forgiven (you carry less into level 6).
 - **How hard it is:** a bot with human-like aim, 40 fights each on the 60 s clock, wins 32 with a typical level-5 build (in about 43 s), 30 with a plain hook and 38 with the typical build plus Heavy Duty. The same typical build won 36 against the previous version (one ring of 10, 7 to strip) and 39 against the first one (one ring of 8, 5 to strip), which played a bit too easy. Setting `expose_at` to 2 is the hard mode: 21 of 40. With extra time the bot always wins, so no fight is a dead end.
 
-Bosses live in `backend/app/data/bosses.json` (`GET /config/bosses`); the rules are in `backend/app/engine/boss_engine.py`, the golem's body and animations in `frontend/src/components/golem.ts`. A boss is made of ordinary field items (plates are rocks, the heart has category `boss`), so every hook, magnet, drill and blast already works on it. Try it from **Practice** (level 5 is marked BOSS). Level 5 is no longer a normal level, so the seed pool's level 5 tuning doesn't apply to it.
+### Level 10: the Rock Snake
+
+A snake of 20 stones winds around the whole field, past barrels of TNT. It never stops, so aim where it's going to be.
+
+- **Break 16 of its 20 stones:** set off a barrel while the body slides past and a well-timed blast takes three to five at once. The barrels stand on your side of its path, so the snake never covers the one it's passing. Where stones are gone you see its glowing spine.
+- **Its neck is heavy:** the 8 stones behind the head (weight 14) are too much for a plain hook. TNT, the Detonator, Blasting Cap and the Bore Drill don't care, and **Heavy Duty** lifts them. **Blasting Cap** is the best thing to bring: every stone you grab takes its neighbours along.
+- **Take the head:** with 4 stones or fewer left it's stunned (gold glow, circling stars) and crawls at about half speed. Hook the head and reel it in. Before that the hook bounces off ("Armored!").
+- **It fights back** every 6 seconds, in turn: it **spits rocks** into your lanes, the cave **drops a TNT barrel** (up to 4 at a time), it **hisses and dashes**, then **regrows a stone** (not while stunned).
+- **Winning** works like the golem: the head pays $2,600 (before bonuses) and drops a trinket, and any shortfall against the money target is forgiven. There's no random loot here either.
+- **How hard it is:** the same kind of bot (human-like aim, leading its throws), 40 fights each: a typical level-10 build wins 37 (in about 47 of its 65 s), that build without Heavy Duty 26, a plain hook 14, and the typical build plus Blasting Cap all 40 (in about 27 s). `expose_at` 3 is the hard mode. With extra time the bot always wins.
+
+### How bosses work
+
+Bosses live in `backend/app/data/bosses.json` (`GET /config/bosses`); the rules are in `backend/app/engine/boss_engine.py`, their bodies and animations in `frontend/src/components/golem.ts` and `rockSnake.ts`. A boss is made of ordinary field items (plates and stones are rocks, the heart or head has category `boss`), so every hook, magnet, drill and blast already works on it. Dynamite refuses to destroy a heart you're carrying, because the level couldn't be won without it. Try them from **Practice** (their levels are marked BOSS). Levels 5 and 10 are no longer normal levels, so the seed pool's tuning doesn't apply to them.
+
+The snake moves, and the backend judges blasts by position, so both sides have to agree on where it is. The backend draws its loop from the run seed (`backend/app/engine/snake_path.py`) and sends it as evenly spaced points. The frontend slides the snake along them (`frontend/src/game/snake.ts`) and sends how far it has come (`boss_at`) with every grab, explosion, Detonator and attack; the backend then puts each stone where the player saw it.
 
 ## Practice
 
@@ -404,10 +423,11 @@ Endpoints (full list at `/docs`):
 | `GET /config/themes` | Level themes |
 | `POST /game/runs` | Start a run (optional `{"seed": 123, "achievements": [...]}`; unlocked achievements add trinkets to the drop pool); returns the run with level 1 generated. Add `"practice": {"level": 6, "archetype": "rockfall", "build": "typical" or "none"}` to play one chosen level |
 | `GET /game/runs/{id}` | Current run state |
-| `POST /game/runs/{id}/grab` | Hook grabbed item `{"item_id"}`; on-grab payloads answer (transmuted, echo copies, blasted rocks, time bonus, lightning) |
+| `POST /game/runs/{id}/grab` | Hook grabbed item `{"item_id", "boss_at"?}` (`boss_at` = how far a boss snake has slid, also for `explode`, `boss` and `actives`); on-grab payloads answer (transmuted, echo copies, blasted rocks, time bonus, lightning) |
 | `POST /game/runs/{id}/collect` | Hook brought item `{"item_id", "haul_size"?}` back (`haul_size` = items in the same throw); returns money earned, crit, and what triggers did (spawned/destroyed items, refills, bonuses, transformations) |
 | `POST /game/runs/{id}/gold-rain` | Gold Rain Totem: returns the nuggets that fell |
 | `POST /game/runs/{id}/explode` | Hook touched barrel `{"item_id"}`; returns destroyed rock ids (and Demolitionist nuggets) |
+| `POST /game/runs/{id}/boss` | The boss's next attack; returns what it did and the items it spawned |
 | `POST /game/runs/{id}/finish-level` | Time is up; returns pass/fail, the next level and 3 upgrade choices |
 | `POST /game/runs/{id}/upgrades` | Pick one of the offered upgrades `{"upgrade_id"}` |
 | `POST /game/runs/{id}/trinkets` | Between levels: the trinkets to use, `{"trinket_ids": [...]}` (owned ones, at most `trinket_slots`); returns the run with its effects updated |

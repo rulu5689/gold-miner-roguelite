@@ -1,4 +1,4 @@
-from typing import Literal
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field
 
@@ -40,6 +40,8 @@ class FieldItem(BaseModel):
     petrified: bool = False
     #: Alchemist's Touch turned this nugget into a gem (Gem Pouch counts it).
     transmuted: bool = False
+    #: Rides on a boss snake, this far behind the tip of its path (0 = the head). None once it's off.
+    behind: float | None = None
 
 
 class RunState(BaseModel):
@@ -139,8 +141,18 @@ class CreateRunRequest(BaseModel):
     achievements: list[str] = Field(default_factory=list, max_length=500)
 
 
+#: How far a boss snake has slid along its path when something happened (see SnakeState.travelled).
+BossAt = Annotated[float, Field(ge=0, allow_inf_nan=False)]
+
+
 class ItemRequest(BaseModel):
     item_id: int
+    #: grab and explode on a snake boss level.
+    boss_at: BossAt | None = None
+
+
+class BossActionRequest(BaseModel):
+    boss_at: BossAt | None = None
 
 
 class CollectRequest(BaseModel):
@@ -210,7 +222,7 @@ class CollectResponse(BaseModel):
 
 class BossActionResponse(BaseModel):
     #: "throw" (rocks hurled into the field), "slam" (nuggets shaken loose), "regrow" (plates grow
-    #: back) or "none" (the boss is defeated).
+    #: back), "barrels" (a snake's TNT is topped up), "dash" (it speeds up) or "none" (the boss is defeated).
     action: str
     spawned: list[FieldItem] = Field(default_factory=list)
 
@@ -231,6 +243,7 @@ class UseActiveRequest(BaseModel):
     #: explode_at_hook: hook tip position.
     x: float | None = None
     y: float | None = None
+    boss_at: BossAt | None = None
 
 
 class UseActiveResponse(BaseModel):
