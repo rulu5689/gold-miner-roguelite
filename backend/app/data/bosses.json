@@ -9,19 +9,19 @@
       "levels": [5],
       "plate": "golem_plate",
       "heart": "golem_heart",
-      "plates": 8,
-      "ring_radius": 80,
+      "plates": 10,
+      "ring_radius": 90,
       "expose_at": 3,
-      "field_share": 0.3,
-      "rock_share": 0.35,
+      "field_share": 0,
+      "rock_share": 0,
       "keep_clear": 170,
       "tnt_nearby": 1,
-      "action_every": 8,
+      "action_every": 7,
       "actions": ["throw", "slam", "throw", "regrow"],
       "throw_rocks": ["rock_large", "rock_small"],
       "slam_nuggets": 3,
       "regrow_plates": 1,
-      "notes": "Plain hook: about 5 plates (weight 5) and the heart (weight 6) to reel in, on a 60 s clock. Plates are rocks, so TNT, Detonator, Blasting Cap and Bore Drill all strip them; a TNT barrel stands beside the golem on purpose. Regrowing stops once the heart is exposed (the golem is staggered)."
+      "notes": "Plain hook: about 7 plates (weight 5) and the heart (weight 6) to reel in, on a 60 s clock (playtest: 8 plates / 5 to strip / attacks every 8 s was a bit too easy). Plates are rocks, so TNT, Detonator, Blasting Cap and Bore Drill all strip them; a TNT barrel stands beside the golem on purpose. Regrowing stops once the heart is exposed (the golem is staggered). The field holds nothing but the golem, its TNT and what its attacks spawn (playtest: random loot made it feel like a normal level)."
     }
   ]
 }

@@ -40,6 +40,14 @@ def test_golem_level_has_plates_around_a_heart():
     assert sum(1 for i in run.items if i.mineral_id == "tnt_barrel" and math.hypot(i.x - h.x, i.y - h.y) < 250) >= GOLEM.tnt_nearby
 
 
+def test_boss_level_has_no_random_loot():
+    # The field serves the boss alone: plates, heart and its TNT (attacks add more later).
+    for seed in range(5):
+        run = golem_run(seed=seed)
+        ids = sorted(i.mineral_id for i in run.items)
+        assert ids == sorted([GOLEM.plate] * GOLEM.plates + [GOLEM.heart] + ["tnt_barrel"] * GOLEM.tnt_nearby)
+
+
 def test_only_boss_levels_have_a_boss():
     run = game_engine.new_run("r", 3, content)
     for _ in range(9):

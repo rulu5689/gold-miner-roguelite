@@ -33,7 +33,7 @@ def test_boss_level_flow():
     assert client.post(f"/game/runs/{rid}/collect", json={"item_id": heart["id"]}).status_code == 400  # covered
     attack = client.post(f"/game/runs/{rid}/boss").json()
     assert attack["action"] in ("throw", "slam", "regrow")
-    for plate in plates[:5]:
+    for plate in plates[: run["boss"]["plates_total"] - run["boss"]["expose_at"]]:
         assert client.post(f"/game/runs/{rid}/collect", json={"item_id": plate["id"]}).status_code == 200
     res = client.post(f"/game/runs/{rid}/collect", json={"item_id": heart["id"]}).json()
     assert res["boss_defeated"] is True

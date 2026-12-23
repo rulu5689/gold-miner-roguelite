@@ -101,7 +101,7 @@ def add_boss(run: RunState, boss: Boss, content: GameContent) -> None:
         if is_rock[k]:
             if rng.random() < boss.rock_share:
                 kept.append(item)
-        elif total + item.value <= budget:
+        elif budget > 0 and total + item.value <= budget:  # nothing at all (not even $0 items) when it's 0
             kept.append(item)
             total += item.value
     run.items = kept

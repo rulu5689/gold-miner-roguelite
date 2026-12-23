@@ -25,7 +25,7 @@ class Boss(BaseModel):
     ring_radius: float = Field(gt=0)
     #: The heart can be lifted once this many plates or fewer are left.
     expose_at: int = Field(ge=0)
-    #: Share of the level's normal field value that stays around the boss.
+    #: Share of the level's normal field value that stays around the boss (0: the field is the boss's alone).
     field_share: float = Field(ge=0, le=1)
     #: Share of the field's rocks that stay (so rocky themes don't bury the boss).
     rock_share: float = Field(default=1, ge=0, le=1)
