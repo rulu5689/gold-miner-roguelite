@@ -2,8 +2,12 @@
 
 Every player faces the same target on the same level. The field is generated to fit that target:
 its quota-counting value lands within `tolerance` of quota x abundance, so a level is never much
-easier or harder than its neighbours just because of what the seed rolled.
+easier or harder than its neighbours just because of what the seed rolled. The most valuable items
+(gems, crystals, chests, ...) are fixed too: every map of a level holds the same number of each, and
+only where they are, and the gold and rocks around them, change.
 """
+
+from typing import Annotated
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
@@ -19,6 +23,8 @@ class LevelSpec(BaseModel):
     #: How long a typical run should take to reach the quota (simulator, human mode). Tuning the
     #: abundance aims at this, and the seed pool keeps fields that come closest.
     target_seconds: float = Field(gt=0)
+    #: Exactly how many of each valuable item every map of this level holds (mineral id -> count).
+    valuables: dict[str, Annotated[int, Field(ge=0)]] = Field(default_factory=dict)
 
 
 class LevelPlan(BaseModel):
@@ -62,6 +68,12 @@ class LevelPlan(BaseModel):
             return spec.quota * spec.abundance
         last = self.levels[-1]
         return last.quota * last.abundance * self.field_growth ** (level - len(self.levels))
+
+    def valuables(self, level: int) -> dict[str, int]:
+        """How many of each valuable item the level's field holds, 0 included, so nothing listed on
+        any level spawns at random. Levels after the table keep the last row's counts."""
+        spec = self.levels[min(level, len(self.levels)) - 1]
+        return {m: spec.valuables.get(m, 0) for s in self.levels for m in s.valuables}
 
     def abundance(self, level: int) -> float:
         """Field value per $1 of quota."""

@@ -1014,7 +1014,7 @@ export class GameScene extends Phaser.Scene {
     const category = item.petrified ? "rock" : this.mineral(item).category;
     if (category === "rock") t.add("rocks_collected");
     else t.add("treasure_collected");
-    if (item.mineral_id === "diamond") t.add("diamonds");
+    if (item.mineral_id === "diamond" || item.mineral_id === "mole_diamond") t.add("diamonds"); // the mole carries one
     if (category === "creature") t.add("creatures");
     if (category === "pot") t.add("pots");
     if (category === "chest") t.add("chests");

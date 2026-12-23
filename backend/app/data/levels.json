@@ -1,30 +1,30 @@
 {
-  "notes": "Fixed quotas rise smoothly; each level's abundance (field value per $1 of quota) is tuned with the balance simulator so a typical run takes ~26 s on level 1 rising to ~55 s on level 10 (16 seeds, human mode). Plain hook: passes levels 1-4, then fails more and more.",
+  "notes": "Fixed quotas rise smoothly; each level's abundance (field value per $1 of quota) is tuned with the balance simulator so a typical run takes ~26 s on level 1 rising to ~55 s on level 10 (16 seeds, human mode). Plain hook: passes levels 1-4, then fails more and more. `valuables` is exactly how many of each valuable item every map of the level holds (playtest: maps of the same level varied from 0 to 8 rubies); counts never fall from one level to the next. Gold and rocks still vary and make up the rest of the value. Keep the valuables well under quota x abundance, or the map runs out of gold: 3 chests instead of 2 on level 8 left about 7 nuggets.",
   "levels": [
-    {"level": 1,  "quota": 1350, "abundance": 5.88, "target_seconds": 26},
-    {"level": 2,  "quota": 1750, "abundance": 5.95, "target_seconds": 30},
-    {"level": 3,  "quota": 2000, "abundance": 6.53, "target_seconds": 34},
-    {"level": 4,  "quota": 2300, "abundance": 4.15, "target_seconds": 37},
-    {"level": 5,  "quota": 2550, "abundance": 3.68, "target_seconds": 40},
-    {"level": 6,  "quota": 2850, "abundance": 4.13, "target_seconds": 43},
-    {"level": 7,  "quota": 3150, "abundance": 2.10, "target_seconds": 46},
-    {"level": 8,  "quota": 3500, "abundance": 2.16, "target_seconds": 49},
-    {"level": 9,  "quota": 3950, "abundance": 2.64, "target_seconds": 52},
-    {"level": 10, "quota": 4450, "abundance": 2.95, "target_seconds": 55}
+    {"level": 1,  "quota": 1350, "abundance": 5.83, "target_seconds": 26,  "valuables": {"gold_chest": 2}},
+    {"level": 2,  "quota": 1750, "abundance": 6.30, "target_seconds": 30,  "valuables": {"gold_chest": 2, "diamond": 1, "ruby": 1, "crystal_cluster": 1, "gold_giant": 1}},
+    {"level": 3,  "quota": 2000, "abundance": 5.63, "target_seconds": 34,  "valuables": {"gold_chest": 2, "diamond": 1, "ruby": 2, "crystal_cluster": 2, "gold_giant": 1, "mole_diamond": 1, "golden_scarab": 1}},
+    {"level": 4,  "quota": 2300, "abundance": 4.62, "target_seconds": 37,  "valuables": {"gold_chest": 2, "diamond": 2, "ruby": 2, "crystal_cluster": 2, "gold_giant": 1, "mole_diamond": 1, "golden_scarab": 1}},
+    {"level": 5,  "quota": 2550, "abundance": 3.90, "target_seconds": 40,  "valuables": {"gold_chest": 2, "diamond": 2, "ruby": 2, "crystal_cluster": 2, "gold_giant": 1, "mole_diamond": 1, "golden_scarab": 1}},
+    {"level": 6,  "quota": 2850, "abundance": 3.30, "target_seconds": 43,  "valuables": {"gold_chest": 2, "diamond": 2, "ruby": 2, "crystal_cluster": 2, "gold_giant": 1, "mole_diamond": 1, "golden_scarab": 1}},
+    {"level": 7,  "quota": 3150, "abundance": 2.40, "target_seconds": 46,  "valuables": {"gold_chest": 2, "diamond": 2, "ruby": 2, "crystal_cluster": 2, "gold_giant": 1, "mole_diamond": 1, "golden_scarab": 1}},
+    {"level": 8,  "quota": 3500, "abundance": 2.20, "target_seconds": 49,  "valuables": {"gold_chest": 2, "diamond": 2, "ruby": 2, "crystal_cluster": 2, "gold_giant": 1, "mole_diamond": 1, "golden_scarab": 1}},
+    {"level": 9,  "quota": 3950, "abundance": 3.09, "target_seconds": 52,  "valuables": {"gold_chest": 3, "diamond": 2, "ruby": 3, "crystal_cluster": 3, "gold_giant": 1, "mole_diamond": 1, "golden_scarab": 1}},
+    {"level": 10, "quota": 4450, "abundance": 3.15, "target_seconds": 55, "valuables": {"gold_chest": 3, "diamond": 3, "ruby": 3, "crystal_cluster": 3, "gold_giant": 1, "mole_diamond": 1, "golden_scarab": 1}}
   ],
   "quota_growth": 1.06,
   "field_growth": 1.015,
   "tolerance": 0.06,
   "seed_pool": {
-    "1": [100001, 100005, 100007, 100009, 100014, 100017, 100018, 100023, 100024, 100025, 100028, 100029, 100030, 100032, 100034, 100035],
-    "2": [100001, 100004, 100006, 100007, 100013, 100019, 100021, 100023, 100024, 100025, 100026, 100030, 100032, 100033, 100034, 100036],
-    "3": [100001, 100002, 100003, 100005, 100008, 100010, 100012, 100016, 100018, 100019, 100020, 100022, 100032, 100033, 100035, 100036],
-    "4": [100003, 100004, 100005, 100006, 100007, 100012, 100013, 100014, 100017, 100019, 100021, 100024, 100032, 100033, 100034, 100035],
-    "5": [100005, 100007, 100012, 100013, 100015, 100016, 100019, 100022, 100023, 100025, 100026, 100033, 100034, 100035, 100036, 100038],
-    "6": [100000, 100003, 100007, 100012, 100013, 100020, 100021, 100022, 100023, 100025, 100026, 100028, 100029, 100032, 100035, 100036],
-    "7": [100000, 100011, 100014, 100016, 100018, 100020, 100023, 100024, 100028, 100029, 100030, 100031, 100032, 100033, 100036, 100039],
-    "8": [100003, 100011, 100013, 100014, 100015, 100016, 100018, 100020, 100022, 100023, 100026, 100028, 100029, 100030, 100034, 100035],
-    "9": [100002, 100003, 100005, 100006, 100007, 100008, 100009, 100014, 100016, 100018, 100022, 100024, 100030, 100033, 100034, 100039],
-    "10": [100001, 100003, 100004, 100010, 100011, 100015, 100016, 100017, 100018, 100020, 100021, 100025, 100026, 100030, 100032, 100037]
+    "1": [100001, 100003, 100005, 100013, 100015, 100017, 100018, 100025, 100027, 100028, 100030, 100031, 100034, 100035, 100038, 100039],
+    "2": [100001, 100004, 100005, 100007, 100009, 100014, 100022, 100023, 100024, 100027, 100029, 100031, 100032, 100035, 100037, 100038],
+    "3": [100003, 100004, 100006, 100008, 100011, 100013, 100014, 100018, 100019, 100026, 100030, 100031, 100032, 100033, 100034, 100036],
+    "4": [100000, 100008, 100011, 100012, 100013, 100014, 100015, 100016, 100020, 100027, 100028, 100030, 100032, 100033, 100036, 100038],
+    "5": [100000, 100003, 100006, 100008, 100009, 100011, 100015, 100016, 100018, 100019, 100021, 100027, 100029, 100035, 100036, 100037],
+    "6": [100001, 100002, 100012, 100014, 100017, 100018, 100023, 100024, 100027, 100028, 100029, 100032, 100033, 100034, 100035, 100036],
+    "7": [100000, 100001, 100003, 100005, 100006, 100008, 100015, 100016, 100020, 100023, 100028, 100029, 100031, 100033, 100035, 100039],
+    "8": [100001, 100002, 100004, 100005, 100009, 100011, 100012, 100017, 100023, 100029, 100030, 100031, 100032, 100033, 100034, 100038],
+    "9": [100000, 100003, 100006, 100008, 100010, 100015, 100017, 100019, 100022, 100023, 100025, 100028, 100031, 100032, 100033, 100038],
+    "10": [100003, 100004, 100007, 100008, 100009, 100010, 100011, 100012, 100015, 100017, 100022, 100025, 100031, 100032, 100033, 100034]
   }
 }

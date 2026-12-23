@@ -140,8 +140,17 @@ def load_achievements() -> tuple[Achievement, ...]:
 
 @lru_cache
 def load_level_plan() -> LevelPlan:
-    """Fixed quotas and field richness per level."""
-    return LevelPlan.model_validate_json((DATA_DIR / "levels.json").read_text(encoding="utf-8"))
+    """Fixed quotas, field richness and valuables per level. Valuables must be able to spawn there."""
+    plan = LevelPlan.model_validate_json((DATA_DIR / "levels.json").read_text(encoding="utf-8"))
+    by_id = minerals_by_id()
+    for spec in plan.levels:
+        for mineral_id, count in spec.valuables.items():
+            m = by_id.get(mineral_id)
+            if m is None:
+                raise RegisterError(f"level {spec.level}: unknown mineral {mineral_id!r}")
+            if count and (not m.spawns or m.min_level > spec.level):
+                raise RegisterError(f"level {spec.level}: {mineral_id} can't appear there")
+    return plan
 
 
 @lru_cache

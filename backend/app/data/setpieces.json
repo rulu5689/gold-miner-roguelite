@@ -106,8 +106,8 @@
      "spawn_mult": {"creature": 2.5, "hazard": 1.8}, "piece_tags": {"creature": 3, "hazard": 2}},
     {"id": "rockfall", "name": "Rockfall", "blurb": "Rocks block every lane. Aim between them, or blow them up.", "weight": 2, "min_level": 3,
      "spawn_mult": {"rock": 1.6}, "piece_tags": {"rock": 2.5}},
-    {"id": "gem_cave", "name": "Gem Cave", "blurb": "Gems and crystals glitter in the deep.", "weight": 1.5, "min_level": 3,
-     "spawn_mult": {"gem": 2.2, "crystal": 2.0, "gold": 0.8}, "piece_tags": {"gem": 3, "crystal": 3}},
+    {"id": "gem_cave", "name": "Gem Cave", "blurb": "The gems and crystals huddle together down here.", "weight": 1.5, "min_level": 3,
+     "spawn_mult": {"gold": 0.8}, "piece_tags": {"gem": 5, "crystal": 5}},
     {"id": "powder_keg", "name": "Powder Keg", "blurb": "TNT everywhere. One spark clears a lane.", "weight": 1, "min_level": 4,
      "spawn_mult": {"explosive": 3}, "piece_tags": {"explosive": 4}}
   ]

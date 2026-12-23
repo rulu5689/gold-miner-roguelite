@@ -1,13 +1,14 @@
 """Seeded level generation. Pure functions, no FastAPI."""
 
 import math
-from collections.abc import Sequence
+from collections import Counter
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from random import Random
 
 from app.core.rng import make_rng
 from app.engine.difficulty_engine import BASE_MAX_LIFT, item_count, liftable_value, rock_weight_mult
-from app.schemas.level_design import Archetype, LevelDesign, SetPiece
+from app.schemas.level_design import Archetype, LevelDesign, SetPiece, Slot
 from app.schemas.mineral import Mineral
 from app.schemas.run import FieldItem, Motion
 from app.schemas.upgrade import HookModifiers
@@ -38,6 +39,8 @@ REACH_MARGIN = math.radians(2)
 
 GAP = 6
 PLACEMENT_TRIES = 60
+#: Valuables must all find a spot (they go in before the random fill, so there is plenty of room).
+VALUABLE_TRIES = 5000
 #: At most this share of a field's treasure value may hide behind items a basic hook can't lift
 #: (boulders, giant gold): every throw that could reach it would stop dead on one. Set pieces built
 #: around a block on purpose (Boulder Gate) don't count.
@@ -48,6 +51,8 @@ GRAB_RADIUS = 6
 TREASURE_CATEGORIES = frozenset({"gold", "gem", "chest", "pot", "creature"})
 #: Moves tried per blocker, and blockers moved at most, when a field hides too much.
 UNBLOCK_SPOTS = 60
+#: Spots tried for a valuable that can't be taken out (giant gold), as a last resort.
+UNBLOCK_VALUABLE_SPOTS = 600
 #: The random fill places at most this many items a basic hook can't lift (set pieces add their own).
 MAX_UNLIFTABLE = 6
 UNBLOCK_ROUNDS = 24
@@ -140,6 +145,7 @@ def build_level(
     area: FieldArea = FIELD_AREA,
     design: LevelDesign | None = None,
     archetype: Archetype | None = None,
+    valuables: Mapping[str, int] | None = None,
 ) -> LevelLayout:
     """A seeded field for `level`.
 
@@ -147,9 +153,13 @@ def build_level(
     pieces, placed first. The rest is filled at random. With `value_target`, the field is then fitted
     so its quota-counting value lands within `tolerance` of it (gold added to sparse fields, random
     treasure taken from rich ones, never from set pieces), so the fixed quota is fair on every seed.
+
+    `valuables` fixes how many of the items it names the field holds, exactly: set pieces use some of
+    them, the rest are scattered, and the random fill and the fitting leave them alone.
     """
     rng = make_rng(seed, level)
-    pool = [m for m in minerals if m.min_level <= level and m.spawns]
+    left = dict(valuables or {})  # valuables still to place
+    pool = [m for m in minerals if m.min_level <= level and m.spawns and m.id not in left]
     if not pool:
         return LevelLayout(items=[])
 
@@ -166,15 +176,24 @@ def build_level(
     pieces: list[str] = []
     if design:
         for _ in range(set_piece_count(level)):
-            piece = _pick_piece(design.set_pieces, level, by_id, archetype, pieces, rng)
+            piece = _pick_piece(design.set_pieces, level, by_id, archetype, pieces, left, rng)
             if piece is None:
                 break
-            placed = _place_piece(items, piece, by_id, rng, area)
+            placed = _place_piece(items, piece, by_id, left, rng, area)
             if placed:
+                for item in placed:
+                    if item.mineral_id in left:
+                        left[item.mineral_id] -= 1
                 protected.update(id(i) for i in placed)
                 if "gate" in piece.tags:
                     gates.update(id(i) for i in placed if i.weight > BASE_MAX_LIFT)
                 pieces.append(piece.id)
+
+    for mineral_id, count in left.items():
+        for _ in range(count):
+            if not _place(items, by_id[mineral_id], rng, area, VALUABLE_TRIES):
+                raise ValueError(f"no room for {mineral_id} on level {level} (seed {seed})")
+    fixed = frozenset(left)
 
     light = [m for m in pool if m.weight <= BASE_MAX_LIFT]
     light_weights = [w for m, w in zip(pool, weights) if m.weight <= BASE_MAX_LIFT]
@@ -189,8 +208,8 @@ def build_level(
         _place(items, m, rng, area)
 
     if value_target is not None:
-        _fit_value(items, value_target, tolerance, pool, by_id, rng, area, protected)
-    _unblock(items, by_id, protected, gates, rng, area)
+        _fit_value(items, value_target, tolerance, pool, by_id, rng, area, protected, fixed)
+    _unblock(items, by_id, protected, gates, rng, area, fixed)
     exempt = {k for k, i in enumerate(items) if id(i) in gates}
     items = [item.model_copy(update={"id": i}) for i, item in enumerate(items)]
     return LevelLayout(items=items, archetype=archetype, pieces=pieces, gate_ids=sorted(exempt))
@@ -263,7 +282,13 @@ def _hiders(items: Sequence[FieldItem], by_id: dict[str, Mineral], exempt: set[i
 
 
 def _unblock(
-    items: list[FieldItem], by_id: dict[str, Mineral], protected: set[int], gates: set[int], rng: Random, area: FieldArea
+    items: list[FieldItem],
+    by_id: dict[str, Mineral],
+    protected: set[int],
+    gates: set[int],
+    rng: Random,
+    area: FieldArea,
+    fixed: frozenset[str] = frozenset(),
 ) -> None:
     """Move blockers (not set pieces) until the field hides at most SHADOW_CAP of its treasure.
     Each round moves the blocker involved in hiding the most to the best spot found (mostly near the
@@ -279,31 +304,55 @@ def _unblock(
         if not movable:
             return
         worst = max(movable, key=lambda b: score[id(b)])
-        best_spot, best_share = None, share
-        for _ in range(UNBLOCK_SPOTS):
-            r = worst.radius
-            x = rng.uniform(area.left + r, area.right - r)
-            deep = rng.random() < UNBLOCK_DEEP_SHARE
-            top = area.top + (area.bottom - area.top) * UNBLOCK_DEEP_FROM if deep else area.top
-            y = rng.uniform(top + r, area.bottom - r)
-            if not reachable(x, y) or any(o is not worst and math.hypot(o.x - x, o.y - y) < o.radius + r + GAP for o in items):
-                continue
-            moved = worst.model_copy(update={"x": x, "y": y})
-            trial = [moved if i is worst else i for i in items]
-            s = shadowed_share(trial, by_id, exempt)
-            if s <= best_share:
-                best_spot, best_share = moved, s
-        if best_spot is None:
+        moved = _better_spot(items, worst, share, by_id, exempt, rng, area, UNBLOCK_SPOTS)
+        if moved is None:
             break  # nowhere to put it
-        items[items.index(worst)] = best_spot
+        items[items.index(worst)] = moved
     # Still too much hidden (a crowded field): take the worst blockers out. They don't count toward
-    # the field's value, so the quota is unaffected.
-    while shadowed_share(items, by_id, exempt) > SHADOW_CAP:
+    # the field's value, so the quota is unaffected. Valuables stay, as their number is fixed: once
+    # only those are in the way, they get a longer search for a better spot.
+    while (share := shadowed_share(items, by_id, exempt)) > SHADOW_CAP:
         score = _hiders(items, by_id, exempt)
         movable = [b for b in items if b.weight > BASE_MAX_LIFT and id(b) not in protected and score.get(id(b), 0) > 0]
         if not movable:
             return
-        items.remove(max(movable, key=lambda b: score[id(b)]))
+        spare = [b for b in movable if b.mineral_id not in fixed]
+        worst = max(spare or movable, key=lambda b: score[id(b)])
+        if spare:
+            items.remove(worst)
+            continue
+        moved = _better_spot(items, worst, share, by_id, exempt, rng, area, UNBLOCK_VALUABLE_SPOTS)
+        if moved is None or shadowed_share([moved if i is worst else i for i in items], by_id, exempt) >= share:
+            return
+        items[items.index(worst)] = moved
+
+
+def _better_spot(
+    items: list[FieldItem],
+    blocker: FieldItem,
+    share: float,
+    by_id: dict[str, Mineral],
+    exempt: set[int],
+    rng: Random,
+    area: FieldArea,
+    tries: int,
+) -> FieldItem | None:
+    """`blocker` moved to the spot (of `tries` random ones) where the field hides the least treasure,
+    or None if every spot hides more than `share`."""
+    best = None
+    r = blocker.radius
+    for _ in range(tries):
+        x = rng.uniform(area.left + r, area.right - r)
+        deep = rng.random() < UNBLOCK_DEEP_SHARE
+        top = area.top + (area.bottom - area.top) * UNBLOCK_DEEP_FROM if deep else area.top
+        y = rng.uniform(top + r, area.bottom - r)
+        if not reachable(x, y) or any(o is not blocker and math.hypot(o.x - x, o.y - y) < o.radius + r + GAP for o in items):
+            continue
+        moved = blocker.model_copy(update={"x": x, "y": y})
+        s = shadowed_share([moved if i is blocker else i for i in items], by_id, exempt)
+        if s <= share:
+            best, share = moved, s
+    return best
 
 
 def _pick_piece(
@@ -312,11 +361,17 @@ def _pick_piece(
     by_id: dict[str, Mineral],
     archetype: Archetype | None,
     used: list[str],
+    left: Mapping[str, int],
     rng: Random,
 ) -> SetPiece | None:
-    """A set piece allowed on this level (every item in it is), favoured by the theme, not repeated."""
+    """A set piece allowed on this level (every item in it is, and it needs no more valuables than are
+    `left` to place), favoured by the theme, not repeated."""
     eligible = [
-        p for p in pieces if p.id not in used and all(s.mineral in by_id and by_id[s.mineral].min_level <= level for s in p.slots)
+        p
+        for p in pieces
+        if p.id not in used
+        and all(s.mineral in by_id and by_id[s.mineral].min_level <= level for s in p.slots)
+        and all(n <= left.get(m, n) for m, n in _always(p).items())
     ]
     if not eligible:
         return None
@@ -330,11 +385,31 @@ def _pick_piece(
     return rng.choices(eligible, weights=[weight(p) for p in eligible], k=1)[0]
 
 
+def _always(piece: SetPiece) -> Counter[str]:
+    """How many of each item the piece always has (slots without a chance)."""
+    return Counter(s.mineral for s in piece.slots if s.chance >= 1)
+
+
+def _roll_slots(piece: SetPiece, left: Mapping[str, int], rng: Random) -> list[Slot]:
+    """The slots to fill: a slot with a chance may stay empty, and does when its valuable has run out."""
+    always = _always(piece)
+    spare = {m: n - always[m] for m, n in left.items()}
+    slots = []
+    for s in piece.slots:
+        if s.chance < 1:
+            if rng.random() >= s.chance or spare.get(s.mineral, 1) <= 0:
+                continue
+            if s.mineral in spare:
+                spare[s.mineral] -= 1
+        slots.append(s)
+    return slots
+
+
 def _place_piece(
-    items: list[FieldItem], piece: SetPiece, by_id: dict[str, Mineral], rng: Random, area: FieldArea
+    items: list[FieldItem], piece: SetPiece, by_id: dict[str, Mineral], left: Mapping[str, int], rng: Random, area: FieldArea
 ) -> list[FieldItem]:
     """Find a spot in the piece's band where every slot fits; returns the items placed (none if no spot)."""
-    slots = [s for s in piece.slots if s.chance >= 1 or rng.random() < s.chance]
+    slots = _roll_slots(piece, left, rng)
     top, bottom = BANDS[piece.band]
     height = area.bottom - area.top
     for _ in range(ANCHOR_TRIES):
@@ -388,9 +463,10 @@ def _fit_value(
     rng: Random,
     area: FieldArea,
     protected: set[int] = frozenset(),
+    fixed: frozenset[str] = frozenset(),
 ) -> None:
     """Nudge the field's quota-counting value into [target - tolerance, target + tolerance].
-    Items in `protected` (set pieces, by object id) are never removed."""
+    Items in `protected` (set pieces, by object id) and `fixed` valuables are never removed."""
     low, high = target * (1 - tolerance), target * (1 + tolerance)
 
     def counted(item: FieldItem) -> float:
@@ -407,15 +483,18 @@ def _fit_value(
 
     # Too rich: take away random treasure the quota counts, never dropping below the band.
     while (value := liftable_value(items, by_id)) > high:
-        removable = [i for i in items if id(i) not in protected and 0 < counted(i) <= value - low]
+        removable = [
+            i for i in items if id(i) not in protected and i.mineral_id not in fixed and 0 < counted(i) <= value - low
+        ]
         if not removable:
             break
         items.remove(rng.choice(removable))
 
 
-def _place(items: list[FieldItem], mineral: Mineral, rng: Random, area: FieldArea) -> None:
+def _place(items: list[FieldItem], mineral: Mineral, rng: Random, area: FieldArea, tries: int = PLACEMENT_TRIES) -> bool:
+    """Put one item at a random free spot; False if none was found."""
     r = mineral.radius
-    for _ in range(PLACEMENT_TRIES):
+    for _ in range(tries):
         x = rng.uniform(area.left + r, area.right - r)
         top = area.top + (area.bottom - area.top) * DEEP_FROM if _is_deep(mineral) else area.top
         y = rng.uniform(top + r, area.bottom - r)
@@ -424,7 +503,8 @@ def _place(items: list[FieldItem], mineral: Mineral, rng: Random, area: FieldAre
         item = _make_item(len(items), mineral, x, y, rng, area)
         if item_reachable(item):
             items.append(item)
-            return
+            return True
+    return False
 
 
 def _motion(mineral: Mineral, x: float, y: float, rng: Random, area: FieldArea) -> Motion | None:

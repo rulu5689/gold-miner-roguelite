@@ -260,6 +260,18 @@ cd backend && source .venv/bin/activate && python -m app.registers --markdown ..
 **Planned entry notes** follow a pattern: `Needs:` the new mechanic it requires, `Balance:` the target and what keeps it in check.
 - Each level lasts **60 seconds**. Reach the target money to go to the next level; otherwise the run ends.
 - **Difficulty:** every level has a **fixed quota**, the same for every player and every seed (`backend/app/data/levels.json`). Targets are cumulative, so money above a target carries over. Each field is generated to fit its quota: its quota-counting value (liftable items, weighted by `quota_weight`) lands within ±6% of quota × the level's *abundance*, topped up with gold if the seed rolled a poor field and thinned out if it rolled a rich one. Fields grow from about 51 items on level 1 to 107, rocks get more common and big gold and gems sit deeper. After level 10, quotas grow 6% a level while fields grow only 1.5%, so each level asks for a bigger share.
+- **Valuables:** every map of a level holds **exactly the same number of each valuable item**, whatever the seed or theme; only where they are, and the gold, rocks and pots around them, change. The counts are in `levels.json` (`valuables`) and never fall from one level to the next:
+
+  | Level | Golden chest | Diamond | Ruby | Crystal cluster | Giant gold | Diamond Mole | Golden Scarab |
+  |---|---|---|---|---|---|---|---|
+  | 1 | 2 | | | | | | |
+  | 2 | 2 | 1 | 1 | 1 | 1 | | |
+  | 3 | 2 | 1 | 2 | 2 | 1 | 1 | 1 |
+  | 4–8 | 2 | 2 | 2 | 2 | 1 | 1 | 1 |
+  | 9 | 3 | 2 | 3 | 3 | 1 | 1 | 1 |
+  | 10+ | 3 | 3 | 3 | 3 | 1 | 1 | 1 |
+
+  Set pieces draw from these counts (a Gem Pocket uses up a diamond and a ruby) and the rest are scattered. Gem Cave doesn't hold more gems than other themes: it keeps them close together. (Level 5 is the boss's, so its row isn't used.) What a chest pays is still a surprise ($100–700).
 - **Level design:** every level has a **theme** (The Mine, Gold Rush, Critter Den, Rockfall, Gem Cave, Powder Keg) that changes what spawns, shown when the level starts and in the level panel. Each level also gets 1–4 hand-designed **set pieces** (TNT Vault, Nugget Vein, Boulder Gate, Rock Shelf, Snake Nest, Crystal Grotto and more) before the rest is filled at random; set pieces are never thinned out. **Blockers are capped:** items a basic hook can't lift (boulders, giant gold) may hide at most 10% of a field's treasure value, meaning every throw that could reach it would stop dead on one. The generator moves offending blockers (mostly toward the bottom, where little sits behind them) and, in a crowded field, removes the worst. The random fill places at most 6 such items. Boulder Gate and Giant Dig block on purpose and don't count. Everything is placed **within the hook's swing** (70° either side of the winch, with a 2° margin), creature paths and mid-level spawns included, so nothing sits in a corner no throw can reach. Data: `backend/app/data/setpieces.json`.
 - **Pre-tested fields:** for levels 1–10, runs play one of 16 fields per level that the balance simulator tested and kept because a typical run reaches the quota close to the level's target time (`seed_pool` in `levels.json`). That cut the spread between fields of the same level from ±7–22 s to ±2–8 s. Levels past the pool use the run's own seed. See **Balancing** for how to rebuild it.
 
@@ -445,7 +457,7 @@ cd frontend && npm run balance -- balance-input.json human
 
 **Targets** (speed to quota compared with a plain hook, human mode): one stack of a passive ~1.08–1.15×; hook forms ~1.15–1.30× with a clear identity; trinkets: common ~1.04×, rare ~1.10×, epic ~1.18×, legendary ~1.3×.
 
-**Difficulty target** (human-mode bot, which still plays better than most people): the plain hook passes levels 1–4 in ~30–50 s and then starts failing; a typical run climbs steadily from ~26 s on level 1 to ~55 s on level 10. Each level's abundance is tuned toward that curve with the simulator. Latest run (16 seeds): plain hook 28, 41, 40, 48 s on levels 1–4, then failing (8 of 16 at level 5, all 16 by level 9); typical run 28, 33, 36, 39, 41, 43, 39, 43, 50, 55 s (levels 7–8 dip where the typical build picks up Heavy Duty, Midas Touch and Overtime).
+**Difficulty target** (human-mode bot, which still plays better than most people): the plain hook passes levels 1–4 in ~30–50 s and then starts failing; a typical run climbs steadily from ~26 s on level 1 to ~55 s on level 10. Each level's abundance is tuned toward that curve with the simulator. Latest run (the 16 pool maps per level): plain hook 25, 36, 38, 44 s on levels 1–4, then failing (4 of 16 at level 5, all 16 by level 9); typical run 25, 29, 31, 34, 38, 42, 45, 49, 51, 53 s, never missing. (Level 5 is measured as a normal level; in the game it's the boss.)
 
 In this bigger, busier world misses are more common, which spreads the `speed` numbers out: passives measure ~1.05–1.20× and hook forms 1.21–1.39×.
 

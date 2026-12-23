@@ -1,11 +1,12 @@
 import math
+from collections import Counter
 
 import pytest
 from pydantic import ValidationError
 
 from app.engine import game_engine
 from app.engine.difficulty_engine import liftable_value
-from app.engine.level_engine import FIELD_AREA, generate_level
+from app.engine.level_engine import FIELD_AREA, build_level, generate_level
 from app.schemas.level_plan import LevelPlan
 from app.services.content import game_content, load_level_plan, load_minerals
 
@@ -40,6 +41,44 @@ def test_every_field_fits_its_level_plan():
             value = liftable_value(items, by_id)
             assert abs(value / plan.field_value(level) - 1) <= plan.tolerance + 1e-9, (level, seed, value)
             assert [i.id for i in items] == list(range(len(items)))  # ids stay 0..n-1 after fitting
+
+
+def test_every_map_of_a_level_holds_the_same_valuables():
+    for level in range(1, 14):
+        want = plan.valuables(level)
+        for seed in range(25):  # any map, pre-tested or not
+            counts = Counter(i.mineral_id for i in game_engine.new_field(seed, level, content, use_pool=False))
+            assert {m: counts[m] for m in want} == want, (level, seed)
+
+
+def test_every_theme_holds_the_same_valuables():
+    want = plan.valuables(7)
+    for theme in content.design.archetypes:
+        for seed in range(10):
+            lay = build_level(seed, 7, minerals, plan.field_value(7), plan.tolerance, design=content.design, archetype=theme, valuables=want)
+            counts = Counter(i.mineral_id for i in lay.items)
+            assert {m: counts[m] for m in want} == want, (theme.id, seed)
+
+
+def test_valuables_are_the_items_worth_the_most():
+    """Everything that can spawn and is worth more than large gold (or, for chests, can be) has a fixed count."""
+    top = {m.id for m in minerals if m.spawns and (m.value_max or m.value) > by_id["gold_large"].value}
+    assert set(plan.valuables(1)) == top
+
+
+def test_valuables_never_get_fewer_and_hold_after_the_table():
+    last = len(plan.levels)
+    for level in range(1, last):
+        now, then = plan.valuables(level), plan.valuables(level + 1)
+        assert all(then[m] >= n for m, n in now.items()), level
+    assert plan.valuables(last + 5) == plan.valuables(last)
+
+
+def test_maps_keep_plenty_of_gold_around_the_valuables():
+    for level in range(1, 11):
+        fields = [game_engine.new_field(seed, level, content) for seed in range(16)]
+        nuggets = [sum(by_id[i.mineral_id].category == "gold" and i.mineral_id != "gold_giant" for i in f) for f in fields]
+        assert min(nuggets) >= 10, (level, nuggets)
 
 
 def test_the_target_is_the_same_on_every_seed():

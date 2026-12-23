@@ -153,7 +153,10 @@ def new_practice_run(
         pool = [s for s in pool if pick_archetype(s, level, design.archetypes) == archetype]
     rng = make_rng(seed, "practice", level)
     fs = rng.choice(pool) if pool else seed
-    layout = build_level(fs, level, content.minerals, plan.field_value(level), plan.tolerance, design=design, archetype=archetype)
+    layout = build_level(
+        fs, level, content.minerals, plan.field_value(level), plan.tolerance,
+        design=design, archetype=archetype, valuables=plan.valuables(level),
+    )
     run = RunState(
         run_id=run_id,
         seed=seed,
@@ -610,7 +613,10 @@ def new_level(seed: int, level: int, content: GameContent, use_pool: bool = True
     """The field for `level` (theme, set pieces, items), fitted to the level plan's value for it."""
     plan = _plan(content)
     fs = field_seed(seed, level, content) if use_pool else seed
-    return build_level(fs, level, content.minerals, plan.field_value(level), plan.tolerance, design=content.design)
+    return build_level(
+        fs, level, content.minerals, plan.field_value(level), plan.tolerance,
+        design=content.design, valuables=plan.valuables(level),
+    )
 
 
 def new_field(seed: int, level: int, content: GameContent, use_pool: bool = True) -> list[FieldItem]:

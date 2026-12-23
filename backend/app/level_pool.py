@@ -130,7 +130,7 @@ def write_plan(plan: dict, path: Path = DATA_DIR / "levels.json") -> None:
     for s in plan["levels"]:
         pad = " " * (3 - len(str(s["level"])))
         rows.append(
-            f'    {{"level": {s["level"]},{pad}"quota": {s["quota"]}, "abundance": {s["abundance"]:.2f}, "target_seconds": {s["target_seconds"]:g}}}'
+            f'    {{"level": {s["level"]},{pad}"quota": {s["quota"]}, "abundance": {s["abundance"]:.2f}, "target_seconds": {s["target_seconds"]:g},{pad}"valuables": {json.dumps(s.get("valuables", {}))}}}'
         )
     lines = ["{", f'  "notes": {json.dumps(plan.get("notes", ""))},', '  "levels": [', ",\n".join(rows), "  ],"]
     lines += [f'  "quota_growth": {plan["quota_growth"]},', f'  "field_growth": {plan["field_growth"]},']
