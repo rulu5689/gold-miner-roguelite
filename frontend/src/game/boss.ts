@@ -19,11 +19,12 @@ export function guardsHeart(boss: BossState, item: Pick<FieldItem, "mineral_id" 
 }
 
 /**
- * Obstacles that Pinball Claw bounces off and Phase Hook passes through. Phase Hook does catch a
- * boss's plates: otherwise it could never strip them, and the level couldn't be won.
+ * Obstacles that Phase Hook passes through (Pinball Claw bounces off the ones that aren't rocks).
+ * In a boss fight Phase Hook does catch the boss's plates and TNT: otherwise it could never wear
+ * the boss down, and the level couldn't be won.
  */
-export function isSolid(category: string, plate: boolean, phase: boolean): boolean {
-  if (plate && phase) return false;
+export function isSolid(category: string, item: Pick<FieldItem, "mineral_id">, boss: BossState | null, phase: boolean): boolean {
+  if (phase && boss && (category === "explosive" || isPlate(boss, item))) return false;
   return category === "rock" || category === "explosive" || category === "hazard";
 }
 

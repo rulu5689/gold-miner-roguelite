@@ -413,7 +413,7 @@ export class GameScene extends Phaser.Scene {
       homingTarget: TREASURE.has(m.category),
       vacuumable: m.category !== "explosive" && m.category !== "hazard",
       drillable: m.category === "rock",
-      solid: isSolid(m.category, isPlate(this.run.boss, item), this.run.hook.phase > 0),
+      solid: isSolid(m.category, item, this.run.boss, this.run.hook.phase > 0),
       metal: m.category === "gold",
     };
   }

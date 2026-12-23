@@ -41,9 +41,9 @@ describe("boss armour", () => {
 });
 
 describe("Phase Hook against a boss", () => {
-  const rockBelow = (plate: boolean): Grabbable => ({
+  const below = (category: string, mineral_id: string, on: BossState | null): Grabbable => ({
     x: 500, y: 400, radius: 26, weight: 5, small: false, magnetic: false, homingTarget: false, vacuumable: true, drillable: true,
-    solid: isSolid("rock", plate, true),
+    solid: isSolid(category, { mineral_id }, on, true),
   });
   const throwAt = (item: Grabbable) => {
     const hook = new Hook<Grabbable>(500, 100, { ...DEFAULT_HOOK_PARAMS, phase: true }, { width: 1000, height: 1000 });
@@ -54,12 +54,18 @@ describe("Phase Hook against a boss", () => {
   };
 
   it("catches plates but still passes through ordinary rocks", () => {
-    expect(throwAt(rockBelow(true))).toBe(true);
-    expect(throwAt(rockBelow(false))).toBe(false);
+    expect(throwAt(below("rock", "golem_plate", boss))).toBe(true);
+    expect(throwAt(below("rock", "rock_small", boss))).toBe(false);
   });
 
-  it("leaves plates solid for every other hook (Pinball Claw bounces off them)", () => {
-    expect(isSolid("rock", true, false)).toBe(true);
-    expect(isSolid("gold", false, false)).toBe(false);
+  it("sets off TNT in a boss fight, and passes through it elsewhere", () => {
+    expect(throwAt(below("explosive", "tnt_barrel", boss))).toBe(true);
+    expect(throwAt(below("explosive", "tnt_barrel", null))).toBe(false);
+  });
+
+  it("leaves plates and barrels solid for every other hook", () => {
+    expect(isSolid("rock", { mineral_id: "golem_plate" }, boss, false)).toBe(true);
+    expect(isSolid("explosive", { mineral_id: "tnt_barrel" }, boss, false)).toBe(true);
+    expect(isSolid("gold", { mineral_id: "gold_small" }, boss, false)).toBe(false);
   });
 });

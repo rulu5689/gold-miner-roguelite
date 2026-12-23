@@ -77,7 +77,7 @@ Double Hook adds +1 capacity to the Black Hole and the Kraken.
 | Gravity Well | Bends gently toward the heaviest liftable treasure within 150 px; strength +1.5 | 1 |
 | Chain Hook | After a grab, a 50% chance to leap to the nearest item within 90 px and grab it too | 1 |
 | Orbiting Pebbles | A pebble circles the tip and snags small items without stopping the hook (up to 2 a throw) | 1 |
-| Phase Hook | Passes through rocks, barrels and snakes; shoots 10% slower | 4 (rare) |
+| Phase Hook | Passes through rocks, barrels and snakes (but catches a boss's plates and TNT); shoots 10% slower | 4 (rare) |
 
 After any bounce the hook snaps toward the nearest treasure ahead, so bank shots find gold. **Lead Line** (a separate upgrade) draws the path while you aim; it helps most with the hooks that don't fly straight. It shows where the hook would go if nothing stopped it, so rocks in the way, Pinball bounces and Chain Hook leaps aren't drawn. Forked Line (two tips at once) is still planned.
 
@@ -152,7 +152,7 @@ Levels 5 and 10 are boss levels. You pass one only by beating its boss.
 It stands near the bottom of the field with two layers of rock plates around its glowing gold heart: 12 grey outer plates, then 7 copper inner ones.
 
 - **Break through the outer layer:** the outer plates stand shoulder to shoulder, so no hook fits between them. They have no counter of their own: they're simply in the way, so open a hole where you need it.
-- **Strip the inner layer:** 3 of the 7 inner plates have to go. All plates are rocks (weight 5), so hook them, blow them off with TNT, the Detonator or Blasting Cap, or drill through them with the Bore Drill. A TNT barrel stands beside the golem on purpose. Phase Hook, which passes through ordinary rocks, does catch plates (otherwise it could never win).
+- **Strip the inner layer:** 3 of the 7 inner plates have to go. All plates are rocks (weight 5), so hook them, blow them off with TNT, the Detonator or Blasting Cap, or drill through them with the Bore Drill. A TNT barrel stands beside the golem on purpose. Phase Hook, which passes through ordinary rocks and barrels, does catch plates and TNT in boss fights (otherwise it could never win).
 - **Take the heart:** once 4 inner plates or fewer are left, the heart is exposed (it glows, and the golem staggers). Before that the hook just bounces off it ("Armored!").
 - **It fights back** every 8 seconds, in turn: it **hurls rocks** into your lanes, **slams** the ground (shaking 3 gold nuggets loose), hurls rocks again, then **regrows a plate** (outer layer first, and only while the heart is still covered).
 - **Winning:** bring the heart back. That ends the level: the heart pays $1,500 (before bonuses) and always drops a trinket, and any shortfall against the money target is forgiven. If time runs out with the golem standing, the run ends.
