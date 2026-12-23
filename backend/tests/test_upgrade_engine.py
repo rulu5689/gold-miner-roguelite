@@ -52,7 +52,7 @@ def test_magnets_stack_only_so_far():
     """Every magnet source at once still pulls at most MAX_MAGNET_RADIUS and sticks MAX_STICK_CAPACITY."""
     m = mods({"magnetic_hook": 3, "lodestone_core": 1, "orbiting_pebbles": 1}, ["magnet_ring"])
     assert m.magnet_radius == MAX_MAGNET_RADIUS
-    assert m.stick_capacity == MAX_STICK_CAPACITY
+    assert m.stick_capacity == MAX_STICK_CAPACITY == 3  # plus the hook's own item: 4 a throw
     # every live source of magnet pull also lets the hook hold what it pulls
     for u in content.upgrades:
         if u.effects.magnet_radius > 0 or u.effects.lodestone_radius > 0 or u.effects.orbiters > 0:

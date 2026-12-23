@@ -271,7 +271,7 @@ Own enough different items of one family and you transform.
 
 | Transformation | Family | Needs | Members | Effect | Notes |
 |---|---|---|---|---|---|
-| Magnetron | magnet | 3 of 6 | Magnetic Hook, Magnet Pulse, Magnetic Field, Lodestone Core, Orbiting Pebbles, Magnet Ring | The magnet pulls medium gold too, not just small, reaches further (to the 80 px cap) and holds 1 more item | Visual: blue sparks along the rope. The first transformation to build: magnet code already exists. |
+| Magnetron | magnet | 3 of 6 | Magnetic Hook, Magnet Pulse, Magnetic Field, Lodestone Core, Orbiting Pebbles, Magnet Ring | The magnet pulls medium gold too, not just small and reaches further (to the 80 px cap) | Visual: blue sparks along the rope. The first transformation to build: magnet code already exists. |
 | Demolitionist | boom | 3 of 7 | Dynamite, Detonator, Blasting Cap, Demolition Expert, Unstable Ground, Pact of Ash, Pickaxe Throw | Every explosion is 30% bigger, and every blast that destroys a rock leaves 2 small gold nuggets behind | Visual: the miner wears a hard hat with a fuse. Explosions are already backend-validated. |
 | Beastmaster | beast | 3 of 8 | Prospector Bat, Rock Golem, Lucky Ferret, Mole Sapper, Firefly Swarm, Mimic Pup, Snake Charmer, Mole Companion | Creatures move 50% slower and pay double, and every familiar acts twice as often | Visual: an animal-skin hat. Needs the familiar system first. |
 | Tycoon | greed | 3 of 8 | Midas Touch, Greedy Gut, Tithe Shrine, Coin Fountain, Interest, Gold Rush, Jackpot Bell, Scrap Baron | Every $1,000 you earn in a level adds 2 seconds to the clock | Visual: top hat and monocle on the miner. Pure value, so balance with the simulator. |

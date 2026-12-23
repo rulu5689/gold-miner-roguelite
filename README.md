@@ -110,15 +110,15 @@ After any bounce the hook snaps toward the nearest treasure ahead, so bank shots
 | Crystal Garden | Collecting a crystal's last shard grows a new crystal somewhere else (once per crystal) |
 | Mimic Pup | Every 3 rocks you bring back, it coughs up a golden chest roll (trinket or $100–700) |
 
-**One more item per pick:** whatever an enhancement, trinket or transformation does, each pick adds **at most 1 item to a throw**. A plain hook brings back 1; the Kraken, the Black Hole, Double Hook, Boomerang Line, Chain Hook, each level of Magnetic Hook, Orbiting Pebbles, Lodestone Core, Magnet Ring, Magnetron and Static Charge's lightning each make it 1 more. So big hauls come from building toward them, and no single pick takes over the game. The register check rejects entries that break this (`Effects.extra_items`).
+**One more item per pick:** whatever an enhancement, trinket or transformation does, each pick adds **at most 1 item to a throw**. A plain hook brings back 1; the Kraken, the Black Hole, Double Hook, Boomerang Line, Chain Hook, each level of Magnetic Hook, Orbiting Pebbles, Lodestone Core, Magnet Ring and Static Charge's lightning each make it 1 more. So big hauls come from building toward them, and no single pick takes over the game. The register check rejects entries that break this (`Effects.extra_items`).
 
-**Magnet limits:** however many magnet sources you stack, the pull reaches at most 80 px, and magnets, pebbles and the lodestone together stick at most 4 items to the hook per throw. (Before these limits, a late Magnetron build swept a 430 px band and took a quarter of the field in one throw.)
+**Magnet limits:** however many magnet sources you stack, the pull reaches at most 80 px, and magnets, pebbles and the lodestone together stick at most 3 items to the hook per throw, so a full Magnetron build brings back 4 (one more with another pick, such as Double Hook). (Before these limits, a late Magnetron build swept a 430 px band and took a quarter of the field in one throw.)
 
 **Transformations** (own 3 different items of a family and you transform; trinkets count while they are in a slot; the upgrade cards show your progress, e.g. "Magnetron 2 → 3/3")
 
 | Transformation | Family members (any 3) | Effect |
 |---|---|---|
-| Magnetron | Magnetic Hook, Lodestone Core, Orbiting Pebbles, Magnet Ring (trinket), ... | The magnet pulls medium gold too, not just small (never gems, chests, pots, creatures or rocks), reaches further (to the 80 px cap) and holds 1 more item |
+| Magnetron | Magnetic Hook, Lodestone Core, Orbiting Pebbles, Magnet Ring (trinket), ... | The magnet pulls medium gold too, not just small (never gems, chests, pots, creatures or rocks) and reaches further (to the 80 px cap) |
 | Demolitionist | Dynamite, Detonator, Blasting Cap, ... | Explosions are 30% bigger; every blast that destroys a rock leaves 2 nuggets behind |
 | Tycoon | Midas Touch, Greedy Gut, Tithe Shrine, Coin Fountain, Gold Rush, Jackpot Bell, Scrap Baron, ... | Every $1,000 earned in a level adds 2 s to the clock |
 | Chronomancer | Overtime, Time Freeze, Leech Line, Miner's Watch, Hourglass of Ages, ... | The timer stops while the hook is reeling in treasure |
@@ -523,7 +523,7 @@ cd frontend && npm run balance -- balance-input.json human
 
 In this bigger, busier world misses are more common, which spreads the `speed` numbers out: passives measure ~1.05–1.20× and hook forms 1.21–1.39×.
 
-**After the rule of 1 more item per pick:** Kraken 1.52 → 1.41× (still the strongest single pick), Black Hole 1.21 → 1.12×, Orbiting Pebbles 1.14 → 1.06×, Magnetic Hook 1.08 → 1.04×; a Magnetron build stays at 1.39×, because it was already held to 4 stuck items. The typical run's times barely moved, so the quotas and the seed pool stayed as they were.
+**After the rule of 1 more item per pick:** Kraken 1.52 → 1.41× (still the strongest single pick), Black Hole 1.21 → 1.12×, Orbiting Pebbles 1.14 → 1.06×, Magnetic Hook 1.08 → 1.04×; a Magnetron build stays at about 1.4×, also with its limit lowered from 5 items a throw to 4 (its value is mostly in the first few nuggets and the medium gold). The typical run's times barely moved, so the quotas and the seed pool stayed as they were.
 
 **Known gaps** (from the latest run):
 - Double Hook (0.96×) and Precision (1.06×) are below target and need a redesign rather than new numbers.
