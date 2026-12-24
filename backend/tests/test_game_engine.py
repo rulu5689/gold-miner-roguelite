@@ -1,8 +1,10 @@
 import pytest
 
+from app.core.rng import make_rng
 from app.engine import game_engine
 from app.engine.game_engine import GameRuleError
 from app.schemas.run import TRINKET_SLOTS, FieldItem
+from app.schemas.trinket import RARITIES
 from app.services.content import game_content
 
 content = game_content()
@@ -453,3 +455,44 @@ def test_chests_give_trinkets_less_often_the_more_you_own():
         run.trinkets.append(t)
     assert chances[0] == game_engine.CHEST_TRINKET_CHANCE
     assert chances == sorted(chances, reverse=True) and chances[-1] < chances[0] / 2
+
+
+UNLOCKS = tuple(t.unlocked_by for t in content.trinkets if t.unlocked_by)
+
+
+def drops(owned=(), unlocked=UNLOCKS, n=4000):
+    """How often a drawn trinket is of each rarity."""
+    run = make_run([])
+    run.trinkets, run.unlocked = list(owned), list(unlocked)
+    found = [game_engine.draw_trinket(run, content, make_rng(seed, "draw")) for seed in range(n)]
+    assert not {t.id for t in found} & set(owned)
+    return {r: sum(t.rarity == r for t in found) / n for r in RARITIES}
+
+
+def of_rarity(*rarities):
+    return [t.id for t in content.trinkets if t.rarity in rarities and t.dropped_by is None]
+
+
+def test_good_trinkets_are_hard_to_find():
+    share = drops()
+    assert 0.12 < share["rare"] < 0.2
+    assert 0.02 < share["epic"] < 0.06
+    assert 0.003 < share["legendary"] < 0.025
+    # an achievement that unlocks a good one still helps
+    assert drops(unlocked=())["legendary"] < share["legendary"]
+
+
+def test_owning_the_common_ones_does_not_make_good_ones_likelier():
+    fresh, late = drops(), drops(owned=of_rarity("common")[:6])
+    assert all(abs(fresh[r] - late[r]) < 0.03 for r in RARITIES)
+
+
+def test_a_rarity_you_own_all_of_turns_into_the_one_below():
+    share = drops(owned=of_rarity("rare", "legendary"))
+    assert share["rare"] == share["legendary"] == 0 and share["common"] > 0.9
+    # nothing below either: then it's one from above, and nothing once you own them all
+    assert drops(owned=of_rarity("common"))["rare"] > 0.9
+    run = make_run([])
+    run.trinkets, run.unlocked = of_rarity(*RARITIES), list(UNLOCKS)
+    assert game_engine.draw_trinket(run, content, make_rng(1)) is None
+

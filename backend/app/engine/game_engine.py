@@ -6,6 +6,7 @@ seed, the level and what it is for, so a run replays exactly.
 """
 
 import math
+import random
 from collections.abc import Callable
 from dataclasses import dataclass, field
 
@@ -27,7 +28,7 @@ from app.engine.upgrade_engine import (
 )
 from app.schemas.mineral import Mineral
 from app.schemas.run import FieldItem, Motion, RunState
-from app.schemas.trinket import Trinket
+from app.schemas.trinket import RARITIES, Trinket
 from app.schemas.upgrade import Enhancement
 
 #: Chance that a golden chest holds a trinket instead of gold, with no trinkets yet...
@@ -357,10 +358,8 @@ def collect_item(
         boss_engine.defeat(run)
         result.boss_defeated = True
         own = [t for t in content.trinkets if t.dropped_by == run.boss.id and t.id not in run.trinkets]
-        available = own or trinket_pool(run, content)
-        if available:
-            rng = make_rng(run.seed, run.level, "boss-trinket")
-            result.trinket = rng.choices(available, weights=[t.drop_weight for t in available], k=1)[0]
+        result.trinket = own[0] if own else draw_trinket(run, content, make_rng(run.seed, run.level, "boss-trinket"))
+        if result.trinket:
             result.charges_added = _gain_trinket(run, result.trinket)
             _recompute(run, content)
 
@@ -484,9 +483,8 @@ def _feed_rock(run: RunState, rock: FieldItem, content: GameContent, result: Col
         if run.rocks_fed >= _sooner(run, e.mimic_rocks):
             run.rocks_fed = 0
             rng = make_rng(run.seed, run.level, "mimic", rock.id)
-            available = trinket_pool(run, content)
-            if available and rng.random() < CHEST_TRINKET_CHANCE:
-                trinket = rng.choices(available, weights=[t.drop_weight for t in available], k=1)[0]
+            trinket = draw_trinket(run, content, rng) if rng.random() < CHEST_TRINKET_CHANCE else None
+            if trinket:
                 result.charges_added = _gain_trinket(run, trinket)
                 result.trinket = trinket
                 _recompute(run, content)
@@ -707,10 +705,8 @@ def finish_level(run: RunState, content: GameContent) -> LevelEnd:
     if end.passed:
         e = run.effects
         if e.tithe > 0 and run.shrine >= SHRINE_PRICE:
-            available = trinket_pool(run, content)
-            if available:
-                rng = make_rng(run.seed, run.level, "shrine")
-                end.shrine_trinket = rng.choices(available, weights=[t.drop_weight for t in available], k=1)[0]
+            end.shrine_trinket = draw_trinket(run, content, make_rng(run.seed, run.level, "shrine"))
+            if end.shrine_trinket:
                 _gain_trinket(run, end.shrine_trinket)
                 run.shrine -= SHRINE_PRICE
         if e.heirloom_bonus > 0 and not run.used_active and run.heirloom_total < HEIRLOOM_MAX:
@@ -897,11 +893,8 @@ def chest_trinket_chance(run: RunState) -> float:
 
 
 def _roll_chest_trinket(run: RunState, chest: FieldItem, content: GameContent) -> Trinket | None:
-    available = trinket_pool(run, content)
     rng = make_rng(run.seed, run.level, "chest", chest.id)
-    if not available or rng.random() >= chest_trinket_chance(run):
-        return None
-    return rng.choices(available, weights=[t.drop_weight for t in available], k=1)[0]
+    return draw_trinket(run, content, rng) if rng.random() < chest_trinket_chance(run) else None
 
 
 def _blast(
@@ -1028,14 +1021,33 @@ def _plan(content: GameContent):
     return content.levels
 
 
+def unlocked_trinkets(run: RunState, content: GameContent) -> list[Trinket]:
+    """Trinkets that drop in this run, owned ones included (some need an achievement). The ones only a boss
+    drops aren't among them."""
+    return [t for t in content.trinkets if t.dropped_by is None and (t.unlocked_by is None or t.unlocked_by in run.unlocked)]
+
+
 def trinket_pool(run: RunState, content: GameContent) -> list[Trinket]:
-    """Trinkets that can still drop: not owned yet, and unlocked (some need an achievement). The ones only
-    a boss drops aren't among them."""
-    return [
-        t
-        for t in content.trinkets
-        if t.id not in run.trinkets and t.dropped_by is None and (t.unlocked_by is None or t.unlocked_by in run.unlocked)
-    ]
+    """Trinkets that can still drop: the ones you don't have yet."""
+    return [t for t in unlocked_trinkets(run, content) if t.id not in run.trinkets]
+
+
+def draw_trinket(run: RunState, content: GameContent, rng: random.Random) -> Trinket | None:
+    """A trinket you don't have yet; None if you own them all. How rare it is comes first, drawn from every
+    trinket in the run, so the good ones don't get likelier as you use up the common ones. If you own all
+    of that rarity, it's one from below (from above only when there's nothing left below)."""
+    everything = unlocked_trinkets(run, content)
+    pool = trinket_pool(run, content)
+    if not pool:
+        return None
+    rank = RARITIES.index(_weighted(everything, rng).rarity)
+    order = [*reversed(RARITIES[: rank + 1]), *RARITIES[rank + 1 :]]
+    rarity = next(r for r in order if any(t.rarity == r for t in pool))
+    return _weighted([t for t in pool if t.rarity == rarity], rng)
+
+
+def _weighted(trinkets: list[Trinket], rng: random.Random) -> Trinket:
+    return rng.choices(trinkets, weights=[t.drop_weight for t in trinkets], k=1)[0]
 
 
 def _clamp(x: float, y: float) -> tuple[float, float]:

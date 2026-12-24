@@ -151,7 +151,7 @@ The balance simulator doesn't model payloads, triggers or transformations yet, s
 
 ## Trinkets
 
-Live trinkets in register 2 (`drop_weight` decides how often each drops):
+Live trinkets in register 2. About 4 in 5 you find are common, 1 in 6 is rare, 1 in 25 epic and 1 in 80 legendary (a new player has only one legendary; achievements unlock the others). That comes from adding up each rarity's `drop_weight`s. The rarity is drawn first, from all trinkets including the ones you own, so good ones don't get likelier as you use up the common ones; once you own all of a rarity, you get one from the rarity below. In a run to level 15, chests alone turn up an epic or legendary about 1 time in 5.
 
 | Rarity | Trinkets |
 |---|---|
