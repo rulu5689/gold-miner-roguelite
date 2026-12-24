@@ -158,6 +158,54 @@ describe("trajectories", () => {
     expect(delivered(0.5)).toBe(1);
   });
 
+  describe("Chain Hook never hangs in the air when what it leaps to is gone", () => {
+    const first = () => item("first", 480, 300, { small: false });
+    /** Seconds from the first grab until the hook starts reeling in, and what it brings home. `lose` takes the next item away. */
+    const leap = (params: Partial<HookParams>, next: Item, lose = false) => {
+      const hook = makeHook({ chainRadius: 90, chainChance: 1, ...params });
+      let field = [first(), next];
+      hook.angle = 0;
+      hook.fire();
+      let out = 0;
+      const home: string[] = [];
+      for (let t = 0; t < 20 && (t === 0 || hook.state !== "swinging"); t += 1 / 60) {
+        const ev = hook.update(1 / 60, field);
+        field = field.filter((i) => !ev.grabbed.includes(i) && !ev.drilled.includes(i));
+        if (lose && ev.grabbed.some((i) => i.name === "first")) field = field.filter((i) => i !== next);
+        if (hook.state === "shooting" && hook.carried.length > 0) out += 1 / 60;
+        home.push(...ev.delivered.map((i) => i.name));
+      }
+      return { out, home: home.sort() };
+    };
+
+    it("when it was blown up or fetched on the way", () => {
+      const { out, home } = leap({}, item("next", 545, 330, { small: false }), true);
+      expect(out).toBeLessThan(0.2);
+      expect(home).toEqual(["first"]);
+    });
+
+    it("when a magnet got it first", () => {
+      const { out, home } = leap({ magnetRadius: 45, stickCapacity: 1 }, item("next", 540, 330, { magnetic: true }));
+      expect(out).toBeLessThan(0.2);
+      expect(home).toEqual(["first", "next"]);
+    });
+
+    it("when a pebble got it first", () => {
+      // From every side: where the pebbles are by then decides which of them get there before the hook
+      for (let a = 0; a < Math.PI * 2; a += 0.1) {
+        const { out, home } = leap({ orbiters: 2, stickCapacity: 1 }, item("next", 480 + Math.sin(a) * 75, 300 + Math.cos(a) * 75));
+        expect(out).toBeLessThan(0.2);
+        if (home.includes("first")) expect(home).toEqual(["first", "next"]);
+      }
+    });
+
+    it("when the drill shredded it", () => {
+      const { out, home } = leap({ drill: true }, rock("next", 545, 330));
+      expect(out).toBeLessThan(0.2);
+      expect(home).toEqual(["first"]);
+    });
+  });
+
   it("Orbiting Pebbles snag small items beside the path", () => {
     const items = () => [item("beside", 505, 300)];
     expect(throwAt(makeHook({ orbiters: 2, stickCapacity: 2 }), 0, items()).delivered).toEqual(["beside"]);

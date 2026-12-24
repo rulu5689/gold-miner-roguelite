@@ -314,6 +314,11 @@ export class Hook<T extends Grabbable> {
   // --- Flying out ------------------------------------------------------------------------------
 
   private fly(dt: number, items: readonly T[], events: HookEvents<T>): void {
+    if (this.chainTarget && !this.stillThere(this.chainTarget, items, events)) {
+      this.chainTarget = null;
+      this.state = "reeling";
+      return;
+    }
     const p = this.params;
     const courseBefore = this.course;
     // Steering: each trajectory nudges the course; they all stack.
@@ -345,6 +350,14 @@ export class Hook<T extends Grabbable> {
       this.seekAfterBounce(items);
       this.axis = { ...this.pos };
     }
+  }
+
+  /**
+   * Chain Hook: whether the item it's leaping to can still be caught. It may have been blown up or fetched on the
+   * way, shredded by the drill, or already be on the hook (a magnet got it first).
+   */
+  private stillThere(item: T, items: readonly T[], events: HookEvents<T>): boolean {
+    return items.includes(item) && !this.carried.includes(item) && !events.drilled.includes(item);
   }
 
   /** Bank shots find gold: after a bounce, aim at the nearest treasure ahead. */
