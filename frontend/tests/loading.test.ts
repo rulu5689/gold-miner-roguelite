@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "../src/api/client";
-import { Slices } from "../src/art/slices";
+import { hurriedSlice, Slices } from "../src/art/slices";
 import { GIVE_UP_MS, RequestLine, RETRY_MS, SLOW_MS } from "../src/game/requestLine";
 import { FrameWatch, sharpnessFor } from "../src/ui/screen";
 
@@ -24,6 +24,18 @@ describe("Slices", () => {
     expect(seen).toHaveLength(5);
     expect(slices.steps).toBe(5);
     expect(slices.run(6)).toBe(true);
+  });
+});
+
+describe("hurriedSlice", () => {
+  it("keeps to its few milliseconds while frames are quick", () => {
+    expect(hurriedSlice(12, 5)).toBe(12);
+    expect(hurriedSlice(12, 33)).toBe(12);
+  });
+
+  it("works half the time on a slow computer, but never freezes the screen for long", () => {
+    expect(hurriedSlice(12, 70)).toBe(70);
+    expect(hurriedSlice(12, 900)).toBe(100);
   });
 });
 

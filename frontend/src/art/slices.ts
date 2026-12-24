@@ -1,3 +1,11 @@
+/** A frame that takes longer than this (ms) can't be kept smooth anyway. */
+const SLOW_FRAME = 40;
+/** Even then, show the player something this often (ms). */
+const LONGEST_SLICE = 100;
+
+/** How long to work per frame while loading, if the rest of a frame takes `between` ms: half the time on a slow computer. */
+export const hurriedSlice = (ms: number, between: number): number => (between > SLOW_FRAME ? Math.max(ms, Math.min(between, LONGEST_SLICE)) : ms);
+
 /** Work done a little at a time between frames (painting, mostly), so nothing on screen stutters. */
 export class Slices {
   private done = false;

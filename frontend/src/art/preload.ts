@@ -6,18 +6,17 @@
 import type Phaser from "phaser";
 import type { Mineral } from "../game/types";
 import { paintCompanions } from "./companionArt";
-import { paintDecor } from "./decor";
+import { paintGround } from "./decor";
 import { paintHooks } from "./hookArt";
 import { paintIcons } from "./icons";
 import { paintMiner } from "./minerArt";
-import { paintScenery } from "./scenery";
-import { Slices } from "./slices";
+import { hurriedSlice, Slices } from "./slices";
 import { effectTextures, golemTextures, mineralTexture, SHAPE_VARIANTS } from "./textures";
 
 /** Time per frame for painting ahead, ms: leaves room for a smooth 60 fps. */
 export const SLICE_MS = 6;
 
-/** Everything a level can show, one texture per step. */
+/** Everything that can be in a level, one texture per step. (The pictures of items come later: a new run has none.) */
 export function* paintItems(scene: Phaser.Scene, minerals: readonly Mineral[]): Generator<void> {
   for (const mineral of minerals) {
     for (let shape = 0; shape < SHAPE_VARIANTS; shape++) {
@@ -31,14 +30,19 @@ export function* paintItems(scene: Phaser.Scene, minerals: readonly Mineral[]): 
   yield* paintHooks(scene);
   yield* paintMiner(scene);
   yield* paintCompanions(scene);
-  yield* paintIcons(scene);
 }
 
-/** Work through `slices` while `scene` runs, a few milliseconds per frame. Resolves when it's all done. */
-export function workThrough(scene: Phaser.Scene, slices: Slices, msPerFrame = SLICE_MS, onFrame?: (steps: number) => void): Promise<void> {
+/**
+ * Work through `slices` while `scene` runs, a few milliseconds per frame. Resolves when it's all done.
+ * `hurry`: on a slow computer, work as long as each frame takes anyway (for loading screens).
+ */
+export function workThrough(scene: Phaser.Scene, slices: Slices, msPerFrame = SLICE_MS, { onFrame, hurry = false }: { onFrame?: (steps: number) => void; hurry?: boolean } = {}): Promise<void> {
   return new Promise((resolve) => {
+    let stopped = performance.now();
     const work = () => {
-      const done = slices.run(msPerFrame);
+      const between = performance.now() - stopped;
+      const done = slices.run(hurry ? hurriedSlice(msPerFrame, between) : msPerFrame);
+      stopped = performance.now();
       onFrame?.(slices.steps);
       if (!done) return;
       scene.events.off("update", work);
@@ -50,12 +54,15 @@ export function workThrough(scene: Phaser.Scene, slices: Slices, msPerFrame = SL
 }
 
 /** A level's scenery, a step at a time. */
-export function* paintLevel(scene: Phaser.Scene, { seed, level }: { seed: number; level: number }): Generator<void> {
-  yield* paintScenery(scene, level);
-  yield* paintDecor(scene, seed, level);
+export const paintLevel = (scene: Phaser.Scene, { seed, level }: { seed: number; level: number }): Generator<void> => paintGround(scene, seed, level);
+
+/** What can wait until the player is looking at a menu: this level's scenery, then any item pictures still missing. */
+function* paintRest(scene: Phaser.Scene, level: { seed: number; level: number }): Generator<void> {
+  yield* paintLevel(scene, level);
+  yield* paintIcons(scene);
 }
 
 /** Paint this level's scenery while `scene` is showing (after `delayMs`, when it has finished moving in). */
 export function paintAhead(scene: Phaser.Scene, level: { seed: number; level: number }, delayMs = 400): void {
-  scene.time.delayedCall(delayMs, () => void workThrough(scene, new Slices(paintLevel(scene, level))));
+  scene.time.delayedCall(delayMs, () => void workThrough(scene, new Slices(paintRest(scene, level))));
 }

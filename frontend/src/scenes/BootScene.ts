@@ -5,7 +5,7 @@ import { GameApi } from "../api/game";
 import { PlayerApi } from "../api/player";
 import { checkBackendHealth } from "../api/health";
 import { BoardImage } from "../art/plates";
-import { paintItems, paintLevel, workThrough } from "../art/preload";
+import { paintAhead, paintItems, paintLevel, workThrough } from "../art/preload";
 import { Slices } from "../art/slices";
 import { ART_SCALE, mineralTexture, SHAPE_VARIANTS } from "../art/textures";
 import { TitleShow } from "../components/titleShow";
@@ -120,9 +120,9 @@ export class BootScene extends Phaser.Scene {
   private async paintAll(going: GoingOn | null, onProgress: (share: number) => void): Promise<void> {
     const minerals = this.registry.get("minerals") as Mineral[];
     const total = minerals.length * SHAPE_VARIANTS;
-    await workThrough(this, new Slices(paintItems(this, minerals)), PAINT_MS, (steps) => onProgress(steps / total));
+    await workThrough(this, new Slices(paintItems(this, minerals)), PAINT_MS, { hurry: true, onFrame: (steps) => onProgress(steps / total) });
     const next = going ?? { seed: this.nextSeed, level: 1 };
-    await workThrough(this, new Slices(paintLevel(this, next)), PAINT_MS);
+    await workThrough(this, new Slices(paintLevel(this, next)), PAINT_MS, { hurry: true });
   }
 
   /** A row of treasure (and trouble) under the title, gently bobbing. */
@@ -172,6 +172,7 @@ export class BootScene extends Phaser.Scene {
   private showMenu(going: GoingOn | null, prompt: Phaser.GameObjects.Text): void {
     const api = this.registry.get("api") as GameApi;
     this.showcase(this.registry.get("minerals") as Mineral[]);
+    paintAhead(this, going ?? { seed: this.nextSeed, level: 1 }); // the pictures of items: not needed to start
 
     const press = forTouch("Tap", "Press SPACE or click");
     prompt.setText(going ? `${press} to continue   ·   Level ${going.level}` : `${press} to start`);

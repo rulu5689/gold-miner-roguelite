@@ -239,21 +239,6 @@ Press **Practice** (or **P**) on the title screen to play any level (1–15) on 
 
 Every sound is synthesised in code with Web Audio (`frontend/src/audio/`), like the art: no audio files. Throws whoosh, the winch clicks while reeling (lower and louder with heavy loads), grabs clunk (rocks thud), coins ding when the money lands (brighter for bigger hauls), crits chime, big hauls and jackpots get a fanfare, plus explosions, snake hisses, shattering crystals, bounces, lightning, transformations, achievements, the last-10-seconds tick and level jingles. Background music is a seeded groove in A minor pentatonic (`audio/music.ts`), new for every level, that gets busier in the last 10 seconds and ducks under the pause menu. Volume, music and sound effects levels are in Options. Sound starts after your first click or key press (browsers require it).
 
-## Pictures and effects
-
-Everything you see is drawn in code (`frontend/src/art/`), no image files. A few places to start:
-
-- `icons.ts`: a picture for every enhancement, trinket and transformation, by id, built from the shapes in `iconParts.ts`. **A new item needs one** (a test checks that every live item has a picture; until then it shows a chest). `ui/icon.ts` puts them on screen (`icon`, `medal`).
-- `textures.ts` (gold, rocks, gems, bosses), `itemArt.ts` (chest, TNT, pot, mole, scarab, snake, crystals), `companionArt.ts` and `minerArt.ts`: everything in and above the ground.
-- `plates.ts`: the wood-and-brass boards, buttons, cards and tiles behind every menu. `ui/hud.ts` is the in-level display.
-- `logo.ts` and `components/titleShow.ts`: the title, with the miner hauling at the O.
-- `components/spectacle.ts`: the big moments. Transformations, trinkets flying to their place, haul counts, the last seconds and the "Time's up!" sign.
-- `components/magnetView.ts`, `auras.ts`: what Magnetron and the other transformations look like on the hook. `ambience.ts`: lanterns, mushrooms and dust.
-
-Effects read two settings: *screen shake* and *effects: reduced*. Anything that repeats on every grab stays small (no shake, no flash).
-
-**Loading.** The title screen paints the pictures while it says "Loading" (`art/preload.ts`), and the next level's scenery is painted during the screens before it, so a level starts at full speed. The first frames of a level don't count toward the clock, and on a slow connection the game holds still rather than letting time run while it waits for an answer.
-
 ## Pause menu, achievements and the collection
 
 Press **Esc** in a level to pause: Resume, Items, Achievements, Options, Save and quit. On the title screen, the buttons along the bottom open Practice, Items, Achievements and Options (keys **P**, **I**, **A**, **O**).
@@ -262,7 +247,7 @@ Press **Esc** in a level to pause: Resume, Items, Achievements, Options, Save an
 
 - **Items:** every live enhancement, trinket and transformation. Items you've owned in any run are revealed; the rest show as ???. Bright tiles are what you own this run (for trinkets, the ones in use; a faded one is in your bag), and locked trinkets say which achievement unlocks them. The Transformations tab shows every family with the pieces you have lit up.
 - **Achievements:** 30 of them in four groups (Progress, Skill, Builds, Odd Jobs), with progress bars. Some are hidden until unlocked. An unlock shows a toast over whatever screen you're on.
-- **Options:** volume, music and sound effects levels (Left/Right), screen shake, reduced effects, sharp or fast graphics, the controls, and reset progress.
+- **Options:** volume, music and sound effects levels (Left/Right), screen shake, particle effects (full or reduced), graphics (sharp or fast), the controls, and reset progress.
 
 Four trinkets start **locked** and only drop from chests once their achievement is unlocked: Midas Crown (Big Haul: one haul worth $1,000), Golden Gloves (Deep Pockets: $20,000 in a run), Hourglass of Ages (Into the Dark: reach level 6) and Titan Winch (Rock Bottom: 8 rocks in one level).
 
@@ -388,19 +373,28 @@ cd backend && source .venv/bin/activate && python -m app.registers --markdown ..
 
 ## Graphics
 
-All art is drawn in code; there are no image files.
+Everything you see is drawn in code with the Canvas 2D API; there are no image files. Textures are painted once and then used as images. In `frontend/src/art/`:
 
-- `frontend/src/art/textures.ts` paints every item, the scenery and the particle sprites once with the Canvas 2D API (gradients, soft shadows, facets) and reuses them as images. Gold nuggets and rocks get 3 shape variants each.
-- `frontend/src/art/effects.ts`: dust, sparkles, explosions and coins flying to the money counter.
-- `frontend/src/art/decor.ts`: each level's scenery (mine supports with lanterns, glowing mushrooms, crystal veins, cave nooks), seeded per level. Looks only.
-- `frontend/src/components/miner.ts`: the miner and winch (the drum spins with the rope, the arm cranks while reeling). Hook forms are drawn in `components/drawHook.ts`, along the rope's real (possibly curved) path.
+- `textures.ts` (gold, rocks, gems, bosses; nuggets and rocks get 3 shapes each), `itemArt.ts` (chest, TNT, pot, mole, scarab, snake, crystals), `companionArt.ts`, `minerArt.ts`, `hookArt.ts`: everything in and above the ground.
+- `scenery.ts`: sky, hills and the earth, which changes every five levels. `decor.ts` adds each level's own bits (mine supports with lanterns, glowing mushrooms, crystal veins, caves), seeded, looks only.
+- `icons.ts`: a picture for every enhancement, trinket and transformation, by id, built from the shapes in `iconParts.ts`. **A new item needs one** (a test checks that every live item has a picture; without one it shows a chest). `ui/icon.ts` puts them on screen.
+- `plates.ts`: the wood-and-brass boards, buttons, cards and tiles behind every menu. `logo.ts`: the title.
+- `effects.ts`: dust, sparkles, explosions and coins flying to the money counter.
+
+In `frontend/src/components/`:
+
+- `miner.ts`: the miner and winch (the drum spins with the rope, the arm cranks while reeling). Hook forms are drawn in `drawHook.ts`, along the rope's real (possibly curved) path.
+- `spectacle.ts`: the big moments. Transformations, trinkets flying to their place, haul counts, the last seconds and the "Time's up!" sign.
+- `magnetView.ts` and `auras.ts`: what Magnetron and the other transformations look like. `ambience.ts`: lanterns, mushrooms and dust. `titleShow.ts`: the miner hauling at the title's O.
+
+Effects follow the settings *screen shake* and *particle effects*. Anything that repeats on every grab stays small (no shake, no flash).
 
 **Animation:** items grabbed from a distance (magnet, Black Hole, pebbles, Lodestone, lightning, Kraken lash) fly onto the hook instead of jumping; the claw opens wide as it flies out and snaps shut on a load; carried loot sways on the rope and caught creatures struggle; collected items shrink into the winch; the miner heaves harder on heavy loads, hops on big hauls and flinches at snake bites; the money counter rolls up and the timer swells on every tick in the last 10 seconds.
 
 The hook (`frontend/src/entities/Hook.ts`) flies along a path: its heading can be changed mid-flight by stacking trajectory modifiers (curve, wave, homing, gravity, wall and obstacle bounces, chain leaps), and reeling brings it back along that path (curves and waves pull taut and come straight home).
 - `frontend/src/ui/`: the in-level HUD (`hud.ts`) and shared text and panel styles (`style.ts`).
 
-**Loading:** nothing is painted while you play. The title screen paints every item (with a progress bar) and the first level's scenery; the screens between levels paint the next level's, a few milliseconds per frame (`art/preload.ts`, `art/slices.ts`). The game runs on real time, not on frame counts, so a slow computer shows fewer frames but never slow motion (Phaser's own frame smoothing did exactly that for the first seconds of a level, so it's off).
+**Loading:** nothing is painted while you play. The title screen paints everything that can be in a level (with a progress bar) and the first level's scenery, then the pictures of items while its menu is showing; the screens between levels paint the next level's scenery, a few milliseconds per frame (`art/preload.ts`, `art/slices.ts`). The game runs on real time, not on frame counts, so a slow computer shows fewer frames but never slow motion (Phaser's own frame smoothing did exactly that for the first seconds of a level, so it's off).
 
 **Slow or broken connections:** the backend decides what everything pays, so calls go out one after another (`game/requestLine.ts`) and a throw's whole haul is one call. If an answer takes more than 1.5 s, the game holds still, clock included, and says so; dropped calls are tried again for about a minute. If an answer got lost on the way, the level goes on from the run as the backend has it.
 

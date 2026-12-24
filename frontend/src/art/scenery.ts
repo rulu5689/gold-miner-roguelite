@@ -43,6 +43,9 @@ const hillsKey = "scenery:hills";
 const cloudKey = (i: number) => `scenery:cloud:${i}`;
 const earthKey = (earth: number) => `scenery:earth:${earth}`;
 
+/** Where the earth's texture starts: its top is grass, hanging over the edge. */
+export const EARTH_TOP = G - LIP;
+
 /** Paints a texture `w` x `h` units large in steps; it appears once it's finished. */
 function* paintLayer(scene: Phaser.Scene, key: string, w: number, h: number, draw: (ctx: Ctx) => Generator<void>): Generator<void> {
   if (scene.textures.exists(key)) return;
@@ -56,6 +59,9 @@ function* paintLayer(scene: Phaser.Scene, key: string, w: number, h: number, dra
   if (!scene.textures.exists(key)) scene.textures.addCanvas(key, canvas);
 }
 
+/** The earth of this level as painted, to paint more onto. Call `paintScenery` first. */
+export const plainEarth = (scene: Phaser.Scene, level: number): HTMLCanvasElement => scene.textures.get(earthKey(earthOf(level))).getSourceImage() as HTMLCanvasElement;
+
 /** Everything `addScenery` needs for this level. */
 export function* paintScenery(scene: Phaser.Scene, level: number): Generator<void> {
   yield* paintLayer(scene, skyKey, W, G + LIP, paintSky);
@@ -66,9 +72,10 @@ export function* paintScenery(scene: Phaser.Scene, level: number): Generator<voi
 
 /**
  * Put the scenery into the scene, at depth 0 and in order: sky, drifting clouds, hills, earth.
- * `unit`: scene units per world unit (menus are laid out in larger ones).
+ * `unit`: scene units per world unit (menus are laid out in larger ones). `ground`: a texture to use
+ * for the earth, if this level has its own (see decor.ts).
  */
-export function addScenery(scene: Phaser.Scene, level: number, unit = 1): void {
+export function addScenery(scene: Phaser.Scene, level: number, unit = 1, ground = earthKey(earthOf(level))): void {
   for (const step of paintScenery(scene, level)) void step;
   const add = (key: string, x: number, y: number, w: number) => {
     const image = scene.add.image(x * unit, y * unit, key).setOrigin(0);
@@ -93,7 +100,7 @@ export function addScenery(scene: Phaser.Scene, level: number, unit = 1): void {
     cloud.setX((path.at * (W + 260) - 260) * unit);
   }
   add(hillsKey, 0, 0, W);
-  add(earthKey(earthOf(level)), 0, G - LIP, W);
+  add(ground, 0, EARTH_TOP, W);
 }
 
 // --- Above ground ----------------------------------------------------------------------------

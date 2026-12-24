@@ -1,6 +1,6 @@
 import Phaser from "phaser";
 import type { GameApi } from "../api/game";
-import { addDecor, decorLights } from "../art/decor";
+import { decorLights, groundTexture } from "../art/decor";
 import { paintHooks } from "../art/hookArt";
 import { Effects } from "../art/effects";
 import { addScenery } from "../art/scenery";
@@ -260,8 +260,7 @@ export class GameScene extends Phaser.Scene {
     this.field = this.run.items.map((item) => this.toHookItem(item));
 
     effectTextures(this);
-    addScenery(this, this.run.level);
-    addDecor(this, this.run.seed, this.run.level);
+    addScenery(this, this.run.level, 1, groundTexture(this, this.run.seed, this.run.level));
     this.ambience = new Ambience(this, decorLights(this.run.seed, this.run.level));
     this.miner = new Miner(this, HOOK_ORIGIN.x, HOOK_ORIGIN.y, GROUND_Y);
     this.miner.wear(this.run.transformations);

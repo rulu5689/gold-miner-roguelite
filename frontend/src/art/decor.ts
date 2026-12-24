@@ -5,8 +5,8 @@
 import type Phaser from "phaser";
 import { GAME_HEIGHT, GAME_WIDTH } from "../config";
 import { GROUND_Y } from "../game/layout";
-import { sharpness } from "../ui/screen";
 import { fillPoly, glow, ramp, seeded, type Ctx } from "./canvas";
+import { EARTH_TOP, paintScenery, plainEarth } from "./scenery";
 
 /** Where something glows, so the scene can make it flicker. */
 export interface Light {
@@ -241,19 +241,27 @@ function mushrooms(ctx: Ctx, p: Prop): void {
   }
 }
 
-const decorKey = (seed: number, level: number) => `decor:${seed}:${level}`;
+const groundKey = (seed: number, level: number) => `ground:${seed}:${level}`;
 
-/** Paints a level's decor one bit at a time (see Slices); the texture appears once it's finished. */
-export function* paintDecor(scene: Phaser.Scene, seed: number, level: number): Generator<void> {
-  const key = decorKey(seed, level);
+/**
+ * Paints a level's own ground one bit at a time (see Slices): the earth with this level's decor on it, in
+ * one texture, so the screen's largest picture is only drawn once per frame. It appears once it's finished.
+ */
+export function* paintGround(scene: Phaser.Scene, seed: number, level: number): Generator<void> {
+  const key = groundKey(seed, level);
   if (scene.textures.exists(key)) return;
-  const k = sharpness();
+  yield* paintScenery(scene, level);
+  const earth = plainEarth(scene, level);
   const canvas = document.createElement("canvas");
-  canvas.width = Math.ceil(GAME_WIDTH * k);
-  canvas.height = Math.ceil(GAME_HEIGHT * k);
+  canvas.width = earth.width;
+  canvas.height = earth.height;
   const ctx = canvas.getContext("2d");
   if (!ctx) return;
+  ctx.drawImage(earth, 0, 0);
+  yield;
+  const k = earth.width / GAME_WIDTH;
   ctx.scale(k, k);
+  ctx.translate(0, -EARTH_TOP);
   for (const prop of decorProps(seed, level)) {
     if (prop.kind === "cave") cave(ctx, prop.x, prop.y, seeded(prop.seed));
     else if (prop.kind === "vein") vein(ctx, prop.x, prop.y, seeded(prop.seed));
@@ -262,14 +270,13 @@ export function* paintDecor(scene: Phaser.Scene, seed: number, level: number): G
     yield;
   }
   if (scene.textures.exists(key)) return; // painted in one go meanwhile
-  // Only one level's decor is kept in memory.
-  for (const old of scene.textures.getTextureKeys()) if (old.startsWith("decor:")) scene.textures.remove(old);
+  // Only one level's ground is kept in memory.
+  for (const old of scene.textures.getTextureKeys()) if (old.startsWith("ground:")) scene.textures.remove(old);
   scene.textures.addCanvas(key, canvas);
 }
 
-/** Put a level's decor (transparent except for the bits above) into the scene. */
-export function addDecor(scene: Phaser.Scene, seed: number, level: number): Phaser.GameObjects.Image {
-  for (const step of paintDecor(scene, seed, level)) void step;
-  const image = scene.add.image(0, 0, decorKey(seed, level)).setOrigin(0);
-  return image.setScale(GAME_WIDTH / image.width);
+/** The texture of a level's own ground, for `addScenery` (painted now if it wasn't yet). */
+export function groundTexture(scene: Phaser.Scene, seed: number, level: number): string {
+  for (const step of paintGround(scene, seed, level)) void step;
+  return groundKey(seed, level);
 }
