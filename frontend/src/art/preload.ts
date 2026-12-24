@@ -6,6 +6,7 @@
 import type Phaser from "phaser";
 import type { Mineral } from "../game/types";
 import { paintDecor } from "./decor";
+import { paintScenery } from "./scenery";
 import { Slices } from "./slices";
 import { golemTextures, mineralTexture, SHAPE_VARIANTS } from "./textures";
 
@@ -38,7 +39,13 @@ export function workThrough(scene: Phaser.Scene, slices: Slices, msPerFrame = SL
   });
 }
 
+/** A level's scenery, a step at a time. */
+export function* paintLevel(scene: Phaser.Scene, { seed, level }: { seed: number; level: number }): Generator<void> {
+  yield* paintScenery(scene, level);
+  yield* paintDecor(scene, seed, level);
+}
+
 /** Paint this level's scenery while `scene` is showing (after `delayMs`, when it has finished moving in). */
-export function paintAhead(scene: Phaser.Scene, { seed, level }: { seed: number; level: number }, delayMs = 400): void {
-  scene.time.delayedCall(delayMs, () => void workThrough(scene, new Slices(paintDecor(scene, seed, level))));
+export function paintAhead(scene: Phaser.Scene, level: { seed: number; level: number }, delayMs = 400): void {
+  scene.time.delayedCall(delayMs, () => void workThrough(scene, new Slices(paintLevel(scene, level))));
 }

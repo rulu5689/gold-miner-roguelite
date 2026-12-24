@@ -1,5 +1,5 @@
 import Phaser from "phaser";
-import { GAME_HEIGHT, GAME_WIDTH } from "./config";
+import { loadProfile } from "./game/profile";
 import { BootScene } from "./scenes/BootScene";
 import { GameScene } from "./scenes/GameScene";
 import { LevelEndScene } from "./scenes/LevelEndScene";
@@ -7,12 +7,12 @@ import { PauseScene } from "./scenes/PauseScene";
 import { PracticeScene } from "./scenes/PracticeScene";
 import { ToastScene } from "./scenes/ToastScene";
 import { UpgradeScene } from "./scenes/UpgradeScene";
+import { canvasSize } from "./ui/screen";
 
 const game = new Phaser.Game({
   type: Phaser.AUTO,
   parent: "game",
-  width: GAME_WIDTH,
-  height: GAME_HEIGHT,
+  ...canvasSize(loadProfile().settings.graphics),
   backgroundColor: "#0b0603",
   antialias: true,
   // Phaser's smoothing counts every frame as at most 1/60 s for the first 120 frames (and again each time the

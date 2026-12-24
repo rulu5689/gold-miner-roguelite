@@ -10,6 +10,7 @@ import { achievementsView } from "../ui/achievementsView";
 import { askText } from "../ui/askText";
 import { itemsView } from "../ui/itemsView";
 import { ButtonList, MenuButton } from "../ui/menu";
+import { setGraphics } from "../ui/screen";
 import { panel, textStyle, titleStyle, uiCamera } from "../ui/style";
 import { forTouch } from "../ui/touch";
 
@@ -127,7 +128,7 @@ export class PauseScene extends Phaser.Scene {
     };
     const left = cx - 530;
     const w = 520;
-    const row = (i: number) => 170 + i * 64;
+    const row = (i: number) => 164 + i * 58;
 
     // Volume: Left/Right in 10% steps; Enter or a press in the middle cycles up and wraps to 0 after 100%
     const volume = (i: number, label: string, key: "masterVolume" | "musicVolume" | "sfxVolume") => {
@@ -161,7 +162,14 @@ export class PauseScene extends Phaser.Scene {
       save();
       fx.setText(fxText());
     }, 22);
-    const reset = new MenuButton(this, this.layer, left, row(5), w, 52, "Reset all progress", () => {
+    const sharpText = () => `Graphics:  ${s.graphics === "sharp" ? "Sharp" : "Fast (for slower computers)"}`;
+    const sharp = new MenuButton(this, this.layer, left, row(5), w, 52, sharpText(), () => {
+      s.graphics = s.graphics === "sharp" ? "fast" : "sharp";
+      save();
+      setGraphics(this.game, s.graphics);
+      sharp.setText(sharpText());
+    }, 22);
+    const reset = new MenuButton(this, this.layer, left, row(6), w, 52, "Reset all progress", () => {
       if (!this.resetArmed) {
         this.resetArmed = true;
         reset.setText("Really erase achievements and items? Again");
@@ -173,8 +181,8 @@ export class PauseScene extends Phaser.Scene {
       reset.setText("Progress erased");
       this.resetArmed = false;
     }, 22);
-    const buttons = [master, music, sfx, shake, fx, reset];
-    if (this.saveCodes) buttons.push(new MenuButton(this, this.layer, left, row(6), w, 52, "Save code: play on another device", () => this.show("save"), 22));
+    const buttons = [master, music, sfx, shake, fx, sharp, reset];
+    if (this.saveCodes) buttons.push(new MenuButton(this, this.layer, left, row(7), w, 52, "Save code: play on another device", () => this.show("save"), 22));
     this.layer.add(this.add.text(left + w / 2, row(buttons.length) + 4, forTouch("Tap ◀ or ▶ to change volume", "Up/Down to choose, Left/Right to change volume"), textStyle(15, "#a1887f")).setOrigin(0.5, 0));
 
     const rx = cx + 40;

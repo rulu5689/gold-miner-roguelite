@@ -1,0 +1,385 @@
+/** The miner and the winch as textures, in parts so they can move: body, head, arms, drum, crank, frame. */
+import type Phaser from "phaser";
+import { ART_SCALE, fillPoly, glow, paint, ramp, type Ctx } from "./canvas";
+
+export type MinerPart = "frame" | "drum" | "crank" | "body" | "head" | "headBlink" | "upperArm" | "foreArm" | "beam";
+
+/** Size of each part and where its pivot sits in it (world units). */
+export const MINER_PARTS: Record<MinerPart, { w: number; h: number; px: number; py: number }> = {
+  frame: { w: 280, h: 70, px: 140, py: 56 }, // pivot: middle of the platform, at ground level
+  drum: { w: 48, h: 48, px: 24, py: 24 },
+  crank: { w: 34, h: 14, px: 7, py: 7 }, // pivot: the axle; the handle sits 18 further right
+  body: { w: 56, h: 72, px: 28, py: 66 }, // pivot: between the feet
+  head: { w: 56, h: 56, px: 26, py: 44 }, // pivot: the neck
+  headBlink: { w: 56, h: 56, px: 26, py: 44 },
+  upperArm: { w: 40, h: 18, px: 8, py: 9 }, // pivot: the shoulder, pointing right
+  foreArm: { w: 42, h: 18, px: 7, py: 9 }, // pivot: the elbow, pointing right
+  beam: { w: 90, h: 60, px: 2, py: 30 },
+};
+export const CRANK_REACH = 18;
+export const UPPER_ARM = 23;
+export const FORE_ARM = 25;
+
+const SKIN = ["#ffdcae", "#eeb880", "#c98a55"] as const;
+const SHIRT = ["#f0564a", "#cf2f2a", "#8f1a1c"] as const;
+const DENIM = ["#5b7fd6", "#3a57b0", "#22356f"] as const;
+const LINE = "#2a1408";
+
+/** Fill the current path with a color ramp, with a dark outline around it. */
+function solid(ctx: Ctx, path: Path2D, style: string | CanvasGradient, line = 2.4): void {
+  ctx.lineJoin = "round";
+  ctx.lineWidth = line;
+  ctx.strokeStyle = LINE;
+  ctx.stroke(path);
+  ctx.fillStyle = style;
+  ctx.fill(path);
+}
+
+const rounded = (x: number, y: number, w: number, h: number, r: number | number[]): Path2D => {
+  const p = new Path2D();
+  p.roundRect(x, y, w, h, r);
+  return p;
+};
+const oval = (x: number, y: number, rx: number, ry: number, turn = 0): Path2D => {
+  const p = new Path2D();
+  p.ellipse(x, y, rx, ry, turn, 0, Math.PI * 2);
+  return p;
+};
+
+function plank(ctx: Ctx, x: number, y: number, w: number, h: number): void {
+  solid(ctx, rounded(x, y, w, h, 2), ramp(ctx, 0, y, 0, y + h, "#c08a4e", "#94622f", "#664019"), 2);
+  ctx.strokeStyle = "rgba(60,34,12,0.5)";
+  ctx.lineWidth = 0.7;
+  for (const k of [0.38, 0.7]) {
+    ctx.beginPath();
+    ctx.moveTo(x + 3, y + h * k);
+    ctx.quadraticCurveTo(x + w / 2, y + h * k + (k > 0.5 ? 1 : -1), x + w - 3, y + h * k);
+    ctx.stroke();
+  }
+  ctx.fillStyle = "rgba(255,230,180,0.5)";
+  ctx.fillRect(x + 2, y + 0.6, w - 4, 1);
+  for (const nx of [x + 5, x + w - 5]) {
+    ctx.fillStyle = "#3b3f44";
+    ctx.beginPath();
+    ctx.arc(nx, y + h / 2, 1.3, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
+/** A beam from one point to another. */
+function beam(ctx: Ctx, x0: number, y0: number, x1: number, y1: number, width: number): void {
+  ctx.lineCap = "round";
+  for (const [w, style] of [[width + 2.4, LINE], [width, "#7a4e25"], [width * 0.45, "#b17d45"]] as const) {
+    ctx.strokeStyle = style;
+    ctx.lineWidth = w;
+    ctx.beginPath();
+    ctx.moveTo(x0 - (w < width ? 1 : 0), y0);
+    ctx.lineTo(x1 - (w < width ? 1 : 0), y1);
+    ctx.stroke();
+  }
+}
+
+function drawFrame(ctx: Ctx, ox: number, oy: number): void {
+  ctx.translate(ox, oy);
+  const axle = -26; // the drum's axle above the ground
+  // The shaft: a dark opening in the platform the rope goes down through
+  fillPoly(ctx, [[-30, -7], [30, -7], [36, 12], [-36, 12]], ramp(ctx, 0, -7, 0, 12, "#120804", "rgba(18,8,4,0.0)"));
+  // Two stretches of planks on stout feet
+  for (const side of [-1, 1]) {
+    for (const x of [side * 118 - 5, side * 44 - 5]) solid(ctx, rounded(x, -1, 10, 10, 2), ramp(ctx, x, 0, x + 10, 0, "#8a5a2c", "#5a3816"), 1.8);
+    const x0 = side < 0 ? -130 : 32;
+    for (let i = 0; i < 3; i++) plank(ctx, x0 + i * 33, -8, 32, 8);
+  }
+  // The frame the drum hangs in
+  for (const side of [-1, 1]) {
+    beam(ctx, side * 38, -8, side * 9, axle - 2, 7);
+    // An iron strap where it meets the platform
+    solid(ctx, rounded(side * 38 - 6, -13, 12, 6, 2), ramp(ctx, 0, -13, 0, -7, "#9aa6ad", "#59646b"), 1.6);
+  }
+  // A crate with sticks of dynamite, and a sack
+  solid(ctx, rounded(74, -26, 26, 18, 2), ramp(ctx, 0, -26, 0, -8, "#b98247", "#7c4f24"), 2);
+  ctx.strokeStyle = "rgba(60,34,12,0.6)";
+  ctx.lineWidth = 1;
+  ctx.strokeRect(77, -23, 20, 12);
+  ctx.beginPath();
+  ctx.moveTo(77, -23);
+  ctx.lineTo(97, -11);
+  ctx.stroke();
+  for (let i = 0; i < 4; i++) {
+    solid(ctx, rounded(77 + i * 5.2, -34 + (i % 2) * 2, 4.4, 10, 1.5), ramp(ctx, 77 + i * 5.2, 0, 82 + i * 5.2, 0, "#ff7a6b", "#c62f28"), 1.2);
+  }
+  solid(ctx, oval(112, -14, 10, 8.5), ramp(ctx, 104, -22, 118, -6, "#d8b98a", "#9a7a4c"), 2);
+  solid(ctx, rounded(108.5, -26, 7, 6, 2), "#c4a472", 1.6);
+  ctx.strokeStyle = "#6b4a22";
+  ctx.lineWidth = 1.6;
+  ctx.beginPath();
+  ctx.moveTo(108, -20.5);
+  ctx.lineTo(116, -20.5);
+  ctx.stroke();
+}
+
+function drawDrum(ctx: Ctx, c: number): void {
+  const r = 17;
+  // Iron rim
+  solid(ctx, oval(c, c, r + 3, r + 3), ramp(ctx, c - r, c - r, c + r, c + r, "#d9e0e4", "#7f8b93", "#475158"), 2.4);
+  ctx.fillStyle = ramp(ctx, c - r, c - r, c + r, c + r, "#c48c4c", "#8c5a2a", "#5d3916");
+  ctx.beginPath();
+  ctx.arc(c, c, r, 0, Math.PI * 2);
+  ctx.fill();
+  // Rope wound around it, seen end-on
+  for (let k = 0; k < 4; k++) {
+    ctx.strokeStyle = k % 2 ? "#e3c795" : "#b9935a";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(c, c, r - 1.5 - k * 1.9, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+  ctx.strokeStyle = "rgba(74,44,16,0.55)";
+  ctx.lineWidth = 0.9;
+  for (let i = 0; i < 28; i++) {
+    const a = (i / 28) * Math.PI * 2;
+    ctx.beginPath();
+    ctx.moveTo(c + Math.cos(a) * (r - 8.6), c + Math.sin(a) * (r - 8.6));
+    ctx.lineTo(c + Math.cos(a + 0.12) * (r - 0.4), c + Math.sin(a + 0.12) * (r - 0.4));
+    ctx.stroke();
+  }
+  // Spokes and hub, so the turning shows
+  for (let i = 0; i < 3; i++) {
+    ctx.save();
+    ctx.translate(c, c);
+    ctx.rotate((i * Math.PI) / 3);
+    solid(ctx, rounded(-r, -2, r * 2, 4, 1.5), ramp(ctx, 0, -2, 0, 2, "#a26e36", "#6d4319"), 1.4);
+    ctx.restore();
+  }
+  for (let i = 0; i < 6; i++) {
+    const a = ((i + 0.5) / 6) * Math.PI * 2;
+    ctx.fillStyle = "#2f373d";
+    ctx.beginPath();
+    ctx.arc(c + Math.cos(a) * (r + 1.7), c + Math.sin(a) * (r + 1.7), 1.1, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  solid(ctx, oval(c, c, 5, 5), ramp(ctx, c - 5, c - 5, c + 5, c + 5, "#e6ecef", "#5d6870"), 1.8);
+}
+
+function drawCrank(ctx: Ctx, x: number, y: number): void {
+  solid(ctx, rounded(x - 3, y - 2.5, CRANK_REACH + 5, 5, 2.5), ramp(ctx, 0, y - 3, 0, y + 3, "#e4eaed", "#76828a"), 2);
+  solid(ctx, oval(x, y, 3.6, 3.6), "#aab4ba", 1.6);
+  solid(ctx, oval(x + CRANK_REACH, y, 4.2, 4.2), ramp(ctx, x + CRANK_REACH - 4, y - 4, x + CRANK_REACH + 4, y + 4, "#e08a4a", "#8e4a1c"), 2);
+}
+
+/** Legs, overalls and shirt; the head and arms are separate. */
+function drawBody(ctx: Ctx, ox: number, oy: number): void {
+  ctx.translate(ox, oy);
+  // Legs, then boots
+  for (const side of [-1, 1]) {
+    const x = side < 0 ? -12.5 : 2.5;
+    solid(ctx, rounded(x, -25, 10, 22, 3), ramp(ctx, x, 0, x + 10, 0, DENIM[0], DENIM[1], DENIM[2]));
+    ctx.fillStyle = "rgba(255,255,255,0.14)";
+    ctx.beginPath();
+    ctx.ellipse(x + 4.5, -14, 3, 4, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = DENIM[2];
+    ctx.fillRect(x, -7.5, 10, 2.2); // turned-up hem
+    const boot = new Path2D(`M${x - 0.5} -6 h10.5 v2 q5 .5 5 4.5 v1.5 h-15.5 z`);
+    solid(ctx, boot, ramp(ctx, 0, -6, 0, 2, "#8a5a33", "#4d2c14"));
+    ctx.fillStyle = "#2b1a0e";
+    ctx.fillRect(x - 0.5, 0.4, 15.5, 1.8);
+  }
+  // Shirt
+  const shirt = new Path2D("M-14 -47 Q-15 -54 -7 -55.5 H7 Q15 -54 14.5 -47 L15 -28 H-14.5 Z");
+  solid(ctx, shirt, ramp(ctx, -15, -55, 15, -28, SHIRT[0], SHIRT[1], SHIRT[2]));
+  // Checks on the shirt
+  ctx.save();
+  ctx.clip(shirt);
+  ctx.strokeStyle = "rgba(70,8,10,0.28)";
+  ctx.lineWidth = 1.4;
+  for (let x = -12; x <= 14; x += 6.4) {
+    ctx.beginPath();
+    ctx.moveTo(x, -56);
+    ctx.lineTo(x, -26);
+    ctx.stroke();
+  }
+  for (let y = -52; y <= -28; y += 6.4) {
+    ctx.beginPath();
+    ctx.moveTo(-16, y);
+    ctx.lineTo(16, y);
+    ctx.stroke();
+  }
+  ctx.restore();
+  // Overalls: bib, straps, pocket, brass buttons
+  for (const side of [-1, 1]) {
+    ctx.lineCap = "round";
+    for (const [w, style] of [[5.6, LINE], [3.6, DENIM[1]]] as const) {
+      ctx.strokeStyle = style;
+      ctx.lineWidth = w;
+      ctx.beginPath();
+      ctx.moveTo(side * 8.5, -42);
+      ctx.lineTo(side * 7, -54.5);
+      ctx.stroke();
+    }
+  }
+  const bib = new Path2D("M-10.5 -43 H10.5 L14.5 -31 V-22 H-14 V-31 Z");
+  solid(ctx, bib, ramp(ctx, -13, -43, 13, -22, DENIM[0], DENIM[1], DENIM[2]));
+  ctx.strokeStyle = "rgba(255,226,160,0.55)";
+  ctx.lineWidth = 0.8;
+  ctx.setLineDash([1.8, 1.4]);
+  ctx.strokeRect(-5.5, -38.5, 11, 8);
+  ctx.setLineDash([]);
+  for (const side of [-1, 1]) {
+    solid(ctx, oval(side * 8.5, -41, 2, 2), ramp(ctx, 0, -43, 0, -39, "#fff2b0", "#d99a1c"), 1);
+  }
+  // Belt with a buckle
+  ctx.fillStyle = "#4a2a12";
+  ctx.fillRect(-14.4, -26.5, 29.2, 3.8);
+  solid(ctx, rounded(-3.4, -27.4, 6.8, 5.4, 1), ramp(ctx, 0, -27, 0, -22, "#ffe680", "#c98a14"), 1);
+}
+
+function drawHead(ctx: Ctx, ox: number, oy: number, blink: boolean): void {
+  ctx.translate(ox, oy);
+  // Neck and ear
+  solid(ctx, rounded(-5, -7, 10, 10, 3), SKIN[2], 2);
+  solid(ctx, oval(-10.5, -14, 3.2, 4), ramp(ctx, -13, -18, -8, -10, SKIN[1], SKIN[2]), 2);
+  // Face
+  solid(ctx, oval(0, -15, 12.5, 12.5), ramp(ctx, -8, -26, 10, -4, SKIN[0], SKIN[1], SKIN[2]));
+  ctx.fillStyle = "rgba(233,96,70,0.32)";
+  ctx.beginPath();
+  ctx.ellipse(8, -11, 3.4, 2.4, 0, 0, Math.PI * 2);
+  ctx.fill();
+  // A full beard with a moustache
+  const beard = new Path2D("M-12.5 -14 Q-10 -11 -5 -10.5 Q2 -13.5 9 -9.5 Q13 -8.5 12.5 -11 Q15 -1 6 4.5 Q-1 8 -7 3.5 Q-14 -3 -12.5 -14 Z");
+  solid(ctx, beard, ramp(ctx, -10, -12, 8, 5, "#a86a35", "#7b4520", "#532a10"));
+  ctx.strokeStyle = "rgba(255,214,160,0.3)";
+  ctx.lineWidth = 0.9;
+  for (const [x, y, dx, dy] of [[-8, -7, 2, 7], [-3, -6, 1, 9], [2, -4, 0, 7], [6, -5, -1.5, 6]]) {
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.quadraticCurveTo(x + dx, y + dy / 2, x + dx * 0.6, y + dy);
+    ctx.stroke();
+  }
+  const moustache = new Path2D("M1 -10 Q6 -13.5 10 -10.5 Q14 -10 15 -12 Q15 -6.5 9.5 -6.8 Q6.5 -7 5.5 -8 Q3 -5.8 -1.5 -7.2 Q-4 -8.5 -4 -10.5 Q-1.5 -9 1 -10 Z");
+  solid(ctx, moustache, ramp(ctx, 0, -13, 0, -6, "#b97a42", "#7b4520"), 1.6);
+  // Nose
+  solid(ctx, oval(11.5, -13, 4, 3.4), ramp(ctx, 9, -17, 14, -9, "#ffcf9c", "#d98b58"), 1.8);
+  // Eyes: one near, one just seen past the nose
+  if (blink) {
+    ctx.strokeStyle = LINE;
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(1.4, -16.6);
+    ctx.quadraticCurveTo(3.8, -15.2, 6.2, -16.6);
+    ctx.moveTo(10, -17.6);
+    ctx.lineTo(12, -17.4);
+    ctx.stroke();
+  } else {
+    solid(ctx, oval(4, -17.3, 2.9, 3.3), "#ffffff", 1.2);
+    solid(ctx, oval(10.8, -18, 1.7, 2.6), "#ffffff", 1);
+    ctx.fillStyle = "#2b1508";
+    for (const [x, y, r] of [[5, -17, 1.7], [11.3, -17.7, 1.2]]) {
+      ctx.beginPath();
+      ctx.arc(x, y, r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.fillStyle = "#ffffff";
+    ctx.beginPath();
+    ctx.arc(4.5, -17.8, 0.6, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.strokeStyle = "#7b4520"; // brow
+  ctx.lineWidth = 2;
+  ctx.lineCap = "round";
+  ctx.beginPath();
+  ctx.moveTo(0.8, -21.6);
+  ctx.quadraticCurveTo(4, -23, 7, -21.4);
+  ctx.stroke();
+  // Hard hat with a ridge, a brim and a lamp
+  const dome = new Path2D("M-13.5 -21 Q-13 -38 0.5 -38 Q13.5 -37.5 14.5 -21.5 Z");
+  solid(ctx, dome, ramp(ctx, -12, -38, 12, -20, "#fff0a0", "#ffc627", "#d78a08"));
+  ctx.strokeStyle = "rgba(160,92,0,0.6)";
+  ctx.lineWidth = 1.2;
+  ctx.beginPath();
+  ctx.moveTo(-4, -37);
+  ctx.quadraticCurveTo(-7, -30, -6.5, -22);
+  ctx.moveTo(3, -37.6);
+  ctx.quadraticCurveTo(2, -30, 2.5, -22);
+  ctx.stroke();
+  ctx.fillStyle = "rgba(255,255,255,0.7)";
+  ctx.beginPath();
+  ctx.ellipse(-8, -30.5, 1.7, 4.4, 0.35, 0, Math.PI * 2);
+  ctx.fill();
+  solid(ctx, new Path2D("M-16.5 -19.6 Q-16 -23 -12 -22.8 H15 Q21 -22 22 -18.6 Q10 -21 -16.5 -19.6 Z"), ramp(ctx, 0, -23, 0, -18, "#ffd44d", "#cf8406"), 1.8);
+  solid(ctx, rounded(8.5, -33, 7, 8.5, 2.5), ramp(ctx, 8, 0, 16, 0, "#6d7880", "#3a4349"), 1.8);
+  solid(ctx, oval(16, -28.8, 2.6, 4), ramp(ctx, 14, -33, 18, -25, "#ffffff", "#ffe98a"), 1.4);
+}
+
+function limb(ctx: Ctx, x: number, y: number, length: number, from: number, to: number, colors: readonly [string, string, string]): void {
+  const p = new Path2D();
+  p.moveTo(x, y - from);
+  p.lineTo(x + length, y - to);
+  p.arc(x + length, y, to, -Math.PI / 2, Math.PI / 2);
+  p.lineTo(x, y + from);
+  p.arc(x, y, from, Math.PI / 2, -Math.PI / 2);
+  solid(ctx, p, ramp(ctx, 0, y - from, 0, y + from, ...colors), 2.2);
+}
+
+function drawUpperArm(ctx: Ctx, x: number, y: number): void {
+  limb(ctx, x, y, UPPER_ARM, 5.4, 4.6, SHIRT);
+}
+
+function drawForeArm(ctx: Ctx, x: number, y: number): void {
+  limb(ctx, x, y, FORE_ARM - 4, 4, 3.3, SKIN);
+  limb(ctx, x, y, 7, 4.9, 5.2, SHIRT); // rolled-up sleeve
+  // Glove, closed around the handle
+  solid(ctx, oval(x + FORE_ARM, y, 5.4, 5), ramp(ctx, 0, y - 5, 0, y + 5, "#f0cf9a", "#b98548"), 2);
+  ctx.strokeStyle = "rgba(90,54,20,0.75)";
+  ctx.lineWidth = 1;
+  for (const dx of [-0.6, 2]) {
+    ctx.beginPath();
+    ctx.moveTo(x + FORE_ARM + dx, y - 4);
+    ctx.lineTo(x + FORE_ARM + dx + 0.6, y + 0.6);
+    ctx.stroke();
+  }
+}
+
+function drawBeam(ctx: Ctx, x: number, y: number, w: number): void {
+  const light = ctx.createLinearGradient(x, 0, x + w, 0);
+  light.addColorStop(0, "rgba(255,250,200,0.5)");
+  light.addColorStop(1, "rgba(255,250,200,0)");
+  fillPoly(ctx, [[x, y - 2.5], [x + w, y - 22], [x + w, y + 22], [x, y + 2.5]], light);
+  glow(ctx, x + 2, y, 14, "rgba(255,250,200,0.5)");
+}
+
+export function minerTexture(part: MinerPart): string {
+  return `miner:${part}`;
+}
+
+/** Paint all parts (a few milliseconds; does nothing the second time). */
+export function* paintMiner(scene: Phaser.Scene): Generator<void> {
+  const draw: Record<MinerPart, (ctx: Ctx, px: number, py: number) => void> = {
+    frame: drawFrame,
+    drum: (ctx, px) => drawDrum(ctx, px),
+    crank: drawCrank,
+    body: drawBody,
+    head: (ctx, px, py) => drawHead(ctx, px, py, false),
+    headBlink: (ctx, px, py) => drawHead(ctx, px, py, true),
+    upperArm: drawUpperArm,
+    foreArm: drawForeArm,
+    beam: (ctx, px, py) => drawBeam(ctx, px, py, 84),
+  };
+  for (const part of Object.keys(MINER_PARTS) as MinerPart[]) {
+    const { w, h, px, py } = MINER_PARTS[part];
+    paint(scene, minerTexture(part), w * ART_SCALE, h * ART_SCALE, (ctx) => {
+      ctx.scale(ART_SCALE, ART_SCALE);
+      draw[part](ctx, px, py);
+    });
+    yield;
+  }
+}
+
+/** A part as an image that turns around its pivot. */
+export function minerPart(scene: Phaser.Scene, part: MinerPart, x = 0, y = 0): Phaser.GameObjects.Image {
+  const { w, h, px, py } = MINER_PARTS[part];
+  return scene.add
+    .image(x, y, minerTexture(part))
+    .setOrigin(px / w, py / h)
+    .setScale(1 / ART_SCALE);
+}

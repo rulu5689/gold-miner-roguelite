@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "../src/api/client";
 import { Slices } from "../src/art/slices";
 import { GIVE_UP_MS, RequestLine, RETRY_MS, SLOW_MS } from "../src/game/requestLine";
+import { FrameWatch, sharpnessFor } from "../src/ui/screen";
 
 describe("Slices", () => {
   it("works in short stretches until it's done", () => {
@@ -107,5 +108,25 @@ describe("RequestLine", () => {
     expect(call).toHaveBeenCalled();
     expect(got).not.toHaveBeenCalled();
     expect(events).toEqual([]);
+  });
+});
+
+describe("Sharpness", () => {
+  it("matches the screen's real pixels, within reason", () => {
+    expect(sharpnessFor(1512, 982, 2)).toBe(1.6); // MacBook Pro 14"
+    expect(sharpnessFor(1920, 1080, 1)).toBe(1); // Full HD
+    expect(sharpnessFor(3840, 2160, 2)).toBe(2);
+    expect(sharpnessFor(393, 852, 3)).toBe(1); // a phone
+    expect(sharpnessFor(820, 1180, 2)).toBe(1.25); // a tablet
+  });
+
+  it("notices a computer that can't keep up, but not single hiccups or pauses", () => {
+    const watch = new FrameWatch(25, 100);
+    const feed = (ms: number, times: number) => Array.from({ length: times }, () => watch.tooSlow(ms)).some(Boolean);
+    expect(feed(16.7, 300)).toBe(false);
+    expect(feed(200, 3)).toBe(false);
+    expect(feed(16.7, 97)).toBe(false);
+    expect(feed(5000, 200)).toBe(false);
+    expect(feed(33, 100)).toBe(true);
   });
 });

@@ -1,8 +1,9 @@
 import Phaser from "phaser";
 import type { GameApi } from "../api/game";
-import { decorTexture } from "../art/decor";
+import { addDecor } from "../art/decor";
 import { Effects } from "../art/effects";
-import { ART_SCALE, backgroundTexture, effectTextures, mineralTexture } from "../art/textures";
+import { addScenery } from "../art/scenery";
+import { ART_SCALE, effectTextures, mineralTexture } from "../art/textures";
 import { drawBlackHole, drawClaw, drawDrill, drawKraken, drawLash, drawMidasClaw, drawPebbles, drawSandworm, type HookPose } from "../components/drawHook";
 import { Miner } from "../components/miner";
 import { GAME_HEIGHT, GAME_WIDTH, IS_DEV, UI_HEIGHT, UI_SCALE, UI_WIDTH } from "../config";
@@ -15,9 +16,11 @@ import { ACTIVE_KEYS, canUseActive } from "../game/actives";
 import { RequestLine } from "../game/requestLine";
 import { applyModifiers, DEFAULT_HOOK_PARAMS } from "../game/hookParams";
 import { GROUND_Y, HOOK_ORIGIN } from "../game/layout";
+import { saveProfile } from "../game/profile";
 import { motionAt } from "../game/motion";
 import type { BurglarState, CollectResult, FieldItem, GrabResult, Mineral, RunState, Transformation, Trinket, Upgrade } from "../game/types";
 import { ActiveButton, Hud, pauseButton } from "../ui/hud";
+import { aim, FrameWatch, setGraphics, sharpness } from "../ui/screen";
 import { panel, textStyle } from "../ui/style";
 import { forTouch } from "../ui/touch";
 import type { BossBody } from "../components/bossBody";
@@ -152,6 +155,7 @@ export class GameScene extends Phaser.Scene {
   private holding = false;
   private waitingNotice: Phaser.GameObjects.Container | null = null;
   private settling = 0;
+  private readonly frames = new FrameWatch();
 
   constructor() {
     super("GameScene");
@@ -202,6 +206,7 @@ export class GameScene extends Phaser.Scene {
   }
 
   create(): void {
+    aim(this, 1, GAME_WIDTH, GAME_HEIGHT);
     this.api = this.registry.get("api") as GameApi;
     this.minerals = new Map((this.registry.get("minerals") as Mineral[]).map((m) => [m.id, m]));
     this.upgradeDefs = new Map(((this.registry.get("upgrades") as Upgrade[] | undefined) ?? []).map((u) => [u.id, u]));
@@ -213,12 +218,9 @@ export class GameScene extends Phaser.Scene {
       .slice(0, ACTIVE_KEYS.length);
     this.field = this.run.items.map((item) => this.toHookItem(item));
 
-    // Scenery: deeper levels get a little darker underground
     effectTextures(this);
-    this.add.image(0, 0, backgroundTexture(this)).setOrigin(0);
-    const gloom = Math.min(0.32, 0.04 * (this.run.level - 1));
-    if (gloom > 0) this.add.rectangle(0, GROUND_Y + 12, GAME_WIDTH, GAME_HEIGHT - GROUND_Y, 0x0b0603, gloom).setOrigin(0);
-    this.add.image(0, 0, decorTexture(this, this.run.seed, this.run.level)).setOrigin(0);
+    addScenery(this, this.run.level);
+    addDecor(this, this.run.seed, this.run.level);
     this.miner = new Miner(this, HOOK_ORIGIN.x, HOOK_ORIGIN.y, GROUND_Y);
 
     if (this.run.boss?.burglar) {
@@ -282,6 +284,7 @@ export class GameScene extends Phaser.Scene {
       return;
     }
     const dt = Math.min(deltaMs / 1000, MAX_FRAME_SECONDS);
+    if (sharpness() > 1 && this.frames.tooSlow(deltaMs)) this.drawFaster();
 
     if (!this.timerPaused) this.timeLeft -= dt;
     const whole = Math.ceil(this.timeLeft);
@@ -370,9 +373,16 @@ export class GameScene extends Phaser.Scene {
     // The claw snaps shut on a load and opens wide as it flies out.
     const grip = this.hook.carried.length > 0 ? 1 : this.hook.state === "shooting" ? 0 : 0.55;
     this.clawGrip += (grip - this.clawGrip) * Math.min(1, dt * (grip > this.clawGrip ? 35 : 9));
-    this.miner.update(dt, this.hook.state, this.reelStrain());
+    this.miner.update(dt, this.hook.state, this.reelStrain(), { x: this.hook.tipX, y: this.hook.tipY });
     this.updateHud();
     this.drawHook();
+  }
+
+  /** This computer can't keep up: draw fewer pixels from now on (the player can undo it in Options). */
+  private drawFaster(): void {
+    this.tracker.profile.settings.graphics = "fast";
+    saveProfile(this.tracker.profile);
+    setGraphics(this.game, "fast");
   }
 
   /** A throw started (however the hook was fired): count it, and spend a Hot Streak on it. */

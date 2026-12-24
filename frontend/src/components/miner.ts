@@ -1,48 +1,86 @@
-import Phaser from "phaser";
+import type Phaser from "phaser";
+import { CRANK_REACH, FORE_ARM, minerPart, minerTexture, paintMiner, UPPER_ARM } from "../art/minerArt";
+import type { Point } from "./drawHook";
+
+/** Shoulders and neck, seen from between the miner's feet. */
+const NECK = { x: 1, y: -54 };
+const NEAR_SHOULDER = { x: 9, y: -48 };
+const FAR_SHOULDER = { x: 13, y: -50 };
+/** How far left of the drum the miner stands. */
+const STAND = 45;
+
+/** Where the elbow goes when a hand has to reach `to` (it bends downward). */
+function elbow(from: Point, to: Point): Point {
+  const dx = to.x - from.x;
+  const dy = to.y - from.y;
+  const d = Math.min(Math.hypot(dx, dy), UPPER_ARM + FORE_ARM - 0.5) || 1;
+  const along = (d * d + UPPER_ARM * UPPER_ARM - FORE_ARM * FORE_ARM) / (2 * d);
+  const aside = Math.sqrt(Math.max(0, UPPER_ARM * UPPER_ARM - along * along));
+  const ux = dx / Math.hypot(dx, dy || 0.001);
+  const uy = dy / Math.hypot(dx || 0.001, dy);
+  return { x: from.x + ux * along - uy * aside, y: from.y + uy * along + ux * aside };
+}
+
+/** One arm: shoulder to elbow to hand. */
+class Arm {
+  private readonly upper: Phaser.GameObjects.Image;
+  private readonly fore: Phaser.GameObjects.Image;
+
+  constructor(scene: Phaser.Scene, depth: number, dim = false) {
+    this.upper = minerPart(scene, "upperArm").setDepth(depth);
+    this.fore = minerPart(scene, "foreArm").setDepth(depth);
+    if (dim) for (const part of [this.upper, this.fore]) part.setTint(0xc4b4b4);
+  }
+
+  reach(shoulder: Point, hand: Point): void {
+    const e = elbow(shoulder, hand);
+    this.upper.setPosition(shoulder.x, shoulder.y).setRotation(Math.atan2(e.y - shoulder.y, e.x - shoulder.x));
+    this.fore.setPosition(e.x, e.y).setRotation(Math.atan2(hand.y - e.y, hand.x - e.x));
+  }
+}
 
 /**
  * The miner and the winch. The drum spins with the rope (one way when shooting, the other when
- * reeling), and the miner's arm turns the crank while reeling.
+ * reeling), and the miner cranks it with both hands. The head follows the hook, and blinks.
  */
 export class Miner {
-  private drum: Phaser.GameObjects.Graphics;
-  private arm: Phaser.GameObjects.Graphics;
-  private body: Phaser.GameObjects.Container;
+  private readonly drum: Phaser.GameObjects.Image;
+  private readonly crank: Phaser.GameObjects.Image;
+  private readonly body: Phaser.GameObjects.Image;
+  private readonly head: Phaser.GameObjects.Image;
+  private readonly beam: Phaser.GameObjects.Image;
+  private readonly near: Arm;
+  private readonly far: Arm;
   private drumAngle = 0;
   private time = 0;
-  /** Extra offsets driven by tweens: a hop when cheering, a shake when flinching. */
-  private hop = { y: 0 };
-  private shake = { x: 0 };
-  private readonly drumR = 17;
+  private nextBlink = 2;
+  private headTurn = 0;
+  /** Extra offsets driven by tweens: a hop when cheering (arms up), a shake when flinching. */
+  private readonly hop = { y: 0, arms: 0 };
+  private readonly shake = { x: 0 };
 
   constructor(
-    private scene: Phaser.Scene,
+    private readonly scene: Phaser.Scene,
     private readonly x: number,
     private readonly drumY: number,
-    groundY: number,
+    private readonly groundY: number,
   ) {
-    const frame = scene.add.graphics().setDepth(8);
-    // Wooden platform and A-frame posts holding the drum
-    frame.fillStyle(0x5d3a1a).fillRoundedRect(x - 120, groundY - 6, 240, 12, 3);
-    frame.fillStyle(0x7b4f27).fillRect(x - 120, groundY - 6, 240, 4);
-    for (const side of [-1, 1]) {
-      frame.lineStyle(7, 0x4e3015).lineBetween(x + side * 34, groundY - 4, x + side * 8, drumY);
-      frame.lineStyle(3, 0x8b5e34).lineBetween(x + side * 33, groundY - 6, x + side * 8, drumY - 1);
-    }
-    frame.fillStyle(0x3b2410).fillCircle(x, drumY, 5);
-
-    this.drum = scene.add.graphics({ x, y: drumY }).setDepth(9);
-    this.drawDrum();
-
-    this.body = scene.add.container(x - 54, groundY).setDepth(9);
-    this.body.add(this.drawMinerBody());
-    this.arm = scene.add.graphics().setDepth(10);
+    for (const step of paintMiner(scene)) void step;
+    minerPart(scene, "frame", x, groundY).setDepth(8);
+    this.far = new Arm(scene, 8.5, true);
+    this.body = minerPart(scene, "body").setDepth(8.6);
+    this.drum = minerPart(scene, "drum", x, drumY).setDepth(9);
+    this.crank = minerPart(scene, "crank", x, drumY).setDepth(9.1);
+    this.beam = minerPart(scene, "beam").setDepth(8.65).setAlpha(0.28);
+    this.head = minerPart(scene, "head").setDepth(9.2);
+    this.near = new Arm(scene, 9.3);
     this.update(0, "swinging");
   }
 
-  /** A happy hop (big haul, trinket). */
+  /** A happy hop with both arms in the air (big haul, trinket). */
   cheer(): void {
-    this.scene.tweens.add({ targets: this.hop, y: 14, duration: 140, yoyo: true, repeat: 1, ease: "Quad.out" });
+    this.scene.tweens.add({ targets: this.hop, y: 14, duration: 140, yoyo: true, repeat: 2, ease: "Quad.out" });
+    this.scene.tweens.add({ targets: this.hop, arms: 1, duration: 120, hold: 620, yoyo: true, ease: "Sine.inOut" });
   }
 
   /** A startled jolt (snake bite). */
@@ -50,73 +88,59 @@ export class Miner {
     this.scene.tweens.add({ targets: this.shake, x: { from: -5, to: 5 }, duration: 50, yoyo: true, repeat: 3, onComplete: () => (this.shake.x = 0) });
   }
 
+  /** The winch hiccups: something just grabbed on. */
+  jolt(): void {
+    this.scene.tweens.add({ targets: this.drum, scaleX: this.drum.scaleX * 1.12, scaleY: this.drum.scaleY * 0.9, duration: 60, yoyo: true });
+  }
+
   /**
-   * Call every frame with the hook's state. `strain` (0..1) is how heavy the load is: the crank
-   * turns slower and the miner heaves harder.
+   * Call every frame with the hook's state and tip. `strain` (0..1) is how heavy the load is: the
+   * crank turns slower and the miner heaves harder.
    */
-  update(dt: number, state: "swinging" | "shooting" | "reeling", strain = 0): void {
+  update(dt: number, state: "swinging" | "shooting" | "reeling", strain = 0, tip?: Point): void {
     this.time += dt;
     if (state === "shooting") this.drumAngle += dt * 9;
     if (state === "reeling") this.drumAngle -= dt * 7 * (1 - 0.7 * strain);
     this.drum.setRotation(this.drumAngle);
+    this.crank.setRotation(this.drumAngle);
+    const crank = { x: Math.cos(this.drumAngle) * CRANK_REACH, y: Math.sin(this.drumAngle) * CRANK_REACH };
 
-    // Idle bob; heaving on the crank while reeling (bigger, slower heaves for heavy loads)
-    const bob = state === "reeling" ? Math.sin(this.time * (14 - 7 * strain)) * (1.5 + 3 * strain) : Math.sin(this.time * 2.5) * 1;
-    this.body.setY(this.drumY + 26 + bob - this.hop.y);
-    this.body.setX(this.x - 54 + this.shake.x);
-    this.body.setRotation(-0.12 * strain);
+    // Breathing while waiting; rocking with the crank while working it, leaning back into heavy loads
+    const working = state === "reeling";
+    const breath = Math.sin(this.time * 2.5);
+    const lean = working ? -0.1 * strain + crank.x * 0.0022 : 0;
+    const feet = { x: this.x - STAND + this.shake.x, y: this.groundY - 7 - this.hop.y };
+    this.body.setPosition(feet.x, feet.y).setRotation(lean);
+    this.body.setScale(this.body.scaleX, this.body.scaleX * (working ? 1 + crank.y * 0.0012 : 1 + breath * 0.008));
 
-    // Arm from the shoulder to the crank handle on the drum
-    const handle = { x: this.x + Math.cos(this.drumAngle) * (this.drumR + 6), y: this.drumY + Math.sin(this.drumAngle) * (this.drumR + 6) };
-    const shoulder = { x: this.x - 46, y: this.body.y - 46 };
-    const elbow = { x: (shoulder.x + handle.x) / 2 - 2, y: Math.max(shoulder.y, handle.y) + 6 };
-    const g = this.arm.clear();
-    g.lineStyle(9, 0xc62828).lineBetween(shoulder.x, shoulder.y, elbow.x, elbow.y);
-    g.lineStyle(7, 0xf1c27d).lineBetween(elbow.x, elbow.y, handle.x, handle.y);
-    g.fillStyle(0xf1c27d).fillCircle(handle.x, handle.y, 5);
-  }
+    const tall = this.body.scaleY / this.body.scaleX;
+    const at = (p: Point): Point => {
+      const y = p.y * tall;
+      return { x: feet.x + p.x * Math.cos(lean) - y * Math.sin(lean), y: feet.y + p.x * Math.sin(lean) + y * Math.cos(lean) };
+    };
 
-  private drawDrum(): void {
-    const g = this.drum.clear();
-    const r = this.drumR;
-    g.fillStyle(0x6d4321).fillCircle(0, 0, r + 3);
-    g.fillStyle(0x9c6a35).fillCircle(0, 0, r);
-    g.lineStyle(2, 0x4e2f12);
-    for (let i = 0; i < 6; i++) {
-      const a = (i / 6) * Math.PI * 2;
-      g.lineBetween(0, 0, Math.cos(a) * r, Math.sin(a) * r);
-    }
-    g.lineStyle(3, 0xb0bec5).strokeCircle(0, 0, r + 2);
-    g.fillStyle(0x455a64).fillCircle(0, 0, 4);
-    // Crank arm on the drum
-    g.lineStyle(4, 0x78909c).lineBetween(0, 0, r + 6, 0);
-    g.fillStyle(0x37474f).fillCircle(r + 6, 0, 3);
-  }
+    // The head looks along the rope, a little late
+    const neck = at(NECK);
+    const look = tip ? Math.max(-0.12, Math.min(0.42, Math.atan2(tip.y - neck.y, Math.abs(tip.x - neck.x) + 90) * 0.5)) : 0;
+    this.headTurn += (look - this.headTurn) * Math.min(1, dt * 7);
+    this.nextBlink -= dt;
+    if (this.nextBlink < -0.13) this.nextBlink = 1.5 + Math.random() * 3.5;
+    const straining = working && strain > 0.6 && Math.sin(this.time * 6) > -0.4; // eyes shut from the effort
+    this.head
+      .setTexture(minerTexture(this.nextBlink < 0 || straining ? "headBlink" : "head"))
+      .setPosition(neck.x, neck.y)
+      .setRotation(this.headTurn + lean * 0.5);
+    const turn = this.head.rotation;
+    this.beam.setPosition(neck.x + 17 * Math.cos(turn) + 28.8 * Math.sin(turn), neck.y + 17 * Math.sin(turn) - 28.8 * Math.cos(turn)).setRotation(turn);
 
-  /** Miner drawn around his feet at (0, 0). */
-  private drawMinerBody(): Phaser.GameObjects.Graphics {
-    const g = this.scene.add.graphics();
-    // Boots and legs
-    g.fillStyle(0x3e2723).fillRoundedRect(-14, -6, 12, 7, 2).fillRoundedRect(2, -6, 12, 7, 2);
-    g.fillStyle(0x283593).fillRect(-12, -26, 9, 21).fillRect(3, -26, 9, 21);
-    // Shirt, overalls and straps
-    g.fillStyle(0xc62828).fillRoundedRect(-15, -54, 30, 30, 6);
-    g.fillStyle(0x303f9f).fillRoundedRect(-13, -40, 26, 18, 3);
-    g.lineStyle(3, 0x303f9f).lineBetween(-9, -40, -6, -54).lineBetween(9, -40, 6, -54);
-    g.fillStyle(0xffd54f).fillCircle(-7, -41, 1.8).fillCircle(7, -41, 1.8);
-    // Back arm (resting)
-    g.lineStyle(7, 0xc62828).lineBetween(-13, -50, -17, -34);
-    g.fillStyle(0xf1c27d).fillCircle(-17, -32, 4);
-    // Head, beard, eye and nose
-    g.fillStyle(0xf1c27d).fillCircle(0, -64, 11);
-    g.fillStyle(0x6d4c41).fillEllipse(2, -57, 18, 10);
-    g.fillStyle(0x3e2723).fillCircle(5, -66, 1.6);
-    g.fillStyle(0xe0a070).fillCircle(9, -62, 2.4);
-    // Helmet with lamp
-    g.fillStyle(0xffc107).fillEllipse(0, -72, 26, 13);
-    g.fillStyle(0xffb300).fillRect(-14, -70, 28, 4);
-    g.fillStyle(0xfff59d).fillCircle(9, -73, 3.5);
-    g.fillStyle(0xfff59d, 0.25).fillTriangle(11, -73, 40, -84, 40, -62);
-    return g;
+    // Both hands on the crank, or up in the air
+    const handle = { x: this.x + crank.x, y: this.drumY + crank.y };
+    const up = this.hop.arms;
+    const wave = Math.sin(this.time * 22) * 3 * up;
+    const hand = (dx: number, raised: Point): Point => ({ x: handle.x + dx + (raised.x - handle.x - dx) * up, y: handle.y + (raised.y - handle.y) * up });
+    const near = at(NEAR_SHOULDER);
+    const far = at(FAR_SHOULDER);
+    this.near.reach(near, hand(0, { x: near.x - 16 + wave, y: near.y - 42 }));
+    this.far.reach(far, hand(2, { x: far.x + 20 - wave, y: far.y - 40 }));
   }
 }

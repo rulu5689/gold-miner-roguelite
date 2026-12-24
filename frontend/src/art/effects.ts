@@ -87,7 +87,8 @@ export class Effects {
 
   /** Camera shake, unless the player turned it off. */
   shake(ms: number, intensity: number): void {
-    if (this.settings.screenShake) this.scene.cameras.main.shake(ms, intensity);
+    const camera = this.scene.cameras.main;
+    if (this.settings.screenShake) camera.shake(ms, intensity / camera.zoom);
   }
 
   /** Particle count after the "reduced effects" setting. */

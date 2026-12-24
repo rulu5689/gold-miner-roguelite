@@ -4,8 +4,7 @@ import { ApiError } from "../api/client";
 import { GameApi } from "../api/game";
 import { PlayerApi } from "../api/player";
 import { checkBackendHealth } from "../api/health";
-import { paintItems, workThrough } from "../art/preload";
-import { decorTexture } from "../art/decor";
+import { paintItems, paintLevel, workThrough } from "../art/preload";
 import { Slices } from "../art/slices";
 import { ART_SCALE, mineralTexture, SHAPE_VARIANTS } from "../art/textures";
 import { API_BASE_URL, IS_DEV } from "../config";
@@ -120,7 +119,7 @@ export class BootScene extends Phaser.Scene {
     const total = minerals.length * SHAPE_VARIANTS;
     await workThrough(this, new Slices(paintItems(this, minerals)), PAINT_MS, (steps) => onProgress(steps / total));
     const next = going ?? { seed: this.nextSeed, level: 1 };
-    decorTexture(this, next.seed, next.level);
+    await workThrough(this, new Slices(paintLevel(this, next)), PAINT_MS);
   }
 
   /** A row of treasure (and trouble) under the title, gently bobbing. */
