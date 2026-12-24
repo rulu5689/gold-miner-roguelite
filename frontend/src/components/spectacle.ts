@@ -59,6 +59,12 @@ export class Spectacle {
     return this.settings.effects === "full";
   }
 
+  /** The countdown is over: no digit left hanging in the earth. */
+  hush(): void {
+    this.scene.tweens.killTweensOf(this.digit);
+    this.digit.setAlpha(0).setText("");
+  }
+
   /** Every frame: the edges of the screen say how the clock is doing. */
   update(dt: number, { timeLeft, paused, rush }: Clock): void {
     this.time += dt;

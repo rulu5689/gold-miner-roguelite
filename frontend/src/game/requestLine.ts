@@ -33,6 +33,7 @@ export class RequestLine {
   private last: Promise<unknown> = Promise.resolve();
   private stopped = false;
   private muted = false;
+  private open = 0;
 
   constructor(private readonly events: LineEvents) {}
 
@@ -40,7 +41,14 @@ export class RequestLine {
   send<T>(call: () => Promise<T>): Promise<T> {
     const next = this.last.then(() => (this.stopped ? never : this.attempt(call)));
     this.last = next;
+    this.open++;
+    void next.then(() => this.open--);
     return next.then((answer) => (this.muted ? never : answer));
+  }
+
+  /** Every call so far has its answer. */
+  get idle(): boolean {
+    return this.open === 0;
   }
 
   /** The level is over or was left: calls still on their way are made, but nobody is told about them. */

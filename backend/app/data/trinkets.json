@@ -22,7 +22,7 @@
   {"id": "gem_pouch",     "name": "Gem Pouch",     "rarity": "rare",   "status": "live", "drop_weight": 5,
    "description": "Gems are worth 25% more: diamonds, rubies, crystal shards, Diamond Moles", "effects": {"gem_value": 0.25},
    "notes": "Alchemist's Touch 变出的宝石也算。模拟：普通局总收入约 +6%（Copper Coin 约 +4%）"},
-  {"id": "old_camera", "name": "Old Camera", "rarity": "rare", "status": "live", "drop_weight": 5, "description": "Photo finish: when time runs out, the hook still brings home what it's holding", "effects": {"photo_finish": 1}},
+  {"id": "old_camera", "name": "Old Camera", "rarity": "rare", "status": "live", "drop_weight": 5, "description": "Photo finish: when time runs out, the ground freezes, and the hook and your companions still bring home what they're after", "effects": {"photo_finish": 1}},
   {"id": "four_leaf_clover", "name": "Four-Leaf Clover", "rarity": "rare", "status": "live", "drop_weight": 5, "description": "The first item you bring back every level is a critical hit", "effects": {"first_crit": 1}},
   {"id": "beast_whistle", "name": "Beast Whistle", "rarity": "rare", "status": "live", "drop_weight": 5, "description": "Creatures move 40% slower and are worth 50% more", "effects": {"creature_slow": 0.4, "creature_value": 0.5}},
   {"id": "blast_goggles", "name": "Blast Goggles", "rarity": "rare", "status": "live", "drop_weight": 5, "description": "Explosions are 25% bigger", "effects": {"blast_mult": 0.25}},

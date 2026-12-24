@@ -25,6 +25,12 @@ describe("canUseActive", () => {
     expect(canUseActive("smash_rock", "shooting", 0)).toBe(false);
   });
 
+  it("in a photo finish only what helps the hook home still works", () => {
+    const usable = (["add_time", "boost_reel", "value_boost", "smelt_carried", "destroy_carried", "explode_at_hook"] as const).filter((a) => canUseActive(a, "reeling", 2, 1, true));
+    expect(usable).toEqual(["boost_reel", "value_boost", "smelt_carried"]);
+    expect(canUseActive("smash_rock", "swinging", 0, 0, true)).toBe(false);
+  });
+
   it("the others work any time", () => {
     for (const action of ["add_time", "boost_reel", "value_boost"] as const) {
       expect(canUseActive(action, "swinging", 0)).toBe(true);

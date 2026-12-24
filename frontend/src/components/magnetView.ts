@@ -84,6 +84,12 @@ export class MagnetView {
     this.drawBolts(dt);
   }
 
+  /** Put out the halos behind the loot (they'd be in the way of a photo). */
+  hush(): void {
+    this.under.begin();
+    this.under.end();
+  }
+
   /** Something jumped onto the hook: a bolt snaps to where it was, and a ring closes around it. */
   caught(from: Point, tip: () => Point, level: 1 | 2): void {
     this.bolts.push({ from: tip, to: spot({ ...from }), life: 0.16, full: 0.16, width: level === 2 ? 1.5 : 0.9 });

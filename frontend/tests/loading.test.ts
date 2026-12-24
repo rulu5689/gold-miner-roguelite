@@ -62,6 +62,17 @@ describe("RequestLine", () => {
     expect(events).toEqual([]);
   });
 
+  it("is idle only when every call has its answer", async () => {
+    const { line } = setup();
+    expect(line.idle).toBe(true);
+    void line.send(after(100, "a"));
+    void line.send(after(100, "b"));
+    await vi.advanceTimersByTimeAsync(150);
+    expect(line.idle).toBe(false);
+    await vi.advanceTimersByTimeAsync(100);
+    expect(line.idle).toBe(true);
+  });
+
   it("says when an answer is overdue, and when it's here", async () => {
     const { line, events } = setup();
     void line.send(after(SLOW_MS + 500, 1));

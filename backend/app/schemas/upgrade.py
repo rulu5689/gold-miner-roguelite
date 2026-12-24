@@ -180,7 +180,7 @@ class Effects(BaseModel):
     # Time
     #: Hourglass Sand: seconds added per rock brought back.
     time_per_rock: float = 0
-    #: Old Camera: 1 = when time runs out, the hook still brings home what it holds.
+    #: Old Camera: 1 = when time runs out, the hook and the companions still finish what they're doing.
     photo_finish: float = 0
     #: Smelling Salts: once a level, this many more seconds if time runs out short of the goal.
     second_wind: float = 0

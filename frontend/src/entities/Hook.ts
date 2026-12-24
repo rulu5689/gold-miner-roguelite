@@ -230,6 +230,11 @@ export class Hook<T extends Grabbable> {
     return points;
   }
 
+  /** Turn around right now, wherever it is on its way out (photo finish). */
+  comeHome(): void {
+    if (this.state === "shooting") this.state = "reeling";
+  }
+
   /** Let go of everything carried (e.g. an exploding barrel). The hook keeps reeling in. */
   dropAll(): T[] {
     const dropped = this.carried;

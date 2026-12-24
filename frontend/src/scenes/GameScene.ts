@@ -11,6 +11,7 @@ import { Companions } from "../components/companions";
 import { HookView, type Lash } from "../components/hookView";
 import { drawBolt, MagnetView } from "../components/magnetView";
 import { Miner } from "../components/miner";
+import { LIVE_DEPTH, Photo } from "../components/photo";
 import { Spectacle } from "../components/spectacle";
 import { GAME_HEIGHT, GAME_WIDTH, IS_DEV, UI_HEIGHT, UI_SCALE, UI_WIDTH } from "../config";
 import { Hook, MAGNET_ALL_MAX_WEIGHT, type HookState } from "../entities/Hook";
@@ -88,6 +89,8 @@ const LIGHTNING_TARGETS = 1;
 const SHRINE_PRICE = 500;
 /** Creatures never get slower than this share off, however many whistles there are. */
 const SLOWEST_CREATURES = 0.7;
+/** Photo finish: a moment to read what came in, before the level ends (seconds). */
+const PHOTO_REST = 0.7;
 /** Rush Hour: the last seconds of a level. Lucky Seven: every this many items (both as in the backend). */
 const RUSH_SECONDS = 10;
 const LUCKY_EVERY = 7;
@@ -126,8 +129,10 @@ export class GameScene extends Phaser.Scene {
   private comboSeen = 0;
   /** Bounty Board: the poster over the wanted treasure. */
   private poster: Phaser.GameObjects.Container | null = null;
-  /** Old Camera: time is up, but the hook is still bringing something home. */
-  private photoFinish = false;
+  /** Old Camera: time is up and the ground is a photograph, but the hook and the companions still finish their work. */
+  private photo: Photo | null = null;
+  /** Seconds since everything in the photo finish was done. */
+  private photoRest = 0;
   /** Smelling Salts were used on this level. */
   private salted = false;
   /** Lead Line dots. */
@@ -234,7 +239,8 @@ export class GameScene extends Phaser.Scene {
     this.settling = SETTLING_FRAMES;
     this.poster = null;
     this.molePay.clear();
-    this.photoFinish = false;
+    this.photo = null;
+    this.photoRest = 0;
     this.salted = saved?.salted ?? false;
     this.bossBody = this.golem = this.snake = this.goblin = null;
     this.growing.clear();
@@ -284,7 +290,7 @@ export class GameScene extends Phaser.Scene {
     this.effects = new Effects(this, this.tracker.profile.settings);
     this.magnetView = new MagnetView(this, HOOK_DEPTH - 0.5, ITEM_DEPTH - 0.5, this.tracker.profile.settings);
     this.auras = new Auras(this, HOOK_DEPTH - 0.4, CREATURE_DEPTH - 0.5, this.tracker.profile.settings);
-    this.companions = new Companions(this, GROUND_Y, { surface: 9.5, underground: CREATURE_DEPTH + 0.4 }, this.effects, {
+    this.companions = new Companions(this, GROUND_Y, { surface: 9.5, underground: LIVE_DEPTH }, this.effects, {
       nugget: () => this.nearest((i) => i.mineral_id === "gold_small" && !i.petrified, (i) => Math.hypot(i.x - HOOK_ORIGIN.x, i.y - HOOK_ORIGIN.y)),
       rock: () => this.nearest((i) => this.isLooseRock(i), (i) => i.y),
       isThere: (item) => this.field.includes(item),
@@ -312,7 +318,9 @@ export class GameScene extends Phaser.Scene {
     // Treasure twinkles now and then
     this.time.addEvent({ delay: 180, loop: true, callback: () => this.twinkle() });
 
-    const fire = () => this.hook.fire();
+    const fire = () => {
+      if (!this.photo) this.hook.fire();
+    };
     this.input.keyboard?.on("keydown-ESC", () => this.pause());
     this.input.keyboard?.on("keydown-SPACE", fire);
     this.input.keyboard?.on("keydown-DOWN", fire);
@@ -342,7 +350,7 @@ export class GameScene extends Phaser.Scene {
     const dt = Math.min(deltaMs / 1000, MAX_FRAME_SECONDS);
     if (sharpness() > 1 && this.frames.tooSlow(deltaMs)) this.drawFaster();
 
-    if (!this.timerPaused && !this.photoFinish) this.timeLeft -= dt;
+    if (!this.timerPaused && !this.photo) this.timeLeft -= dt;
     const whole = Math.ceil(this.timeLeft);
     if (whole !== this.lastTick) {
       this.lastTick = whole;
@@ -350,7 +358,7 @@ export class GameScene extends Phaser.Scene {
       sound.setIntensity(whole <= 10 ? 1 : 0);
       this.remember();
     }
-    if (this.timeLeft <= 0 && !this.goesOn()) {
+    if (this.timeLeft <= 0 && !this.goesOn(dt)) {
       this.endLevel();
       return;
     }
@@ -358,16 +366,21 @@ export class GameScene extends Phaser.Scene {
     if (this.reelBoostLeft > 0) this.reelBoostLeft -= dt;
     if (this.hotThrow && this.hook.state === "swinging") this.hotThrow = false;
     this.hook.reelBoost = (this.reelBoostLeft > 0 ? this.turboMult : 1) * (this.hotThrow ? HOT_REEL : 1);
-    this.goldRainTick(dt);
-    this.bossTick(dt);
-    if (this.pendingLightning && this.hook.state !== "swinging") this.strike();
+    if (this.photo) this.photo.keepUp(this.sprites.size);
+    else {
+      this.goldRainTick(dt);
+      this.bossTick(dt);
+      if (this.pendingLightning && this.hook.state !== "swinging") this.strike();
 
-    this.clock += dt * (1 - Math.min(SLOWEST_CREATURES, this.run.effects.creature_slow));
-    this.moveCreatures();
-    this.moveSnake(dt);
-    this.moveGoblin(dt);
+      this.clock += dt * (1 - Math.min(SLOWEST_CREATURES, this.run.effects.creature_slow));
+      this.moveCreatures();
+      this.moveSnake(dt);
+      this.moveGoblin(dt);
+    }
 
-    const { grabbed, delivered, tooHeavy, drilled, bounced, bumped, reached, stuck } = this.hook.update(dt, this.field);
+    // In a photo finish there's nothing left to catch, and a hook that's home hangs still
+    const still = this.photo !== null && this.hook.state === "swinging";
+    const { grabbed, delivered, tooHeavy, drilled, bounced, bumped, reached, stuck } = this.hook.update(still ? 0 : dt, this.withinReach);
     // Input can fire the hook between frames, so compare with where last frame ended.
     if (this.lastHookState === "swinging" && this.hook.state !== "swinging") this.onThrow();
     this.lastHookState = this.hook.state;
@@ -422,7 +435,7 @@ export class GameScene extends Phaser.Scene {
       }
     }
     this.moveCarried(dt);
-    this.updateBoss();
+    if (!this.photo) this.updateBoss();
     const carrying = this.hook.carried.length;
     if (carrying > this.comboSeen && carrying >= 2) {
       const latest = this.hook.carried[carrying - 1];
@@ -444,15 +457,16 @@ export class GameScene extends Phaser.Scene {
     this.companions.update(dt, this.crew);
     this.followBounty();
     this.miner.update(dt, this.hook.state, this.reelStrain(), { x: this.hook.tipX, y: this.hook.tipY });
-    this.ambience.update(dt);
+    if (!this.photo) this.ambience.update(dt);
     this.show.update(dt, { timeLeft: this.timeLeft, paused: this.timerPaused, rush: this.run.effects.rush_bonus > 0 });
     this.updateHud();
     this.drawHook(dt);
   }
 
-  /** Time is up. Smelling Salts give a few more seconds (once), and an Old Camera waits for what's on the hook. */
-  private goesOn(): boolean {
+  /** Time is up. Smelling Salts give a few more seconds (once), and an Old Camera waits for the hook and the companions. */
+  private goesOn(dt: number): boolean {
     this.timeLeft = 0;
+    if (this.photo) return this.photoGoesOn(dt);
     const e = this.run.effects;
     const short = this.run.boss ? !this.bossWon : this.run.money < this.run.target;
     if (e.second_wind > 0 && !this.salted && short) {
@@ -463,14 +477,43 @@ export class GameScene extends Phaser.Scene {
       sound.power();
       return true;
     }
-    if (e.photo_finish <= 0 || this.hook.state !== "reeling" || this.hook.carried.length === 0) return false;
-    if (!this.photoFinish) {
-      this.photoFinish = true;
-      this.popup("Photo finish!", "#fff3d6", HOOK_ORIGIN.x, GROUND_Y + 60, 36);
-      this.cameras.main.flash(180, 255, 255, 255);
-      sound.shutter();
-    }
+    if (e.photo_finish <= 0 || this.bossWon || (this.hook.carried.length === 0 && !this.companions.busy)) return false;
+    this.takePhoto();
     return true;
+  }
+
+  /** Old Camera: click! The ground is a photograph now. Only what was on its way home still moves. */
+  private takePhoto(): void {
+    this.hook.comeHome();
+    this.show.hush();
+    this.magnetView.hush();
+    this.hook.carried.forEach((item, i) => this.sprites.get(item.id)?.setDepth(LIVE_DEPTH + 0.2 + i / 100));
+    if (this.hook.carried.some((item) => item.id === this.run.bounty_id)) this.poster?.setDepth(LIVE_DEPTH + 0.3);
+    this.photo = new Photo(this, this.tracker.profile.settings, this.sprites.size);
+    this.effects.flare(HOOK_ORIGIN.x, GROUND_Y - 60, 260, 0xffffff, 300);
+    this.popup("Photo finish!", "#fff3d6", HOOK_ORIGIN.x, GROUND_Y + 70, 40);
+    sound.stopMusic();
+    sound.shutter();
+  }
+
+  /** Until the hook is home, the companions are done, and everything they brought is paid. */
+  private photoGoesOn(dt: number): boolean {
+    if (this.bossWon) return true; // its big moment ends the level
+    const done = this.hook.state === "swinging" && !this.companions.busy && this.line.idle;
+    this.photoRest = done ? this.photoRest + dt : 0;
+    return this.photoRest < PHOTO_REST;
+  }
+
+  /** What the hook, magnets and glows can still get at: nothing, once the ground is a photo. */
+  private get withinReach(): HookItem[] {
+    return this.photo ? [] : this.field;
+  }
+
+  /** More seconds on the clock. Not in a photo finish: that picture is taken. */
+  private addTime(seconds: number, words: string, color: string, x: number, y: number, size: number): void {
+    if (this.photo) return;
+    this.timeLeft += seconds;
+    this.popup(words, color, x, y, size);
   }
 
   /** This computer can't keep up: draw fewer pixels from now on (the player can undo it in Options). */
@@ -774,7 +817,7 @@ export class GameScene extends Phaser.Scene {
 
   private twinkle(): void {
     const shiny = this.field.filter((i) => i.homingTarget);
-    if (shiny.length === 0 || this.ended) return;
+    if (shiny.length === 0 || this.ended || this.photo) return;
     const item = shiny[Math.floor(Math.random() * shiny.length)];
     const a = Math.random() * Math.PI * 2;
     const d = Math.random() * item.radius * 0.7;
@@ -816,7 +859,7 @@ export class GameScene extends Phaser.Scene {
 
   /** Chronomancer: the clock stops while treasure is on its way up. */
   private get timerPaused(): boolean {
-    if (this.run.effects.reel_pauses_timer <= 0 || this.hook.state !== "reeling") return false;
+    if (this.run.effects.reel_pauses_timer <= 0 || this.photo || this.hook.state !== "reeling") return false;
     return this.hook.carried.some((item) => item.homingTarget && !item.solid);
   }
 
@@ -833,10 +876,7 @@ export class GameScene extends Phaser.Scene {
     this.run.static_charge = res.static_charge;
     if (res.transmuted) this.transmute(item);
     if (res.petrified) this.petrify(item);
-    if (res.time_bonus > 0) {
-      this.timeLeft += res.time_bonus;
-      this.popup(`+${res.time_bonus}s`, "#80d8ff", item.x, item.y - 30, 20);
-    }
+    if (res.time_bonus > 0) this.addTime(res.time_bonus, `+${res.time_bonus}s`, "#80d8ff", item.x, item.y - 30, 20);
     this.payRubble(res.paid, res.money, item);
     if (res.destroyed_ids.length > 0 || res.spawned.length > 0 || this.run.effects.blast_on_grab > 0) {
       // Blasting Cap fires on every grab, so it gets the light version (no shake, no big flash)
@@ -948,10 +988,7 @@ export class GameScene extends Phaser.Scene {
     this.run.shrine = res.shrine;
     this.run.hauls = res.hauls;
     this.run.first_haul_done = true;
-    if (res.time_bonus > 0) {
-      this.timeLeft += res.time_bonus;
-      this.popup(`+${res.time_bonus}s`, "#80d8ff", HOOK_ORIGIN.x - 90, GROUND_Y - 20, 22);
-    }
+    if (res.time_bonus > 0) this.addTime(res.time_bonus, `+${res.time_bonus}s`, "#80d8ff", HOOK_ORIGIN.x - 90, GROUND_Y - 20, 22);
     if (res.bounty) this.bountyPaid();
     if (JSON.stringify(res.hook) !== JSON.stringify(this.run.hook)) {
       this.run.hook = res.hook;
@@ -980,7 +1017,7 @@ export class GameScene extends Phaser.Scene {
     const grown = res.spawned.filter((i) => this.mineral(i).category === "crystal");
     if (grown.length > 0) this.spawnItems(grown, "pop");
     const fountain = res.spawned.filter((i) => !grown.includes(i));
-    if (fountain.length > 0) {
+    if (fountain.length > 0 && !this.photo) {
       this.spawnItems(fountain, "fly");
       this.popup("Coin Fountain!", "#ffe082", HOOK_ORIGIN.x, GROUND_Y + 50, 24);
     }
@@ -1061,8 +1098,7 @@ export class GameScene extends Phaser.Scene {
     if (due <= this.tycoonPaid) return;
     const seconds = (due - this.tycoonPaid) * per;
     this.tycoonPaid = due;
-    this.timeLeft += seconds;
-    this.popup(`Tycoon +${seconds}s`, "#ffd54f", (UI_WIDTH - 180) * UI_SCALE, 150 * UI_SCALE, 28);
+    this.addTime(seconds, `Tycoon +${seconds}s`, "#ffd54f", (UI_WIDTH - 180) * UI_SCALE, 150 * UI_SCALE, 28);
   }
 
   // --- Bounties and companions ------------------------------------------------------------------
@@ -1094,7 +1130,7 @@ export class GameScene extends Phaser.Scene {
 
   private get crew() {
     const e = this.run.effects;
-    return { mole: e.mole > 0, golem: e.golem > 0, goose: e.goose_every > 0, pup: e.mimic_rocks > 0, pace: 1 + e.companion_speed };
+    return { mole: e.mole > 0, golem: e.golem > 0, goose: e.goose_every > 0, pup: e.mimic_rocks > 0, pace: 1 + e.companion_speed, lastJob: this.photo !== null && this.hook.state === "swinging" };
   }
 
   private nearest(which: (item: HookItem) => boolean, distance: (item: HookItem) => number): HookItem | null {
@@ -1120,6 +1156,7 @@ export class GameScene extends Phaser.Scene {
     this.gone.add(item.id);
     const sprite = this.sprites.get(item.id);
     this.sprites.delete(item.id);
+    sprite?.setDepth(LIVE_DEPTH + 0.1);
     this.molePay.set(item.id, { sprite, paid: this.send(() => this.api.companion(this.run.run_id, "mole", item.id)) });
     return sprite;
   }
@@ -1188,11 +1225,13 @@ export class GameScene extends Phaser.Scene {
 
   /** Put new items on the field: they pop in, fly out from the winch, or fall from the sky. */
   private spawnItems(items: FieldItem[], style: "pop" | "fly" | "fall", from = { x: HOOK_ORIGIN.x, y: HOOK_ORIGIN.y }): void {
+    if (this.photo && style !== "pop") return; // nothing falls into a photograph
     if (items.length > 0 && style !== "pop") sound.sparkle();
     for (const spawned of items) {
       const item = this.toHookItem(spawned);
       this.field.push(item);
       const sprite = this.makeSprite(item);
+      if (this.photo) sprite.setDepth(LIVE_DEPTH - 0.05); // it wasn't there when the picture was taken
       this.sprites.set(item.id, sprite);
       const scale = 1 / ART_SCALE;
       if (style === "pop") {
@@ -1268,7 +1307,7 @@ export class GameScene extends Phaser.Scene {
     const at = this.bossAt;
     if (this.goblin) this.goblin.heist.waiting = true;
     void this.send(() => this.api.bossAction(this.run.run_id, at)).then((res) => {
-      if (this.bossWon || this.ended) return;
+      if (this.bossWon || this.ended || this.photo) return;
       if (res.action === "heist") {
         this.goblin?.heist.begin(res.burglar!);
         this.spawnItems(res.spawned, "fall");
@@ -1318,6 +1357,7 @@ export class GameScene extends Phaser.Scene {
     const boss = this.run.boss;
     if (!boss || this.bossWon) return;
     this.bossWon = true;
+    this.photo?.putAway(); // this has to be seen
     this.heartPulse?.stop();
     // Any plates still on it crumble with it (the level is about to end anyway).
     const loose = this.field.filter((i) => isPlate(boss, i));
@@ -1445,7 +1485,7 @@ export class GameScene extends Phaser.Scene {
   private updateActiveButtons(): void {
     this.actives.forEach((active, i) => {
       const charges = this.run.active_charges[active.id] ?? 0;
-      const usable = charges > 0 && active.action !== null && canUseActive(active.action, this.hook.state, this.hook.carried.length, this.carriedRocks().length);
+      const usable = charges > 0 && active.action !== null && canUseActive(active.action, this.hook.state, this.hook.carried.length, this.carriedRocks().length, this.photo !== null);
       this.activeButtons[i].set(charges, usable);
     });
   }
@@ -1454,7 +1494,7 @@ export class GameScene extends Phaser.Scene {
     const active = this.actives[index];
     if (!active || !active.action || this.ended) return;
     const charges = this.run.active_charges[active.id] ?? 0;
-    if (charges <= 0 || !canUseActive(active.action, this.hook.state, this.hook.carried.length, this.carriedRocks().length)) return;
+    if (charges <= 0 || !canUseActive(active.action, this.hook.state, this.hook.carried.length, this.carriedRocks().length, this.photo !== null)) return;
     const rock = active.action === "smash_rock" ? firstRockInLine(HOOK_ORIGIN.x, HOOK_ORIGIN.y, this.hook.angle, this.field.filter((i) => this.mineral(i).category === "rock")) : null;
     if (active.action === "smash_rock" && !rock) {
       this.popup("No rock that way", "#ffcc80", HOOK_ORIGIN.x, GROUND_Y - 55, 24);
@@ -1479,8 +1519,7 @@ export class GameScene extends Phaser.Scene {
         break;
       }
       case "add_time":
-        this.timeLeft += p.seconds;
-        this.popup(`+${p.seconds}s`, "#80d8ff", (UI_WIDTH - 180) * UI_SCALE, 150 * UI_SCALE, 32);
+        this.addTime(p.seconds, `+${p.seconds}s`, "#80d8ff", (UI_WIDTH - 180) * UI_SCALE, 150 * UI_SCALE, 32);
         break;
       case "boost_reel":
         this.turboMult = p.mult;
@@ -1751,16 +1790,16 @@ export class GameScene extends Phaser.Scene {
       lashes,
     );
 
-    const metal = level === 2 ? this.field.filter((i) => i.metal && i.weight <= MAGNET_ALL_MAX_WEIGHT) : [];
+    const metal = level === 2 ? this.withinReach.filter((i) => i.metal && i.weight <= MAGNET_ALL_MAX_WEIGHT) : [];
     this.magnetView.update(dt, { level, state: h.state, tip, path, radius: params.magnetRadius, lodestone: params.lodestoneRadius, metal, carried });
     this.rattle(h.state === "shooting" ? metal.filter((i) => Math.hypot(i.x - tipX, i.y - tipY) - i.radius < params.magnetRadius * 1.7) : []);
     this.effects.grand = now.includes("demolitionist");
-    const creatures = now.includes("beastmaster") ? this.field.filter((i) => i.motion && this.countsAs(i) === "creature") : [];
+    const creatures = now.includes("beastmaster") ? this.withinReach.filter((i) => i.motion && this.countsAs(i) === "creature") : [];
     this.auras.update(dt, { transformations: now, state: h.state, tip, carried, creatures, timeStopped: this.timerPaused });
 
     // Lead Line: dots along where this aim would go.
     const g = this.aimDots.clear();
-    if (h.state === "swinging" && params.aimLine) {
+    if (h.state === "swinging" && params.aimLine && !this.photo) {
       const points = h.previewPath(this.field);
       points.forEach((pt, i) => {
         const fade = 1 - i / points.length;

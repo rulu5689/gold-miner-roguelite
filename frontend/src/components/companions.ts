@@ -1,4 +1,4 @@
-import Phaser from "phaser";
+import type Phaser from "phaser";
 import { ART_SCALE } from "../art/canvas";
 import { companionPart, companionTexture } from "../art/companionArt";
 import type { Effects } from "../art/effects";
@@ -15,6 +15,8 @@ const HOME = { mole: 735, golem: 640, goose: 1230, pup: 1112 };
 const WANDER = { golem: [540, 760], goose: [1165, 1390] } as const;
 const DIG_SPEED = 520;
 const GOLEM_WALK = 190;
+/** With everyone waiting for them they hurry. */
+const HURRY = 1.6;
 
 export interface Target {
   id: number;
@@ -43,6 +45,8 @@ export interface CompanionCrew {
   pup: boolean;
   /** 1 = normal, 2 = Beastmaster. */
   pace: number;
+  /** Time is up: they finish what they're doing and start nothing new. */
+  lastJob: boolean;
 }
 
 /** A pause until the next job, and how many were done. */
@@ -50,9 +54,9 @@ class Shift {
   private wait = JOB_EVERY - HEAD_START;
   private done = 0;
 
-  /** True when it's time for another job. */
+  /** True when it's time for another job (never at pace 0). */
   due(dt: number, pace: number): boolean {
-    if (this.done >= JOBS_PER_LEVEL * pace) return false;
+    if (pace === 0 || this.done >= JOBS_PER_LEVEL * pace) return false;
     this.wait += dt * pace;
     return this.wait >= JOB_EVERY;
   }
@@ -82,11 +86,19 @@ export class Companions<T extends Target> {
     private readonly work: CompanionWork<T>,
   ) {}
 
+  /** Someone is in the middle of a job: the mole is underground, the golem has a rock in mind, an egg is on its way. */
+  get busy(): boolean {
+    return !!(this.mole?.busy || this.golem?.busy || this.goose?.busy);
+  }
+
   update(dt: number, crew: CompanionCrew): void {
     this.time += dt;
     const { scene, ground, depths, effects, work } = this;
-    if (crew.mole) (this.mole ??= new Mole(scene, ground, depths, effects, work)).update(dt, this.time, crew.pace);
-    if (crew.golem) (this.golem ??= new LittleGolem(scene, ground, depths.surface, effects, work)).update(dt, this.time, crew.pace);
+    // Standing still, their next job never gets any closer
+    const pace = crew.lastJob ? 0 : crew.pace;
+    const quick = crew.lastJob ? dt * HURRY : dt;
+    if (crew.mole) (this.mole ??= new Mole(scene, ground, depths, effects, work)).update(quick, this.time, pace);
+    if (crew.golem) (this.golem ??= new LittleGolem(scene, ground, depths.surface, effects, work)).update(quick, this.time, pace);
     if (crew.goose) (this.goose ??= new Goose(scene, ground, depths.surface)).update(dt, this.time);
     if (crew.pup) (this.pup ??= new ChestPup(scene, ground, depths.surface)).update(dt, this.time);
   }
@@ -124,6 +136,10 @@ class Mole<T extends Target> {
     this.y = ground;
     this.body = companionPart(scene, "moleBody").setDepth(depths.surface);
     this.heap = companionPart(scene, "moleDigging").setDepth(depths.surface + 0.01).setVisible(false);
+  }
+
+  get busy(): boolean {
+    return this.state !== "home";
   }
 
   update(dt: number, time: number, pace: number): void {
@@ -207,6 +223,10 @@ class LittleGolem<T extends Target> {
     this.parts = { armL: add("golemArm", 0.05), legL: add("golemLeg", 0.06), legR: add("golemLeg", 0.07), body: add("golemBody", 0.08), armR: add("golemArm", 0.09) };
   }
 
+  get busy(): boolean {
+    return this.target !== null || this.jump >= 0;
+  }
+
   update(dt: number, time: number, pace: number): void {
     if (this.jump >= 0) this.stomping(dt);
     else {
@@ -275,6 +295,7 @@ class Goose {
   private goal = HOME.goose;
   private rest = 2;
   private flap = 0;
+  private eggs = 0;
   private left = false;
 
   constructor(
@@ -285,6 +306,10 @@ class Goose {
     this.legs = [0, 1].map(() => companionPart(scene, "gooseLeg").setDepth(depth + 0.1));
     this.body = companionPart(scene, "gooseBody").setDepth(depth + 0.11);
     this.wing = companionPart(scene, "gooseWing").setDepth(depth + 0.12);
+  }
+
+  get busy(): boolean {
+    return this.eggs > 0;
   }
 
   update(dt: number, time: number): void {
@@ -310,6 +335,7 @@ class Goose {
 
   lay(effects: Effects, to: { x: number; y: number }, onArrive: () => void): void {
     this.flap = 0.9;
+    this.eggs++;
     const s = this.left ? -1 : 1;
     const x = this.x - s * 20;
     const egg = companionPart(this.scene, "goldenEgg").setDepth(this.depth + 0.2).setPosition(x, this.ground - 10).setScale(0);
@@ -326,6 +352,7 @@ class Goose {
       ease: "Cubic.in",
       onComplete: () => {
         egg.destroy();
+        this.eggs--;
         onArrive();
       },
     });

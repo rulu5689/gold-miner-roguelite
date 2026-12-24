@@ -44,6 +44,22 @@ describe("trajectories", () => {
     expect(Math.max(...tips.map((p) => offLine(p, 0.3)))).toBeLessThan(1);
   });
 
+  it("a photo finish turns the hook around with what it holds, and it catches nothing more", () => {
+    const hook = makeHook({ capacity: 2 });
+    hook.angle = 0;
+    hook.fire();
+    const [first, second] = [item("first", ORIGIN.x, 200), item("second", ORIGIN.x, 400)];
+    while (hook.carried.length === 0) hook.update(1 / 60, [first, second]);
+    expect(hook.state).toBe("shooting"); // there's room for one more
+    hook.comeHome();
+    expect(hook.state).toBe("reeling");
+    const home: string[] = [];
+    for (let t = 0; t < 10 && home.length === 0; t += 1 / 60) home.push(...hook.update(1 / 60, []).delivered.map((i) => i.name));
+    expect(home).toEqual(["first"]);
+    hook.comeHome(); // nothing to turn around any more
+    expect(hook.state).toBe("swinging");
+  });
+
   it("Boomerang Line curves back up and comes home", () => {
     const { tips, back } = throwAt(makeHook({ curveRadius: 220 }), 0.3, []);
     expect(Math.max(...tips.map((p) => offLine(p, 0.3)))).toBeGreaterThan(80);
