@@ -149,19 +149,32 @@ def new_run(run_id: str, seed: int, content: GameContent, unlocked: list[str] | 
 
 
 def can_continue(run: RunState, content: GameContent) -> bool:
-    """A run that isn't over, and only has things in it the game still knows (saved runs outlive updates)."""
+    """A run that isn't over, with a field (or cards to choose from) the game still knows: saved runs outlive updates."""
     return (
         run.status != "game_over"
-        and all(uid in content.upgrades_by_id for uid in run.upgrades)
-        and all(tid in content.trinkets_by_id for tid in run.trinkets)
         and all(item.mineral_id in content.minerals_by_id for item in run.items)
-        and all(u.id in content.upgrades_by_id for u in run.upgrade_choices)
+        and (run.status != "choosing_upgrade" or any(u.id in content.upgrades_by_id for u in run.upgrade_choices))
     )
 
 
-def resume(run: RunState) -> None:
+def _forget_removed(run: RunState, content: GameContent) -> None:
+    """Enhancements and trinkets that left the game since the run was saved leave the run too."""
+    if all(u in content.upgrades_by_id for u in [*run.upgrades, *(u.id for u in run.upgrade_choices)]) and all(
+        t in content.trinkets_by_id for t in run.trinkets
+    ):
+        return
+    run.upgrades = {uid: n for uid, n in run.upgrades.items() if uid in content.upgrades_by_id}
+    run.active_charges = {uid: n for uid, n in run.active_charges.items() if uid in content.upgrades_by_id}
+    run.upgrade_choices = [u for u in run.upgrade_choices if u.id in content.upgrades_by_id]
+    run.trinkets = [t for t in run.trinkets if t in content.trinkets_by_id]
+    run.equipped = [t for t in run.equipped if t in content.trinkets_by_id]
+    _recompute(run, content)
+
+
+def resume(run: RunState, content: GameContent) -> None:
     """The player left in the middle of something and is back: the hook starts empty, so what it held is
     on the field again, and a burglar is in his burrow."""
+    _forget_removed(run, content)
     for item in run.items:
         item.hooked = False
     if run.boss and run.boss.burglar and not run.boss.defeated:

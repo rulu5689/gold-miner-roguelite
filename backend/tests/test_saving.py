@@ -238,17 +238,45 @@ def test_resume_puts_the_burglar_in_his_burrow():
     game_engine.boss_action(run, game_content())
     game_engine.grab(run, next(i.id for i in run.items if burglar._is_nugget(i, game_content())), game_content(), burglar.length(run.boss.burglar) / 2)
     assert not burglar.hidden(run.boss.burglar)
-    game_engine.resume(run)
+    game_engine.resume(run, game_content())
     assert burglar.hidden(run.boss.burglar) and run.boss.burglar.target is None
     assert (him.x, him.y) == tuple(run.boss.burglar.route[2])
+
+
+def test_what_left_the_game_leaves_saved_runs_too():
+    run = client.post("/game/runs", json={"seed": 9}).json()
+    state = game_service.store.get(run["run_id"])
+    state.upgrades = {"an_upgrade_we_removed": 1, "lead_line": 1}
+    state.trinkets, state.equipped = ["a_trinket_we_removed", "iron_winch"], ["a_trinket_we_removed", "iron_winch"]
+    back = client.post(f"/game/runs/{run['run_id']}/resume")
+    assert back.status_code == 200
+    back = back.json()
+    assert back["upgrades"] == {"lead_line": 1} and back["trinkets"] == back["equipped"] == ["iron_winch"]
+    assert back["hook"]["aim_line"] == 1 and back["money"] == run["money"] and len(back["items"]) == len(run["items"])
+
+
+def test_a_removed_card_is_not_offered_any_more():
+    run = client.post("/game/runs", json={"seed": 9}).json()
+    state = game_service.store.get(run["run_id"])
+    state.money = state.target
+    offered = client.post(f"/game/runs/{run['run_id']}/finish-level").json()["run"]["upgrade_choices"]
+    state.upgrade_choices[0] = state.upgrade_choices[0].model_copy(update={"id": "an_upgrade_we_removed"})
+    back = client.post(f"/game/runs/{run['run_id']}/resume").json()
+    assert [u["id"] for u in back["upgrade_choices"]] == [u["id"] for u in offered[1:]]
+
+
+def test_boomerang_line_is_set_aside_and_wanderer_still_works():
+    assert "boomerang_line" not in game_content().upgrades_by_id
+    wanderer = next(t for t in game_content().transformations if t.id == "wanderer")
+    assert len([m for m in wanderer.members if m in game_content().upgrades_by_id]) >= 2 * wanderer.needs
 
 
 def test_runs_that_cannot_go_on_are_not_resumed():
     run = client.post("/game/runs", json={"seed": 9}).json()
     state = game_service.store.get(run["run_id"])
-    state.upgrades["an_upgrade_we_removed"] = 1
+    state.items[0].mineral_id = "a_mineral_we_removed"
     assert client.post(f"/game/runs/{run['run_id']}/resume").status_code == 404
-    del state.upgrades["an_upgrade_we_removed"]
+    state.items.pop(0)
     state.money = 0
     client.post(f"/game/runs/{run['run_id']}/finish-level")
     assert client.post(f"/game/runs/{run['run_id']}/resume").status_code == 404

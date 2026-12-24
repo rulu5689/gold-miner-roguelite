@@ -7,7 +7,7 @@ up gold and gems, dodge rocks and TNT, and build a run out of upgrades and trink
 the backend app name); check a name's availability before publishing. The repository and folder
 keep their original name.*
 
-**Status: playable.** Three bosses (levels 5, 10 and 15), 59 enhancements, 25 trinkets, 6 transformations, 30 achievements.
+**Status: playable.** Three bosses (levels 5, 10 and 15), 58 enhancements, 25 trinkets, 6 transformations, 30 achievements.
 
 ## How to play
 
@@ -77,7 +77,6 @@ Double Hook adds +1 capacity to the Black Hole and the Kraken.
 
 | Trajectory | How it flies | From level |
 |---|---|---|
-| Boomerang Line | Flies 30% faster in a big loop back toward the surface, grabbing as it goes (up to 2 items of any size), then snaps home | 2 (rare) |
 | Serpentine Line | Weaves in a wave about 90 px wide, 25% faster to make up for the longer path, and snaps at treasure on the line you aimed along; reels straight home | 1 |
 | Ricochet Hook | Bounces off the side and bottom walls once | 2 (rare) |
 | Pinball Claw | Bounces off TNT barrels (and sets them off) and snakes, up to 3 bounces; rocks are grabbed as usual | 3 (rare) |
@@ -86,7 +85,7 @@ Double Hook adds +1 capacity to the Black Hole and the Kraken.
 | Orbiting Pebbles | A pebble circles the tip and snags one small item a throw without stopping the hook | 1 |
 | Phase Hook | Passes through rocks, barrels and snakes (but catches a boss's plates and TNT); shoots 10% slower | 4 (rare) |
 
-After any bounce the hook snaps toward the nearest treasure ahead, so bank shots find gold. **Lead Line** (a separate upgrade) draws the path while you aim; it helps most with the hooks that don't fly straight. It shows where the hook would go if nothing stopped it, so rocks in the way, Pinball bounces and Chain Hook leaps aren't drawn. Forked Line (two tips at once) is still planned.
+After any bounce the hook snaps toward the nearest treasure ahead, so bank shots find gold. **Lead Line** (a separate upgrade) draws the path while you aim; it helps most with the hooks that don't fly straight. It shows where the hook would go if nothing stopped it, so rocks in the way, Pinball bounces and Chain Hook leaps aren't drawn. Forked Line (two tips at once) is still planned, and Boomerang Line is set aside: it was hard to tell which way it would curl, and it couldn't reach some of the ground.
 
 **Payloads** (something extra happens when the hook grabs an item)
 
@@ -130,7 +129,7 @@ After any bounce the hook snaps toward the nearest treasure ahead, so bank shots
 | Golden Goose (epic trinket) | Lays a golden egg worth $200 for every 10 items you bring back |
 | Mimic Pup | Snaps up the rocks you bring back (see above) |
 
-**One more item per pick:** whatever an enhancement, trinket or transformation does, each pick adds **at most 1 item to a throw**. A plain hook brings back 1; the Kraken, the Black Hole, Double Hook, Boomerang Line, Chain Hook, each level of Magnetic Hook, Orbiting Pebbles, Lodestone Core, Magnet Ring and Static Charge's lightning each make it 1 more. So big hauls come from building toward them, and no single pick takes over the game. The register check rejects entries that break this (`Effects.extra_items`).
+**One more item per pick:** whatever an enhancement, trinket or transformation does, each pick adds **at most 1 item to a throw**. A plain hook brings back 1; the Kraken, the Black Hole, Double Hook, Chain Hook, each level of Magnetic Hook, Orbiting Pebbles, Lodestone Core, Magnet Ring and Static Charge's lightning each make it 1 more. So big hauls come from building toward them, and no single pick takes over the game. The register check rejects entries that break this (`Effects.extra_items`).
 
 **Magnet limits:** however many magnet sources you stack, the pull reaches at most 80 px, and magnets, pebbles and the lodestone together stick at most 3 items to the hook per throw, so a full Magnetron build brings back 4 (one more with another pick, such as Double Hook). (Before these limits, a late Magnetron build swept a 430 px band and took a quarter of the field in one throw.)
 
@@ -156,7 +155,7 @@ Live trinkets in register 2 (`drop_weight` decides how often each drops):
 | Rarity | Trinkets |
 |---|---|
 | Common | Lucky Charm (crit +5%), Leather Gloves (reel +5%), Miner's Lamp (grab +4 px), Copper Coin (value +5%), Rubber Band (shoots 12% faster), Loose Change ($75 at the start of every level), Rock Hammer (rocks ×3), Snake Boots (bites cost no time) |
-| Rare | Miner's Watch (+5 s per level), Magnet Ring (magnet 45 px, 1 item a throw), Iron Winch (strength +1), Gem Pouch (gems +25%: diamonds, rubies, crystal shards, Diamond Moles, and gold turned into gems by Alchemist's Touch), Old Camera (when time runs out, the hook still brings home what it's holding), Four-Leaf Clover (the first item of every level is a critical hit), Beast Whistle (creatures 40% slower, worth 50% more), Blast Goggles (explosions 25% bigger) |
+| Rare | Miner's Watch (+5 s per level), Magnet Ring (magnet 45 px, 1 item a throw), Iron Winch (strength +1), Gem Pouch (gems +25%: diamonds, rubies, crystal shards, Diamond Moles, and gold turned into gems by Alchemist's Touch), Old Camera (when time runs out, the ground freezes, and the hook and your companions still bring home what they're after), Four-Leaf Clover (the first item of every level is a critical hit), Beast Whistle (creatures 40% slower, worth 50% more), Blast Goggles (explosions 25% bigger) |
 | Epic | Golden Gloves (reel +10%, value +10%), Ruby Amulet (critical hits pay ×3), Dynamite Belt (+1 use per level for every active), Smelling Salts (8 more seconds, once a level, if time runs out before you reach the goal), Golden Goose (see Companions) |
 | Legendary | Midas Crown (value +20%), Titan Winch (lift extra-heavy items, strength +2), Hourglass of Ages (+15 s per level), Loaded Dice (crit +10%, critical hits pay ×3) |
 
@@ -302,7 +301,7 @@ Passive uses `effects`. Active uses `action` (a name such as `add_time`), `param
 | `max_lift_weight` | Heaviest liftable item | Yes |
 | `strength` | Heavy loads slow you less | Yes |
 | `homing` | Turn rate toward treasure ahead of the hook, rad/s | Yes |
-| `curve_radius` | Boomerang: the path curls with this radius, px | Yes |
+| `curve_radius` | Boomerang (set aside for now): the path curls with this radius, px | Yes |
 | `wave` | Serpentine: wave amplitude, radians | Yes |
 | `wall_bounces` | Bounces off the side and bottom walls | Yes |
 | `obstacle_bounces` | Bounces off barrels and snakes | Yes |

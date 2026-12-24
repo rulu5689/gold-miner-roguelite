@@ -418,6 +418,6 @@ def test_dynamite_belt_found_mid_level_works_at_once_unless_bagged(held, gained)
 
 def test_only_lead_line_shows_the_aim():
     assert make_run([], {"lead_line": 1}).hook.aim_line == 1
-    bent = {"ricochet_hook": 1, "boomerang_line": 1, "serpentine_line": 1}
+    bent = {"ricochet_hook": 1, "gravity_well": 1, "serpentine_line": 1}
     run = make_run([], bent)
     assert "wanderer" in run.transformations and run.hook.aim_line == 0

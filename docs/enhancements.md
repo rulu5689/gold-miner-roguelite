@@ -2,7 +2,7 @@
 
 Generated from `backend/app/data/enhancements.json` and `trinkets.json` by `python -m app.registers --markdown ../docs/enhancements.md`. Edit the JSON, then regenerate.
 
-59 live and 120 planned enhancements; 49 are game changers. Offer: `L3+` = offered from level 3; `rare (0.4)` = offered 40% as often as a normal pick.
+58 live and 121 planned enhancements; 49 are game changers. Offer: `L3+` = offered from level 3; `rare (0.4)` = offered 40% as often as a normal pick.
 
 ## Game changers
 
@@ -46,7 +46,7 @@ Ideas that change how the game plays, not just its numbers.
 | Pickpocket Bird | planned | passive | 1 | Every 15 seconds a bird flies across the sky carrying a gem; hook it for $400 | L3+, rare (0.4) | Needs: flying target above the ground line + hook can aim upward a little. Balance: a skill shot; ~+$800 per level if you hit them all. |
 | Treasure Goblin | planned | passive | 1 | A goblin runs through the field with a sack; hook it to make it drop 4 gold nuggets | L3+, rare (0.4) | Needs: moving creature + drop spawn. Balance: once per level, ~+$300 and a fun chase. |
 | Mole Companion | live | passive | 1 | A tame mole fetches the nearest small nugget every 10 seconds | rare (0.8) | Balance: ~5 small nuggets a level ($250), 10 with Beastmaster. Doesn't count as a haul (no crits, streaks or Lucky Seven). Live (the simulator does not model it). |
-| Boomerang Line | live | passive | 1 | The hook flies 30% faster in a big loop back toward the surface, grabbing as it goes (up to 2 items of any size), then snaps straight home | L2+, rare (0.6) | Needs: curved hook path (angle drifts over the throw, then a return arc) and a grab on the return leg. Balance: ~1.25x; the curve makes aiming harder, which is the cost. Live. Simulated: 1.28x. |
+| Boomerang Line | planned | passive | 1 | The hook flies 30% faster in a big loop back toward the surface, grabbing as it goes (up to 2 items of any size), then snaps straight home | L2+, rare (0.6) | Needs: curved hook path (angle drifts over the throw, then a return arc) and a grab on the return leg. Balance: ~1.25x; the curve makes aiming harder, which is the cost. Was live (simulated: 1.28x), set aside after playtests: you can't tell whether it will curl left or right, and it can't reach some of the ground. It still works in the game: before it goes live again it needs a clear direction and a way to every item. |
 | Forked Line | planned | passive | 1 | At full reach the hook splits into two prongs that sweep 40° outward and come back together | L3+, rare (0.5) | Needs: two tips after the split; each grabs one item. Balance: misses become near-hits; ~1.2x. |
 | Pinball Claw | live | passive | 1 | The hook bounces off TNT barrels (setting them off) and snakes, up to 3 times per throw, and every bounce aims it at the nearest treasure | L3+, rare (0.5) | Reflects the throw off the obstacle's surface. Rocks used to bounce it too; playtest: they shouldn't, so now they're grabbed as usual (as are a boss's plates and stones: bouncing off those made bosses unbeatable). Barrels blow up when bumped: without TNT the Rock Snake was nearly unbeatable with this claw. Live. |
 | Phase Hook | live | passive | 1 | The hook passes through rocks, snakes and barrels as if they weren't there; it still grabs treasure (and a boss's plates and TNT) | L4+, rare (0.35) | Needs: collision filter by category. Conflicts with Bore Drill (pick one). Balance: removes the obstacle game; rare and from level 4. Live. Simulated: 1.31x. |
@@ -355,7 +355,7 @@ Specific pairs that do something extra together.
 | Magnet Ring | live | rare | 5 | Small gold within 45 px of the hook is pulled in (1 item a throw) | 和 Magnetic Hook 叠加范围 |
 | Iron Winch | live | rare | 5 | Heavy loads slow you less |  |
 | Gem Pouch | live | rare | 5 | Gems are worth 25% more: diamonds, rubies, crystal shards, Diamond Moles | Alchemist's Touch 变出的宝石也算。模拟：普通局总收入约 +6%（Copper Coin 约 +4%） |
-| Old Camera | live | rare | 5 | Photo finish: when time runs out, the hook still brings home what it's holding |  |
+| Old Camera | live | rare | 5 | Photo finish: when time runs out, the ground freezes, and the hook and your companions still bring home what they're after |  |
 | Four-Leaf Clover | live | rare | 5 | The first item you bring back every level is a critical hit |  |
 | Beast Whistle | live | rare | 5 | Creatures move 40% slower and are worth 50% more |  |
 | Blast Goggles | live | rare | 5 | Explosions are 25% bigger |  |

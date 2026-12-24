@@ -52,7 +52,7 @@ def resume(run_id: str) -> RunState:
     run = store.get(run_id)
     if not game_engine.can_continue(run, game_content()):
         raise RunNotFoundError(run_id)
-    game_engine.resume(run)
+    game_engine.resume(run, game_content())
     store.save(run)
     return run
 

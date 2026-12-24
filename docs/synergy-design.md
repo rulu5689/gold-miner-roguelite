@@ -83,7 +83,7 @@ Most of the 50 designs reuse a handful of engine features. Building these unlock
 
 **Suggested order:**
 1. ~~Grab events + mid-level spawns~~ (done: 19 payloads and triggers are live).
-2. ~~Composable trajectories~~ (done: 8 trajectories; Forked Line still planned).
+2. ~~Composable trajectories~~ (done: 7 trajectories; Forked Line still planned, Boomerang Line set aside after playtests).
 3. ~~Transformations~~ (done: 5 live).
 4. Familiars, then pacts.
 5. Named synergies (the pair bonuses are still descriptions only).
