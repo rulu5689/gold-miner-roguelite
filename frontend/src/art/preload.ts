@@ -6,14 +6,16 @@
 import type Phaser from "phaser";
 import type { Mineral } from "../game/types";
 import { paintDecor } from "./decor";
+import { paintHooks } from "./hookArt";
+import { paintMiner } from "./minerArt";
 import { paintScenery } from "./scenery";
 import { Slices } from "./slices";
-import { golemTextures, mineralTexture, SHAPE_VARIANTS } from "./textures";
+import { effectTextures, golemTextures, mineralTexture, SHAPE_VARIANTS } from "./textures";
 
 /** Time per frame for painting ahead, ms: leaves room for a smooth 60 fps. */
 export const SLICE_MS = 6;
 
-/** Everything the field can show, one texture per step. */
+/** Everything a level can show, one texture per step. */
 export function* paintItems(scene: Phaser.Scene, minerals: readonly Mineral[]): Generator<void> {
   for (const mineral of minerals) {
     for (let shape = 0; shape < SHAPE_VARIANTS; shape++) {
@@ -22,6 +24,10 @@ export function* paintItems(scene: Phaser.Scene, minerals: readonly Mineral[]): 
     }
   }
   golemTextures(scene);
+  yield;
+  effectTextures(scene);
+  yield* paintHooks(scene);
+  yield* paintMiner(scene);
 }
 
 /** Work through `slices` while `scene` runs, a few milliseconds per frame. Resolves when it's all done. */

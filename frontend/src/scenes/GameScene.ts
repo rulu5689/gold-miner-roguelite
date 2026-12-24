@@ -1,13 +1,16 @@
 import Phaser from "phaser";
 import type { GameApi } from "../api/game";
 import { addDecor } from "../art/decor";
+import { paintHooks } from "../art/hookArt";
 import { Effects } from "../art/effects";
 import { addScenery } from "../art/scenery";
 import { ART_SCALE, effectTextures, mineralTexture } from "../art/textures";
-import { drawBlackHole, drawClaw, drawDrill, drawKraken, drawLash, drawMidasClaw, drawPebbles, drawSandworm, type HookPose } from "../components/drawHook";
+import { Auras } from "../components/auras";
+import { HookView, type Lash } from "../components/hookView";
+import { drawBolt, MagnetView } from "../components/magnetView";
 import { Miner } from "../components/miner";
 import { GAME_HEIGHT, GAME_WIDTH, IS_DEV, UI_HEIGHT, UI_SCALE, UI_WIDTH } from "../config";
-import { Hook, type HookState } from "../entities/Hook";
+import { Hook, MAGNET_ALL_MAX_WEIGHT, type HookState } from "../entities/Hook";
 import { sound } from "../audio/sound";
 import type { AchievementTracker } from "../game/achievements";
 import type { SaveCodes } from "../game/saveCode";
@@ -53,6 +56,8 @@ const CATCH_UP_EVERY_MS = 10_000;
 const ITEM_DEPTH = 5;
 const CREATURE_DEPTH = 6;
 const TREASURE = new Set(["gold", "gem", "chest", "creature", "crystal", "pot"]);
+/** Color of the stars when a treasure is caught, by category. */
+const TREASURE_GLOW: Record<string, number> = { gem: 0xa8f0ff, crystal: 0xd3b8ff, creature: 0xffd9e6 };
 const HOOK_DEPTH = 11;
 /** Items grabbed from a distance fly onto the hook over this many seconds (instead of teleporting). */
 const PULL_SECONDS = 0.16;
@@ -100,7 +105,13 @@ export class GameScene extends Phaser.Scene {
   private pulls = new Map<number, { x: number; y: number; t: number; lash: boolean }>();
   /** Claw grip: 0 open, 1 shut (eased toward a target every frame). */
   private clawGrip = 0.55;
-  private hookGraphics!: Phaser.GameObjects.Graphics;
+  private hookView!: HookView;
+  private magnetView!: MagnetView;
+  private auras!: Auras;
+  /** Lead Line dots. */
+  private aimDots!: Phaser.GameObjects.Graphics;
+  /** Gold shaking in the ground near a Magnetron hook. */
+  private rattling = new Set<number>();
   private miner!: Miner;
   private hud!: Hud;
   private effects!: Effects;
@@ -170,6 +181,7 @@ export class GameScene extends Phaser.Scene {
     this.homes.clear();
     this.pulls.clear();
     this.clawGrip = 0.55;
+    this.rattling.clear();
     this.clock = 0;
     // A continued level goes on with the time that was left (none: it ends right away, as it was about to).
     this.timeLeft = saved ? Math.max(0.05, saved.time_left) : run.time_limit;
@@ -222,6 +234,7 @@ export class GameScene extends Phaser.Scene {
     addScenery(this, this.run.level);
     addDecor(this, this.run.seed, this.run.level);
     this.miner = new Miner(this, HOOK_ORIGIN.x, HOOK_ORIGIN.y, GROUND_Y);
+    this.miner.wear(this.run.transformations);
 
     if (this.run.boss?.burglar) {
       const size = this.minerals.get(this.run.boss.heart)!.radius;
@@ -234,11 +247,15 @@ export class GameScene extends Phaser.Scene {
     const params = applyModifiers(DEFAULT_HOOK_PARAMS, this.run.hook);
     this.hook = new Hook<HookItem>(HOOK_ORIGIN.x, HOOK_ORIGIN.y, params, { width: GAME_WIDTH, height: GAME_HEIGHT });
     this.updateBoss(); // a boss's heart starts covered
-    this.hookGraphics = this.add.graphics().setDepth(HOOK_DEPTH);
+    for (const step of paintHooks(this)) void step;
+    this.hookView = new HookView(this, HOOK_DEPTH);
+    this.aimDots = this.add.graphics().setDepth(HOOK_DEPTH);
     this.tracker = this.registry.get("tracker") as AchievementTracker;
     this.tracker.paused = this.run.practice; // practice doesn't count toward achievements
     this.effects = new Effects(this, this.tracker.profile.settings);
-    this.lightning = this.add.graphics().setDepth(HOOK_DEPTH + 1);
+    this.magnetView = new MagnetView(this, HOOK_DEPTH - 0.5, ITEM_DEPTH - 0.5, this.tracker.profile.settings);
+    this.auras = new Auras(this, HOOK_DEPTH - 0.4, this.tracker.profile.settings);
+    this.lightning = this.add.graphics().setDepth(HOOK_DEPTH + 1).setBlendMode("ADD");
 
     this.hud = new Hud(this);
     this.hud.setUpgrades(this.upgradeSummary());
@@ -312,10 +329,11 @@ export class GameScene extends Phaser.Scene {
     this.moveSnake(dt);
     this.moveGoblin(dt);
 
-    const { grabbed, delivered, tooHeavy, drilled, bounced, bumped, reached } = this.hook.update(dt, this.field);
+    const { grabbed, delivered, tooHeavy, drilled, bounced, bumped, reached, stuck } = this.hook.update(dt, this.field);
     // Input can fire the hook between frames, so compare with where last frame ended.
     if (this.lastHookState === "swinging" && this.hook.state !== "swinging") this.onThrow();
     this.lastHookState = this.hook.state;
+    for (const item of stuck) this.magnetCaught(item);
     this.startPulls(grabbed, reached);
     if (bounced.length > 0) {
       this.throwBounces += bounced.length;
@@ -357,6 +375,9 @@ export class GameScene extends Phaser.Scene {
         else {
           this.effects.dust(item.x, item.y, m.category === "rock" ? 0x9e9e9e : 0xc8a27a, 8);
           if (m.category === "rock" && this.run.hook_form === "midas_claw") this.goldify(item);
+          if (TREASURE.has(m.category)) this.effects.burst(item.x, item.y, TREASURE_GLOW[m.category] ?? 0xffe082, 5);
+          this.hookView.caught(item.weight);
+          this.miner.jolt();
           sound.grab(m.category === "rock" ? "rock" : item.motion ? "creature" : "treasure");
           this.grab(item);
         }
@@ -368,14 +389,17 @@ export class GameScene extends Phaser.Scene {
       this.tracker.best("haul_size", delivered.length);
       if (delivered.length >= 3 && this.run.effects.jackpot_mult > 0) this.tracker.add("jackpots");
     }
-    if (delivered.length > 0) this.collect(delivered);
+    if (delivered.length > 0) {
+      if (this.run.transformations.includes("magnetron")) this.magnetView.discharge(HOOK_ORIGIN, delivered.length);
+      this.collect(delivered);
+    }
 
     // The claw snaps shut on a load and opens wide as it flies out.
     const grip = this.hook.carried.length > 0 ? 1 : this.hook.state === "shooting" ? 0 : 0.55;
     this.clawGrip += (grip - this.clawGrip) * Math.min(1, dt * (grip > this.clawGrip ? 35 : 9));
     this.miner.update(dt, this.hook.state, this.reelStrain(), { x: this.hook.tipX, y: this.hook.tipY });
     this.updateHud();
-    this.drawHook();
+    this.drawHook(dt);
   }
 
   /** This computer can't keep up: draw fewer pixels from now on (the player can undo it in Options). */
@@ -394,6 +418,16 @@ export class GameScene extends Phaser.Scene {
       this.hotNext = false;
       this.hotThrow = true;
     }
+  }
+
+  /** Something jumped onto the hook by itself: with a magnet, a bolt shows what pulled it. */
+  private magnetCaught(item: HookItem): void {
+    const { magnetRadius, lodestoneRadius } = this.hook.params;
+    if (magnetRadius <= 0 && lodestoneRadius <= 0) return;
+    const sprite = this.sprites.get(item.id);
+    const strong = this.run.transformations.includes("magnetron");
+    this.magnetView.caught(sprite ?? item, () => ({ x: this.hook.tipX, y: this.hook.tipY }), strong ? 2 : 1);
+    sound.magnet(strong);
   }
 
   /** Remember where newly grabbed sprites were, so they fly onto the hook instead of jumping. */
@@ -780,20 +814,24 @@ export class GameScene extends Phaser.Scene {
       .sort((a, b) => Math.hypot(a.x - tipX, a.y - tipY) - Math.hypot(b.x - tipX, b.y - tipY))
       .slice(0, LIGHTNING_TARGETS);
     if (targets.length === 0) return;
-    const g = this.lightning.clear();
-    g.lineStyle(3, 0xb3e5fc, 1);
-    for (const t of targets) {
-      // A jagged bolt from the tip to each target
-      g.beginPath().moveTo(tipX, tipY);
-      for (let k = 1; k < 6; k++) {
-        const f = k / 6;
-        g.lineTo(tipX + (t.x - tipX) * f + (Math.random() - 0.5) * 24, tipY + (t.y - tipY) * f + (Math.random() - 0.5) * 24);
-      }
-      g.lineTo(t.x, t.y).strokePath();
-      this.effects.sparkle(t.x, t.y);
+    // Bolts from the tip to each target, flickering out
+    const spots = targets.map((t) => ({ x: t.x, y: t.y }));
+    for (const t of spots) {
+      this.effects.flare(t.x, t.y, 70, 0x9bdcff, 320);
+      this.effects.burst(t.x, t.y, 0xb3e5fc, 9);
     }
-    this.lightning.setAlpha(1);
-    this.tweens.add({ targets: this.lightning, alpha: 0, duration: 350, onComplete: () => this.lightning.clear() });
+    const flicker = { alpha: 1 };
+    const g = this.lightning;
+    this.tweens.add({
+      targets: flicker,
+      alpha: 0,
+      duration: 380,
+      onUpdate: () => {
+        g.clear();
+        for (const t of spots) drawBolt(g, { x: this.hook.tipX, y: this.hook.tipY }, t, flicker.alpha, 1.7);
+      },
+      onComplete: () => g.clear(),
+    });
     for (const t of targets) {
       const sprite = this.sprites.get(t.id);
       if (sprite) this.pulls.set(t.id, { x: sprite.x, y: sprite.y, t: 0, lash: false });
@@ -840,6 +878,7 @@ export class GameScene extends Phaser.Scene {
     this.run.transformations = res.transformations;
     if (fresh.length > 0) {
       this.hud.setTransformations(this.transformationNames());
+      this.miner.wear(res.transformations);
       fresh.forEach((id, i) => this.time.delayedCall(i * 2400, () => this.banner(id)));
     }
     if (res.trinket) {
@@ -916,8 +955,8 @@ export class GameScene extends Phaser.Scene {
     for (const id of ids) {
       const rock = this.field.find((i) => i.id === id);
       if (!rock) continue;
-      const coin = this.add.image(HOOK_ORIGIN.x, HOOK_ORIGIN.y, "fx:coin").setDepth(HOOK_DEPTH).setScale(UI_SCALE);
-      this.tweens.add({ targets: coin, x: rock.x, y: rock.y, duration: 260, ease: "Quad.in", onComplete: () => coin.destroy() });
+      const coin = this.add.image(HOOK_ORIGIN.x, HOOK_ORIGIN.y, "fx:coin").setDepth(HOOK_DEPTH).setScale(0.67 * UI_SCALE);
+      this.tweens.add({ targets: coin, angle: 540, x: rock.x, y: rock.y, duration: 260, ease: "Quad.in", onComplete: () => coin.destroy() });
     }
     this.time.delayedCall(260, () => this.removeDestroyed(ids));
     ids.forEach((id) => this.gone.add(id));
@@ -1417,49 +1456,53 @@ export class GameScene extends Phaser.Scene {
     return owned.length ? `Upgrades: ${owned.join(" · ")}` : "";
   }
 
-  private drawHook(): void {
-    const g = this.hookGraphics.clear();
+  /** The hook, its rope and everything that glows around it. */
+  private drawHook(dt = 0): void {
     const h = this.hook;
-    const { tipX, tipY } = h;
-    const pose: HookPose = {
-      originX: h.originX,
-      originY: h.originY,
-      tipX,
-      tipY,
-      angle: h.state === "swinging" ? h.angle : h.heading,
-      path: h.path,
-      grip: this.clawGrip,
-    };
-    if (this.run.hook_form === "sandworm") drawSandworm(g, pose, this.time.now);
-    else if (this.run.hook_form === "bore_drill") drawDrill(g, pose, this.time.now);
-    else if (this.run.hook_form === "midas_claw") drawMidasClaw(g, pose, this.time.now);
-    else if (this.run.hook_form === "kraken") drawKraken(g, pose, this.time.now);
-    else if (this.run.hook_form === "black_hole") drawBlackHole(g, pose, this.time.now, h.params.vacuumRadius, h.state === "shooting");
-    else drawClaw(g, pose);
-    drawPebbles(g, h.pebbles);
-    // Lead Line: dots along where this aim would go.
-    if (h.state === "swinging" && h.params.aimLine) {
-      const points = h.previewPath(this.field);
-      points.forEach((pt, i) => g.fillStyle(0xfff3d6, 0.65 - 0.4 * (i / points.length)).fillCircle(pt.x, pt.y, 2.8));
-    }
+    const { tipX, tipY, params, carried } = h;
+    const now = this.run.transformations;
+    const level = now.includes("magnetron") ? 2 : params.magnetRadius > 0 || params.lodestoneRadius > 0 ? 1 : 0;
+    const path = h.path;
+    const tip = { x: tipX, y: tipY };
+
     // Kraken lash: a thin tentacle reaches out, wraps the loot and yanks it back.
+    const lashes: Lash[] = [];
     for (const [id, pull] of this.pulls) {
-      if (!pull.lash) continue;
-      const sprite = this.sprites.get(id);
+      const sprite = pull.lash ? this.sprites.get(id) : undefined;
       if (!sprite) continue;
       const reach = Math.min(1, pull.t / LASH_EXTEND);
-      const to = pull.t < LASH_EXTEND ? { x: tipX + (pull.x - tipX) * reach, y: tipY + (pull.y - tipY) * reach } : { x: sprite.x, y: sprite.y };
-      drawLash(g, { x: tipX, y: tipY }, to, this.time.now, pull.t < LASH_EXTEND ? 1 : 0.4);
+      if (reach < 1) lashes.push({ to: { x: tipX + (pull.x - tipX) * reach, y: tipY + (pull.y - tipY) * reach }, wiggle: 1 });
+      else lashes.push({ to: { x: sprite.x, y: sprite.y }, wiggle: 0.4 });
     }
+    this.hookView.draw(
+      dt,
+      { tipX, tipY, angle: h.state === "swinging" ? h.angle : h.heading, path, grip: this.clawGrip },
+      { form: this.run.hook_form, magnet: level, pull: h.state === "shooting" ? params.vacuumRadius : 0, pebbles: h.pebbles },
+      lashes,
+    );
 
-    // Magnetic Hook: show the pull range while the hook is out.
-    if (this.hook.params.magnetRadius > 0 && this.hook.state === "shooting") {
-      g.lineStyle(2, 0x64b5f6, 0.5).strokeCircle(tipX, tipY, this.hook.params.magnetRadius);
+    const metal = level === 2 ? this.field.filter((i) => i.metal && i.weight <= MAGNET_ALL_MAX_WEIGHT) : [];
+    this.magnetView.update(dt, { level, state: h.state, tip, path, radius: params.magnetRadius, lodestone: params.lodestoneRadius, metal, carried });
+    this.rattle(h.state === "shooting" ? metal.filter((i) => Math.hypot(i.x - tipX, i.y - tipY) - i.radius < params.magnetRadius * 1.7) : []);
+    this.auras.update(dt, { transformations: now, state: h.state, tip, carried, timeStopped: this.timerPaused });
+
+    // Lead Line: dots along where this aim would go.
+    const g = this.aimDots.clear();
+    if (h.state === "swinging" && params.aimLine) {
+      const points = h.previewPath(this.field);
+      points.forEach((pt, i) => {
+        const fade = 1 - i / points.length;
+        g.fillStyle(0x2a1607, 0.35 * fade).fillCircle(pt.x, pt.y + 1, 3.8);
+        g.fillStyle(0xfff3d6, 0.35 + 0.45 * fade).fillCircle(pt.x, pt.y, 2.7);
+      });
     }
-    // Lodestone Core: carried items pull on the way back.
-    if (this.hook.params.lodestoneRadius > 0 && this.hook.state === "reeling") {
-      g.lineStyle(2, 0x9575cd, 0.45);
-      for (const item of this.hook.carried) g.strokeCircle(item.x, item.y, item.radius + this.hook.params.lodestoneRadius);
-    }
+  }
+
+  /** Magnetron: gold near the hook rattles in the ground. */
+  private rattle(items: readonly HookItem[]): void {
+    const now = new Set(items.map((i) => i.id));
+    for (const id of this.rattling) if (!now.has(id)) this.sprites.get(id)?.setRotation(0);
+    for (const item of items) this.sprites.get(item.id)?.setRotation(Math.sin(this.time.now * 0.06 + item.id) * 0.09);
+    this.rattling = now;
   }
 }

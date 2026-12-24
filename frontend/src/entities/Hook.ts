@@ -43,6 +43,8 @@ export interface HookEvents<T> {
   bumped: T[];
   /** Small loot the Kraken lashed out at and grabbed (also in `grabbed`), for the lash animation. */
   reached: T[];
+  /** Items that jumped onto the hook by themselves: magnets, pebbles, the lodestone (also in `grabbed`). */
+  stuck: T[];
 }
 
 export interface Bounds {
@@ -216,7 +218,7 @@ export class Hook<T extends Grabbable> {
     ghost.angle = this.angle;
     ghost.fire();
     const points: Point[] = [];
-    const events: HookEvents<T> = { grabbed: [], delivered: [], tooHeavy: [], drilled: [], bounced: [], bumped: [], reached: [] };
+    const events: HookEvents<T> = { grabbed: [], delivered: [], tooHeavy: [], drilled: [], bounced: [], bumped: [], reached: [], stuck: [] };
     let next = 0;
     while (ghost.state === "shooting" && ghost.flown < maxLength) {
       ghost.step(PREVIEW_STEP, items, events);
@@ -258,7 +260,7 @@ export class Hook<T extends Grabbable> {
   }
 
   update(dt: number, items: readonly T[]): HookEvents<T> {
-    const events: HookEvents<T> = { grabbed: [], delivered: [], tooHeavy: [], drilled: [], bounced: [], bumped: [], reached: [] };
+    const events: HookEvents<T> = { grabbed: [], delivered: [], tooHeavy: [], drilled: [], bounced: [], bumped: [], reached: [], stuck: [] };
     let remaining = dt;
     while (remaining > 0) {
       const step = Math.min(remaining, MAX_STEP);
@@ -531,6 +533,7 @@ export class Hook<T extends Grabbable> {
     this.carried.push(item);
     this.magnetized.add(item);
     events.grabbed.push(item);
+    events.stuck.push(item);
   }
 
   // --- Reeling in ------------------------------------------------------------------------------

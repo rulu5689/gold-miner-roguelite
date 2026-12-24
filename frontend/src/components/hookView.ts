@@ -1,0 +1,148 @@
+import type Phaser from "phaser";
+import { ART_SCALE } from "../art/canvas";
+import { HEADS, headKey, PIECES, pieceKey, type Head, type Piece } from "../art/hookArt";
+import { ropeLength, samples, type HookPose, type Point, type Sample } from "./rope";
+import { SpritePool } from "./spritePool";
+
+const K = 1 / ART_SCALE;
+/** Claw prongs: how far they swing open, radians, from shut to wide open. */
+const PRONG_SHUT = -0.04;
+const PRONG_OPEN = 0.62;
+
+export interface HookLook {
+  /** Hook form, or null for the plain claw. */
+  form: string | null;
+  /** 0 = no magnet, 1 = magnetic hook, 2 = Magnetron. */
+  magnet: 0 | 1 | 2;
+  /** Black Hole: how far it pulls, while it's pulling. */
+  pull: number;
+  pebbles: readonly Point[];
+}
+
+/** A Kraken lash reaching for loot. `wiggle` fades the wave out as it pulls taut. */
+export interface Lash {
+  to: Point;
+  wiggle: number;
+}
+
+/** Draws the rope and whatever is at the end of it. Call `draw` every frame. */
+export class HookView {
+  private readonly rope: SpritePool;
+  private readonly light: SpritePool;
+  private readonly head: SpritePool;
+  /** The rope twangs after a grab: how hard, fading out. */
+  private twang = 0;
+  /** The claw's recoil when it snaps shut. */
+  private snap = 0;
+  private time = 0;
+
+  constructor(scene: Phaser.Scene, depth: number) {
+    this.rope = new SpritePool(scene, depth);
+    this.light = new SpritePool(scene, depth + 0.1, "ADD");
+    this.head = new SpritePool(scene, depth + 0.2);
+  }
+
+  /** It just caught something. */
+  caught(weight: number): void {
+    this.twang = Math.min(9, 4 + weight * 0.6);
+    this.snap = 1;
+  }
+
+  draw(dt: number, pose: HookPose, look: HookLook, lashes: readonly Lash[] = []): void {
+    this.time += dt;
+    this.twang *= Math.exp(-dt * 7);
+    this.snap *= Math.exp(-dt * 11);
+    for (const pool of [this.rope, this.light, this.head]) pool.begin();
+    const { form } = look;
+    if (form === "sandworm") this.sandworm(pose);
+    else if (form === "kraken") this.kraken(pose, lashes);
+    else if (form === "bore_drill") this.drill(pose);
+    else if (form === "black_hole") this.blackHole(pose, look.pull);
+    else if (form === "midas_claw") this.claw(pose, ["goldLink", "goldLinkSide"], "goldHub", "goldProng", "goldProng", "goldProngBack");
+    else if (look.magnet > 0) this.claw(pose, ["rope"], look.magnet === 2 ? "coreHub" : "magnetHub", "southProng", "northProng", "prongBack", look.magnet === 2 ? 1.12 : 1);
+    else this.claw(pose, ["rope"], "hub", "prong", "prong", "prongBack");
+    if (form === "midas_claw") this.glitter(pose);
+    look.pebbles.forEach((p, i) => this.head.put(headKey(`pebble${i % 3}` as Head), p.x, p.y, this.time * (3 + i), K));
+    for (const pool of [this.rope, this.light, this.head]) pool.end();
+  }
+
+  /** Lay pieces along the rope. `across` scales their width, `sway` moves them sideways. */
+  private lay(pieces: readonly Piece[], points: readonly Point[], short = 0, across: (s: Sample) => number = () => 1, sway: (s: Sample) => number = () => 0, pool = this.rope, alpha: (s: Sample) => number = () => 1): void {
+    samples(points, PIECES[pieces[0]].step, short).forEach((s, i, all) => {
+      // Count from the tip, so links don't swap as the rope runs out
+      const piece = pieces[(all.length - 1 - i) % pieces.length];
+      const aside = sway(s);
+      pool.put(pieceKey(piece), s.x + s.nx * aside, s.y + s.ny * aside, s.heading - Math.PI / 2, K * across(s), K, alpha(s));
+    });
+  }
+
+  private part(head: Head, x: number, y: number, rotation: number, scale = 1, flip = false, pool = this.head, alpha = 1): Phaser.GameObjects.Image {
+    return pool.put(headKey(head), x, y, rotation, K * scale, K * scale, alpha).setOrigin(0.5, HEADS[head].py).setFlipX(flip);
+  }
+
+  /** A rope plucked by a catch swings in two loops and settles. */
+  private readonly pluck = (s: Sample): number => this.twang * Math.sin(Math.PI * s.t) * Math.sin(this.time * 55 + s.t * 5);
+
+  private claw(h: HookPose, rope: readonly Piece[], hub: Head, right: Head, left: Head, back: Head, size = 1): void {
+    this.lay(rope, h.path, 9, undefined, this.pluck);
+    const facing = -h.angle;
+    const open = PRONG_SHUT + (PRONG_OPEN - PRONG_SHUT) * (1 - h.grip) + this.snap * 0.12;
+    const scale = size * (1 + 0.16 * this.snap);
+    this.part(back, h.tipX, h.tipY, facing, scale);
+    this.part(right, h.tipX, h.tipY, facing - open, scale);
+    this.part(left, h.tipX, h.tipY, facing + open, scale, true);
+    this.part(hub, h.tipX, h.tipY, facing, scale);
+  }
+
+  private glitter(h: HookPose): void {
+    for (let i = 0; i < 3; i++) {
+      const phase = (this.time * 1.3 + i / 3) % 1;
+      const a = i * 2.1 + Math.floor(this.time * 1.3 + i / 3) * 2.4;
+      const size = 0.42 * Math.sin(phase * Math.PI);
+      this.light.put("fx:spark", h.tipX + Math.cos(a) * 17, h.tipY + 8 + Math.sin(a) * 15, 0, size);
+    }
+  }
+
+  private drill(h: HookPose): void {
+    this.lay(["ironLink", "ironLinkSide"], h.path, 26, undefined, this.pluck);
+    const jitter = Math.sin(this.time * 90) * 0.7;
+    const frame = Math.floor(this.time * 26) % 4;
+    const x = h.tipX + Math.cos(h.angle) * jitter;
+    const y = h.tipY - Math.sin(h.angle) * jitter;
+    this.part("drillMotor", h.tipX, h.tipY, -h.angle);
+    this.part(`drillBit${frame}` as Head, x, y, -h.angle);
+  }
+
+  private blackHole(h: HookPose, pull: number): void {
+    const t = this.time;
+    this.lay(["tether"], h.path, 12, (s) => 0.75 + 0.25 * Math.sin(s.d * 0.05 - t * 14), (s) => Math.sin(s.d * 0.045 + t * 9) * 3 * Math.sin(Math.PI * s.t), this.light);
+    if (pull > 0) this.part("swirl", h.tipX, h.tipY, -t * 2.6, pull / 96, false, this.light, 0.5).setTint(0xc58bff);
+    this.part("discOuter", h.tipX, h.tipY, -t * 3.1, 1 + 0.05 * Math.sin(t * 5), false, this.light);
+    this.part("discInner", h.tipX, h.tipY, -t * 7.3, 1, false, this.light);
+    this.part("holeCore", h.tipX, h.tipY, 0, 1 + 0.18 * this.snap);
+  }
+
+  private kraken(h: HookPose, lashes: readonly Lash[]): void {
+    const t = this.time;
+    const wave = (s: Sample) => Math.sin(s.d * 0.055 - t * 8) * 6 * s.t * Math.min(1, (1 - s.t) * 12);
+    this.lay(["tentacle", "tentacleSucker", "tentacle"], h.path, 4, (s) => 1.05 - 0.45 * s.t, wave);
+    this.part("krakenTip", h.tipX, h.tipY, -h.angle + Math.sin(t * 6) * 0.12, 1 + 0.15 * this.snap);
+    for (const lash of lashes) {
+      const from = { x: h.tipX, y: h.tipY };
+      const length = Math.max(1, ropeLength([from, lash.to]));
+      this.lay(["tentacle", "tentacle", "tentacleSucker"], [from, lash.to], 0, (s) => 0.5 - 0.28 * s.t, (s) => Math.sin(Math.PI * s.t) * Math.sin(s.t * 9 - t * 30) * 0.05 * length * lash.wiggle);
+      const heading = Math.atan2(lash.to.x - from.x, lash.to.y - from.y);
+      this.part("krakenTip", lash.to.x, lash.to.y, -heading, 0.55);
+    }
+  }
+
+  private sandworm(h: HookPose): void {
+    const t = this.time;
+    // A bulge runs down the body after every bite
+    const gulp = (s: Sample) => 1 + 0.45 * this.snap * Math.exp(-(((1 - s.t) * 5 - (1 - this.snap) * 4) ** 2));
+    this.lay(["worm"], h.path, 8, (s) => (0.55 + Math.min(0.45, s.d * 0.0045)) * gulp(s), (s) => Math.sin(s.d * 0.07 - t * 11) * Math.min(5, s.d * 0.04) * Math.min(1, (1 - s.t) * 10));
+    const chew = h.grip > 0.8 ? 1 + 0.07 * Math.sin(t * 24) : 1.08 - 0.08 * h.grip;
+    this.part("wormHead", h.tipX, h.tipY, -h.angle, chew);
+    this.part("wormTeeth", h.tipX, h.tipY, -h.angle + t * 1.6, 1.08 - 0.3 * h.grip + 0.06 * Math.sin(t * 18));
+  }
+}

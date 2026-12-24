@@ -1,8 +1,11 @@
 /** The miner and the winch as textures, in parts so they can move: body, head, arms, drum, crank, frame. */
 import type Phaser from "phaser";
-import { ART_SCALE, fillPoly, glow, paint, ramp, type Ctx } from "./canvas";
+import { ART_SCALE, fillPoly, glow, paint, ramp, sparkle, type Ctx } from "./canvas";
 
-export type MinerPart = "frame" | "drum" | "crank" | "body" | "head" | "headBlink" | "upperArm" | "foreArm" | "beam";
+export type MinerPart = "frame" | "drum" | "crank" | "body" | "head" | "headBlink" | "upperArm" | "foreArm" | "beam" | Gear;
+
+/** What the miner puts on for a transformation (on top of the hard hat, or instead of it). */
+export type Gear = "tycoonGear" | "demolitionistGear" | "magnetronGear" | "chronomancerGear" | "wandererGear";
 
 /** Size of each part and where its pivot sits in it (world units). */
 export const MINER_PARTS: Record<MinerPart, { w: number; h: number; px: number; py: number }> = {
@@ -15,6 +18,11 @@ export const MINER_PARTS: Record<MinerPart, { w: number; h: number; px: number; 
   upperArm: { w: 40, h: 18, px: 8, py: 9 }, // pivot: the shoulder, pointing right
   foreArm: { w: 42, h: 18, px: 7, py: 9 }, // pivot: the elbow, pointing right
   beam: { w: 90, h: 60, px: 2, py: 30 },
+  tycoonGear: { w: 64, h: 90, px: 30, py: 78 }, // all of them: pivot at the neck, like the head
+  demolitionistGear: { w: 64, h: 90, px: 30, py: 78 },
+  magnetronGear: { w: 64, h: 90, px: 30, py: 78 },
+  chronomancerGear: { w: 64, h: 90, px: 30, py: 78 },
+  wandererGear: { w: 64, h: 90, px: 30, py: 78 },
 };
 export const CRANK_REACH = 18;
 export const UPPER_ARM = 23;
@@ -348,6 +356,121 @@ function drawBeam(ctx: Ctx, x: number, y: number, w: number): void {
   glow(ctx, x + 2, y, 14, "rgba(255,250,200,0.5)");
 }
 
+/** Tycoon: a silk top hat with a gold band, and a monocle. */
+function tycoonGear(ctx: Ctx, ox: number, oy: number): void {
+  ctx.translate(ox, oy);
+  solid(ctx, new Path2D("M-14 -21 L-15.5 -60 Q1 -66 17.5 -60 L15.5 -21 Q0 -26 -14 -21 Z"), ramp(ctx, -15, 0, 17, 0, "#4a4560", "#26222f", "#15121c"));
+  solid(ctx, new Path2D("M-14.6 -31 Q0 -36 15.8 -31 L15.5 -23 Q0 -27.5 -14.2 -23 Z"), ramp(ctx, -14, 0, 16, 0, "#fff0a0", "#ffc53a", "#b97708"), 1.6);
+  solid(ctx, new Path2D("M-21 -18.5 Q-20 -25 -12 -23.5 Q1 -28 15 -23.5 Q24 -25 25 -18.5 Q12 -24.5 1 -23.5 Q-10 -23.5 -21 -18.5 Z"), ramp(ctx, 0, -26, 0, -18, "#4a4560", "#15121c"), 2);
+  ctx.fillStyle = "rgba(255,255,255,0.28)";
+  ctx.beginPath();
+  ctx.ellipse(-9.5, -47, 1.8, 10, 0.05, 0, Math.PI * 2);
+  ctx.fill();
+  // Monocle on a chain
+  ctx.strokeStyle = LINE;
+  ctx.lineWidth = 3.4;
+  ctx.beginPath();
+  ctx.arc(4.4, -17.2, 4.8, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.strokeStyle = "#ffcf4a";
+  ctx.lineWidth = 1.8;
+  ctx.stroke();
+  ctx.fillStyle = "rgba(190,235,255,0.28)";
+  ctx.fill();
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(0.2, -15);
+  ctx.quadraticCurveTo(-6, -4, -9, -9);
+  ctx.stroke();
+}
+
+/** Demolitionist: sticks of dynamite strapped to the hard hat (the scene lights the fuse). */
+function demolitionistGear(ctx: Ctx, ox: number, oy: number): void {
+  ctx.translate(ox, oy);
+  for (let i = 0; i < 3; i++) {
+    ctx.save();
+    ctx.translate(-6 + i * 6.4, -39 - (i === 1 ? 2 : 0));
+    ctx.rotate((i - 1) * 0.16);
+    solid(ctx, rounded(-2.9, -13, 5.8, 15, 1.6), ramp(ctx, -3, 0, 3, 0, "#ff8a78", "#dc362c", "#96161a"), 1.8);
+    ctx.fillStyle = "#f3dcae";
+    ctx.fillRect(-2.9, -8, 5.8, 2.4);
+    ctx.restore();
+  }
+  solid(ctx, new Path2D("M-13 -34 Q0 -43 14 -34 L13.5 -31 Q0 -39.5 -12.8 -31 Z"), "#3a2716", 1.4);
+  ctx.strokeStyle = "#e8d3a4";
+  ctx.lineWidth = 1.6;
+  ctx.lineCap = "round";
+  ctx.beginPath();
+  ctx.moveTo(0.4, -54);
+  ctx.quadraticCurveTo(3, -62, 10, -61);
+  ctx.stroke();
+}
+
+/** Magnetron: a coil with a glowing ball on top of the hard hat, and goggles. */
+function magnetronGear(ctx: Ctx, ox: number, oy: number): void {
+  ctx.translate(ox, oy);
+  solid(ctx, rounded(-6, -42, 13, 5, 1.6), ramp(ctx, -6, 0, 7, 0, "#d9e0e4", "#59646b"), 1.8);
+  solid(ctx, rounded(-1.6, -58, 4, 17, 1), ramp(ctx, -2, 0, 3, 0, "#aeb9bf", "#4b555c"), 1.6);
+  for (let i = 0; i < 4; i++) {
+    for (const [w, style] of [[4.6, LINE], [2.8, ramp(ctx, -6, 0, 7, 0, "#ffc58a", "#d9742c", "#7a3510")]] as const) {
+      ctx.strokeStyle = style;
+      ctx.lineWidth = w;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.moveTo(-5 + i * 0.6, -44 - i * 3.6);
+      ctx.lineTo(6 - i * 0.6, -45.4 - i * 3.6);
+      ctx.stroke();
+    }
+  }
+  glow(ctx, 0.4, -61.5, 13, "rgba(90,190,255,0.7)", 0.25);
+  solid(ctx, oval(0.4, -61.5, 5, 5), ramp(ctx, -4, -66, 5, -57, "#ffffff", "#8fdcff", "#2e8dff"), 1.8);
+  // Goggles
+  solid(ctx, new Path2D("M-12 -20.5 L-1 -21 V-16 L-12 -15.5 Z"), "#4a2f1b", 1.4);
+  solid(ctx, oval(4.2, -17.4, 5.4, 5), ramp(ctx, 0, -22, 8, -13, "#c9f3ff", "#4db8f0", "#1c62b8"), 2.6);
+  ctx.fillStyle = "rgba(255,255,255,0.85)";
+  ctx.beginPath();
+  ctx.ellipse(2.4, -19.3, 1.7, 1.1, -0.6, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+/** Chronomancer: a wizard's hat with a clock on it. */
+function chronomancerGear(ctx: Ctx, ox: number, oy: number): void {
+  ctx.translate(ox, oy);
+  const blue = ramp(ctx, -14, -60, 14, -20, "#7fa6ff", "#4257c9", "#251f6e");
+  solid(ctx, new Path2D("M-14.5 -21 Q-10 -44 -4 -58 Q-1 -68 -13 -72 Q8 -76 10 -58 Q12 -40 16 -21 Q0 -27 -14.5 -21 Z"), blue);
+  solid(ctx, new Path2D("M-23 -17.5 Q-20 -25.5 -12 -23.5 Q1 -28.5 15 -23.5 Q25 -25 27 -17.5 Q13 -24.5 1 -23 Q-10 -23.5 -23 -17.5 Z"), blue, 2);
+  for (const [x, y, r] of [[-7, -36, 2.2], [9.5, -30, 1.7], [5, -60, 1.8]]) sparkle(ctx, x, y, r * 2);
+  solid(ctx, oval(2.4, -40, 6.6, 6.6), "#ffcf4a", 1.8);
+  ctx.fillStyle = "#fffbea";
+  ctx.beginPath();
+  ctx.arc(2.4, -40, 5, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = LINE;
+  ctx.lineWidth = 1.3;
+  ctx.beginPath();
+  ctx.moveTo(2.4, -43.6);
+  ctx.lineTo(2.4, -40);
+  ctx.lineTo(5, -38.6);
+  ctx.stroke();
+}
+
+/** Wanderer: a wide-brimmed hat with a feather. */
+function wandererGear(ctx: Ctx, ox: number, oy: number): void {
+  ctx.translate(ox, oy);
+  const leather = ramp(ctx, -14, -44, 14, -20, "#c98f56", "#95602f", "#5b3516");
+  // The feather, behind the crown
+  solid(ctx, new Path2D("M-8 -28 Q-26 -40 -22 -62 Q-8 -54 -5 -30 Z"), ramp(ctx, -22, -60, -6, -30, "#c9fff0", "#3fc7b4", "#17766f"), 1.8);
+  ctx.strokeStyle = "rgba(255,255,255,0.8)";
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(-7, -30);
+  ctx.quadraticCurveTo(-18, -44, -21, -59);
+  ctx.stroke();
+  solid(ctx, new Path2D("M-14 -21 Q-15 -43 -5 -43.5 Q1 -39.5 7 -43.5 Q16 -42 15.5 -21 Q0 -26 -14 -21 Z"), leather);
+  solid(ctx, new Path2D("M-14.4 -28 Q0 -32.5 15.6 -28 L15.5 -23 Q0 -27.5 -14.2 -23 Z"), "#a8323c", 1.4);
+  solid(ctx, new Path2D("M-26 -20 Q-20 -26 -12 -23.5 Q1 -28.5 15 -23.5 Q26 -25 30 -17 Q14 -23.5 1 -22.5 Q-12 -22 -26 -20 Z"), leather, 2);
+}
+
 export function minerTexture(part: MinerPart): string {
   return `miner:${part}`;
 }
@@ -364,6 +487,11 @@ export function* paintMiner(scene: Phaser.Scene): Generator<void> {
     upperArm: drawUpperArm,
     foreArm: drawForeArm,
     beam: (ctx, px, py) => drawBeam(ctx, px, py, 84),
+    tycoonGear,
+    demolitionistGear,
+    magnetronGear,
+    chronomancerGear,
+    wandererGear,
   };
   for (const part of Object.keys(MINER_PARTS) as MinerPart[]) {
     const { w, h, px, py } = MINER_PARTS[part];

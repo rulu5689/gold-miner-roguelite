@@ -1,6 +1,6 @@
 import type Phaser from "phaser";
-import { CRANK_REACH, FORE_ARM, minerPart, minerTexture, paintMiner, UPPER_ARM } from "../art/minerArt";
-import type { Point } from "./drawHook";
+import { CRANK_REACH, FORE_ARM, MINER_PARTS, minerPart, minerTexture, paintMiner, UPPER_ARM, type Gear } from "../art/minerArt";
+import type { Point } from "./rope";
 
 /** Shoulders and neck, seen from between the miner's feet. */
 const NECK = { x: 1, y: -54 };
@@ -8,6 +8,12 @@ const NEAR_SHOULDER = { x: 9, y: -48 };
 const FAR_SHOULDER = { x: 13, y: -50 };
 /** How far left of the drum the miner stands. */
 const STAND = 45;
+
+/** Where each transformation's headgear sparks: on the end of the fuse, on the coil. */
+const SPARKS: Partial<Record<Gear, { x: number; y: number; tint: number }>> = {
+  demolitionistGear: { x: 10, y: -61, tint: 0xffc04a },
+  magnetronGear: { x: 0.4, y: -61.5, tint: 0x5cb8ff },
+};
 
 /** Where the elbow goes when a hand has to reach `to` (it bends downward). */
 function elbow(from: Point, to: Point): Point {
@@ -49,6 +55,10 @@ export class Miner {
   private readonly body: Phaser.GameObjects.Image;
   private readonly head: Phaser.GameObjects.Image;
   private readonly beam: Phaser.GameObjects.Image;
+  /** Headgear for the latest transformation, and the light on it. */
+  private readonly gear: Phaser.GameObjects.Image;
+  private readonly spark: Phaser.GameObjects.Image;
+  private worn: Gear | null = null;
   private readonly near: Arm;
   private readonly far: Arm;
   private drumAngle = 0;
@@ -73,6 +83,8 @@ export class Miner {
     this.crank = minerPart(scene, "crank", x, drumY).setDepth(9.1);
     this.beam = minerPart(scene, "beam").setDepth(8.65).setAlpha(0.28);
     this.head = minerPart(scene, "head").setDepth(9.2);
+    this.gear = minerPart(scene, "tycoonGear").setDepth(9.25).setVisible(false);
+    this.spark = scene.add.image(0, 0, "fx:spark").setDepth(9.28).setBlendMode("ADD").setVisible(false);
     this.near = new Arm(scene, 9.3);
     this.update(0, "swinging");
   }
@@ -81,6 +93,16 @@ export class Miner {
   cheer(): void {
     this.scene.tweens.add({ targets: this.hop, y: 14, duration: 140, yoyo: true, repeat: 2, ease: "Quad.out" });
     this.scene.tweens.add({ targets: this.hop, arms: 1, duration: 120, hold: 620, yoyo: true, ease: "Sine.inOut" });
+  }
+
+  /** Dress for the latest of these transformations. */
+  wear(transformations: readonly string[]): void {
+    const gear = `${transformations[transformations.length - 1]}Gear` as Gear;
+    if (gear === this.worn || !(gear in MINER_PARTS)) return;
+    this.worn = gear;
+    const scale = this.head.scaleX;
+    this.gear.setTexture(minerTexture(gear)).setVisible(true).setScale(scale);
+    this.scene.tweens.add({ targets: this.gear, scaleX: { from: scale * 1.7, to: scale }, scaleY: { from: scale * 1.7, to: scale }, duration: 420, ease: "Bounce.out" });
   }
 
   /** A startled jolt (snake bite). */
@@ -132,6 +154,19 @@ export class Miner {
       .setRotation(this.headTurn + lean * 0.5);
     const turn = this.head.rotation;
     this.beam.setPosition(neck.x + 17 * Math.cos(turn) + 28.8 * Math.sin(turn), neck.y + 17 * Math.sin(turn) - 28.8 * Math.cos(turn)).setRotation(turn);
+
+    if (this.worn) {
+      this.gear.setPosition(neck.x, neck.y).setRotation(turn);
+      const spark = SPARKS[this.worn];
+      this.spark.setVisible(spark !== undefined);
+      if (spark) {
+        this.spark
+          .setPosition(neck.x + spark.x * Math.cos(turn) - spark.y * Math.sin(turn), neck.y + spark.x * Math.sin(turn) + spark.y * Math.cos(turn))
+          .setTint(spark.tint)
+          .setRotation(this.time * 7)
+          .setScale(0.36 + 0.22 * Math.abs(Math.sin(this.time * 23)) + 0.1 * Math.random());
+      }
+    }
 
     // Both hands on the crank, or up in the air
     const handle = { x: this.x + crank.x, y: this.drumY + crank.y };

@@ -1239,34 +1239,100 @@ export function lootSackTexture(scene: Phaser.Scene, radius: number): string {
 // --- Effects and icons -----------------------------------------------------------------------
 
 export function effectTextures(scene: Phaser.Scene): void {
-  paint(scene, "fx:spark", 32, 32, (ctx) => sparkle(ctx, 16, 16, 15));
-  paint(scene, "fx:dust", 32, 32, (ctx) => {
-    const g = ctx.createRadialGradient(16, 16, 0, 16, 16, 16);
-    g.addColorStop(0, "rgba(255,255,255,0.9)");
+  paint(scene, "fx:spark", 48, 48, (ctx) => sparkle(ctx, 24, 24, 22));
+  paint(scene, "fx:dust", 32, 32, (ctx) => glow(ctx, 16, 16, 16, "rgba(255,255,255,0.9)"));
+  paint(scene, "fx:glow", 64, 64, (ctx) => {
+    glow(ctx, 32, 32, 32, "rgba(255,255,255,0.55)");
+    glow(ctx, 32, 32, 15, "rgba(255,255,255,0.9)", 0.2);
+  });
+  // 60 px in radius, with a soft inner edge
+  paint(scene, "fx:ring", 128, 128, (ctx) => {
+    const g = ctx.createRadialGradient(64, 64, 40, 64, 64, 62);
+    g.addColorStop(0, "rgba(255,255,255,0)");
+    g.addColorStop(0.72, "rgba(255,255,255,0.12)");
+    g.addColorStop(0.92, "rgba(255,255,255,1)");
     g.addColorStop(1, "rgba(255,255,255,0)");
     ctx.fillStyle = g;
-    ctx.fillRect(0, 0, 32, 32);
+    ctx.fillRect(0, 0, 128, 128);
   });
-  paint(scene, "fx:coin", 40, 40, (ctx) => {
-    const g = ctx.createRadialGradient(15, 13, 2, 20, 20, 19);
-    g.addColorStop(0, "#fff6c4");
-    g.addColorStop(0.5, GOLD);
-    g.addColorStop(1, "#9c6a00");
-    ctx.fillStyle = g;
+  paint(scene, "fx:rays", 256, 256, (ctx) => {
+    ctx.translate(128, 128);
+    for (let i = 0; i < 14; i++) {
+      ctx.save();
+      ctx.rotate((i / 14) * Math.PI * 2);
+      const long = i % 2 ? 100 : 126;
+      const g = ctx.createLinearGradient(0, 0, long, 0);
+      g.addColorStop(0, "rgba(255,255,255,0.75)");
+      g.addColorStop(1, "rgba(255,255,255,0)");
+      fillPoly(ctx, [[4, -1.5], [long, -14], [long, 14], [4, 1.5]], g);
+      ctx.restore();
+    }
+    glow(ctx, 0, 0, 60, "rgba(255,255,255,0.6)");
+  });
+  // A lumpy puff, lit from above
+  paint(scene, "fx:smoke", 72, 72, (ctx) => {
+    const rand = seeded(8);
+    for (let i = 0; i < 9; i++) {
+      const a = rand() * Math.PI * 2;
+      const d = rand() * 15;
+      const x = 36 + Math.cos(a) * d;
+      const y = 36 + Math.sin(a) * d;
+      glow(ctx, x, y + 2, 17 + rand() * 4, "rgba(120,110,105,0.4)", 0.3);
+      glow(ctx, x - 2, y - 4, 12 + rand() * 4, "rgba(255,255,255,0.4)");
+    }
+  });
+  // A chip of rock (tinted by whoever throws it)
+  paint(scene, "fx:chip", 24, 24, (ctx) => {
+    fillPoly(ctx, [[3, 13], [8, 3], [18, 5], [21, 14], [12, 21]], "rgba(20,12,6,0.8)");
+    fillPoly(ctx, [[5, 13], [9, 5], [17, 6], [19, 13], [12, 19]], "#d8d8d8");
+    fillPoly(ctx, [[7, 12], [10, 6], [15, 7], [12, 12]], "#ffffff");
+  });
+  // A stylish clock face, and its hand (turns around the texture's middle)
+  paint(scene, "fx:clock", 128, 128, (ctx) => {
+    ctx.translate(64, 64);
+    ctx.strokeStyle = "rgba(255,255,255,0.85)";
+    ctx.lineWidth = 2.5;
     ctx.beginPath();
-    ctx.arc(20, 20, 18, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.strokeStyle = "#7a5200";
-    ctx.lineWidth = 2;
+    ctx.arc(0, 0, 58, 0, Math.PI * 2);
     ctx.stroke();
+    ctx.lineWidth = 1.2;
     ctx.beginPath();
-    ctx.arc(20, 20, 12, 0, Math.PI * 2);
-    ctx.strokeStyle = "rgba(122,82,0,0.6)";
+    ctx.arc(0, 0, 47, 0, Math.PI * 2);
     ctx.stroke();
-    ctx.fillStyle = "#7a5200";
-    ctx.font = 'bold 16px "Trebuchet MS", Verdana, sans-serif';
+    for (let i = 0; i < 60; i++) {
+      ctx.save();
+      ctx.rotate((i / 60) * Math.PI * 2);
+      ctx.fillStyle = i % 5 ? "rgba(255,255,255,0.5)" : "rgba(255,255,255,1)";
+      ctx.fillRect(i % 5 ? -0.6 : -1.8, -56, i % 5 ? 1.2 : 3.6, i % 5 ? 5 : 9);
+      ctx.restore();
+    }
+    glow(ctx, 0, 0, 58, "rgba(255,255,255,0.14)", 0.7);
+  });
+  paint(scene, "fx:hand", 128, 128, (ctx) => {
+    fillPoly(ctx, [[61.5, 70], [62.5, 24], [64, 18], [65.5, 24], [66.5, 70]], "#ffffff");
+    glow(ctx, 64, 64, 6, "rgba(255,255,255,1)", 0.5);
+  });
+  paint(scene, "fx:coin", 60, 60, (ctx) => {
+    const disc = (r: number, style: string | CanvasGradient) => {
+      ctx.fillStyle = style;
+      ctx.beginPath();
+      ctx.arc(30, 30, r, 0, Math.PI * 2);
+      ctx.fill();
+    };
+    disc(29, "#6b4300");
+    disc(27, ramp(ctx, 10, 6, 50, 54, "#fff3b0", "#ffd23e", "#c98a0c"));
+    disc(21.5, "#a86c00");
+    disc(20, ramp(ctx, 14, 12, 46, 50, "#ffe17a", GOLD, "#dd9c14"));
+    ctx.font = 'bold 28px "Trebuchet MS", Verdana, sans-serif';
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.fillText("$", 20, 21);
+    ctx.fillStyle = "rgba(255,248,205,0.9)";
+    ctx.fillText("$", 30, 32.5);
+    ctx.fillStyle = "#8a5400";
+    ctx.fillText("$", 30, 31);
+    ctx.fillStyle = "rgba(255,255,255,0.75)";
+    ctx.beginPath();
+    ctx.ellipse(18, 15, 8, 3.6, -0.75, 0, Math.PI * 2);
+    ctx.fill();
   });
 }

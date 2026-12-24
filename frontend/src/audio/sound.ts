@@ -227,6 +227,12 @@ class Sound {
     this.noise(0.25, { type: "bandpass", freq: 3000, q: 0.7, gain: 0.14 });
   }
 
+  /** A magnet snatches something: a rising hum with a click, fuller for Magnetron. */
+  magnet(strong: boolean): void {
+    this.tone(strong ? 90 : 140, 0.18, { type: "sawtooth", gain: strong ? 0.09 : 0.05, to: strong ? 420 : 380, filter: 1800 });
+    this.noise(0.05, { type: "bandpass", freq: 4200, q: 2, gain: strong ? 0.1 : 0.05, at: 0.13 });
+  }
+
   /** Something appears (fountain, rain, echo). */
   sparkle(): void {
     this.tone(1760, 0.12, { gain: 0.05 });

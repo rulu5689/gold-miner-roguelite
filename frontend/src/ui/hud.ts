@@ -4,6 +4,7 @@ import { panel, textStyle } from "./style";
 import { forTouch } from "./touch";
 
 const DEPTH = 30;
+const COIN_SCALE = 0.77;
 
 export interface HudState {
   money: number;
@@ -47,7 +48,7 @@ export class Hud {
       return o;
     };
     add(panel(scene, 16, 14, 370, 112));
-    this.coin = add(scene.add.image(54, 52, "fx:coin").setScale(1.15));
+    this.coin = add(scene.add.image(54, 52, "fx:coin").setScale(COIN_SCALE));
     this.money = add(scene.add.text(86, 28, "", textStyle(34, "#ffe082", { fontStyle: "bold" })));
     this.target = add(scene.add.text(88, 70, "", textStyle(18, "#f3e5c0")));
     this.progress = add(scene.add.graphics());
@@ -130,7 +131,7 @@ export class Hud {
   /** A little bounce when money comes in. */
   pulseMoney(): void {
     this.scene.tweens.add({ targets: [this.money, this.coin], scale: { from: 1.2, to: 1 }, duration: 220, ease: "Back.out" });
-    this.coin.setScale(1.15);
+    this.coin.setScale(COIN_SCALE);
   }
 }
 
