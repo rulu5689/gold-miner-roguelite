@@ -82,7 +82,7 @@ Double Hook adds +1 capacity to the Black Hole and the Kraken.
 | Ricochet Hook | Bounces off the side and bottom walls once | 2 (rare) |
 | Pinball Claw | Bounces off TNT barrels (and sets them off) and snakes, up to 3 bounces; rocks are grabbed as usual | 3 (rare) |
 | Gravity Well | Bends gently toward the heaviest liftable treasure within 150 px; strength +1.5 | 1 |
-| Chain Hook | After a grab, a 50% chance to leap to the nearest item within 90 px and grab it too | 1 |
+| Chain Hook | After a grab, a 20% chance to leap to the nearest item within 90 px and grab it too | 1 |
 | Orbiting Pebbles | A pebble circles the tip and snags one small item a throw without stopping the hook | 1 |
 | Phase Hook | Passes through rocks, barrels and snakes (but catches a boss's plates and TNT); shoots 10% slower | 4 (rare) |
 
