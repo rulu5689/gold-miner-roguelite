@@ -218,6 +218,9 @@ def load_bosses() -> tuple[Boss, ...]:
             raise RegisterError(f"{t.id}: dropped by {t.dropped_by!r}, which isn't a live boss, so it could never drop")
         if t.dropped_by is not None and t.unlocked_by is not None:
             raise RegisterError(f"{t.id}: a boss's own trinket needs no achievement")
+    for item in (*load_enhancements(), *load_trinkets()):
+        if item.against is not None and item.against.boss not in live:
+            raise RegisterError(f"{item.id}: is a match for {item.against.boss!r}, which isn't a live boss")
     return tuple(b for b in bosses if b.status == "live")
 
 

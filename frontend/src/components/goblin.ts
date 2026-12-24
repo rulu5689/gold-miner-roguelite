@@ -10,6 +10,8 @@ const RIM_LIGHT = 0x8a6440;
 const EYES = 0xffe066;
 const BOOT = 0x3b2a1e;
 const MARK = 0xff8a65;
+const GHOST = 0xcfe8ff;
+const LINED_UP = 0xa6ff6a;
 /** Size of a burrow's mouth, px. */
 const HOLE_W = 46;
 const HOLE_H = 32;
@@ -30,6 +32,8 @@ export class Goblin implements BossBody {
   private readonly marks: Phaser.GameObjects.Graphics;
   private readonly boots: Phaser.GameObjects.Graphics;
   private readonly sack: Phaser.GameObjects.Image;
+  /** Lead Line: himself, where he'll be when a throw gets there. */
+  private ghost: Phaser.GameObjects.Image | null = null;
   private clock = 0;
   private sackSize: number;
   private dead = false;
@@ -58,8 +62,9 @@ export class Goblin implements BossBody {
     const event = this.caught ? null : this.heist.update(dt, loot !== undefined);
     this.sackSize += (this.sackTarget - this.sackSize) * Math.min(1, dt * 8);
     this.marks.clear();
+    this.ghost?.setVisible(false);
     if (this.heist.phase === "peeking" && !this.caught) this.drawEyes();
-    if (loot && !this.caught && !this.heist.tired && this.heist.phase !== "hidden") this.drawMark(loot);
+    if (loot && !this.caught && (!this.heist.tired || this.heist.baited) && this.heist.phase !== "hidden") this.drawMark(loot);
     this.drawHim(him);
     return event;
   }
@@ -87,8 +92,23 @@ export class Goblin implements BossBody {
     this.marks.clear();
     this.boots.clear();
     this.sack.setVisible(false);
+    this.ghost?.setVisible(false);
     this.heist.state.holes.forEach(([x, y], i) => this.scene.time.delayedCall(200 + i * 130, () => onDust(x, y)));
     this.scene.tweens.add({ targets: this.holes, alpha: 0, delay: 500, duration: 700 });
+  }
+
+  /** Lead Line: his ghost at `spot` (null: none), with sights around it that light up when the aim is right. Call it after `update`. */
+  drawGhost(spot: { x: number; y: number; facing: 1 | -1 } | null, texture: string, onTarget: boolean): void {
+    if (!spot || this.dead) return;
+    this.ghost ??= this.scene.add.image(0, 0, texture).setDepth(this.boots.depth - 0.1);
+    this.ghost.setVisible(true).setPosition(spot.x, spot.y).setFlipX(spot.facing < 0).setScale(1 / ART_SCALE);
+    this.ghost.setTintFill(onTarget ? LINED_UP : GHOST).setAlpha(onTarget ? 0.6 : 0.34);
+    const r = this.radius + (onTarget ? 10 + 3 * Math.sin(this.clock * 20) : 15);
+    const g = this.marks.lineStyle(onTarget ? 4.5 : 3, onTarget ? LINED_UP : GHOST, onTarget ? 1 : 0.6);
+    for (let k = 0; k < 4; k++) {
+      const a = Math.PI / 4 + (k * Math.PI) / 2;
+      g.beginPath().arc(spot.x, spot.y, r, a - 0.42, a + 0.42).strokePath();
+    }
   }
 
   private get sackTarget(): number {

@@ -5,7 +5,7 @@ import { UI_HEIGHT, UI_WIDTH } from "../config";
 import type { AchievementTracker } from "../game/achievements";
 import { newProfile, saveProfile, type Profile } from "../game/profile";
 import { showCode, storeCode, tidyCode, type SaveCodes } from "../game/saveCode";
-import type { Achievement, RunState, Transformation, Trinket, Upgrade } from "../game/types";
+import type { BossInfo, Achievement, RunState, Transformation, Trinket, Upgrade } from "../game/types";
 import { achievementsView } from "../ui/achievementsView";
 import { askText } from "../ui/askText";
 import { itemsView } from "../ui/itemsView";
@@ -90,6 +90,7 @@ export class PauseScene extends Phaser.Scene {
         upgrades: (this.registry.get("upgrades") as Upgrade[] | undefined) ?? [],
         trinkets: (this.registry.get("trinkets") as Trinket[] | undefined) ?? [],
         transformations: (this.registry.get("transformations") as Transformation[] | undefined) ?? [],
+        bosses: (this.registry.get("bosses") as BossInfo[] | undefined) ?? [],
         achievements: this.tracker.definitions as Achievement[],
         profile: this.profile,
         run: this.data_.run ?? null,

@@ -3,8 +3,9 @@ import type { GameApi } from "../api/game";
 import { sound } from "../audio/sound";
 import { UI_WIDTH } from "../config";
 import type { AchievementTracker } from "../game/achievements";
-import { DEFAULT_PRACTICE, levelQuota, MAX_LEVEL, themesFor, type PracticeChoice } from "../game/practice";
-import type { BossInfo, LevelPlan, Theme } from "../game/types";
+import { matchesFor } from "../game/against";
+import { buildsFor, DEFAULT_PRACTICE, levelQuota, MAX_LEVEL, themesFor, type PracticeChoice } from "../game/practice";
+import type { BossInfo, LevelPlan, Theme, Trinket, Upgrade } from "../game/types";
 import { ButtonList, MenuButton } from "../ui/menu";
 import { backdrop, panel, textStyle, titleStyle, uiCamera } from "../ui/style";
 import { forTouch } from "../ui/touch";
@@ -32,6 +33,8 @@ export class PracticeScene extends Phaser.Scene {
     const plan = this.registry.get("levels") as LevelPlan | undefined;
     const bosses = (this.registry.get("bosses") as BossInfo[] | undefined) ?? [];
     const bossAt = (level: number) => bosses.find((b) => b.levels.includes(level));
+    const items = [...((this.registry.get("trinkets") as Trinket[] | undefined) ?? []), ...((this.registry.get("upgrades") as Upgrade[] | undefined) ?? [])];
+    const BUILDS = { typical: "Typical for this level", matched: "Typical + the items against this boss", none: "None (plain hook)" };
     const cx = width / 2;
 
     panel(this, cx - 420, 70, 840, 660, 0.92);
@@ -44,19 +47,22 @@ export class PracticeScene extends Phaser.Scene {
     const label = {
       level: () => `Level:  ${this.choice.level}${bossAt(this.choice.level) ? "  ·  BOSS" : ""}`,
       theme: () => (bossAt(this.choice.level) ? "Theme:  the boss's lair" : `Theme:  ${themeName(this.choice.theme)}`),
-      build: () => `Upgrades:  ${this.choice.build === "typical" ? "Typical for this level" : "None (plain hook)"}`,
+      build: () => `Upgrades:  ${BUILDS[this.choice.build]}`,
     };
     const refresh = () => {
       const options = themesFor(themes, this.choice.level);
       if (!options.includes(this.choice.theme)) this.choice.theme = "";
+      const boss = bossAt(this.choice.level);
+      if (!buildsFor(boss !== undefined).includes(this.choice.build)) this.choice.build = "typical";
       levelBtn.setText(label.level());
       themeBtn.setText(label.theme()).showArrows(!bossAt(this.choice.level));
       buildBtn.setText(label.build());
       const t = themes.find((x) => x.id === this.choice.theme);
       const quota = plan ? `Earn $${levelQuota(plan, this.choice.level).toLocaleString("en-US")} in 60 seconds.` : "";
       const about = t ? `${t.name}: ${t.blurb}` : "Theme: whatever the field rolls.";
-      const build = this.choice.build === "typical" ? "You start with the upgrades a typical run has by now." : "You start with a plain hook.";
-      const boss = bossAt(this.choice.level);
+      const typical = "You start with the upgrades a typical run has by now";
+      const extras = matchesFor(items, boss?.id).map((item) => item.name).join(" and ");
+      const build = { typical: `${typical}.`, matched: `${typical}, plus ${extras}.`, none: "You start with a plain hook." }[this.choice.build];
       info.setText(boss ? `Boss: ${boss.name}. ${boss.blurb}\nBeat it within 60 seconds.\n${build}` : `${quota}\n${about}\n${build}`);
       this.registry.set("practiceChoice", { ...this.choice });
     };
@@ -71,14 +77,15 @@ export class PracticeScene extends Phaser.Scene {
       sound.click();
       refresh();
     };
-    const buildStep = () => {
-      this.choice.build = this.choice.build === "typical" ? "none" : "typical";
+    const buildStep = (dir: -1 | 1) => {
+      const options = buildsFor(bossAt(this.choice.level) !== undefined);
+      this.choice.build = options[(options.indexOf(this.choice.build) + dir + options.length) % options.length];
       sound.click();
       refresh();
     };
     const levelBtn = new MenuButton(this, layer, cx - 330, 220, 660, 56, "", () => levelStep(1), 24, levelStep);
     const themeBtn = new MenuButton(this, layer, cx - 330, 290, 660, 56, "", () => themeStep(1), 24, themeStep);
-    const buildBtn = new MenuButton(this, layer, cx - 330, 360, 660, 56, "", buildStep, 24, buildStep);
+    const buildBtn = new MenuButton(this, layer, cx - 330, 360, 660, 56, "", () => buildStep(1), 24, buildStep);
     const start = new MenuButton(this, layer, cx - 330, 600, 320, 60, "Play", () => void this.start(), 26);
     const back = new MenuButton(this, layer, cx + 10, 600, 320, 60, "Back", () => this.leave(), 26);
     this.add.text(cx, 690, forTouch("Tap ◀ or ▶ to change", "Up/Down to choose  ·  Left/Right to change  ·  Enter to play  ·  Esc to go back"), textStyle(15, "#a1887f")).setOrigin(0.5);

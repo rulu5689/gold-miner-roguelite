@@ -18,6 +18,11 @@ export interface BossBody {
 export function drawStunned(g: Phaser.GameObjects.Graphics, x: number, y: number, clock: number, reach: number, glow = g): void {
   const pulse = 0.5 + 0.5 * Math.sin(clock * 7);
   for (let k = 0; k < 4; k++) glow.fillStyle(0xffd54f, 0.1 + 0.05 * pulse).fillCircle(x, y, reach + k * 8 + pulse * 6);
+  drawStars(g, x, y, clock, reach);
+}
+
+/** Stars circling this far around a head that took a knock. */
+export function drawStars(g: Phaser.GameObjects.Graphics, x: number, y: number, clock: number, reach: number): void {
   for (let k = 0; k < 4; k++) {
     const a = clock * 3.2 + (k * Math.PI) / 2;
     const sx = x + Math.cos(a) * (reach + 18);

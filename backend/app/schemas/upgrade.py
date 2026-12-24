@@ -44,6 +44,18 @@ class Synergy(BaseModel):
     effect: str
 
 
+class Against(BaseModel):
+    """What an item does to one boss in particular, on top of its normal effect. It changes how you fight, it
+    never adds damage, and no boss needs it."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    #: Boss id (app/data/bosses.json).
+    boss: str
+    #: One line, shown in game after the boss's name.
+    effect: str
+
+
 class Effects(BaseModel):
     """Numeric effects, added once per stack. Unknown keys are rejected, so typos fail loudly."""
 
@@ -201,6 +213,20 @@ class Effects(BaseModel):
     goose_every: float = 0
     #: Beastmaster: companions work this much faster (1 = twice as often).
     companion_speed: float = 0
+    # Against one boss (see Against)
+    #: Rock Hammer: 1 = pulling an outer plate off the Rock Golem cracks the ones next to it, and cracked
+    #: plates crumble when the hook touches them.
+    crack_plates: float = 0
+    #: Snake Boots: when the Rock Snake hisses, its tail is pinned for this many seconds, instead of a dash.
+    pin_tail: float = 0
+    #: Snake Charmer: 1 = the Rock Snake swallows the TNT it passes, and it can go off inside it.
+    feed_barrels: float = 0
+    #: Loose Change: every this many heists the Nugget Burglar goes for coins you toss him.
+    bait_every: float = 0
+    #: Mimic Pup: every this many seconds the pup runs off with one of King Rex's loose bones.
+    fetch_bones: float = 0
+    #: Rubber Band: when King Rex bites the rope it snaps back, and he's dazed for this many seconds.
+    rope_snap: float = 0
 
     def used_fields(self) -> set[str]:
         return {name for name in type(self).model_fields if getattr(self, name) != 0}
@@ -243,6 +269,8 @@ class Enhancement(BaseModel):
     tags: list[Tag] = Field(default_factory=list)
     #: Named combos with other items.
     synergies: list[Synergy] = Field(default_factory=list)
+    #: The boss it's a match for, and how.
+    against: Against | None = None
     #: Free-text design notes (any language). Not shown in game.
     notes: str = ""
 

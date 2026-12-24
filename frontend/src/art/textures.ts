@@ -8,7 +8,7 @@
 import type Phaser from "phaser";
 import type { Mineral } from "../game/types";
 import { ART_SCALE, fillPoly, glow, hashString, oval, paint, polygon, ramp, rounded, seeded, shade, solid, sparkle, withShadow, type Ctx } from "./canvas";
-import { drawIdol } from "./companionArt";
+import { drawCoins, drawIdol } from "./companionArt";
 import { drawBarrel, drawChest, drawCrystal, drawCrystalCluster, drawMole, drawPot, drawScarab, drawSnake } from "./itemArt";
 import { rexTexture, type RexPart } from "./rexArt";
 
@@ -336,6 +336,41 @@ function drawPlate(ctx: Ctx, cx: number, cy: number, r: number, base: string, ra
   pts.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
   ctx.closePath();
   ctx.stroke();
+}
+
+/** Rock Hammer: deep cracks from one blow run right through a plate, and its edge is chipped. */
+function drawCracks(ctx: Ctx, cx: number, cy: number, r: number, rand: () => number): void {
+  const hit = { x: cx - r * 0.12, y: cy - r * 0.08 };
+  ctx.lineJoin = "round";
+  const cracks = Array.from({ length: 6 }, (_, k) => {
+    const a = (k / 6) * Math.PI * 2 + rand() * 0.6;
+    const path = new Path2D();
+    path.moveTo(hit.x, hit.y);
+    for (const d of [0.32, 0.62, 0.95]) {
+      const bend = a + (rand() - 0.5) * 0.75;
+      path.lineTo(hit.x + Math.cos(bend) * r * d, hit.y + Math.sin(bend) * r * d);
+    }
+    return path;
+  });
+  for (const [width, style, shift] of [[0.05, "rgba(255,240,210,0.55)", 0.045], [0.1, "#17100a", 0]] as const) {
+    ctx.save();
+    ctx.translate(r * shift, r * shift);
+    ctx.lineWidth = r * width;
+    ctx.strokeStyle = style;
+    for (const crack of cracks) ctx.stroke(crack);
+    ctx.restore();
+  }
+  ctx.fillStyle = "#17100a";
+  ctx.beginPath();
+  ctx.arc(hit.x, hit.y, r * 0.13, 0, Math.PI * 2);
+  ctx.fill();
+  // Chips out of the edge
+  ctx.globalCompositeOperation = "destination-out";
+  for (let k = 0; k < 3; k++) {
+    const a = rand() * Math.PI * 2;
+    fillPoly(ctx, polygon(cx + Math.cos(a) * r * 0.98, cy + Math.sin(a) * r * 0.98, r * 0.2, 3, rand() * 6), "#000");
+  }
+  ctx.globalCompositeOperation = "source-over";
 }
 
 /** The golem's heart: a glowing, faceted gold heart. */
@@ -806,7 +841,7 @@ export function golemTextures(scene: Phaser.Scene): { torso: string; head: strin
   return { torso: "golem:torso", head: "golem:head", arm: "golem:arm" };
 }
 
-export function mineralTexture(scene: Phaser.Scene, mineral: Mineral, shape = 0, variant?: "gold" | "gem" | "rock"): string {
+export function mineralTexture(scene: Phaser.Scene, mineral: Mineral, shape = 0, variant?: "gold" | "gem" | "rock" | "cracked"): string {
   if (mineral.shape.startsWith("rex_") && !variant) return rexTexture(scene, mineral.shape.slice("rex_".length) as RexPart, shape);
   const irregular = mineral.shape === "circle" || mineral.shape === "stone_scale";
   const v = irregular ? shape % SHAPE_VARIANTS : 0;
@@ -844,7 +879,9 @@ export function mineralTexture(scene: Phaser.Scene, mineral: Mineral, shape = 0,
       case "pot":
         return drawPot(ctx, c, c, r);
       case "plate":
-        return drawPlate(ctx, c, c, r, mineral.color, rand);
+        drawPlate(ctx, c, c, r, mineral.color, rand);
+        if (variant === "cracked") drawCracks(ctx, c, c, r, rand);
+        return;
       case "heart":
         return drawGolemHeart(ctx, c, c, r, mineral.color);
       case "stone_scale":
@@ -853,6 +890,8 @@ export function mineralTexture(scene: Phaser.Scene, mineral: Mineral, shape = 0,
         return drawSnakeHead(ctx, c, c, r, mineral.color, rand);
       case "idol":
         return drawIdol(ctx, c, c, r);
+      case "coins":
+        return drawCoins(ctx, c, c, r);
       case "goblin":
         return drawGoblin(ctx, c, c, r, mineral.color);
       default:
@@ -893,12 +932,27 @@ export function drawPickaxe(ctx: Ctx): void {
   ctx.restore();
 }
 
+/** Snake Boots: one big boot coming down, its sole at (0, 0). */
+function drawBoot(ctx: Ctx): void {
+  solid(ctx, new Path2D("M-13 -52 H12 V-16 Q34 -13 35 1 V4 H-13 Z"), ramp(ctx, -13, 0, 30, 0, "#d08a4a", "#a5642c", "#6d3c15"), 2.6);
+  solid(ctx, rounded(-16, 1, 54, 9, 3), "#3a2010", 2);
+  solid(ctx, rounded(-16, -58, 32, 11, 4), "#7cc142", 2.2);
+  ctx.strokeStyle = "rgba(255,225,170,0.7)";
+  ctx.lineWidth = 2;
+  ctx.stroke(new Path2D("M-7 -40 l7 6 l7 -6 M-7 -28 l7 6 l7 -6"));
+}
+
 // --- Effects and icons -----------------------------------------------------------------------
 
 export function effectTextures(scene: Phaser.Scene): void {
   paint(scene, "fx:poster", 40 * ART_SCALE, 44 * ART_SCALE, (ctx) => {
     ctx.scale(ART_SCALE, ART_SCALE);
     drawPoster(ctx);
+  });
+  paint(scene, "fx:boot", 80 * ART_SCALE, 80 * ART_SCALE, (ctx) => {
+    ctx.scale(ART_SCALE, ART_SCALE);
+    ctx.translate(28, 66);
+    drawBoot(ctx);
   });
   paint(scene, "fx:pickaxe", 60 * ART_SCALE, 60 * ART_SCALE, (ctx) => {
     ctx.scale(ART_SCALE, ART_SCALE);

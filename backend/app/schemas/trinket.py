@@ -4,7 +4,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from app.schemas.upgrade import Effects, Status
+from app.schemas.upgrade import Against, Effects, Status
 
 
 class Trinket(BaseModel):
@@ -22,5 +22,7 @@ class Trinket(BaseModel):
     unlocked_by: str | None = None
     #: The boss that drops this trinket when it's beaten (None = found in chests like the rest).
     dropped_by: str | None = None
+    #: The boss it's a match for, and how.
+    against: Against | None = None
     #: Free-text design notes (any language). Not shown in game.
     notes: str = ""

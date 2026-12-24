@@ -207,7 +207,6 @@ class Sound {
     this.tone(700, 0.25, { type: "sawtooth", gain: 0.08, to: 180, filter: 1800 });
   }
 
-  /** A crystal shatters: a shower of glassy pings. */
   /** The Rock Snake is about to dash. */
   hiss(): void {
     this.noise(0.5, { type: "bandpass", freq: 3200, to: 5200, q: 1.4, gain: 0.14, attack: 0.12 });
@@ -248,6 +247,26 @@ class Sound {
     for (let i = 0; i < count; i++) this.tone(620 + Math.random() * 760, 0.07, { type: "triangle", gain: 0.13, to: 420, at: i * 0.055 + Math.random() * 0.02, attack: 0.002 });
   }
 
+  /** Rock Hammer: stone cracks. */
+  crack(): void {
+    for (const at of [0, 0.07, 0.11]) this.noise(0.05, { type: "bandpass", freq: 1500 + Math.random() * 900, q: 1.5, gain: 0.3, attack: 0.001, at });
+    this.tone(170, 0.14, { type: "triangle", gain: 0.12, to: 90 });
+  }
+
+  /** Snake Boots: a big boot comes down. */
+  stomp(): void {
+    this.noise(0.16, { type: "lowpass", freq: 700, to: 160, gain: 0.45, attack: 0.002 });
+    this.tone(120, 0.22, { type: "sine", gain: 0.42, to: 48 });
+  }
+
+  /** Rubber Band: the rope snaps back. */
+  twang(): void {
+    this.tone(190, 0.55, { type: "sawtooth", gain: 0.14, to: 330, filter: 1700 });
+    this.tone(196, 0.5, { type: "triangle", gain: 0.16, to: 150, at: 0.05 });
+    this.noise(0.05, { type: "bandpass", freq: 2600, q: 1.2, gain: 0.3, attack: 0.001 });
+  }
+
+  /** A crystal shatters: a shower of glassy pings. */
   shatter(): void {
     for (let i = 0; i < 6; i++) this.tone(2200 + Math.random() * 2600, 0.25, { gain: 0.05, at: i * 0.035 });
     this.noise(0.15, { type: "highpass", freq: 5000, gain: 0.1 });

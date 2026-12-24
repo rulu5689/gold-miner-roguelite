@@ -1,6 +1,13 @@
 import Phaser from "phaser";
 import { ART_SCALE, GOLEM_PARTS, golemTextures } from "../art/textures";
+import { ARMS, type Arm } from "../game/pickaxe";
 import type { BossBody } from "./bossBody";
+
+const STAGGERED = 0xb0a8a0;
+/** An arm with a pickaxe in the shoulder just hangs there. */
+const LIMP = 0x8a827c;
+/** He pulls the pickaxe out this long after his attack, ms. */
+const PULL_OUT_MS = 900;
 
 /**
  * The Rock Golem's body: scenery behind its plates and heart (those are field items the hook grabs).
@@ -16,6 +23,9 @@ export class Golem implements BossBody {
   private staggered = false;
   private dead = false;
   private nextArm = 0;
+  /** How many attacks his left and right arm still sit out, and the pickaxes in his shoulders. */
+  out: [number, number] = [0, 0];
+  private readonly axes: [Phaser.GameObjects.Image | null, Phaser.GameObjects.Image | null] = [null, null];
 
   constructor(
     private readonly scene: Phaser.Scene,
@@ -48,7 +58,7 @@ export class Golem implements BossBody {
       this.scene.tweens.add({ targets: this.torso, scaleY: s * 1.015, duration: 1400, yoyo: true, repeat: -1, ease: "Sine.inOut" }),
       this.scene.tweens.add({ targets: this.head, y: this.head.y + 4, duration: 1400, yoyo: true, repeat: -1, ease: "Sine.inOut" }),
       ...this.arms.map((arm, i) =>
-        this.scene.tweens.add({ targets: arm, angle: i ? -4 : 4, duration: 1700, yoyo: true, repeat: -1, ease: "Sine.inOut", delay: i * 300 }),
+        this.scene.tweens.add({ targets: arm, angle: (i ? -4 : 4) * (this.axes[i] ? 0.4 : 1), duration: 1700, yoyo: true, repeat: -1, ease: "Sine.inOut", delay: i * 300 }),
       ),
     ];
   }
@@ -56,7 +66,7 @@ export class Golem implements BossBody {
   /** Wind up and hurl: returns where the rocks leave the hand. */
   throwRock(): { x: number; y: number } {
     if (this.dead) return { x: this.x, y: this.y };
-    const i = this.nextArm;
+    const i = this.axes[this.nextArm] ? 1 - this.nextArm : this.nextArm;
     this.nextArm = 1 - i;
     const arm = this.arms[i];
     const side = i ? 1 : -1;
@@ -96,8 +106,66 @@ export class Golem implements BossBody {
     if (this.dead) return;
     for (const part of this.parts) part.setTint(0xff9a80);
     this.scene.tweens.add({ targets: this.head, angle: Phaser.Math.Between(-8, 8), duration: 80, yoyo: true });
-    this.scene.time.delayedCall(140, () => {
-      if (!this.dead) for (const part of this.parts) this.staggered ? part.setTint(0xb0a8a0) : part.clearTint();
+    this.scene.time.delayedCall(140, () => this.dress());
+  }
+
+  /** Every part in the shade it has right now. */
+  private dress(): void {
+    if (this.dead) return;
+    for (const part of this.parts) {
+      const i = this.arms.indexOf(part);
+      if (this.staggered) part.setTint(STAGGERED);
+      else if (i >= 0 && this.axes[i]) part.setTint(LIMP);
+      else part.clearTint();
+    }
+  }
+
+  // --- A pickaxe in the shoulder ----------------------------------------------------------------
+
+  /** It sticks: the arm drops and just hangs there. */
+  stick(arm: Arm): void {
+    const i = ARMS.indexOf(arm);
+    if (this.dead || this.axes[i]) return;
+    const side = i ? 1 : -1;
+    const { x, y } = this.arms[i];
+    const axe = this.scene.add.image(x + side * 12, y - 16, "fx:pickaxe").setScale(1.25 / ART_SCALE).setFlipX(i === 0).setAngle(side * 24).setDepth(this.head.depth + 0.2);
+    this.axes[i] = axe;
+    this.scene.tweens.add({ targets: axe, angle: side * 34, duration: 55, yoyo: true, repeat: 4 });
+    this.scene.tweens.add({ targets: this.head, x: this.x - side * 10, duration: 90, yoyo: true, ease: "Quad.out" });
+    if (!this.staggered) this.startIdle();
+    this.dress();
+  }
+
+  /** The backend's count after an attack. He pulls the pickaxe out of an arm that works again. */
+  setArms(out: [number, number]): void {
+    this.out = out;
+    this.scene.time.delayedCall(PULL_OUT_MS, () => this.pullOut());
+  }
+
+  private pullOut(): void {
+    if (this.dead) return;
+    this.axes.forEach((axe, i) => {
+      if (!axe || this.out[i] > 0) return;
+      this.axes[i] = null;
+      this.drop(axe, i ? 1 : -1);
+      this.scene.tweens.add({ targets: this.arms[i], y: this.arms[i].y - 14, duration: 120, yoyo: true, ease: "Quad.out" });
+      if (!this.staggered) this.startIdle();
+    });
+    this.dress();
+  }
+
+  private drop(axe: Phaser.GameObjects.Image, side: number): void {
+    this.scene.tweens.add({ targets: axe, x: axe.x + side * 90, angle: side * 540, duration: 620 });
+    this.scene.tweens.add({ targets: axe, y: axe.y + 220, alpha: 0, duration: 620, ease: "Back.in", onComplete: () => axe.destroy() });
+  }
+
+  /** He wants to do something that takes both hands, and can't. */
+  struggle(): void {
+    if (this.dead) return;
+    this.scene.tweens.add({ targets: [this.torso, this.head], x: this.x + 7, duration: 60, yoyo: true, repeat: 5, onComplete: () => !this.dead && [this.torso, this.head].forEach((part) => part.setX(this.x)) });
+    this.arms.forEach((arm, i) => {
+      if (!this.axes[i]) this.scene.tweens.add({ targets: arm, angle: i ? -120 : 120, duration: 240, ease: "Quad.out", yoyo: true });
+      else this.scene.tweens.add({ targets: arm, y: arm.y - 9, duration: 90, yoyo: true, repeat: 3 });
     });
   }
 
@@ -105,14 +173,14 @@ export class Golem implements BossBody {
   regrow(): void {
     if (this.dead) return;
     this.torso.setTint(0xffe7a0);
-    this.scene.time.delayedCall(260, () => !this.dead && (this.staggered ? this.torso.setTint(0xb0a8a0) : this.torso.clearTint()));
+    this.scene.time.delayedCall(260, () => this.dress());
   }
 
   /** The heart is exposed (true) or covered again (false): the golem sways, dimmed. */
   setStaggered(on: boolean): void {
     if (this.dead || on === this.staggered) return;
     this.staggered = on;
-    for (const part of this.parts) on ? part.setTint(0xb0a8a0) : part.clearTint();
+    this.dress();
     if (on) {
       this.idle.forEach((t) => t.stop());
       this.idle = [
@@ -129,6 +197,7 @@ export class Golem implements BossBody {
     if (this.dead) return;
     this.dead = true;
     this.idle.forEach((t) => t.stop());
+    this.axes.forEach((axe, i) => axe && this.drop(axe, i ? 1 : -1));
     this.parts.forEach((part, i) => {
       part.setTint(0x9a9088);
       this.scene.tweens.add({
@@ -148,5 +217,6 @@ export class Golem implements BossBody {
   destroy(): void {
     this.idle.forEach((t) => t.stop());
     this.parts.forEach((p) => p.destroy());
+    this.axes.forEach((axe) => axe?.destroy());
   }
 }

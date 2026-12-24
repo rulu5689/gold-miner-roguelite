@@ -93,7 +93,7 @@ After any bounce the hook snaps toward the nearest treasure ahead, so bank shots
 |---|---|
 | Blasting Cap | Every grab sets off a 45 px blast that destroys rocks around the grabbed item |
 | Alchemist's Touch | A gamble on every gold nugget you grab: 15% become a gem worth 3×, and an equal 15% turn to stone, worth a rock of the same weight (stone counts as a rock: it breaks Hot Streak, feeds Scrap Baron and Mimic Pup) |
-| Echo Grab | 12% of grabs leave a copy of the item in the same spot |
+| Echo Grab | Grabbing something precious (a gem, a chest, or a find worth $500 or more) has a 25% chance to leave a copy in the same spot |
 | Leech Line | Every treasure grabbed adds 0.6 s to the clock (max 2) |
 | Static Charge | Every 5th grab fires lightning that pulls the nearest treasure onto the hook |
 | Prism Claw | Grabbing a gem makes the 3 nearest gold nuggets worth +50% |
@@ -245,9 +245,26 @@ It agrees with the playtests so far (40 fights each, typical build, unless noted
 | Burglar now | 41 of 60 | |
 | King Rex | 23 of 36 (Practice's 10 picks), 39 of 40 (19 picks) | |
 
+### Items made for one boss
+
+Some items that earn little are exactly right against one boss. None of them adds damage, and no boss needs one: they change what the boss does, and it's up to you to use the moment. The upgrade screen before a boss names it and marks what you have for it, the level intro says what you came prepared with, and Practice can hand you both (*Typical + the items against this boss*).
+
+| Boss | Item | What happens | Fights won without → with |
+|---|---|---|---|
+| Rock Golem | Rock Hammer (trinket) | Pull off an outer plate and the two beside it crack: they crumble at a touch, and the hook flies on | 58% → 75% |
+| Rock Golem | Pickaxe Throw | Stick it in his shoulder (it lights up when you aim at it) and that arm sits out 4 attacks | 58% → 69% |
+| Rock Snake | Snake Boots (trinket) | It hates them and hisses where it would spit rocks; you stamp on its tail, and while it's held (3.5 s) a stone you pull out takes the next one with it | 69% → 83% |
+| Rock Snake | Snake Charmer | It swallows a TNT barrel it passes; hit the glowing lump to blow it up from inside | 69% → 84% |
+| Nugget Burglar | Loose Change (trinket) | Every third time he comes out you toss him some coins near the winch, and he takes his time over them | 55% → 76% |
+| Nugget Burglar | Lead Line | Also shows where he'll be when the hook gets there | 58% → 73% |
+| King Rex | Rubber Band (trinket) | He'd rather bite your rope than swat it, and from further away; it snaps back, and while he's dazed (3 s) a bone you pull off takes the next one with it | 51% → 75% |
+| King Rex | Mimic Pup | Digs up the bones that TNT shook off him and runs away with them before he can call them back | 57% → 70% |
+
+Measured with the bot of [How hard is a boss?](#how-hard-is-a-boss), 48-100 fights each and each pair with the same build and the same aim (for the Burglar, and the Rubber Band, a bot that misjudges moving targets badly, as most people do). For Lead Line, the bot with the item aims where the ghost shows. Expect ±7 points of luck. The rules are in the `against` field of the item (`trinkets.json`, `enhancements.json`) and the effects `crack_plates`, `pin_tail`, `feed_barrels`, `bait_every`, `rope_snap`, `fetch_bones`, and `disarm` in Pickaxe Throw's `params`.
+
 ## Practice
 
-Press **Practice** (or **P**) on the title screen to play any level (1–20) on its own: pick the level, a theme (or Any) and whether you start with the upgrades a typical run has by then or a plain hook. You get a pre-tested field (of that theme when the pool has one) and the same quota as in a run. Practice doesn't count toward achievements. Afterwards, Space practices again and Esc goes back to the title. Handy for trying a level and saying whether it's too hard, too easy or doesn't make sense.
+Press **Practice** (or **P**) on the title screen to play any level (1–20) on its own: pick the level, a theme (or Any) and whether you start with the upgrades a typical run has by then, the same plus the items made for that boss (boss levels), or a plain hook. You get a pre-tested field (of that theme when the pool has one) and the same quota as in a run. Practice doesn't count toward achievements. Afterwards, Space practices again and Esc goes back to the title. Handy for trying a level and saying whether it's too hard, too easy or doesn't make sense.
 
 ## Sound
 
@@ -438,7 +455,7 @@ The world is 1872 × 1053 game units (backend `level_engine.py` and frontend `co
 | Golden chest | $100–$700 | Random gold (equipment in 0.5) |
 | Small / large rock | $20 / $60 | Heavy obstacles |
 | Clay pot | $20–$250 | Random coins, light |
-| Crystal cluster | 3 × $180 | Shatters into 3 shards when hooked, from level 2 |
+| Crystal cluster | 3 × $300 | Shatters into 3 shards when hooked, from level 2 |
 | Mole | $40 | Moves back and forth, from level 2 |
 | Diamond Mole | $650 | A mole carrying a diamond; rarer, from level 3 |
 | Golden Scarab | $500 | Small, fast, zig-zags; rare, from level 3 |
@@ -524,7 +541,7 @@ Endpoints (full list at `/docs`):
 | `POST /game/runs/{id}/gold-rain` | Gold Rain Totem: returns the nuggets that fell |
 | `POST /game/runs/{id}/explode` | Hook touched barrel `{"item_id"}`; returns destroyed rock ids (and Demolitionist nuggets) |
 | `POST /game/runs/{id}/boss` | The boss's next attack; returns what it did and the items it spawned |
-| `POST /game/runs/{id}/eat` | A boss snake reached a rock on its path, or King Rex calls a loose bone back `{"item_id", "boss_at"}`; returns the rock or bone that's gone and the stone or bone he has now, if any |
+| `POST /game/runs/{id}/eat` | A boss snake reached a rock on its path (or, with Snake Charmer, a TNT barrel), or King Rex calls a loose bone back `{"item_id", "boss_at"}`; returns the rock or bone that's gone and the stone or bone he has now, if any |
 | `POST /game/runs/{id}/steal` | A burglar boss stuffed a nugget into his sack `{"item_id", "boss_at"}`; returns the nugget if he got it, and what's in his sack |
 | `POST /game/runs/{id}/hit` | The hook hit a burglar boss `{"boss_at"}`; returns the nuggets that fell out of his sack |
 | `POST /game/runs/{id}/finish-level` | Time is up; returns pass/fail, the next level and 3 upgrade choices |
@@ -532,7 +549,7 @@ Endpoints (full list at `/docs`):
 | `POST /game/runs/{id}/trinkets` | Between levels: the trinkets to use, `{"trinket_ids": [...]}` (owned ones, at most `trinket_slots`); returns the run with its effects updated |
 | `POST /game/runs/{id}/drill` | Bore Drill shredded rock `{"item_id"}` |
 | `POST /game/runs/{id}/shatter` | Hook hit crystal `{"item_id"}`; returns the shards it broke into |
-| `POST /game/runs/{id}/actives` | Use an active `{"enhancement_id", "item_ids"?, "x"?, "y"?}`; returns uses left and destroyed items |
+| `POST /game/runs/{id}/actives` | Use an active `{"enhancement_id", "item_ids"?, "x"?, "y"?, "arm"?}` (`arm` = the shoulder of the Rock Golem a pickaxe hit); returns uses left and destroyed items |
 | `POST /game/runs/{id}/resume` | Continue a saved run: what was on the hook is back in the field |
 | `GET /player/saves` | Whether this server keeps save codes |
 | `POST /player/saves` | Save progress under a new code |

@@ -29,6 +29,9 @@ CHEST_TRINKET_DECAY = 0.8
 MAX_LOOT_EATEN = 0.9
 #: Item categories that count as treasure (for streaks, Leech Line, ...).
 TREASURE = frozenset({"gold", "gem", "chest", "creature", "pot"})
+#: What Echo Grab copies besides gems and chests: anything worth at least this much untouched (giant gold, a
+#: Golden Idol, a Golden Scarab, a Diamond Mole).
+HIGH_VALUE = 500
 #: What spawned nuggets are.
 NUGGET = "gold_small"
 #: Alchemist's Touch stone is priced like a rock: this much per unit of weight (rocks are ~$6.7/weight).
@@ -98,6 +101,7 @@ class GrabResult:
     destroyed: list[int] = field(default_factory=list)
     spawned: list[FieldItem] = field(default_factory=list)
     boosted: dict[int, int] = field(default_factory=dict)
+    cracked: list[int] = field(default_factory=list)
     paid: int = 0
 
 
@@ -196,7 +200,8 @@ def new_practice_run(
     unlocked: list[str] | tuple[str, ...] = (),
 ) -> RunState:
     """A run that plays one chosen level: money and target as if you'd reached it, a pre-tested
-    field (of the chosen theme when the pool has one), and optionally the typical build."""
+    field (of the chosen theme when the pool has one), and optionally the typical build ("matched": with the
+    items that are a match for this level's boss on top)."""
     plan = _plan(content)
     design = content.design
     archetype = None
@@ -227,10 +232,15 @@ def new_practice_run(
         next_item_id=len(layout.items),
         unlocked=sorted(set(unlocked)),
         practice=True,
-        upgrades=typical_upgrades(level) if build == "typical" else {},
+        upgrades={} if build == "none" else typical_upgrades(level),
     )
     _set_theme(run, layout)
     _add_boss(run, content)
+    if build == "matched" and run.boss:
+        matches = lambda entries: [e.id for e in entries if e.against and e.against.boss == run.boss.id]
+        run.upgrades |= {uid: 1 for uid in matches(content.upgrades)}
+        run.trinkets = matches(content.trinkets)
+        run.equipped = run.trinkets[: run.trinket_slots]
     _recompute(run, content)
     _start_level(run, content)
     return run
@@ -274,7 +284,7 @@ def grab(run: RunState, item_id: int, content: GameContent, boss_at: float | Non
             item.value = stone_value(item.weight)
             item.petrified = True
             result.petrified = True
-    if e.echo_chance > 0 and make_rng(run.seed, run.level, "echo", item.id).random() < e.echo_chance:
+    if e.echo_chance > 0 and is_high_value(item, mineral) and make_rng(run.seed, run.level, "echo", item.id).random() < e.echo_chance:
         motion = item.motion.model_copy(update={"phase": item.motion.phase + math.pi}) if item.motion else None
         result.spawned += _spawn(run, content, item.mineral_id, [(item.x, item.y)], motion=motion, value=item.value)
         result.echoed = True
@@ -289,6 +299,8 @@ def grab(run: RunState, item_id: int, content: GameContent, boss_at: float | Non
     if e.blast_on_grab > 0:
         blast = _blast(run, item.x, item.y, e.blast_on_grab, content, keep=item)
         result.destroyed, result.spawned, result.paid = blast.destroyed, result.spawned + blast.spawned, blast.paid
+    if e.crack_plates > 0:
+        result.cracked = boss_engine.crack_around(run, item)
     result.value = item.value
     return result
 
@@ -303,6 +315,13 @@ def _category(item: FieldItem, mineral: Mineral) -> str:
     if item.smelted:
         return "gold"
     return "creature" if mineral.category == "hazard" else mineral.category
+
+
+def is_high_value(item: FieldItem, mineral: Mineral) -> bool:
+    """A gem (gold turned into one included), a chest, or another find worth a lot. Not a boss's heart."""
+    if item.petrified or mineral.category == "boss":
+        return False
+    return item.transmuted or mineral.category in ("gem", "chest") or mineral.value >= HIGH_VALUE
 
 
 def collect_item(
@@ -506,7 +525,8 @@ def explode(run: RunState, item_id: int, content: GameContent, boss_at: float | 
         raise GameRuleError("Item is not an explosive")
     boss_engine.move_to(run, boss_at)
     run.items.remove(barrel)
-    return _blast(run, barrel.x, barrel.y, mineral.explosion_radius, content)
+    radius = mineral.explosion_radius * (1 if barrel.swallowed_at is None else boss_engine.INSIDE_BLAST)
+    return _blast(run, barrel.x, barrel.y, radius, content)
 
 
 def shatter(run: RunState, item_id: int, content: GameContent) -> list[FieldItem]:
@@ -522,10 +542,10 @@ def shatter(run: RunState, item_id: int, content: GameContent) -> list[FieldItem
 
 def drill_item(run: RunState, item_id: int, content: GameContent, boss_at: float | None = None) -> BlastResult:
     """The hook went straight through a rock. Bore Drill shreds it (no money); Phoenix melts it into a
-    small nugget (not a boss's plates)."""
+    small nugget (not a boss's plates). Any hook goes through a plate that Rock Hammer cracked."""
     item = _find_item(run, item_id)
     mineral = content.minerals_by_id[item.mineral_id]
-    if run.hook.drill <= 0:
+    if run.hook.drill <= 0 and not item.cracked:
         raise GameRuleError("The hook cannot drill")
     if mineral.category != "rock":
         raise GameRuleError("Only rocks can be drilled")
@@ -537,11 +557,12 @@ def drill_item(run: RunState, item_id: int, content: GameContent, boss_at: float
 
 def companion(run: RunState, who: str, item_id: int, content: GameContent) -> BlastResult:
     """A companion got to work on an item the hook doesn't have: the mole brings a small nugget home (it
-    pays what it's worth, and doesn't count as a haul), the golem stomps a rock and leaves a nugget."""
+    pays what it's worth, and doesn't count as a haul), the golem stomps a rock and leaves a nugget, and the
+    mimic pup runs off with a loose bone of King Rex's (to chew on: it pays nothing)."""
     item = _find_item(run, item_id)
     mineral = content.minerals_by_id[item.mineral_id]
     e = run.effects
-    if (e.mole if who == "mole" else e.golem) <= 0:
+    if {"mole": e.mole, "golem": e.golem, "pup": e.fetch_bones}[who] <= 0:
         raise GameRuleError(f"No {who} on this run")
     used = run.companion_uses.get(who, 0)
     if used >= COMPANION_USES * (1 + e.companion_speed):
@@ -552,10 +573,14 @@ def companion(run: RunState, who: str, item_id: int, content: GameContent) -> Bl
         raise GameRuleError("The mole only carries small nuggets")
     if who == "golem" and not (mineral.category == "rock" and mineral.spawns):
         raise GameRuleError("The golem only stomps loose rocks")
+    if who == "pup" and not fossil.is_loose_bone(run, item):
+        raise GameRuleError("The pup only wants loose bones")
     run.companion_uses[who] = used + 1
     run.items.remove(item)
     if who == "golem":
         return BlastResult(destroyed=[item.id], spawned=_spawn(run, content, NUGGET, [(item.x, item.y)]))
+    if who == "pup":
+        return BlastResult(destroyed=[item.id], spawned=[])
     value = round((stone_value(item.weight) if item.petrified else item.value) * (1 + run.value_mult))
     run.money += value
     return BlastResult(destroyed=[item.id], spawned=[], paid=value)
@@ -588,6 +613,7 @@ def use_active(
     x: float | None = None,
     y: float | None = None,
     boss_at: float | None = None,
+    arm: str | None = None,
 ) -> ActiveResult:
     """The player triggered an active enhancement."""
     _require_playing(run)
@@ -626,6 +652,8 @@ def use_active(
                 rock.smelted, rock.petrified = True, False
                 rock.value = round(rock.weight * params["per_weight"])
                 result.revalued[rock.id] = rock.value
+        case "smash_rock" if arm is not None:
+            boss_engine.disarm(run, arm, int(params["disarm"]))
         case "smash_rock":
             rock = _find_item(run, item_ids[0]) if item_ids else None
             if rock is None or rock.hooked or content.minerals_by_id[rock.mineral_id].category != "rock":

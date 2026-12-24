@@ -17,6 +17,8 @@ export interface Grabbable {
   vacuumable: boolean;
   /** Bore Drill shreds this (rocks). */
   drillable: boolean;
+  /** Crumbles when any hook touches it (a cracked plate). */
+  brittle?: boolean;
   /** Obstacles (rocks, barrels, snakes): Phase Hook passes through them, Pinball Claw bounces off all but rocks. */
   solid: boolean;
   /** Gold of any size: Magnetron's magnet pulls it, up to MAGNET_ALL_MAX_WEIGHT. */
@@ -35,7 +37,7 @@ export interface HookEvents<T> {
   delivered: T[];
   /** Items the hook touched but could not lift. */
   tooHeavy: T[];
-  /** Rocks the drill shredded (the caller should remove them from the field). */
+  /** Rocks the drill shredded, and cracked ones that crumbled (the caller should remove them from the field). */
   drilled: T[];
   /** Where the hook bounced (walls or obstacles), for effects. */
   bounced: Point[];
@@ -445,8 +447,8 @@ export class Hook<T extends Grabbable> {
     const hit = items.find((item) => free(item) && !ghosted(item) && touching(item));
     if (!hit) return;
 
-    if (p.drill && hit.drillable) {
-      // Bore Drill: shred the rock and keep going, however heavy it is.
+    if (hit.brittle || (p.drill && hit.drillable)) {
+      // Bore Drill: shred the rock and keep going, however heavy it is. Cracked plates don't even need a drill.
       events.drilled.push(hit);
     } else if (hit.solid && !hit.drillable && this.obstacleBounces > 0) {
       this.bounceOff(hit, events);

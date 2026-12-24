@@ -6,7 +6,8 @@ export interface PracticeChoice {
   level: number;
   /** Theme id, or "" for any. */
   theme: string;
-  build: "typical" | "none";
+  /** "matched": the typical build, and on a boss level every item that is a match for its boss. */
+  build: "typical" | "matched" | "none";
 }
 
 /** Highest level the practice menu offers. */
@@ -19,6 +20,9 @@ export function levelQuota(plan: LevelPlan, level: number): number {
   const last = plan.levels[plan.levels.length - 1].quota;
   return Math.round((last * plan.quota_growth ** (level - plan.levels.length)) / 10) * 10;
 }
+
+/** Builds you can pick: items that are a match for the boss only on a boss level. */
+export const buildsFor = (boss: boolean): PracticeChoice["build"][] => (boss ? ["typical", "matched", "none"] : ["typical", "none"]);
 
 /** Themes you can pick on a level ("" = any). */
 export function themesFor(themes: readonly Theme[], level: number): string[] {

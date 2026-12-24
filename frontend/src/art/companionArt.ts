@@ -240,6 +240,27 @@ export function companionPart(scene: Phaser.Scene, part: CompanionPart): Phaser.
     .setScale(1 / ART_SCALE);
 }
 
+/** Loose Change: a few coins lying in the dirt. */
+export function drawCoins(ctx: Ctx, cx: number, cy: number, r: number): void {
+  const coin = (dx: number, dy: number, size: number, colors: readonly string[], flat = 0.62) => {
+    const [x, y, w] = [cx + dx * r, cy + dy * r, size * r];
+    solid(ctx, oval(x, y + w * 0.2, w, w * flat), colors[2], r * 0.1);
+    solid(ctx, oval(x, y, w, w * flat), ramp(ctx, x - w, y - w, x + w, y + w, ...colors), r * 0.1);
+    ctx.strokeStyle = colors[2];
+    ctx.lineWidth = r * 0.06;
+    ctx.stroke(oval(x, y, w * 0.68, w * flat * 0.68));
+  };
+  const gold = ["#fff3b0", "#ffd23e", "#a86c00"];
+  const copper = ["#ffd9b0", "#e8894a", "#8a4418"];
+  ctx.fillStyle = "rgba(0,0,0,0.3)";
+  ctx.fill(oval(cx, cy + r * 0.62, r * 1.15, r * 0.42));
+  coin(-0.5, 0.3, 0.5, copper);
+  coin(0.5, 0.38, 0.52, gold);
+  coin(0.02, 0.05, 0.55, gold);
+  coin(-0.42, -0.32, 0.46, gold, 0.8);
+  coin(0.48, -0.28, 0.42, ["#f4f8fa", "#b4c0c7", "#57646c"], 0.72);
+}
+
 /** The Golden Idol of the Treasure Map: a grinning gold statue with ruby eyes, `r` in radius. */
 export function drawIdol(ctx: Ctx, cx: number, cy: number, r: number): void {
   ctx.save();

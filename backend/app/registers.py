@@ -10,7 +10,7 @@ from collections import Counter
 
 from pydantic import ValidationError
 
-from app.services.content import RegisterError, load_achievements, load_enhancements, load_transformations, load_trinkets
+from app.services.content import RegisterError, load_achievements, load_bosses, load_enhancements, load_transformations, load_trinkets
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -136,6 +136,15 @@ def catalog(enhancements, trinkets, transformations=()) -> str:
             "Specific pairs that do something extra together.\n",
             "| Combo | Items | Effect |\n|---|---|---|\n"
             + "\n".join(f"| {s.name} | {e.name} + {names.get(s.partner, s.partner)} | {_cell(s.effect)} |" for e, s in combos)
+            + "\n",
+        ]
+    matches = [i for i in (*enhancements, *trinkets) if i.against]
+    if matches:
+        out += [
+            "## A match for one boss\n",
+            "What these do on that boss's level, on top of their normal effect. No boss needs any of them.\n",
+            "| Boss | Item | Against it |\n|---|---|---|\n"
+            + "\n".join(f"| {b.name} | {i.name} | {_cell(i.against.effect)} |" for b in load_bosses() for i in matches if i.against.boss == b.id)
             + "\n",
         ]
     out += [

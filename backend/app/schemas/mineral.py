@@ -31,7 +31,7 @@ class Mineral(BaseModel):
     name: str
     category: MineralCategory
     size: MineralSize
-    shape: Literal["circle", "diamond", "ruby", "chest", "barrel", "mole", "mole_gem", "snake", "scarab", "crystal", "shard", "pot", "plate", "heart", "stone_scale", "snake_head", "goblin", "idol", "rex_tail", "rex_rib", "rex_leg", "rex_arm", "rex_jaw", "rex_skull", "rex_amber"]
+    shape: Literal["circle", "diamond", "ruby", "chest", "barrel", "mole", "mole_gem", "snake", "scarab", "crystal", "shard", "pot", "plate", "heart", "stone_scale", "snake_head", "goblin", "idol", "coins", "rex_tail", "rex_rib", "rex_leg", "rex_arm", "rex_jaw", "rex_skull", "rex_amber"]
     radius: float = Field(gt=0)
     weight: float = Field(gt=0)
     value: int = Field(ge=0)

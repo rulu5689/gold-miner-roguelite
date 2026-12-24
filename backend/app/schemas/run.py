@@ -48,6 +48,11 @@ class FieldItem(BaseModel):
     bone: str | None = None
     #: The player's hook has it (it stays listed until it's hauled in), so nobody else can take it.
     hooked: bool = False
+    #: Rock Hammer cracked this golem plate: it crumbles when the hook touches it.
+    cracked: bool = False
+    #: Snake Charmer: a boss snake swallowed this barrel after sliding this far (px). It stays where it is while
+    #: the body slides over it, and is None again once the tail has passed.
+    swallowed_at: float | None = None
 
 
 class RunState(BaseModel):
@@ -141,8 +146,9 @@ class PracticeRequest(BaseModel):
     level: int = Field(ge=1, le=30)
     #: A theme id (app/data/setpieces.json), or None for any.
     archetype: str | None = None
-    #: "typical": start with the upgrades a typical run has by this level; "none": a plain hook.
-    build: Literal["typical", "none"] = "typical"
+    #: "typical": start with the upgrades a typical run has by this level; "matched": those, plus every item that
+    #: is a match for this level's boss; "none": a plain hook.
+    build: Literal["typical", "matched", "none"] = "typical"
 
 
 class CreateRunRequest(BaseModel):
@@ -163,9 +169,9 @@ TimeLeft = Annotated[float, Field(ge=0, allow_inf_nan=False)]
 
 
 class CompanionRequest(BaseModel):
-    """A companion got to work: the mole on a small nugget, the golem on a rock."""
+    """A companion got to work: the mole on a small nugget, the golem on a rock, the pup on a boss's loose bone."""
 
-    who: Literal["mole", "golem"]
+    who: Literal["mole", "golem", "pup"]
     item_id: int
 
 
@@ -226,6 +232,8 @@ class GrabResponse(BaseModel):
     spawned: list[FieldItem] = Field(default_factory=list)
     #: Items whose value changed (Prism Claw): item id -> new value.
     boosted: dict[int, int] = Field(default_factory=dict)
+    #: Rock Hammer: plates of a golem boss that cracked.
+    cracked_ids: list[int] = Field(default_factory=list)
     #: Demolition Expert: what the blast paid, and the money after it.
     paid: int = 0
     money: int = 0
@@ -291,10 +299,13 @@ class BossActionResponse(BaseModel):
     #: "throw" (rocks hurled into the field), "slam" (nuggets shaken loose), "regrow" (plates grow
     #: back), "barrels" (a snake's TNT is topped up), "rocks" (food drops on its path), "dash" (it speeds up),
     #: "heist" (a burglar sets out on the route in `burglar`), "stomp" (a fossil shakes rocks loose), "sweep",
-    #: "bite" (its tail and its jaws: the frontend does the rest) or "none" (defeated, or out of attacks).
+    #: "bite" (its tail and its jaws: the frontend does the rest), "pinned" (Snake Boots stopped the dash),
+    #: "helpless" (a golem that needs an arm it can't lift) or "none" (defeated, or out of attacks).
     action: str
     spawned: list[FieldItem] = Field(default_factory=list)
     burglar: BurglarState | None = None
+    #: Golem: how many attacks its left and right arm still sit out.
+    arms_out: tuple[int, int] = (0, 0)
 
 
 class ChooseUpgradeRequest(BaseModel):
@@ -313,6 +324,8 @@ class UseActiveRequest(BaseModel):
     #: explode_at_hook: hook tip position.
     x: float | None = None
     y: float | None = None
+    #: smash_rock: the pickaxe hit a golem boss's shoulder instead of a rock.
+    arm: Literal["left", "right"] | None = None
     boss_at: BossAt | None = None
 
 

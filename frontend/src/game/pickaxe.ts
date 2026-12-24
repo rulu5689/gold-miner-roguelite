@@ -1,4 +1,5 @@
-import type { FieldItem } from "./types";
+import { GOLEM_PARTS } from "../art/textures";
+import type { BossState, FieldItem } from "./types";
 
 /** Half the width of the path a thrown pickaxe clears, px. */
 const PICKAXE_RADIUS = 9;
@@ -17,4 +18,20 @@ export function firstRockInLine<T extends Pick<FieldItem, "x" | "y" | "radius">>
     if (hit < nearest) [first, nearest] = [rock, hit];
   }
   return first;
+}
+
+export type Arm = "left" | "right";
+export const ARMS: readonly Arm[] = ["left", "right"];
+/** The boulders of a golem's arm: how far below the joint, and how big, px. */
+const ARM_STONES = [
+  { down: 6, radius: 38 },
+  { down: 59, radius: 28 },
+  { down: 114, radius: 38 },
+];
+
+/** Where the pickaxe can stick in a golem boss: his arms, but not one that's out already. The first stone of each is the shoulder. */
+export function golemArms(boss: BossState, out: readonly [number, number]): { x: number; y: number; radius: number; arm: Arm }[] {
+  if (boss.snake || boss.burglar || boss.fossil) return [];
+  const { offsetX, offsetY } = GOLEM_PARTS.arm;
+  return ARMS.flatMap((arm, i) => (out[i] > 0 ? [] : ARM_STONES.map(({ down, radius }) => ({ x: boss.x + (i ? offsetX : -offsetX), y: boss.y + offsetY + down, radius, arm }))));
 }

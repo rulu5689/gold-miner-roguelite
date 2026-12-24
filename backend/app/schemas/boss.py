@@ -264,6 +264,8 @@ class BurglarState(BurglarSpec):
     target: int | None = None
     #: How far along the route he is (px). The frontend runs him and says so whenever a rule needs it.
     travelled: float = 0
+    #: He stays this many times as long at the stop of this heist (Loose Change: he counts every coin).
+    linger: float = 1
 
 
 class FossilState(FossilSpec):
@@ -295,6 +297,8 @@ class BossState(BaseModel):
     action_every: float
     #: Attacks so far this level.
     actions_done: int = 0
+    #: Golem: how many attacks its left and right arm still sit out, with a pickaxe in the shoulder.
+    arms_out: tuple[int, int] = (0, 0)
     defeated: bool = False
 
     @property

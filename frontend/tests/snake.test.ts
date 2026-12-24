@@ -35,6 +35,7 @@ const boss: BossState = {
   fossil: null,
   action_every: 6,
   actions_done: 0,
+  arms_out: [0, 0],
   defeated: false,
 };
 const run = (s: Slither, seconds: number) => {

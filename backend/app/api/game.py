@@ -93,7 +93,8 @@ def boss_action(run_id: str, body: BossActionRequest | None = None) -> BossActio
 @router.post("/runs/{run_id}/eat", response_model=ExplodeResponse)
 def eat(run_id: str, body: ItemRequest) -> ExplodeResponse:
     """A boss snake reached rock `item_id`: it swallows it and may grow a stone (in `spawned`). Or a boss fossil
-    pulls loose bone `item_id` back on (the bone in its place is in `spawned`)."""
+    pulls loose bone `item_id` back on (the bone in its place is in `spawned`). With Snake Charmer the snake
+    also swallows a barrel (which is in `spawned`, now inside it)."""
     return _handle(game_service.eat, run_id, body.item_id, body.boss_at)
 
 
@@ -144,7 +145,7 @@ def drill(run_id: str, body: ItemRequest) -> ExplodeResponse:
 
 @router.post("/runs/{run_id}/companion", response_model=CompanionResponse)
 def companion(run_id: str, body: CompanionRequest) -> CompanionResponse:
-    """The mole fetched nugget `item_id`, or the golem stomped rock `item_id`."""
+    """The mole fetched nugget `item_id`, the golem stomped rock `item_id`, or the pup ran off with bone `item_id`."""
     return _handle(game_service.companion, run_id, body)
 
 

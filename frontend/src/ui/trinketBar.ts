@@ -27,6 +27,10 @@ const ROWS_Y = 32;
 
 export interface TrinketBarOptions {
   defs: ReadonlyMap<string, Trinket>;
+  /** What a trinket does to one boss in particular ("" for most). */
+  note: (id: string) => string;
+  /** The next level's boss, and the trinkets that are a match for it. */
+  wanted: { ids: readonly string[]; boss: string } | null;
   /** Names of active transformations (a trinket may be holding one together). */
   transformationNames: (run: RunState) => string[];
   /** Trinkets found since the last visit, marked NEW. */
@@ -98,7 +102,14 @@ export class TrinketBar {
     this.focus = id;
     if (last) this.borders.get(last)?.(false);
     if (id) this.borders.get(id)?.(true);
-    this.message.setText(this.describe());
+    this.say(this.describe());
+  }
+
+  /** As large as fits under the slots. */
+  private say(text: string): void {
+    let size = forTouch(19, 16);
+    this.message.setText(text);
+    while (this.message.setFontSize(size).height > TRINKET_BAR_H - this.message.y - 6 && size > 11) size--;
   }
 
   private name(id: string): string {
@@ -108,8 +119,11 @@ export class TrinketBar {
   private describe(): string {
     const { run, picked, focus } = this;
     const shown = focus ?? picked;
-    if (shown) return `${this.name(shown)}: ${this.options.defs.get(shown)?.description ?? ""}`;
+    if (shown) return `${this.name(shown)}: ${this.options.defs.get(shown)?.description ?? ""}. ${this.options.note(shown)}`;
     if (inBag(run).length === 0) return "";
+    const { wanted } = this.options;
+    const helper = wanted && inBag(run).find((id) => wanted.ids.includes(id));
+    if (helper) return `Next is ${wanted.boss}: ${this.name(helper)} is a match for it! ${forTouch("Tap", "Click")} it to put it in a slot.`;
     if (run.equipped.length < run.trinket_slots) return `You have a free slot: ${forTouch("tap", "click")} a trinket in your bag to use it.`;
     return `Every slot is taken. ${forTouch("Tap", "Click")} a trinket in your bag to swap it in.`;
   }
@@ -136,7 +150,7 @@ export class TrinketBar {
     const bag = inBag(run);
     this.content.add(scene.add.text(left, 7, bag.length ? `In your bag  (${bag.length}, no effect)` : "Your bag is empty", textStyle(17, "#bcaaa4", { fontStyle: "bold" })));
     this.drawBag(bag, left);
-    this.message.setText(this.describe());
+    this.say(this.describe());
   }
 
   private drawBag(bag: string[], left: number): void {
@@ -159,10 +173,10 @@ export class TrinketBar {
     }
   }
 
-  /** A little green tag on the corner of a trinket that's new here. */
-  private newTag(right: number, bottom: number): void {
-    const tag = this.scene.add.text(right - 7, bottom - 1, "NEW", { fontFamily: UI_FONT, fontSize: "11px", fontStyle: "bold", color: "#12300f", resolution: 2.5 }).setOrigin(1, 0.5);
-    const g = this.scene.add.graphics().fillStyle(0x140a04, 0.8).fillRoundedRect(tag.x - tag.width - 6, bottom - 9.5, tag.width + 12, 18, 9).fillStyle(0x9be07a).fillRoundedRect(tag.x - tag.width - 5, bottom - 8.5, tag.width + 10, 15, 7.5);
+  /** A little tag on the corner of a trinket that's new here, or a match for the next boss. */
+  private cornerTag(right: number, bottom: number, text: string, color: number): void {
+    const tag = this.scene.add.text(right - 7, bottom - 1, text, { fontFamily: UI_FONT, fontSize: "11px", fontStyle: "bold", color: "#12300f", resolution: 2.5 }).setOrigin(1, 0.5);
+    const g = this.scene.add.graphics().fillStyle(0x140a04, 0.8).fillRoundedRect(tag.x - tag.width - 6, bottom - 9.5, tag.width + 12, 18, 9).fillStyle(color).fillRoundedRect(tag.x - tag.width - 5, bottom - 8.5, tag.width + 10, 15, 7.5);
     this.content.add([g, tag]);
   }
 
@@ -201,7 +215,8 @@ export class TrinketBar {
     const text = scene.add.text(x + pic + 12, y + h / 2, this.name(id), textStyle(size, active ? "#fff3d6" : "#cbbdb2")).setOrigin(0, 0.5);
     if (text.width > room) text.setScale(room / text.width);
     this.content.add(text);
-    if (this.options.fresh.has(id)) this.newTag(x + w, y + h);
+    if (this.options.wanted?.ids.includes(id)) this.cornerTag(x + w, y + h, "FOR THE BOSS", 0xffc24a);
+    else if (this.options.fresh.has(id)) this.cornerTag(x + w, y + h, "NEW", 0x9be07a);
     const reach = forTouch(active ? 12 : 2, 0);
     const zone = scene.add.zone(x, y - reach, w, h + 2 * reach).setOrigin(0).setInteractive({ useHandCursor: true });
     if (TOUCH) {

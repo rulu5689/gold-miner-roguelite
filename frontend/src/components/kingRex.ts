@@ -3,7 +3,7 @@ import { ART_SCALE } from "../art/canvas";
 import { GHOST_FIRE, REX_PIVOTS, REX_SCALE, rexTexture, SKULL_EYE } from "../art/rexArt";
 import { BELLY, countOn, isOn, Prowl, SKULL } from "../game/fossil";
 import type { BossState, FieldItem, FossilState } from "../game/types";
-import { drawStunned, type BossBody } from "./bossBody";
+import { drawStars, drawStunned, type BossBody } from "./bossBody";
 
 /** World px from his hip to the joints his bones move around. */
 const at = (p: { x: number; y: number }) => ({ x: p.x * REX_SCALE, y: p.y * REX_SCALE });
@@ -81,6 +81,8 @@ export class KingRex implements BossBody {
   /** The hook is tearing at him: seconds left, and which way it pulls him (1 = right). */
   private tug = { left: 0, side: 1 };
   private pulled = 0;
+  /** Rubber Band: he sees stars for this long. */
+  private dazeLeft = 0;
   private staggered = false;
   private dead = false;
   /** Bones on their way back to their place: where they came from, and for how long they've been flying. */
@@ -124,7 +126,7 @@ export class KingRex implements BossBody {
 
   /** The roar and what follows it. `onStrike` is called when it lands. */
   strike(kind: RexAttack, onStrike: () => void): void {
-    if (this.dead || this.staggered || this.attack) return;
+    if (this.dead || this.staggered || this.attack || this.dazed) return;
     this.attack = { kind, t: 0, struck: false, onStrike };
     this.prowl.pause(this.fossil.warning_seconds + (kind === "bite" ? this.fossil.bite_patience : LASH_SECONDS));
   }
@@ -140,15 +142,15 @@ export class KingRex implements BossBody {
 
   /**
    * Snap at something: `from` tells how far a spot is from it. He lifts or ducks his head to where his mouth
-   * comes closest; true if that's close enough, and then he holds on to it.
+   * comes closest; true if that's within `reach`, and then he holds on to it.
    */
-  snapAt(from: (spot: { x: number; y: number }) => number): boolean {
+  snapAt(from: (spot: { x: number; y: number }) => number, reach = this.fossil.bite_reach): boolean {
     let best = { nod: 0, far: Infinity };
     for (let nod = HEAD_UP; nod <= HEAD_DOWN; nod += 0.1) {
       const far = from(this.mouthAt(nod));
       if (far < best.far) best = { nod, far };
     }
-    if (!this.gaping || best.far > this.fossil.bite_reach) return false;
+    if (!this.gaping || best.far > reach) return false;
     this.grip = best.nod;
     this.attack!.t = this.fossil.warning_seconds;
     this.prowl.pause(this.fossil.bite_seconds);
@@ -165,6 +167,19 @@ export class KingRex implements BossBody {
   letGo(): void {
     this.tug.left = 0;
     this.rattle = RATTLE_SECONDS;
+  }
+
+  /** The rope snapped back at him: he lets go, and for this long he just stands there. */
+  daze(seconds: number): void {
+    if (this.dead) return;
+    this.dazeLeft = seconds;
+    this.attack = this.grip = null;
+    this.rattle = RATTLE_SECONDS * 1.6;
+    this.prowl.pause(seconds);
+  }
+
+  get dazed(): boolean {
+    return this.dazeLeft > 0;
   }
 
   /** His tail is whipping around right now. */
@@ -204,6 +219,7 @@ export class KingRex implements BossBody {
   update(dt: number, worn: readonly Worn[], loose: readonly { x: number; y: number; radius: number }[] = [], head?: Phaser.GameObjects.Image): boolean {
     if (this.dead) return false;
     this.clock += dt;
+    this.dazeLeft = Math.max(0, this.dazeLeft - dt);
     const items = worn.map((w) => w.item);
     this.prowl.legs = countOn(this.fossil, items, "leg");
     this.prowl.fallingApart = this.staggered;
@@ -241,7 +257,7 @@ export class KingRex implements BossBody {
     const strain = this.pulled * (1 + 0.12 * Math.sin(this.clock * 46));
     this.hipY = -14 * strain + this.fossil.hip_y + this.fossil.sit_drop * this.sit * this.sit - bob * this.gait + breath * (1 - this.gait);
     const shiver = this.rattle > 0 ? Math.sin(this.clock * 70) * 0.03 * (this.rattle / RATTLE_SECONDS) : 0;
-    const sway = this.staggered ? Math.sin(this.clock * 2.7) * 0.055 : Math.sin(step) * (limping ? 0.05 : 0.018) * this.gait;
+    const sway = this.staggered || this.dazed ? Math.sin(this.clock * 2.7) * 0.055 : Math.sin(step) * (limping ? 0.05 : 0.018) * this.gait;
     this.lean = sway + shiver + 0.045 * strain * this.tug.side * this.turn;
   }
 
@@ -252,6 +268,7 @@ export class KingRex implements BossBody {
     let nod = this.staggered ? 0.12 + Math.sin(this.clock * 2.7 + 0.8) * 0.08 : this.prowl.resting ? 0.1 + Math.sin(this.clock * 9) * 0.028 : Math.sin(this.clock * 1.2) * 0.03;
     let lift = 0;
     let quick = 3.2;
+    if (this.dazed) [jaw, nod, quick] = [WIDE * 0.6 + Math.sin(this.clock * 3) * 0.05, 0.3 + Math.sin(this.clock * 2.7 + 0.8) * 0.1, 7];
     if (a) {
       a.t += dt;
       const warned = a.t >= this.fossil.warning_seconds;
@@ -396,7 +413,8 @@ export class KingRex implements BossBody {
   private drawFire(dt: number, skull: Phaser.GameObjects.Image | undefined, worn: boolean, loose: readonly { x: number; y: number; radius: number }[]): void {
     const g = this.fire.clear();
     if (this.staggered && worn) drawStunned(g, this.skull.x, this.skull.y, this.clock, 104, this.shadow); // behind him, so his face stays clear
-    if (!this.staggered) {
+    else if (this.dazed && worn) drawStars(g, this.skull.x, this.skull.y - 30, this.clock, 96);
+    if (!this.staggered && !this.dazed) {
       const beat = 0.5 + 0.5 * Math.sin(this.clock * 6);
       const strength = this.prowl.resting ? 1 : 0.45;
       for (const bone of loose) {

@@ -57,6 +57,7 @@ interface RunEffects {
   gem_value: number;
   loot_eaten: number;
   rock_value_per_weight: number;
+  echo_chance: number;
   time_limit: number;
 }
 interface Build {
@@ -74,6 +75,8 @@ interface Level {
   items: FieldItem[];
 }
 interface Input {
+  /** Echo Grab copies gems, chests and anything worth at least this much. */
+  high_value: number;
   minerals: Mineral[];
   builds: Build[];
   levels: Level[];
@@ -132,7 +135,7 @@ function frame(
   field: { items: SimItem[] },
   run: RunEffects,
   clock: number,
-): { money: number; penalty: number; shattered: number } {
+): { money: number; penalty: number; shattered: number; grabbed: SimItem[] } {
   moveCreatures(field.items, clock);
   const ev = hook.update(DT, field.items);
   const gone = new Set<SimItem>([...ev.grabbed, ...ev.drilled]);
@@ -164,7 +167,7 @@ function frame(
   }
   if (gone.size) field.items = field.items.filter((i) => !gone.has(i));
   if (added.length) field.items = [...field.items, ...added];
-  return { money: ev.delivered.reduce((sum, i) => sum + money(i, run), 0), penalty, shattered };
+  return { money: ev.delivered.reduce((sum, i) => sum + money(i, run), 0), penalty, shattered, grabbed: ev.grabbed };
 }
 
 function angleTo(item: { x: number; y: number }): number {
@@ -284,6 +287,11 @@ function playLevel(build: Build, level: Level): { money: number; throws: number;
       const r = frame(hook, field, run, t);
       earned += r.money;
       t += DT + r.penalty;
+      // Echo Grab: something precious may leave a copy behind (the bot doesn't count on it)
+      for (const { mineral, id, mineral_id, x, y, radius, weight, value } of r.grabbed) {
+        const precious = mineral.category === "gem" || mineral.category === "chest" || (mineral.value >= input.high_value && mineral.category !== "crystal");
+        if (run.echo_chance > 0 && precious && rand() < run.echo_chance) field.items = [...field.items, ...toSimItems([{ id: -100 - id, mineral_id, x, y, radius, weight, value, motion: null } as FieldItem])];
+      }
       if (earned >= level.quota && toQuota === Infinity) toQuota = t;
     }
   }

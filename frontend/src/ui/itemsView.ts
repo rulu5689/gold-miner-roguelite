@@ -1,7 +1,8 @@
 import type Phaser from "phaser";
 import { BoardImage } from "../art/plates";
+import { matchNote } from "../game/against";
 import type { Profile } from "../game/profile";
-import type { Achievement, RunState, Transformation, Trinket, Upgrade } from "../game/types";
+import type { Achievement, BossInfo, RunState, Transformation, Trinket, Upgrade } from "../game/types";
 import { icon, kindColor, medal, TRANSFORMATION_COLOR } from "./icon";
 import { tabs } from "./menu";
 import { panel, RARITY_COLOR, textStyle, titleStyle } from "./style";
@@ -11,6 +12,7 @@ export interface ItemsContext {
   upgrades: Upgrade[];
   trinkets: Trinket[];
   transformations: Transformation[];
+  bosses: readonly BossInfo[];
   achievements: readonly Achievement[];
   profile: Profile;
   /** The run in progress (null on the title screen). */
@@ -22,6 +24,8 @@ interface Entry {
   name: string;
   kind: string;
   description: string;
+  /** What it does to one boss in particular ("" for most). */
+  note?: string;
   color: number;
   owned: number;
   /** Owned, but in the bag: a trinket that has no effect right now. */
@@ -78,7 +82,7 @@ export function itemsView(
     let [name, text] = ["???", e.locked ? `Locked. ${e.locked}` : "Not found yet. Own it in a run to add it to your collection."];
     if (e.known) {
       name = `${e.name}   ·   ${e.kind}${e.bagged ? "   ·   in your bag" : e.owned ? `   ·   owned${e.owned > 1 ? ` ×${e.owned}` : ""}` : ""}`;
-      text = e.bagged ? `${e.description}. No effect while it's in your bag: swap it in on the upgrade screen after a level.` : e.description;
+      text = `${e.description}${e.bagged ? ". No effect while it's in your bag: swap it in on the upgrade screen after a level." : ""}${e.note ? `\n${e.note}` : ""}`;
     }
     title.setText(name);
     body.setText(text);
@@ -161,6 +165,7 @@ function enhancementEntries(ctx: ItemsContext): Entry[] {
         name: u.name,
         kind: u.hook_form ? "Hook form" : u.kind === "active" ? "Active" : "Passive",
         description: u.description,
+        note: matchNote(u, ctx.bosses),
         color: kindColor(u),
         owned,
         known: owned > 0 || ctx.profile.discovered.includes(u.id),
@@ -183,6 +188,7 @@ function trinketEntries(ctx: ItemsContext): Entry[] {
         name: t.name,
         kind: `${t.rarity[0].toUpperCase()}${t.rarity.slice(1)} trinket`,
         description: t.description,
+        note: matchNote(t, ctx.bosses),
         color: RARITY_COLOR[t.rarity],
         owned,
         bagged: owned > 0 && !ctx.run?.equipped.includes(t.id),

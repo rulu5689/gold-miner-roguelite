@@ -139,6 +139,12 @@ def shake_loose(
     return off, fallen
 
 
+def is_loose_bone(run: RunState, item: FieldItem) -> bool:
+    """One of his bones, lying on the ground."""
+    state = run.boss.fossil if run.boss else None
+    return state is not None and item.bone is None and any(slot.bone == item.mineral_id for slot in state.bones)
+
+
 def rebuild(run: RunState, item_id: int, content: GameContent) -> tuple[list[int], list[FieldItem]]:
     """He pulls a loose bone back on. Returns what left the ground and the bone back in its place. Nothing
     happens when the hook was faster, or when he's falling apart already."""
@@ -146,7 +152,7 @@ def rebuild(run: RunState, item_id: int, content: GameContent) -> tuple[list[int
     item = next((i for i in run.items if i.id == item_id), None)
     if item is None or item.hooked or item.bone is not None or run.boss.defeated or falling_apart(run):
         return [], []
-    if item.mineral_id not in {slot.bone for slot in state.bones}:
+    if not is_loose_bone(run, item):
         raise BossRuleError("That's not one of his bones")
     if abs(item.x - run.boss.x) > state.rebuild_reach + REACH_SLACK:
         raise BossRuleError("It's too far away for him")
@@ -174,6 +180,8 @@ def act(run: RunState, boss: Boss, action: str, content: GameContent, rng: rando
     if falling_apart(run):
         return BossActionResult("none")  # he can barely stand
     state = run.boss.fossil
+    if action == "sweep" and run.effects.rope_snap > 0 and count(run, "jaw"):
+        action = "bite"  # a rubber rope looks far too tasty to swat away
     if action == "sweep" and count(run, "tail"):
         return BossActionResult("sweep")
     if action == "bite" and count(run, "jaw"):

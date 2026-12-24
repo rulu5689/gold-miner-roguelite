@@ -6,6 +6,9 @@ the nugget while he stuffs it in his sack (then asks `steal`), and says how far 
 (`boss_at`) whenever a rule depends on it. A hook that hits him knocks some loot out of the sack (`hit`), a
 blast close to him more; the nuggets land around him, for you to reel in or for him to come back for. He's
 safe in a burrow. With his sack empty he's out of breath: he steals nothing more, and a hook can catch him.
+
+With Loose Change you toss him a few coins now and then (`BAIT`), always near the winch. He can't resist them,
+tired or not, and he takes his time counting them; they don't go in his sack.
 """
 
 import math
@@ -33,6 +36,12 @@ RUN_LENGTH = (480, 950)
 SPILL_NEAR, SPILL_FAR = 62, 135
 #: When he's out of breath, or there's nothing to steal, he stops around here instead.
 REST_AREA = (330, 430, 720)  # this far from the middle at most, between these heights
+#: Loose Change: the coins land about here, left or right of the winch, give or take the jitter...
+BAIT = "loose_coins"
+BAIT_SIDE, BAIT_Y = 215, 405
+BAIT_JITTER = (45, 25)
+#: ...and he stays this many times as long as he'd take to stuff a nugget in his sack.
+BAIT_LINGER = 1.3
 
 
 def add(run: RunState, boss: Boss, content: GameContent, rng: random.Random) -> None:
@@ -99,7 +108,12 @@ def tired(run: RunState) -> bool:
 def heist(run: RunState, content: GameContent, rng: random.Random) -> BossActionResult:
     """He sets out again: which burrow he pops out of, what he's after, and where he dives in."""
     state = run.boss.burglar
-    loot = [] if tired(run) else [i for i in run.items if _is_nugget(i, content)]
+    every = int(run.effects.bait_every)
+    baited = every > 0 and (run.boss.actions_done - 1) % every == 0
+    tossed = _toss_bait(run, content, rng) if baited else []
+    bait = [i for i in run.items if i.mineral_id == BAIT and not i.hooked] if baited else []
+    loot = bait or ([] if tired(run) else [i for i in run.items if _is_nugget(i, content)])
+    state.linger = BAIT_LINGER if bait else 1
     best, best_score = None, math.inf
     for _ in range(24):
         start, end = rng.sample(state.holes, 2)
@@ -115,10 +129,10 @@ def heist(run: RunState, content: GameContent, rng: random.Random) -> BossAction
     state.target = target.id if target else None
     state.travelled = 0
     move_to(run)
-    spawned = []
+    spawned = tossed
     if run.boss.actions_done % state.barrel_every == 0:
         if sum(1 for i in run.items if i.mineral_id == TNT) < state.max_barrels:
-            spawned = _add_barrel(run, content, rng, near=stop)
+            spawned += _add_barrel(run, content, rng, near=stop)
     return BossActionResult("heist", spawned)
 
 
@@ -128,6 +142,10 @@ def steal(run: RunState, item_id: int, content: GameContent) -> list[int]:
     item = next((i for i in run.items if i.id == item_id), None)
     if item is None or item.hooked or item_id != state.target or tired(run) or run.boss.defeated:
         return []  # someone was faster, or a hit made him forget about it
+    if item.mineral_id == BAIT:  # small change: into his pocket, not his sack
+        state.target = None
+        run.items.remove(item)
+        return [item.id]
     if not _is_nugget(item, content):
         raise BossRuleError("He only steals nuggets")
     if math.hypot(item.x - run.boss.x, item.y - run.boss.y) > item.radius + 30:
@@ -176,9 +194,22 @@ def blasted(run: RunState, content: GameContent, x: float, y: float, radius: flo
     return spill(run, content, run.boss.burglar.blast_spills)
 
 
+def _toss_bait(run: RunState, content: GameContent, rng: random.Random) -> list[FieldItem]:
+    """Loose Change: coins near the winch, if there aren't any left from the last time."""
+    if any(i.mineral_id == BAIT for i in run.items):
+        return []
+    jx, jy = BAIT_JITTER
+    spots = [
+        (HOOK_X + rng.choice((-1, 1)) * BAIT_SIDE + rng.uniform(-jx, jx), BAIT_Y + rng.uniform(-jy, jy)) for _ in range(12)
+    ]
+    lying = [i for i in run.items if i.mineral_id != run.boss.heart]
+    spot = max(spots, key=lambda s: min((math.hypot(s[0] - i.x, s[1] - i.y) for i in lying), default=0))
+    return new_items(run, content, BAIT, [spot])
+
+
 def _is_nugget(item: FieldItem, content: GameContent) -> bool:
     """Gold lying on the field: what he steals."""
-    return content.minerals_by_id[item.mineral_id].category == "gold" and not item.hooked
+    return item.mineral_id != BAIT and content.minerals_by_id[item.mineral_id].category == "gold" and not item.hooked
 
 
 def _rest_spot(rng: random.Random) -> Point:

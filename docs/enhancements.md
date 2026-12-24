@@ -93,7 +93,7 @@ Ideas that change how the game plays, not just its numbers.
 | Blasting Cap | live | passive | 1 | Every grab sets off a small blast (45 px) that destroys rocks around the grabbed item |  | Balance: steady field clearing. Live (the simulator does not model it). |
 | Lodestone Core | live | passive | 1 | While reeling in, the grabbed item pulls one small nugget within 30 px onto it each throw |  | Was 50 px and unlimited: with Magnetron it snowballed (every carried item became a magnet). Now 1 item a throw, shared with the magnet limit. |
 | Alchemist's Touch | live | passive | 1 | Gold nuggets you grab may change: 15% become a gem worth 3x, and an equal 15% turn to stone (worth a rock) |  | A gamble: expected gold value +17% (was +30% with no downside). Stone counts as a rock: breaks Hot Streak, feeds Scrap Baron and Mimic Pup, and Midas Claw prices it. Live (the simulator does not model it). |
-| Echo Grab | live | passive | 1 | 12% of grabs leave a copy of the item behind in the same spot |  | Balance: copies of crystals and creatures are where it gets wild. Live (the simulator does not model it). |
+| Echo Grab | live | passive | 1 | When you grab something precious (a gem, a chest, or a find worth $500 or more), there's a 25% chance it leaves a copy behind |  | Live. Used to be 12% of all grabs, rocks and small nuggets included, whose copies weren't worth a throw. Simulator: +6% money (12% would be +2%). |
 | Leech Line | live | passive | 2 | Every treasure you grab adds 0.6 seconds to the clock |  | Balance: ~+8 s per level for an active player; survival, not speed. Live (the simulator does not model it). |
 | Prism Claw | live | passive | 1 | Grabbing a gem makes the 3 nearest gold nuggets shimmer: they're worth +50% this level |  | Balance: rewards gem-first routes. Live (the simulator does not model it). |
 | Coin Fountain | live | passive | 1 | Every 5th haul sprays 5 small gold nuggets back into the field near the surface |  | Balance: ~+$250 per fountain, and they land in easy reach. Live (the simulator does not model it). |
@@ -338,6 +338,21 @@ Specific pairs that do something extra together.
 | Tentacle Jackpot | Jackpot Bell + Kraken Tentacle | 4 items in one throw pays triple. |
 | Singularity Jackpot | Jackpot Bell + Black Hole | Rocks don't count against the bell. |
 | Gilded Scrap | Scrap Baron + Midas Claw | Scrap pays $400 per 5 instead. |
+
+## A match for one boss
+
+What these do on that boss's level, on top of their normal effect. No boss needs any of them.
+
+| Boss | Item | Against it |
+|---|---|---|
+| Rock Golem | Pickaxe Throw | stick it in his shoulder, and that arm sits out 4 attacks |
+| Rock Golem | Rock Hammer | pull off an outer plate and the ones beside it crack: they crumble at a touch, and the hook flies on |
+| Rock Snake | Snake Charmer | it swallows the TNT it passes: hit the glowing lump to blow it up from inside |
+| Rock Snake | Snake Boots | it hates them and hisses more: you stamp on its tail, and while it's held, its stones come off two at a time |
+| Nugget Burglar | Lead Line | it also shows where he will be by the time the hook gets there |
+| Nugget Burglar | Loose Change | every third time he comes out you toss him some coins, and he can't leave them alone |
+| King Rex | Mimic Pup | it digs up his loose bones and runs off with them before he can call them back |
+| King Rex | Rubber Band | he can't resist biting your rope, and it snaps back: while he is dazed, his bones come off two at a time |
 
 ## Trinkets
 

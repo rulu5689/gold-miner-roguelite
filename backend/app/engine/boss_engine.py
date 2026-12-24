@@ -52,6 +52,17 @@ FIRST_FOOD_AHEAD = (650, 2200)
 NEAR_BARREL = 66
 #: Slack when checking that the head has reached a rock (px).
 MOUTH_SLACK = 15
+#: Snake Charmer: it swallows TNT this close to its head (the barrels stand TNT_OFF_PATH beside its path)...
+SNATCH_REACH = TNT_OFF_PATH + 30
+#: ...which makes a lump in its body, this much bigger than the barrel (px): a hook that touches the snake there
+#: sets it off.
+LUMP_EXTRA = 24
+#: Inside its body a blast has nowhere to go but along it: it reaches this many times as far.
+INSIDE_BLAST = 1.4
+#: The barrel is out again once the last stone is this far past it.
+PAST_TAIL = 45
+#: Rock Hammer cracks plates up to this many times the distance between neighbours away.
+NEXT_TO = 1.3
 #: Rocks a snake spits land between these heights.
 SPIT_FROM, SPIT_TO = FIELD_AREA.top + 50, FIELD_AREA.bottom - 60
 #: Attacks allowed beyond what the clock explains (network jitter, a paused game).
@@ -100,6 +111,12 @@ def move_to(run: RunState, travelled: float | None = None) -> None:
     for item in run.items:
         if item.behind is not None:
             item.x, item.y = point_at(snake.path, snake.path_step, snake.travelled - item.behind)
+    row = riding(run)
+    tail = row[-1].behind if row else snake.head_gap
+    for barrel in run.items:
+        if barrel.swallowed_at is not None and snake.travelled - barrel.swallowed_at > tail + PAST_TAIL:
+            barrel.swallowed_at = None
+            barrel.radius -= LUMP_EXTRA
 
 
 def riding(run: RunState) -> list[FieldItem]:
@@ -130,6 +147,8 @@ def eat(run: RunState, rock_id: int, content: GameContent) -> tuple[list[int], l
     rock = next((i for i in run.items if i.id == rock_id), None)
     if rock is None or state.defeated or heart_exposed(run):
         return [], []  # a blast got it first, or it's too late to eat
+    if rock.mineral_id == TNT and run.effects.feed_barrels > 0:
+        return [], _swallow(run, rock)
     if rock.mineral_id not in state.snake.eats:
         raise BossRuleError("The snake doesn't eat that")
     reach = content.minerals_by_id[state.heart].radius + rock.radius + MOUTH_SLACK
@@ -142,6 +161,47 @@ def eat(run: RunState, rock_id: int, content: GameContent) -> tuple[list[int], l
     spacing = {layer.plate: layer.spacing for layer in state.layers}
     behind = row[-1].behind + spacing[row[-1].mineral_id] if row else state.snake.head_gap
     return [rock.id], _grow_stones(run, content, [(state.layers[-1].plate, behind)])
+
+
+def _swallow(run: RunState, barrel: FieldItem) -> list[FieldItem]:
+    """Snake Charmer: it takes a barrel for food. From now on the barrel is a lump inside it, and the body slides
+    over it until the tail is past. One at a time."""
+    if math.hypot(barrel.x - run.boss.x, barrel.y - run.boss.y) > SNATCH_REACH:
+        raise BossRuleError("The snake isn't there yet")
+    if any(i.swallowed_at is not None for i in run.items):
+        return []
+    barrel.x, barrel.y = run.boss.x, run.boss.y
+    barrel.radius += LUMP_EXTRA
+    barrel.swallowed_at = run.boss.snake.travelled
+    return [barrel]
+
+
+def crack_around(run: RunState, plate: FieldItem) -> list[int]:
+    """Rock Hammer: a plate was pulled off one of a golem's outer rings, and the ones next to it crack."""
+    state = run.boss
+    layer = next((ring for ring in state.layers[:-1] if ring.plate == plate.mineral_id), None) if state else None
+    if layer is None or state.snake:
+        return []
+    near = NEXT_TO * 2 * layer.ring_radius * math.sin(math.pi / layer.plates)
+    cracked = []
+    for other in run.items:
+        if other.mineral_id != plate.mineral_id or other.hooked or other.cracked:
+            continue
+        if math.hypot(other.x - plate.x, other.y - plate.y) <= near:
+            other.cracked = True
+            cracked.append(other.id)
+    return cracked
+
+
+def disarm(run: RunState, arm: str, attacks: int) -> None:
+    """A pickaxe is stuck in a golem's shoulder: that arm sits out its next few attacks."""
+    state = run.boss
+    if state is None or state.snake or state.burglar or state.fossil:
+        raise BossRuleError("There is no golem on this level")
+    left, right = state.arms_out
+    if state.defeated or (left if arm == "left" else right) > 0:
+        raise BossRuleError("That arm is no use to it already")
+    state.arms_out = (attacks, right) if arm == "left" else (left, attacks)
 
 
 def plates_left(run: RunState, layer: PlateLayer) -> int:
@@ -280,6 +340,11 @@ def boss_action(run: RunState, content: GameContent) -> BossActionResult:
     if state.snake:
         return _snake_action(run, boss, action, content, rng)
 
+    # A golem throws with both hands. The rest it can't do at all with one.
+    lame = [out > 0 for out in state.arms_out]
+    state.arms_out = tuple(max(0, out - 1) for out in state.arms_out)
+    if all(lame) or (any(lame) and action != "throw"):
+        return BossActionResult("helpless")
     if action == "regrow":
         # The outermost damaged layer heals first: it closes the gap you made rather than undoing
         # progress on the plates that count.
@@ -296,7 +361,8 @@ def boss_action(run: RunState, content: GameContent) -> BossActionResult:
             for _ in boss.throw_rocks
         ]
         spawned = []
-        for mineral_id, spot in zip(boss.throw_rocks, spots):
+        rocks = boss.throw_rocks[-1:] if any(lame) else boss.throw_rocks  # one hand can only manage the last, small one
+        for mineral_id, spot in zip(rocks, spots):
             spawned += _new_items(run, content, mineral_id, [spot])
         return BossActionResult("throw", spawned)
     # slam: nuggets shaken loose around the boss
@@ -310,8 +376,10 @@ def boss_action(run: RunState, content: GameContent) -> BossActionResult:
 
 def _snake_action(run: RunState, boss: Boss, action: str, content: GameContent, rng: random.Random) -> BossActionResult:
     snake = run.boss.snake
+    if action == "throw" and run.effects.pin_tail > 0:
+        action = "dash"  # it hates those boots: where it would spit rocks, it hisses and goes for you
     if action == "dash" and not heart_exposed(run):
-        return BossActionResult("dash")
+        return BossActionResult("pinned" if run.effects.pin_tail > 0 else "dash")
     if action == "rocks" and not heart_exposed(run):
         room = snake.max_rocks - sum(1 for item in run.items if item.mineral_id in snake.eats)
         dropped = _drop_food(run, content, rng, min(room, snake.more_rocks), FOOD_AHEAD)

@@ -1,6 +1,8 @@
 import { isOn } from "./fossil";
 import type { BossState, FieldItem, PlateLayer } from "./types";
 
+type Piece = Pick<FieldItem, "x" | "y" | "weight" | "behind" | "bone">;
+
 /** Rings: the layer that covers the heart (layers go from the outermost to the innermost). */
 export const innerLayer = (boss: BossState): PlateLayer => boss.layers[boss.layers.length - 1];
 
@@ -20,6 +22,16 @@ export function guardsHeart(boss: BossState, item: Pick<FieldItem, "mineral_id" 
   if (boss.snake) return isPlate(boss, item) && item.behind != null;
   if (boss.fossil) return isOn(item);
   return item.mineral_id === innerLayer(boss).plate;
+}
+
+/**
+ * What comes along with a piece pulled off a boss that's caught off guard (a snake held by its tail, a
+ * dazed King Rex): the stone next to it, or the closest bone. Null when nothing's left to come along.
+ */
+export function neighbour<T extends Piece>(piece: T, field: readonly T[], maxWeight: number): T | null {
+  const apart = (other: T) => (piece.behind != null ? Math.abs(other.behind! - piece.behind) : Math.hypot(other.x - piece.x, other.y - piece.y));
+  const linked = field.filter((other) => other !== piece && other.weight <= maxWeight && (piece.behind != null ? (other.behind ?? 0) > 0 : isOn(piece) && isOn(other)));
+  return linked.reduce<T | null>((best, other) => (best === null || apart(other) < apart(best) ? other : best), null);
 }
 
 /**

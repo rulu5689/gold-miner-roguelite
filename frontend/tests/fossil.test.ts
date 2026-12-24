@@ -33,7 +33,7 @@ const state = (over: Partial<FossilState> = {}): FossilState => ({
   ...over,
 });
 
-const boss = (fossil = state()): BossState => ({ id: "rex", name: "Rex", x: 0, y: 0, heart: "skull", layers: [], expose_at: 2, snake: null, burglar: null, fossil, action_every: 5, actions_done: 0, defeated: false });
+const boss = (fossil = state()): BossState => ({ id: "rex", name: "Rex", x: 0, y: 0, heart: "skull", layers: [], expose_at: 2, snake: null, burglar: null, fossil, action_every: 5, actions_done: 0, arms_out: [0, 0], defeated: false });
 
 const on = (...places: string[]) => places.map((bone) => ({ mineral_id: state().bones.find((s) => s.id === bone)?.bone ?? bone, bone }));
 

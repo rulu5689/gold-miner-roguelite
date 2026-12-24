@@ -5,6 +5,17 @@ const FLINCH_MULT = 0.35;
 const FLINCH_SECONDS = 0.45;
 /** A lump (a swallowed rock) runs down the body this fast, px/s. */
 export const LUMP_SPEED = 900;
+/** Snake Charmer: a hungry snake snatches a barrel this close to its head, px. */
+export const SNATCH_REACH = 95;
+/** A swallowed barrel is this much bigger to the touch, and its blast runs along the body: this many times as far (both as in the backend). */
+export const LUMP_EXTRA = 24;
+export const INSIDE_BLAST = 1.4;
+/** It's out again once the last stone is this far past it. */
+const PAST_TAIL = 45;
+
+/** Whether the snake's tail has passed the barrel it swallowed. `tail`: how far behind the head the last stone is. */
+export const hasPassed = (swallowedAt: number, travelled: number, tail: number): boolean => travelled - swallowedAt > tail + PAST_TAIL;
+
 /** Half the distance over which the body's direction is measured, px. */
 const HEADING_SPAN = 9;
 
@@ -33,6 +44,8 @@ export class Slither {
   staggered = false;
   private dashLeft = 0;
   private flinchLeft = 0;
+  /** Someone stands on its tail: seconds left. */
+  private pinLeft = 0;
 
   constructor(private readonly snake: SnakeState) {
     this.travelled = snake.travelled;
@@ -42,9 +55,14 @@ export class Slither {
     return this.dashLeft > 0 && !this.staggered;
   }
 
+  get pinned(): boolean {
+    return this.pinLeft > 0;
+  }
+
   /** Current speed, px/s. */
   get speed(): number {
     const { speed, stagger_mult, dash_mult } = this.snake;
+    if (this.pinned) return 0;
     if (this.flinchLeft > 0) return speed * FLINCH_MULT;
     if (this.staggered) return speed * stagger_mult;
     return this.dashing ? speed * dash_mult : speed;
@@ -54,6 +72,7 @@ export class Slither {
   update(dt: number): number {
     const moved = this.speed * dt;
     this.travelled += moved;
+    this.pinLeft = Math.max(0, this.pinLeft - dt);
     if (this.flinchLeft > 0) this.flinchLeft -= dt;
     else if (this.dashLeft > 0) this.dashLeft -= dt;
     return moved;
@@ -61,6 +80,12 @@ export class Slither {
 
   dash(): void {
     this.dashLeft = this.snake.dash_seconds;
+  }
+
+  /** Snake Boots: it can't go anywhere for this long. */
+  pin(seconds: number): void {
+    this.pinLeft = seconds;
+    this.dashLeft = 0;
   }
 
   flinch(): void {

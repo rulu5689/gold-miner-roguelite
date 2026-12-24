@@ -49,6 +49,11 @@ export class Heist {
     return this.scared ? speed * flee_mult : speed;
   }
 
+  /** What he's after now are your own coins (Loose Change): tired or not, he can't leave them. */
+  get baited(): boolean {
+    return this.state.target !== null && this.state.linger > 1;
+  }
+
   /** Set out on the route in `state`: he looks out of the burrow first. */
   begin(state: BurglarState): void {
     this.state = state;
@@ -91,13 +96,27 @@ export class Heist {
     if (before < halfway && this.travelled >= halfway && !this.stopped && !(this.scared && !this.tired)) {
       this.stopped = true;
       this.travelled = halfway;
-      if (this.tired || this.state.target === null) return this.stop("resting", this.state.stuff_seconds * REST_MULT, null);
-      return lootThere ? this.stop("stuffing", this.state.stuff_seconds, null) : this.stop("fuming", FUME_SECONDS, "robbed");
+      if (this.state.target === null || (this.tired && !this.baited)) return this.stop("resting", this.state.stuff_seconds * REST_MULT, null);
+      return lootThere ? this.stop("stuffing", this.state.stuff_seconds * this.state.linger, null) : this.stop("fuming", FUME_SECONDS, "robbed");
     }
     if (this.travelled < this.length) return null;
     this.travelled = this.length;
     this.phase = "hidden";
     return "dived";
+  }
+
+  /**
+   * Lead Line: where he'll be from now on, every `step` seconds (null: down a burrow), if nothing happens to
+   * him. Empty while nobody knows where he goes next.
+   */
+  forecast(seconds: number, step: number): ({ x: number; y: number; facing: 1 | -1 } | null)[] {
+    if (this.phase === "hidden") return [];
+    const ghost: Heist = Object.assign(Object.create(Heist.prototype) as Heist, this);
+    return Array.from({ length: Math.ceil(seconds / step) }, () => {
+      const spot = ghost.hidden ? null : ghost.position;
+      ghost.update(step, true);
+      return spot;
+    });
   }
 
   private stop(phase: HeistPhase, seconds: number, event: HeistEvent | null): HeistEvent | null {

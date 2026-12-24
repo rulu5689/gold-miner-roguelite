@@ -6,7 +6,7 @@ export interface Mineral {
   /** "boss": a boss's heart (backend app/data/bosses.json). */
   category: "gold" | "gem" | "chest" | "rock" | "explosive" | "creature" | "hazard" | "crystal" | "pot" | "boss";
   size: "small" | "medium" | "large" | "huge";
-  shape: "circle" | "diamond" | "ruby" | "chest" | "barrel" | "mole" | "mole_gem" | "snake" | "scarab" | "crystal" | "shard" | "pot" | "plate" | "heart" | "stone_scale" | "snake_head" | "goblin" | "idol" | "rex_tail" | "rex_rib" | "rex_leg" | "rex_arm" | "rex_jaw" | "rex_skull" | "rex_amber";
+  shape: "circle" | "diamond" | "ruby" | "chest" | "barrel" | "mole" | "mole_gem" | "snake" | "scarab" | "crystal" | "shard" | "pot" | "plate" | "heart" | "stone_scale" | "snake_head" | "goblin" | "idol" | "coins" | "rex_tail" | "rex_rib" | "rex_leg" | "rex_arm" | "rex_jaw" | "rex_skull" | "rex_amber";
   radius: number;
   weight: number;
   value: number;
@@ -112,6 +112,20 @@ export interface Effects {
   golem: number;
   goose_every: number;
   companion_speed: number;
+  // Against one boss
+  crack_plates: number;
+  pin_tail: number;
+  feed_barrels: number;
+  bait_every: number;
+  fetch_bones: number;
+  rope_snap: number;
+}
+
+/** What an item does to one boss in particular, on top of its normal effect. */
+export interface Against {
+  /** Boss id. */
+  boss: string;
+  effect: string;
 }
 
 export type ActiveAction = "destroy_carried" | "add_time" | "boost_reel" | "value_boost" | "explode_at_hook" | "smelt_carried" | "smash_rock";
@@ -131,6 +145,7 @@ export interface Upgrade {
   hook_form: string | null;
   min_level: number;
   offer_weight: number;
+  against: Against | null;
 }
 
 /** A trinket from register 2. */
@@ -144,6 +159,7 @@ export interface Trinket {
   unlocked_by: string | null;
   /** The boss that drops it when it's beaten (null = found in chests). */
   dropped_by: string | null;
+  against: Against | null;
 }
 
 /** An achievement from register 4 (see game/achievements.ts for how stats are counted). */
@@ -221,6 +237,10 @@ export interface FieldItem {
   behind?: number | null;
   /** On a boss fossil: which place on its skeleton it's in (a BoneSlot id, "skull" or "belly"). None once it's off. */
   bone?: string | null;
+  /** Rock Hammer cracked this golem plate: it crumbles when the hook touches it. */
+  cracked?: boolean;
+  /** Snake Charmer: the boss snake swallowed this barrel after sliding this far. It lies still while the body slides over it. */
+  swallowed_at?: number | null;
 }
 
 /** One ring of a boss's armour plates, or one stretch of stones along a snake. */
@@ -270,6 +290,8 @@ export interface BurglarState {
   target: number | null;
   /** How far along the route he is, px. */
   travelled: number;
+  /** He stays this many times as long at the stop of this heist (more than 1: Loose Change is lying there). */
+  linger: number;
 }
 
 /** Where one bone sits on a boss fossil, measured from its hip while it faces right (world px). */
@@ -339,6 +361,8 @@ export interface BossState {
   /** Seconds between attacks (burglars: in hiding between heists). */
   action_every: number;
   actions_done: number;
+  /** Golem: how many attacks its left and right arm still sit out, with a pickaxe in the shoulder. */
+  arms_out: [number, number];
   defeated: boolean;
 }
 
@@ -351,9 +375,10 @@ export interface BossInfo {
 }
 
 export interface BossActionResult {
-  action: "throw" | "slam" | "regrow" | "barrels" | "rocks" | "dash" | "heist" | "stomp" | "sweep" | "bite" | "none";
+  action: "throw" | "slam" | "regrow" | "barrels" | "rocks" | "dash" | "heist" | "stomp" | "sweep" | "bite" | "pinned" | "helpless" | "none";
   spawned: FieldItem[];
   burglar: BurglarState | null;
+  arms_out: [number, number];
 }
 
 /** What a blast, a hit on a burglar or his theft did. */
@@ -471,6 +496,8 @@ export interface GrabResult {
   spawned: FieldItem[];
   /** Item id -> new value (Prism Claw). JSON object keys are strings. */
   boosted: Record<string, number>;
+  /** Rock Hammer: plates that cracked. */
+  cracked_ids: number[];
   paid: number;
   money: number;
   burglar: BurglarState | null;
@@ -491,9 +518,9 @@ export interface UseActiveResult {
   burglar: BurglarState | null;
 }
 
-/** What a companion did: the mole's nugget paid `value`, the golem left `spawned` behind. */
+/** What a companion did: the mole's nugget paid `value`, the golem left `spawned` behind, the pup has a bone to chew on. */
 export interface CompanionResult {
-  who: "mole" | "golem";
+  who: "mole" | "golem" | "pup";
   item_id: number;
   value: number;
   money: number;
@@ -533,5 +560,5 @@ export interface LevelPlan {
 export interface PracticeRequest {
   level: number;
   archetype: string | null;
-  build: "typical" | "none";
+  build: "typical" | "matched" | "none";
 }

@@ -73,6 +73,7 @@ def grab(run_id: str, item_id: int, boss_at: float | None = None) -> GrabRespons
         destroyed_ids=result.destroyed,
         spawned=result.spawned,
         boosted=result.boosted,
+        cracked_ids=result.cracked,
         paid=result.paid,
         money=run.money,
         burglar=_burglar(run),
@@ -197,7 +198,7 @@ def companion(run_id: str, body: CompanionRequest) -> CompanionResponse:
 
 def use_active(run_id: str, body: UseActiveRequest) -> UseActiveResponse:
     run = store.get(run_id)
-    result = game_engine.use_active(run, body.enhancement_id, game_content(), body.item_ids, body.x, body.y, body.boss_at)
+    result = game_engine.use_active(run, body.enhancement_id, game_content(), body.item_ids, body.x, body.y, body.boss_at, body.arm)
     store.save(run)
     return UseActiveResponse(
         enhancement_id=result.enhancement.id,
@@ -236,7 +237,12 @@ def boss_action(run_id: str, boss_at: float | None = None) -> BossActionResponse
     run = store.get(run_id)
     result = game_engine.boss_action(run, game_content(), boss_at)
     store.save(run)
-    return BossActionResponse(action=result.action, spawned=result.spawned, burglar=_burglar(run))
+    return BossActionResponse(
+        action=result.action,
+        spawned=result.spawned,
+        burglar=_burglar(run),
+        arms_out=run.boss.arms_out if run.boss else (0, 0),
+    )
 
 
 def equip_trinkets(run_id: str, trinket_ids: list[str]) -> RunState:

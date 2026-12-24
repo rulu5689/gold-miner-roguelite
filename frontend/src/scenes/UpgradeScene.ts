@@ -3,8 +3,9 @@ import type { GameApi } from "../api/game";
 import { paintAhead } from "../art/preload";
 import { BoardImage } from "../art/plates";
 import { sound } from "../audio/sound";
+import { matchesFor, matchNote, theBoss } from "../game/against";
 import { familyProgress } from "../game/transformations";
-import type { RunState, Transformation, Trinket, Upgrade } from "../game/types";
+import type { BossInfo, RunState, Transformation, Trinket, Upgrade } from "../game/types";
 import { kindColor, medal } from "../ui/icon";
 import { backdrop, fadeAway, uiCamera, textStyle, titleStyle, UI_FONT } from "../ui/style";
 import { forTouch, TOUCH } from "../ui/touch";
@@ -66,7 +67,7 @@ export class UpgradeScene extends Phaser.Scene {
     // With trinkets to manage, everything moves up to make room for them.
     const hasTrinkets = run.trinkets.length > 0;
     this.add.text(width / 2, hasTrinkets ? 62 : 104, "Choose an upgrade", titleStyle(hasTrinkets ? 56 : 62)).setOrigin(0.5);
-    this.add.text(width / 2, hasTrinkets ? 116 : 169, `Next: Level ${run.level}   ·   Target $${run.target}   ·   You have $${run.money}`, textStyle(24, "#f3e5c0")).setOrigin(0.5);
+    this.add.text(width / 2, hasTrinkets ? 116 : 169, `Next: Level ${run.level}   ·   ${run.boss ? `BOSS: ${run.boss.name}` : `Target $${run.target}`}   ·   You have $${run.money}`, textStyle(24, "#f3e5c0")).setOrigin(0.5);
 
     const choices = run.upgrade_choices;
     const totalW = choices.length * CARD_W + (choices.length - 1) * GAP;
@@ -110,6 +111,10 @@ export class UpgradeScene extends Phaser.Scene {
     this.add.text(width / 2, hasTrinkets ? height - 36 : height - 60, hint, textStyle(hasTrinkets ? 19 : 22, "#d7ccc8")).setOrigin(0.5);
   }
 
+  private get bosses(): BossInfo[] {
+    return (this.registry.get("bosses") as BossInfo[] | undefined) ?? [];
+  }
+
   private showError(): void {
     this.failed = false;
     this.error?.destroy();
@@ -125,8 +130,12 @@ export class UpgradeScene extends Phaser.Scene {
     this.registry.set("trinketsSeen", { run: run_id, ids: [...trinkets] });
     const names = new Map(transformations.map((t) => [t.id, t.name]));
     let changes = 0;
+    const defs = new Map(((this.registry.get("trinkets") as Trinket[] | undefined) ?? []).map((t) => [t.id, t]));
+    const { boss } = this.run;
     const bar = new TrinketBar(this, x, y, this.run, {
-      defs: new Map(((this.registry.get("trinkets") as Trinket[] | undefined) ?? []).map((t) => [t.id, t])),
+      defs,
+      note: (id) => matchNote(defs.get(id), this.bosses),
+      wanted: boss ? { ids: matchesFor(defs.values(), boss.id).map((t) => t.id), boss: theBoss(boss.name) } : null,
       transformationNames: (run) => run.transformations.map((id) => names.get(id) ?? id),
       fresh: new Set(trinkets.filter((id) => !known.has(id))),
       locked: () => this.choosing,
@@ -177,9 +186,13 @@ export class UpgradeScene extends Phaser.Scene {
     const name = this.add.text(mid, NAME_Y, upgrade.name, textStyle(29, "#ffd54f", { fontStyle: "bold" })).setOrigin(0.5);
     name.setScale(Math.min(1, (CARD_W - 40) / name.width));
     const about = this.add.text(mid, 0, upgrade.description, textStyle(19, "#f7ecd2", { align: "center", wordWrap: { width: CARD_W - 48 } })).setOrigin(0.5);
+    // What it does to one boss in particular; it stands out when that boss is next
+    const next = upgrade.against !== null && upgrade.against.boss === this.run.boss?.id;
+    const note = matchNote(upgrade, this.bosses);
+    const match = this.add.text(mid, 0, note, textStyle(16, next ? "#ffd54f" : "#ffb199", { align: "center", fontStyle: next ? "bold" : "normal", wordWrap: { width: CARD_W - 52 } })).setOrigin(0.5);
     const usesLine = this.add.text(mid, CARD_H - 62, "", textStyle(17, "#ffab91", { fontStyle: "bold" })).setOrigin(0.5);
     const familyLines = this.add.container(0, 0);
-    card.add([name, about, usesLine, familyLines]);
+    card.add([name, about, match, usesLine, familyLines]);
     this.levelMark(card, mid, CARD_H - 34, owned, upgrade.max_stacks);
 
     const zone = this.add.zone(x, y, CARD_W, CARD_H).setOrigin(0).setInteractive({ useHandCursor: true });
@@ -204,8 +217,11 @@ export class UpgradeScene extends Phaser.Scene {
       const top = NAME_Y + 22;
       const bottom = CARD_H - (upgrade.kind === "active" ? 76 : 52) - family.length * 24;
       let size = forTouch(23, 20);
-      while (about.setFontSize(size).height > bottom - top && size > 12) size--;
-      about.setY((top + bottom) / 2);
+      const height = () => about.setFontSize(size).height + (note ? match.setFontSize(Math.max(12, size - 3)).height + 8 : 0);
+      while (height() > bottom - top && size > 12) size--;
+      const first = (top + bottom - height()) / 2;
+      about.setY(first + about.height / 2);
+      match.setY(first + about.height + 8 + match.height / 2);
       familyLines.removeAll(true);
       family.forEach((line, k) => {
         const ready = line.endsWith("TRANSFORM!");

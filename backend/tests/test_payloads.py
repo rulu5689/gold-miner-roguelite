@@ -109,13 +109,31 @@ def test_alchemists_touch_only_works_on_gold():
 
 def test_echo_grab_leaves_a_copy_with_a_new_id():
     upgrades = {"echo_grab": 1}
-    i = first_id_where(lambda r: bool(r.spawned), "gold_large", upgrades)
-    run = make_run([item(i, "gold_large", 500, 520)], upgrades)
+    i = first_id_where(lambda r: bool(r.spawned), "diamond", upgrades)
+    run = make_run([item(i, "diamond", 500, 520)], upgrades)
     result = game_engine.grab(run, i, content)
     (copy,) = result.spawned
     assert result.echoed
-    assert copy.id != i and copy.mineral_id == "gold_large" and (copy.x, copy.y) == (500, 520)
+    assert copy.id != i and copy.mineral_id == "diamond" and (copy.x, copy.y) == (500, 520)
     assert copy in run.items and run.next_item_id == copy.id + 1
+
+
+def test_echo_grab_only_copies_precious_finds():
+    def echoes(mineral_id: str) -> int:
+        return sum(game_engine.grab(make_run([item(i, mineral_id, 500, 520)], {"echo_grab": 1}), i, content).echoed for i in range(120))
+
+    for precious in ("diamond", "ruby", "crystal_shard", "gold_chest", "gold_giant", "golden_idol", "golden_scarab", "mole_diamond"):
+        assert 15 <= echoes(precious) <= 45, precious  # one in four
+    for plain in ("gold_small", "gold_medium", "gold_large", "rock_small", "boulder", "clay_pot", "mole"):
+        assert echoes(plain) == 0, plain
+    assert not any(game_engine.is_high_value(item(0, m.id, 0, 0), m) for m in content.minerals if m.category == "boss")
+
+
+def test_echo_grab_goes_by_what_the_hook_turned_it_into():
+    gold = content.minerals_by_id["gold_giant"]
+    assert not game_engine.is_high_value(item(0, "gold_giant", 0, 0).model_copy(update={"petrified": True}), gold)
+    small = content.minerals_by_id["gold_small"]
+    assert game_engine.is_high_value(item(0, "gold_small", 0, 0).model_copy(update={"transmuted": True}), small)
 
 
 def test_leech_line_adds_time_for_treasure_only():

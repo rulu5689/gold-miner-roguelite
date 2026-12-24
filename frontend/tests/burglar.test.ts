@@ -16,6 +16,7 @@ const state = (over: Partial<BurglarState> = {}): BurglarState => ({
   route: [[100, 500], [400, 500], [400, 900]],
   target: 7,
   travelled: 0,
+  linger: 1,
   ...over,
 });
 
@@ -105,7 +106,7 @@ describe("Nugget Burglar's heist", () => {
 });
 
 describe("the burglar level's goal", () => {
-  const boss: BossState = { id: "nugget_burglar", name: "Nugget Burglar", x: 0, y: 0, heart: "goblin", layers: [], expose_at: 0, snake: null, burglar: state(), fossil: null, action_every: 1, actions_done: 0, defeated: false };
+  const boss: BossState = { id: "nugget_burglar", name: "Nugget Burglar", x: 0, y: 0, heart: "goblin", layers: [], expose_at: 0, snake: null, burglar: state(), fossil: null, action_every: 1, actions_done: 0, arms_out: [0, 0], defeated: false };
 
   it("counts what's left in his sack, and drops back when he steals", () => {
     expect(stripProgress(boss, 4)).toEqual({ stripped: 2, toStrip: 6 });

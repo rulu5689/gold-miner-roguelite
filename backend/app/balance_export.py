@@ -11,7 +11,7 @@ import argparse
 import json
 
 from app.engine.difficulty_engine import LEVEL_DURATION_SECONDS
-from app.engine.game_engine import new_field
+from app.engine.game_engine import HIGH_VALUE, new_field
 from app.engine.typical import typical_upgrades
 from app.engine.upgrade_engine import hook_modifiers, total_effects
 from app.engine.game_content import GameContent
@@ -45,6 +45,7 @@ def describe(build: dict, content) -> dict:
             "gem_value": effects.gem_value,
             "loot_eaten": min(0.9, effects.loot_eaten),
             "rock_value_per_weight": effects.rock_value_per_weight,
+            "echo_chance": effects.echo_chance,
             "time_limit": LEVEL_DURATION_SECONDS + round(effects.time_bonus),
         },
     }
@@ -82,6 +83,7 @@ def main() -> None:
     }
     data = {
         "minerals": [m.model_dump() for m in content.minerals],
+        "high_value": HIGH_VALUE,
         "builds": [describe(b, content) for b in builds(content)[: 1 if args.difficulty_only else None]] + [typical],
         "levels": levels,
     }
