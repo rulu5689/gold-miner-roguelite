@@ -36,9 +36,9 @@ sprays nuggets back into the field.
 
 | Transformation | Family | Effect | Status |
 |---|---|---|---|
-| Magnetron | magnet | Magnet also pulls medium gold and reaches 40 px further | live |
+| Magnetron | magnet | Magnet also pulls medium gold and reaches further (up to 80 px) | live |
 | Demolitionist | boom | Explosions 30% bigger; blasts that destroy a rock leave 2 nuggets | live |
-| Beastmaster | beast | Creatures slower and worth double; familiars act twice as often | planned (needs familiars) |
+| Beastmaster | beast | Creatures 50% slower and worth double; companions work twice as fast | live |
 | Tycoon | greed | Every $1,000 in a level adds 2 s | live |
 | Chronomancer | time | The timer pauses while reeling treasure | live |
 | Wanderer | path | Trajectories already stack on one throw; adds a free wall bounce | live |
@@ -76,7 +76,7 @@ Most of the 50 designs reuse a handful of engine features. Building these unlock
 | **Mid-level spawns** (backend creates items, like crystal shards already do) ✅ | Coin Fountain, Echo Grab, Gold Rain Totem, Crystal Garden, Mimic Pup, Demolitionist, Gold Rain (active) |
 | **Composable trajectories** (the hook path as a stack of modifiers) ✅ | All 8 trajectories, Wanderer, Ricochet Hook |
 | **Grab events** (`POST /game/runs/{id}/grab`) ✅ | Blasting Cap, Alchemist's Touch, Leech Line, Static Charge, Prism Claw, Frost Claw |
-| **Familiar system** (small agents with a timer and a target) | All 6 familiars, Beastmaster, Mole Companion, Treasure Goblin |
+| **Familiar system** (small agents with a timer and a target) ✅ | Mole Companion, Pebble the Golem, Golden Goose, Beastmaster; still to come: the other familiars |
 | **Item moves synced to the backend** | Mole Sapper, Firefly Swarm, Treasure Sense, Seismograph, Excavator, Shockwave |
 | **Charm slot** (one consumable, press C) | All 5 charms |
 | **Transformation tracker** (count family members, apply a rule change) ✅ | All 6 transformations |

@@ -16,7 +16,7 @@ describe("GameApi", () => {
     expect(JSON.parse(calls[0].init?.body as string)).toEqual({ item_ids: [7, 9], haul_size: 2 });
   });
 
-  it("sends the haul size, grabs and gold rain", async () => {
+  it("sends the haul size, grabs, gold rain and what the companions do", async () => {
     const calls: { url: string; body: unknown }[] = [];
     const fakeFetch = (async (url: string, init?: RequestInit) => {
       calls.push({ url, body: init?.body ? JSON.parse(init.body as string) : undefined });
@@ -26,10 +26,14 @@ describe("GameApi", () => {
     await api.haul("abc", [7], 3);
     await api.grab("abc", 8);
     await api.goldRain("abc");
+    await api.haul("abc", [7], 1, undefined, 8.5);
+    await api.companion("abc", "mole", 12);
     expect(calls).toEqual([
       { url: "http://api.test/game/runs/abc/haul", body: { item_ids: [7], haul_size: 3 } },
       { url: "http://api.test/game/runs/abc/grab", body: { item_id: 8 } },
       { url: "http://api.test/game/runs/abc/gold-rain", body: undefined },
+      { url: "http://api.test/game/runs/abc/haul", body: { item_ids: [7], haul_size: 1, time_left: 8.5 } },
+      { url: "http://api.test/game/runs/abc/companion", body: { who: "mole", item_id: 12 } },
     ]);
   });
 

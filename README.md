@@ -41,6 +41,10 @@ After each level you pick 1 of 3 from all **live** enhancements in register 1, p
 | Overtime | Every level lasts 5 seconds longer | 3 |
 | Midas Touch | All items worth 10% more | 3 |
 | Lead Line | While you aim, a dotted line shows where the throw will go: curves, wall bounces, homing and Gravity Well's pull included | 1 |
+| Demolition Expert | Explosions are 25% bigger, and every rock they destroy pays its value | 1 |
+| Rush Hour | In the last 10 seconds of a level, everything you bring back is worth 50% more | 1 |
+| Interest | At the end of every level you pass, 5% interest on your money (on up to $8,000) | 2 |
+| Snake Charmer | Snakes don't bite: hook them and sell them for $80 | 1 |
 
 **Active** (uses per level = uses × levels owned)
 
@@ -50,6 +54,8 @@ After each level you pick 1 of 3 from all **live** enhancements in register 1, p
 | Time Freeze | +10 seconds | 1 | 1 | Any time |
 | Turbo Reel | Reel speed ×2 for 5 seconds | 2 | 2 | Any time |
 | Gold Rush | The next 3 items you bring back are worth double | 1 | 1 | Any time |
+| Smelter | The rocks on your hook turn into gold of the same weight | 2 | 2 | With a rock on the hook |
+| Pickaxe Throw | Throws your pickaxe where the hook points: it smashes the first rock it hits and knocks a small nugget loose | 2 | 2 | While the hook swings |
 | Detonator | Explosion at the hook tip destroys rocks within 100 px (including a rock on the hook) | 1 | 2 | While the hook is out |
 
 **Hook forms** (legendary passives that transform the hook; one per run, rarer in offers)
@@ -61,6 +67,7 @@ After each level you pick 1 of 3 from all **live** enhancements in register 1, p
 | Bore Drill | Shreds every rock it touches (boulders too) and keeps going | Shredded rocks earn nothing | 3 |
 | Kraken Tentacle | Grabs everything in its path, up to 2 items of any size; once a throw lashes out to snatch a small item up to 12 px from the tip (simulated: 1.41×); strength +1 | Rocks in the path get grabbed too | 3 |
 | Midas Claw | Grabbed rocks turn to gold: they pay $24 per unit of weight (small $72, large $216, boulder $480) | Critical hits are disabled for the run (crit upgrades stop being offered) | 4 |
+| Phoenix | Burns straight through rocks and melts each one into a small nugget for a later throw | Reels 15% slower | 4 |
 
 The Black Hole never pulls TNT barrels. If it hits one directly, the barrel explodes but the hook keeps the rest of its load (rocks on the hook can be blown up).
 
@@ -109,6 +116,19 @@ After any bounce the hook snaps toward the nearest treasure ahead, so bank shots
 | Gold Rain Totem | Every 20 s, 2 nuggets fall into the field (3 showers per level) |
 | Crystal Garden | Collecting a crystal's last shard grows a new crystal somewhere else (once per crystal) |
 | Mimic Pup | Every 3 rocks you bring back, it coughs up a golden chest roll (trinket or $100–700) |
+| Bounty Board | Every level a poster hangs over one treasure: bring it back for $300 extra (twice as much with 2) |
+| Lucky Seven | Every 7th item you bring back is worth triple |
+| Treasure Map | Every level hides a heavy Golden Idol near the bottom, worth a quarter of that level's quota |
+| Hourglass Sand | Every rock you bring back adds 1.5 s to the clock (3 s with 2) |
+
+**Companions** (they work on their own, one job every 10 s; `frontend/src/components/companions.ts` plays them, `POST /game/runs/{id}/companion` settles what a job is worth)
+
+| Companion | What it does |
+|---|---|
+| Mole Companion | Fetches the nearest small nugget |
+| Pebble the Golem | Walks the surface and stomps the rock nearest to it to pieces, leaving a small nugget |
+| Golden Goose (epic trinket) | Lays a golden egg worth $200 for every 10 items you bring back |
+| Mimic Pup | Snaps up the rocks you bring back (see above) |
 
 **One more item per pick:** whatever an enhancement, trinket or transformation does, each pick adds **at most 1 item to a throw**. A plain hook brings back 1; the Kraken, the Black Hole, Double Hook, Boomerang Line, Chain Hook, each level of Magnetic Hook, Orbiting Pebbles, Lodestone Core, Magnet Ring and Static Charge's lightning each make it 1 more. So big hauls come from building toward them, and no single pick takes over the game. The register check rejects entries that break this (`Effects.extra_items`).
 
@@ -118,13 +138,14 @@ After any bounce the hook snaps toward the nearest treasure ahead, so bank shots
 
 | Transformation | Family members (any 3) | Effect |
 |---|---|---|
-| Magnetron | Magnetic Hook, Lodestone Core, Orbiting Pebbles, Magnet Ring (trinket), ... | The magnet pulls medium gold too, not just small (never gems, chests, pots, creatures or rocks) and reaches further (to the 80 px cap) |
+| Magnetron | Magnetic Hook, Lodestone Core, Orbiting Pebbles, Magnet Ring (trinket), ... | The magnet pulls medium gold too, not just small (never gems, chests, pots, creatures or rocks) and reaches further (up to 80 px) |
 | Demolitionist | Dynamite, Detonator, Blasting Cap, ... | Explosions are 30% bigger; every blast that destroys a rock leaves 2 nuggets behind |
+| Beastmaster | Mole Companion, Pebble the Golem, Snake Charmer, Mimic Pup, Beast Whistle (trinket), Golden Goose (trinket), ... | Creatures move 50% slower and are worth double, and companions work twice as fast |
 | Tycoon | Midas Touch, Greedy Gut, Tithe Shrine, Coin Fountain, Gold Rush, Jackpot Bell, Scrap Baron, ... | Every $1,000 earned in a level adds 2 s to the clock |
-| Chronomancer | Overtime, Time Freeze, Leech Line, Miner's Watch, Hourglass of Ages, ... | The timer stops while the hook is reeling in treasure |
+| Chronomancer | Overtime, Time Freeze, Leech Line, Hourglass Sand, Old Camera, Miner's Watch, Hourglass of Ages, ... | The timer stops while the hook is reeling in treasure |
 | Wanderer | Any 3 trajectories | One free wall bounce on every throw (trajectories already stack) |
 
-Family lists are in register 3 (`backend/app/data/transformations.json`); members that are still planned count once they go live. Beastmaster (needs familiars) is still planned.
+Family lists are in register 3 (`backend/app/data/transformations.json`); members that are still planned count once they go live.
 
 The balance simulator doesn't model payloads, triggers or transformations yet, so their numbers are design estimates, not measurements.
 
@@ -134,10 +155,10 @@ Live trinkets in register 2 (`drop_weight` decides how often each drops):
 
 | Rarity | Trinkets |
 |---|---|
-| Common | Lucky Charm (crit +5%), Leather Gloves (reel +5%), Miner's Lamp (grab +4 px), Copper Coin (value +5%) |
-| Rare | Miner's Watch (+5 s per level), Magnet Ring (magnet 45 px, 1 item a throw), Iron Winch (strength +1), Gem Pouch (gems +25%: diamonds, rubies, crystal shards, Diamond Moles, and gold turned into gems by Alchemist's Touch) |
-| Epic | Golden Gloves (reel +10%, value +10%), Ruby Amulet (critical hits pay ×3), Dynamite Belt (+1 use per level for every active) |
-| Legendary | Midas Crown (value +20%), Titan Winch (lift extra-heavy items, strength +2), Hourglass of Ages (+15 s per level) |
+| Common | Lucky Charm (crit +5%), Leather Gloves (reel +5%), Miner's Lamp (grab +4 px), Copper Coin (value +5%), Rubber Band (shoots 12% faster), Loose Change ($75 at the start of every level), Rock Hammer (rocks ×3), Snake Boots (bites cost no time) |
+| Rare | Miner's Watch (+5 s per level), Magnet Ring (magnet 45 px, 1 item a throw), Iron Winch (strength +1), Gem Pouch (gems +25%: diamonds, rubies, crystal shards, Diamond Moles, and gold turned into gems by Alchemist's Touch), Old Camera (when time runs out, the hook still brings home what it's holding), Four-Leaf Clover (the first item of every level is a critical hit), Beast Whistle (creatures 40% slower, worth 50% more), Blast Goggles (explosions 25% bigger) |
+| Epic | Golden Gloves (reel +10%, value +10%), Ruby Amulet (critical hits pay ×3), Dynamite Belt (+1 use per level for every active), Smelling Salts (8 more seconds, once a level, if time runs out before you reach the goal), Golden Goose (see Companions) |
+| Legendary | Midas Crown (value +20%), Titan Winch (lift extra-heavy items, strength +2), Hourglass of Ages (+15 s per level), Loaded Dice (crit +10%, critical hits pay ×3) |
 
 **Slots:** you keep every trinket you find, but only **3 take effect** (`TRINKET_SLOTS` in `backend/app/schemas/run.py`). A new trinket goes into a free slot and works at once, or into your bag when all three are taken. Between levels, the upgrade screen shows the slots and the bag: click a trinket in the bag, then the one it should replace (or use ← → and Enter). Only trinkets in use count toward transformations, and the upgrade cards update as you swap. The bag still counts for the Hoarder achievement, for drop chances and for never finding the same one twice.
 
@@ -218,15 +239,29 @@ Press **Practice** (or **P**) on the title screen to play any level (1–15) on 
 
 Every sound is synthesised in code with Web Audio (`frontend/src/audio/`), like the art: no audio files. Throws whoosh, the winch clicks while reeling (lower and louder with heavy loads), grabs clunk (rocks thud), coins ding when the money lands (brighter for bigger hauls), crits chime, big hauls and jackpots get a fanfare, plus explosions, snake hisses, shattering crystals, bounces, lightning, transformations, achievements, the last-10-seconds tick and level jingles. Background music is a seeded groove in A minor pentatonic (`audio/music.ts`), new for every level, that gets busier in the last 10 seconds and ducks under the pause menu. Volume, music and sound effects levels are in Options. Sound starts after your first click or key press (browsers require it).
 
+## Pictures and effects
+
+Everything you see is drawn in code (`frontend/src/art/`), no image files. A few places to start:
+
+- `icons.ts`: a picture for every enhancement, trinket and transformation, by id, built from the shapes in `iconParts.ts`. **A new item needs one** (a test checks that every live item has a picture; until then it shows a chest). `ui/icon.ts` puts them on screen (`icon`, `medal`).
+- `plates.ts`: the wood-and-brass boards, buttons, cards and tiles behind every menu. `ui/hud.ts` is the in-level display.
+- `logo.ts` and `components/titleShow.ts`: the title, with the miner hauling at the O.
+- `components/spectacle.ts`: the big moments. Transformations, trinkets flying to their place, haul counts, the last seconds and the "Time's up!" sign.
+- `components/magnetView.ts`, `auras.ts`: what Magnetron and the other transformations look like on the hook. `ambience.ts`: lanterns, mushrooms and dust.
+
+Effects read two settings: *screen shake* and *effects: reduced*. Anything that repeats on every grab stays small (no shake, no flash).
+
+**Loading.** The title screen paints the pictures while it says "Loading" (`art/preload.ts`), and the next level's scenery is painted during the screens before it, so a level starts at full speed. The first frames of a level don't count toward the clock, and on a slow connection the game holds still rather than letting time run while it waits for an answer.
+
 ## Pause menu, achievements and the collection
 
 Press **Esc** in a level to pause: Resume, Items, Achievements, Options, Save and quit. On the title screen, the buttons along the bottom open Practice, Items, Achievements and Options (keys **P**, **I**, **A**, **O**).
 
 **Phones and tablets** need no keyboard: the pause button next to the level panel does what Esc does, a tap throws the hook, and enhancements with uses are buttons at the bottom right. Texts and button sizes adapt through `frontend/src/ui/touch.ts` (`TOUCH`, `forTouch(touch, desktop)`): use it for any new hint that names a key, and for small buttons.
 
-- **Items:** every live enhancement, trinket and transformation. Items you've owned in any run are revealed; the rest show as ???. A gold border marks what you own this run (for trinkets, the ones in use; a brown border means it's in your bag), and locked trinkets say which achievement unlocks them.
+- **Items:** every live enhancement, trinket and transformation. Items you've owned in any run are revealed; the rest show as ???. Bright tiles are what you own this run (for trinkets, the ones in use; a faded one is in your bag), and locked trinkets say which achievement unlocks them. The Transformations tab shows every family with the pieces you have lit up.
 - **Achievements:** 30 of them in four groups (Progress, Skill, Builds, Odd Jobs), with progress bars. Some are hidden until unlocked. An unlock shows a toast over whatever screen you're on.
-- **Options:** volume, music and sound effects levels (Left/Right), screen shake, reduced particles, the controls, and reset progress.
+- **Options:** volume, music and sound effects levels (Left/Right), screen shake, reduced effects, sharp or fast graphics, the controls, and reset progress.
 
 Four trinkets start **locked** and only drop from chests once their achievement is unlocked: Midas Crown (Big Haul: one haul worth $1,000), Golden Gloves (Deep Pockets: $20,000 in a run), Hourglass of Ages (Into the Dark: reach level 6) and Titan Winch (Rock Bottom: 8 rocks in one level).
 

@@ -2,7 +2,7 @@ import type Phaser from "phaser";
 import { clickTrinket, inBag } from "../game/trinkets";
 import type { RunState, Trinket } from "../game/types";
 import { icon } from "./icon";
-import { panel, RARITY_COLOR, textStyle } from "./style";
+import { panel, RARITY_COLOR, textStyle, UI_FONT } from "./style";
 import { forTouch, TOUCH } from "./touch";
 
 export const TRINKET_BAR_W = 1160;
@@ -159,8 +159,11 @@ export class TrinketBar {
     }
   }
 
-  private label(id: string): string {
-    return this.options.fresh.has(id) ? `${this.name(id)}  NEW` : this.name(id);
+  /** A little green tag on the corner of a trinket that's new here. */
+  private newTag(right: number, bottom: number): void {
+    const tag = this.scene.add.text(right - 7, bottom - 1, "NEW", { fontFamily: UI_FONT, fontSize: "11px", fontStyle: "bold", color: "#12300f", resolution: 2.5 }).setOrigin(1, 0.5);
+    const g = this.scene.add.graphics().fillStyle(0x140a04, 0.8).fillRoundedRect(tag.x - tag.width - 6, bottom - 9.5, tag.width + 12, 18, 9).fillStyle(0x9be07a).fillRoundedRect(tag.x - tag.width - 5, bottom - 8.5, tag.width + 10, 15, 7.5);
+    this.content.add([g, tag]);
   }
 
   private chipHeight(font: number): number {
@@ -168,7 +171,7 @@ export class TrinketBar {
   }
 
   private chipWidth(id: string, font: number): number {
-    const probe = this.scene.add.text(0, 0, this.label(id), textStyle(font));
+    const probe = this.scene.add.text(0, 0, this.name(id), textStyle(font));
     const w = probe.width + 26 + Math.min(this.chipHeight(font) - 6, font * 2.5);
     probe.destroy();
     return w;
@@ -195,9 +198,10 @@ export class TrinketBar {
     const pic = Math.min(h - 6, size * 2.5);
     this.content.add(icon(scene, id, x + 7 + pic / 2, y + h / 2, pic).setAlpha(active ? 1 : 0.8));
     const room = w - pic - 20;
-    const text = scene.add.text(x + pic + 12, y + h / 2, this.label(id), textStyle(size, active ? "#fff3d6" : "#cbbdb2")).setOrigin(0, 0.5);
+    const text = scene.add.text(x + pic + 12, y + h / 2, this.name(id), textStyle(size, active ? "#fff3d6" : "#cbbdb2")).setOrigin(0, 0.5);
     if (text.width > room) text.setScale(room / text.width);
     this.content.add(text);
+    if (this.options.fresh.has(id)) this.newTag(x + w, y + h);
     const reach = forTouch(active ? 12 : 2, 0);
     const zone = scene.add.zone(x, y - reach, w, h + 2 * reach).setOrigin(0).setInteractive({ useHandCursor: true });
     if (TOUCH) {

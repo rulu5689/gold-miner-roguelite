@@ -2,7 +2,7 @@
 
 Generated from `backend/app/data/enhancements.json` and `trinkets.json` by `python -m app.registers --markdown ../docs/enhancements.md`. Edit the JSON, then regenerate.
 
-46 live and 133 planned enhancements; 48 are game changers. Offer: `L3+` = offered from level 3; `rare (0.4)` = offered 40% as often as a normal pick.
+59 live and 120 planned enhancements; 49 are game changers. Offer: `L3+` = offered from level 3; `rare (0.4)` = offered 40% as often as a normal pick.
 
 ## Game changers
 
@@ -15,13 +15,14 @@ Ideas that change how the game plays, not just its numbers.
 | Black Hole | live | hook form | 1 | Your hook becomes a tiny black hole: everything within 35 px is sucked in (rocks too, up to 2 items), but it shoots 45% slower and reels 20% slower | L4+, rare (0.3) | 钩子形态。吸力不挑：石头也会被吸进来（代价）。不吸炸药桶，太重的物品也吸不动。和 Double Hook 叠加容量 |
 | Bore Drill | live | hook form | 1 | Your hook becomes a drill: tears straight through rocks and keeps going (shredded rocks earn nothing) | L3+, rare (0.4) | 钩子形态。碰到石头（包括巨石）直接粉碎，不给钱，钩子继续前进；后端 /drill 接口验证 |
 | Midas Claw | live | hook form | 1 | Everything the claw touches turns to gold: rocks are worth as much as gold of the same weight, but critical hits are disabled | L4+, rare (0.3) | 钩子形态。Rocks pay $24 per unit of weight (small $72, large $216, boulder $480; boulders still need Heavy Duty). Tuned with the simulator ($50 at launch)。整局禁用暴击；持有时不再出现暴击类升级 |
+| Phoenix | live | hook form | 1 | Your hook becomes a phoenix: it burns straight through rocks and melts each one into a small nugget for a later throw, but reels 15% slower | L4+, rare (0.3) | Every rock on the way turns into $50 of gold that stays on the field, so the richer the rock garden, the better. Bore Drill keeps full reel speed. Boss plates burn but leave nothing. |
 | Ricochet Hook | live | passive | 1 | The hook bounces off the side and bottom walls once instead of stopping, and the bounce aims it at the nearest treasure | L2+ | Needs: wall reflection in Hook (angle mirror at x=0/x=width). Balance: no stat change; value is reach (corners behind rocks). Watch for infinite bounce paths. Live. Simulated: 1.04x. |
 | Harpoon Gun | planned | passive | 1 | No more swinging: aim the hook with the mouse or touch, but it shoots 20% slower | L3+, rare (0.4) | Needs: pointer-aim input mode that replaces the swing. Balance: huge accuracy gain, so the shoot penalty must stay; target ~1.25x in human mode. |
 | Twin Hooks | planned | passive | 1 | A second winch: fire one hook while the other is still reeling in | L5+, rare (0.25) | Needs: two Hook instances, second fire key, HUD for both. Balance: up to ~1.8x throughput, so both hooks reel 25% slower and it is offered from level 5, rarely. |
 | Mirror Hook | planned | passive | 1 | Every throw also fires a ghost hook mirrored across the middle; it grabs too | L4+, rare (0.3) | Needs: ghost Hook mirrored on angle; both deliver. Balance: ghost grabs only small and medium items, or this doubles income. |
 | Echo Throw | planned | passive | 1 | 3 seconds after each throw, a ghost hook repeats it at the same angle | L4+, rare (0.3) | Needs: ghost replay of the last throw angle. Balance: ghost reels 40% slower and cannot grab gems. |
 | Gold Fever | planned | passive | 1 | Every gold item in a row adds +10% value (no cap); bringing back a rock or nothing resets the streak | L2+, rare (0.5) | Needs: streak counter in the backend run state. Balance: uncapped, so a perfect run snowballs; reset on any non-gold haul is the brake. Simulate with a streak-aware bot. |
-| Treasure Map | planned | passive | 1 | Every level hides one Golden Idol ($1500, heavy) somewhere on the field | L3+, rare (0.4) | Needs: new mineral 'golden_idol' (weight 12) placed by level generation. Balance: a level-defining target; heavy enough to cost ~6 s to reel. Target ~1.25x. |
+| Treasure Map | live | passive | 1 | Every level hides a heavy Golden Idol near the bottom, worth a quarter of that level's quota | L2+, rare (0.6) | Balance: weight 10, so it takes a while to reel; worth 1.5 to 2 large nuggets. Scales with the quota so it never goes stale. Not on boss levels. Live (the simulator does not model it). |
 | Philosopher's Stone | planned | passive | 1 | Diamonds are worth $2000, but gold is worth 25% less | L3+, rare (0.4) | Needs: per-category value effects. Balance: diamonds are rare (~1 per level from level 2), so this is a gamble build; pair with Diamond Dust. |
 | Specialist | planned | passive | 1 | Pick a kind (gold, gems or chests) when you take this: it is worth +60%, everything else -20% | L2+, rare (0.5) | Needs: a choice prompt on pick + per-category value effects. Balance: gold specialist is the safe pick (~1.2x); gems/chests are high-variance. |
 | Time Is Money | planned | passive | 1 | Once you reach the target you can end the level early and get $25 for every second left | L2+, rare (0.5) | Needs: 'End level' button + backend payout for remaining time. Balance: makes fast play pay; at 30 s left it is +$750. Cap at $25/s and tune with the human bot. |
@@ -44,7 +45,7 @@ Ideas that change how the game plays, not just its numbers.
 | Golden Hour | planned | passive | 1 | Once per run, turn on Golden Hour at the start of a level: that whole level pays x2 | L3+, rare (0.4) | Needs: a once-per-run toggle on the level start screen. Balance: worth about one extra level; the decision of when to use it is the fun. |
 | Pickpocket Bird | planned | passive | 1 | Every 15 seconds a bird flies across the sky carrying a gem; hook it for $400 | L3+, rare (0.4) | Needs: flying target above the ground line + hook can aim upward a little. Balance: a skill shot; ~+$800 per level if you hit them all. |
 | Treasure Goblin | planned | passive | 1 | A goblin runs through the field with a sack; hook it to make it drop 4 gold nuggets | L3+, rare (0.4) | Needs: moving creature + drop spawn. Balance: once per level, ~+$300 and a fun chase. |
-| Mole Companion | planned | passive | 1 | A mole digs up the nearest small item every 8 seconds and brings it to you | L2+, rare (0.5) | Needs: companion AI + backend collect from the companion. Balance: ~7 small items per level (~$350); upgrades could make it faster. |
+| Mole Companion | live | passive | 1 | A tame mole fetches the nearest small nugget every 10 seconds | rare (0.8) | Balance: ~5 small nuggets a level ($250), 10 with Beastmaster. Doesn't count as a haul (no crits, streaks or Lucky Seven). Live (the simulator does not model it). |
 | Boomerang Line | live | passive | 1 | The hook flies 30% faster in a big loop back toward the surface, grabbing as it goes (up to 2 items of any size), then snaps straight home | L2+, rare (0.6) | Needs: curved hook path (angle drifts over the throw, then a return arc) and a grab on the return leg. Balance: ~1.25x; the curve makes aiming harder, which is the cost. Live. Simulated: 1.28x. |
 | Forked Line | planned | passive | 1 | At full reach the hook splits into two prongs that sweep 40° outward and come back together | L3+, rare (0.5) | Needs: two tips after the split; each grabs one item. Balance: misses become near-hits; ~1.2x. |
 | Pinball Claw | live | passive | 1 | The hook bounces off TNT barrels (setting them off) and snakes, up to 3 times per throw, and every bounce aims it at the nearest treasure | L3+, rare (0.5) | Reflects the throw off the obstacle's surface. Rocks used to bounce it too; playtest: they shouldn't, so now they're grabbed as usual (as are a boss's plates and stones: bouncing off those made bosses unbeatable). Barrels blow up when bumped: without TNT the Rock Snake was nearly unbeatable with this claw. Live. |
@@ -71,12 +72,20 @@ Ideas that change how the game plays, not just its numbers.
 | Lucky Strike | live | passive | 3 | Critical hit chance +10% |  | 和红宝石、Lucky Charm 叠加 |
 | Overtime | live | passive | 3 | Every level lasts 5 seconds longer |  | 从下一关开始生效 |
 | Midas Touch | live | passive | 3 | All items are worth 10% more |  | 先乘价值加成，再算暴击和 Gold Rush |
+| Demolition Expert | live | passive | 1 | Explosions are 25% bigger, and every rock they destroy pays its value |  | Balance: rocks pay $20 to $150, so TNT next to a boulder is a payday. Live (the simulator does not model it). |
+| Interest | live | passive | 2 | At the end of every level you pass, earn 5% interest on your money (on up to $8,000) |  | Balance: at most $400 a level per stack. Live (the simulator does not model it). |
 | Dynamite | live | active, 1/level | 3 | Blow up whatever the hook is carrying and reel back at full speed |  | 经典炸药：抓到石头后用来丢掉。每关可用次数 = charges × 层数 |
 | Time Freeze | live | active, 1/level | 1 | Add 10 seconds to the level timer |  |  |
 | Turbo Reel | live | active, 2/level | 2 | Reel speed x2 for 5 seconds |  | 适合抓到大金块后使用 |
 | Gold Rush | live | active, 1/level | 1 | The next 3 items you bring back are worth double |  | 按个数而不是秒数，规则由后端决定。和暴击同时触发时相乘（x4） |
 | Detonator | live | active, 1/level | 2 | Explode at the hook tip, destroying rocks within 100 px |  | 复用炸药桶的爆炸规则（只炸石头） |
 | Lead Line | live | passive | 1 | While you aim, a dotted line shows where the throw will go, curves and wall bounces included |  | Live. Aim help, no stats: the simulator's bot already knows where it aims, so it can't measure this one. Used to come free with Ricochet, Boomerang and Serpentine; those hooks gain the most from it. |
+| Bounty Board | live | passive | 2 | Every level, one treasure has a bounty on it: bring it back for $300 extra |  | Balance: +$300 a level is ~15% of an early quota and fades later; the second stack keeps it useful. Live (the simulator does not model it). |
+| Lucky Seven | live | passive | 1 | Every 7th item you bring back is worth triple | rare (0.7) | Balance: x3 on 1 item in 7 is about +28% if you don't plan for it, more if you save the best for 7. Was x7 (+86%), far too strong. Live (the simulator does not model it). |
+| Rush Hour | live | passive | 1 | In the last 10 seconds of a level, everything you bring back is worth 50% more |  | The frontend keeps the clock and reports the time left with each haul. Balance: ~+8%. Live (the simulator does not model it). |
+| Hourglass Sand | live | passive | 2 | Every rock you bring back adds 1.5 seconds to the clock |  | Balance: makes rocks less bad, never better than treasure (a large rock takes longer to reel than it gives). Live (the simulator does not model it). |
+| Smelter | live | active, 2/level | 2 | Smelt the rocks on your hook: they turn into gold of the same weight |  | Balance: a large rock becomes worth $360, a boulder $800 (needs Heavy Duty). A targeted, temporary Midas Claw. |
+| Pickaxe Throw | live | active, 2/level | 2 | Throw your pickaxe where the hook points: it smashes the first rock it hits and knocks a small nugget loose |  | The frontend finds the rock, the backend checks it is one. Balance: clears a path; Bore Drill lite. |
 | Serpentine Line | live | passive | 1 | The hook snakes along a wave, sweeping a band about 90 px wide, and flies 25% faster to make up for the longer path |  | Needs: sine offset across the throw direction. Balance: a wide band is great with anything that triggers on contact. Live. The weave alone left gaps on the aim line (42% of small nuggets aimed at were missed), so it also snaps at treasure on the line you aimed along. Simulated: 1.05x (was 0.95x). |
 | Orbiting Pebbles | live | passive | 1 | A pebble circles the hook tip at 30 px and grabs one small item it touches each throw, without stopping the hook |  | Needs: two moving grab points around the tip. Balance: like a mobile magnet that works on any small item. Live. Simulated: 1.06x (1.14x when it could take 2 items a throw). |
 | Chain Hook | live | passive | 1 | After grabbing something, the hook has a 50% chance to leap to the nearest item within 90 px and grab that too |  | Needs: a second grab target chosen after the first. Balance: rocks count too, so it is double-edged. Leaping every time was too strong in play, so it's a coin flip now. Live. |
@@ -92,9 +101,11 @@ Ideas that change how the game plays, not just its numbers.
 | Tithe Shrine | live | passive | 1 | 10% of every haul goes to a shrine; at the end of the level, if it holds $500 or more, it gives you a random trinket (the money is spent) |  | Balance: trades ~10% income for a trinket every level or two. Live (the simulator does not model it). |
 | Crit Cascade | live | passive | 1 | A critical hit refills one use of a random active enhancement |  | Balance: only good with crit and actives; the bridge between them. Live (the simulator does not model it). |
 | Knockout Coin | live | passive | 1 | Hauls worth $300 or more fling a coin that knocks the nearest rock to the winch out of the field |  | Balance: a slow, steady field cleaner tied to good play. Live (the simulator does not model it). |
+| Pebble the Golem | live | passive | 1 | A little stone golem walks the surface: every 10 seconds it stomps the rock nearest the surface to pieces, leaving a small nugget | rare (0.8) | Balance: ~5 rocks a level become nuggets. Leaves boss plates alone. Live (the simulator does not model it). |
 | Mimic Pup | live | passive | 1 | A tiny chest mimic lives at the winch: every 3 rocks you bring back, it coughs up a golden chest roll (trinket or gold) |  | Balance: rocks become a currency. Live (the simulator does not model it). |
 | Gold Rain Totem | live | passive | 1 | Every 20 seconds, 2 small gold nuggets fall from the sky and settle into the field |  | Balance: ~+$300 per level. Live (the simulator does not model it). |
 | Crystal Garden | live | passive | 1 | When you collect a crystal's last shard, a new cluster grows somewhere else (once per crystal) |  | Balance: crystals pay ~1.5x over a level. Live (the simulator does not model it). |
+| Snake Charmer | live | passive | 1 | Snakes don't bite you any more: hook them and sell them for $80 |  | Balance: removes a danger and adds a little income; double with Beastmaster. Live (the simulator does not model it). |
 | Family Heirloom | live | passive | 1 | Every level you finish without using an active adds +5% to all values for the rest of the run (up to +30%) |  | Balance: an anti-synergy with actives, on purpose. Live (the simulator does not model it). |
 | Jackpot Bell | live | passive | 1 | If a single throw brings back 3 or more items, the bell rings and the whole haul is worth double |  | Balance: only multi-grab builds trigger it; that's the point. Live (the simulator does not model it). |
 | Scrap Baron | live | passive | 1 | Rocks you bring back are melted into scrap: every 5 scrap pays $250 and adds +1% to all values |  | Balance: turns rocks from junk into a slow-burn investment. Live (the simulator does not model it). |
@@ -116,7 +127,6 @@ Ideas that change how the game plays, not just its numbers.
 
 | Name | Status | Kind | Max | Effect | Offer | Notes |
 |---|---|---|---|---|---|---|
-| Rock Golem | planned | passive | 1 | A little stone golem walks the surface; every 10 seconds it stomps and shatters the rock closest to the surface |  | Needs: familiar + backend rock removal. Balance: ~6 rocks cleared per level, top layer first. |
 | Lucky Ferret | planned | passive | 1 | A ferret chases the nearest creature underground; whatever it touches is stunned for 5 seconds |  | Needs: familiar pathing + creature stun. Balance: makes moving treasure catchable. |
 | Mole Sapper | planned | passive | 1 | A friendly mole digs under the most valuable item every 8 seconds and lifts it 80 px toward the surface |  | Needs: familiar + item move + backend sync. Balance: big gold drifts into reach over a level. |
 | Firefly Swarm | planned | passive | 1 | Fireflies hover over the 3 most valuable items on screen and slowly lift them (10 px per second) |  | Needs: familiar visuals + slow item move. Balance: information plus a gentle lift. |
@@ -161,9 +171,7 @@ Ideas that change how the game plays, not just its numbers.
 | Rewind | planned | active, 2/level | 2 | Yank the hook straight back at 3x speed, keeping whatever it holds |  | Needs: action fast_return (frontend reel boost until back). Balance: like a short Turbo Reel; 2 uses. |
 | Lasso | planned | active, 1/level | 2 | While the hook is out, instantly grab the nearest item within 120 px of the tip |  | Needs: nearest-item grab. Balance: turns a miss into a hit; 1 use per stack. |
 | Overcharge | planned | active, 1/level | 2 | Your next throw shoots 3x faster and can grab items of any size, up to 3 |  | Needs: one-throw Kraken. Balance: a taste of a hook form; ~+1 big haul per level. |
-| Smelter | planned | active, 2/level | 2 | Turn the rock on your hook into gold of the same weight |  | Needs: backend revalues a carried rock. Balance: a targeted, temporary Midas Claw. |
 | Winch Overdrive | planned | active, 2/level | 2 | For 4 seconds, weight doesn't slow the reel at all |  | Needs: temporary strength override. Balance: big-gold finisher; compare with Turbo Reel. |
-| Pickaxe Throw | planned | active, 2/level | 2 | Throw your pickaxe at the hook's angle: it shatters the first rock it hits |  | Needs: ray cast + backend removal (like the drill endpoint). Balance: Bore Drill lite. |
 | Mirror Shot | planned | active, 1/level | 2 | Your next throw also fires a mirrored ghost hook |  | Needs: ghost hook (shared with Mirror Hook). Balance: one-throw taste of Mirror Hook. |
 | Overclocked Winch | planned | passive | 1 | Reel speed +60%, but every 4th throw the winch jams for 2 seconds |  | Needs: jam counter + crank animation. Balance: net faster (~1.25x) with a rhythm to play around. |
 
@@ -173,18 +181,15 @@ Ideas that change how the game plays, not just its numbers.
 |---|---|---|---|---|---|---|
 | Prospector | planned | passive | 1 | Small gold is worth double |  | Needs: per-mineral value effect. Balance: small gold is ~30% of items but cheap; target ~1.10x. |
 | Compound Gold | planned | passive | 1 | All items are worth +2% for every level you have cleared |  | Needs: value_mult that scales with run.level. Balance: weak early, ~+20% at level 10; a long-run pick. |
-| Bounty Board | planned | passive | 1 | Each level marks one random item; bring it back for +$300 |  | Needs: marked item in level generation + HUD marker. Balance: +$300/level is ~15% of an early quota. |
 | Collector's Set | planned | passive | 1 | Bring back one of each kind (gold, gem, chest, rock) in a level for +$500 |  | Needs: per-level category tracking. Balance: forces variety; ~+$500 per level when achieved. |
 | Surplus | planned | passive | 1 | Money earned beyond the level's target pays +20% interest at the end of the level |  | Needs: end-of-level settlement. Balance: rewards over-performing; compare with Interest (planned). |
 | Piggy Bank | planned | passive | 1 | 10% of every haul goes into a piggy bank that pays out x1.5 when the level ends |  | Needs: per-level savings. Balance: net +5%, but the payout lands after the target check: a trap pick on purpose? Decide. |
-| Lucky Seven | planned | passive | 1 | Every 7th item you bring back is worth x7 |  | Needs: haul counter. Balance: average x1.86 on 1 of 7 items, ~+12%; feels great. |
 | Appraiser | planned | passive | 2 | Golden chests that hold gold hold 50% more |  | Needs: chest value bonus in collect. Balance: chests are rare; ~1.03x. Pair with Treasure Hunter. |
 | Hoarder | planned | passive | 1 | All items are worth +3% for every trinket you own |  | Needs: value_mult from trinket count. Balance: with 5 trinkets it is +15%; strong in long runs. |
 | Minimalist | planned | passive | 1 | All items are worth +25%, minus 3% for every other upgrade you own |  | Needs: value_mult from upgrade count. Balance: best picked early; worthless after ~8 upgrades. |
 | Steady Income | planned | passive | 3 | Start every level with $60 |  | Needs: per-level starting money. Balance: flat $60 is ~8% of the level-2 quota, ~3% by level 6. |
 | Tax Haven | planned | passive | 1 | Every target is 8% lower, but items are worth 5% less |  | Needs: target_mult in the difficulty engine. Balance: net ~+3%; a safety pick for weak runs. |
 | Insurance | planned | passive | 1 | Once per run, fail a level by less than 15% and you pass anyway |  | Needs: end-of-level check. Balance: pure safety; differs from Second Wind (no extra time, just a pass). |
-| Rush Hour | planned | passive | 1 | In the last 10 seconds of a level, everything is worth +50% |  | Needs: time-window value bonus (frontend reports time, backend checks it is plausible). Balance: ~+8%. |
 | Double or Nothing | planned | passive | 1 | If you finish a level with at least double its target, keep a x1.3 value bonus for the next level; otherwise lose 10% of your money |  | Needs: end-of-level check. Balance: rewards strong players; harsh on weak ones. |
 | Gold Vein | planned | passive | 3 | Every level has 3 extra small gold nuggets |  | Needs: level generation modifier. Balance: +$150/level; ~1.05x. |
 | Diamond Dust | planned | passive | 1 | Diamonds appear from level 1 and 50% more often |  | Needs: spawn weight modifier. Balance: ~+$400 per level at most; pair with Gem builds. |
@@ -194,17 +199,14 @@ Ideas that change how the game plays, not just its numbers.
 | Appraise | planned | active, 1/level | 1 | For 8 seconds, every item shows its value and chests show what is inside |  | Needs: frontend value labels; chest outcome is already decided by the backend seed. Balance: info only. |
 | Double Down | planned | active, 1/level | 1 | Bet half your money this level: reach the target within 30 seconds to win it back double |  | Needs: wager state + timer check. Balance: pure gamble; offer only from level 3. |
 | Vault Breaker | planned | active, 1/level | 1 | Open every golden chest on the field right where it is |  | Needs: backend opens chests in place (trinket or gold). Balance: saves the trips; strong with Treasure Hunter. |
-| Snake Charmer | planned | passive | 1 | Snakes stop biting; a hooked snake coils around the hook and sells for $80 |  | Needs: hazard -> creature switch for the run. Balance: removes a danger and adds income. |
 
 ## Planned: time
 
 | Name | Status | Kind | Max | Effect | Offer | Notes |
 |---|---|---|---|---|---|---|
 | Clock Stopper | planned | passive | 1 | The timer pauses while the hook carries a gem |  | Needs: timer pause condition. Balance: gems are rare and light; ~+1-2 s per level. |
-| Hourglass Sand | planned | passive | 2 | Every rock you bring back adds 1 second to the clock |  | Needs: time bonus on rock collect. Balance: makes rocks less bad; pairs with Kraken and Black Hole. |
 | Critical Timing | planned | passive | 1 | Critical hits add 2 seconds to the clock |  | Needs: time bonus on crit. Balance: scales with crit builds only. |
 | Bullet Time | planned | active, 1/level | 2 | Slow the swing to 30% for 5 seconds to line up a perfect shot |  | Needs: swing speed multiplier for a while. Balance: aim help; strongest for gem shots. |
-| Photo Finish | planned | active, 1/level | 1 | When time runs out, the hook gets 3 more seconds to bring back what it holds |  | Needs: end-of-level grace. Balance: saves one haul per level; automatic (no button) would be simpler. |
 | Time Loan | planned | active, 1/level | 1 | Get 15 seconds now; the next level is 10 seconds shorter |  | Needs: next-level time modifier. Balance: net +5 s now; a clutch tool. |
 
 ## Planned: risk
@@ -259,8 +261,6 @@ Ideas that change how the game plays, not just its numbers.
 | Gem Expert | planned | passive | 2 | Diamonds and rubies are worth 50% more |  | 需要新效果：按物品类别加价值（category = gem） |
 | Ruby Resonance | planned | passive | 1 | Each ruby raises crit chance by 8% instead of 5% |  | 需要新效果：修改红宝石的 crit_bonus |
 | Treasure Hunter | planned | passive | 2 | Golden chests appear more often and hold 50% more gold |  | 需要关卡生成支持：调整宝箱出现权重和价值 |
-| Demolition Expert | planned | passive | 2 | TNT explosions are 50% bigger, and each rock blown up pays its value |  | 需要新效果：爆炸半径倍率 + 炸毁石头给钱 |
-| Interest | planned | passive | 3 | At the end of each level, gain 5% of your money |  | 需要在 finish_level 里加结算；注意数值膨胀，最多叠 3 层 |
 | Second Wind | planned | passive | 1 | Once per run: if time runs out within 10% of the target, get 10 extra seconds |  | 需要关卡结束时的判断逻辑；每局只触发一次 |
 | Magnet Pulse | planned | active, 1/level | 2 | Pull all small gold within 150 px straight onto the hook |  | 和 Double Hook 搭配：可一次带回多个 |
 | X-Ray | planned | active, 1/level | 1 | Show the value of every item for 10 seconds, including what is inside chests |  | 需要前端显示数值；宝箱价值后端已经生成好 |
@@ -271,11 +271,11 @@ Own enough different items of one family and you transform.
 
 | Transformation | Family | Needs | Members | Effect | Notes |
 |---|---|---|---|---|---|
-| Magnetron | magnet | 3 of 6 | Magnetic Hook, Magnet Pulse, Magnetic Field, Lodestone Core, Orbiting Pebbles, Magnet Ring | The magnet pulls medium gold too, not just small and reaches further (to the 80 px cap) | Visual: blue sparks along the rope. The first transformation to build: magnet code already exists. |
-| Demolitionist | boom | 3 of 7 | Dynamite, Detonator, Blasting Cap, Demolition Expert, Unstable Ground, Pact of Ash, Pickaxe Throw | Every explosion is 30% bigger, and every blast that destroys a rock leaves 2 small gold nuggets behind | Visual: the miner wears a hard hat with a fuse. Explosions are already backend-validated. |
-| Beastmaster | beast | 3 of 8 | Prospector Bat, Rock Golem, Lucky Ferret, Mole Sapper, Firefly Swarm, Mimic Pup, Snake Charmer, Mole Companion | Creatures move 50% slower and pay double, and every familiar acts twice as often | Visual: an animal-skin hat. Needs the familiar system first. |
+| Magnetron | magnet | 3 of 6 | Magnetic Hook, Magnet Pulse, Magnetic Field, Lodestone Core, Orbiting Pebbles, Magnet Ring | The magnet pulls medium gold too, not just small, and it reaches further (up to 80 px) | Visual: blue sparks along the rope. The first transformation to build: magnet code already exists. |
+| Demolitionist | boom | 3 of 8 | Dynamite, Detonator, Blasting Cap, Demolition Expert, Unstable Ground, Pact of Ash, Pickaxe Throw, Blast Goggles | Every explosion is 30% bigger, and every blast that destroys a rock leaves 2 small gold nuggets behind | Visual: the miner wears a hard hat with a fuse. Explosions are already backend-validated. |
+| Beastmaster | beast | 3 of 10 | Mole Companion, Pebble the Golem, Snake Charmer, Mimic Pup, Beast Whistle, Golden Goose, Prospector Bat, Lucky Ferret, Mole Sapper, Firefly Swarm | Creatures move 50% slower and are worth double, and your companions work twice as fast | Visual: a bear-skin hat. |
 | Tycoon | greed | 3 of 8 | Midas Touch, Greedy Gut, Tithe Shrine, Coin Fountain, Interest, Gold Rush, Jackpot Bell, Scrap Baron | Every $1,000 you earn in a level adds 2 seconds to the clock | Visual: top hat and monocle on the miner. Pure value, so balance with the simulator. |
-| Chronomancer | time | 3 of 9 | Overtime, Time Freeze, Leech Line, Clock Stopper, Hourglass Sand, Sand of Time, Photo Finish, Miner's Watch, Hourglass of Ages | The timer pauses while the hook is reeling in treasure | Visual: the timer bar becomes a sand-glass. Strong: maybe only while reeling gems or big gold. |
+| Chronomancer | time | 3 of 9 | Overtime, Time Freeze, Leech Line, Clock Stopper, Hourglass Sand, Sand of Time, Old Camera, Miner's Watch, Hourglass of Ages | The timer pauses while the hook is reeling in treasure | Visual: the timer bar becomes a sand-glass. Strong: maybe only while reeling gems or big gold. |
 | Wanderer | path | 3 of 8 | Boomerang Line, Forked Line, Serpentine Line, Pinball Claw, Chain Hook, Phase Hook, Gravity Well, Ricochet Hook | Every trajectory you own already stacks on the same throw; Wanderer adds one free wall bounce on top | The Isaac 'everything stacks' fantasy: a forked, serpentine, ricocheting boomerang. Needs a trajectory pipeline that composes. |
 
 ## Named synergies
@@ -314,7 +314,7 @@ Specific pairs that do something extra together.
 | Pious Hoarder | Tithe Shrine + Hoarder | The shrine only needs $350. |
 | Overload | Crit Cascade + Glass Cannon | Each crit refills one use of every active. |
 | Two Talons | Prospector Bat + Double Hook | The bat carries two small items per trip. |
-| Rock Eaters | Rock Golem + Bore Drill | The golem stomps every 5 seconds. |
+| Rock Eaters | Pebble the Golem + Bore Drill | The golem stomps every 5 seconds. |
 | Pack Hunter | Lucky Ferret + Frost Claw | Stunned creatures are also frozen, so snakes can be hooked. |
 | Idol Hunter | Mole Sapper + Treasure Map | The sapper always goes for the Golden Idol first. |
 | Lantern Bugs | Firefly Swarm + Night Shift | In the dark, the fireflies light up the 6 most valuable items. |
@@ -347,13 +347,24 @@ Specific pairs that do something extra together.
 | Leather Gloves | live | common | 10 | Reel speed +5% |  |
 | Miner's Lamp | live | common | 10 | Grab range +4 px |  |
 | Copper Coin | live | common | 10 | All items are worth 5% more |  |
+| Rubber Band | live | common | 10 | The hook shoots 12% faster |  |
+| Loose Change | live | common | 10 | Start every level with $75 |  |
+| Rock Hammer | live | common | 10 | Rocks are worth three times as much |  |
+| Snake Boots | live | common | 8 | Snake bites don't cost you any time |  |
 | Miner's Watch | live | rare | 5 | Every level lasts 5 seconds longer |  |
 | Magnet Ring | live | rare | 5 | Small gold within 45 px of the hook is pulled in (1 item a throw) | 和 Magnetic Hook 叠加范围 |
 | Iron Winch | live | rare | 5 | Heavy loads slow you less |  |
 | Gem Pouch | live | rare | 5 | Gems are worth 25% more: diamonds, rubies, crystal shards, Diamond Moles | Alchemist's Touch 变出的宝石也算。模拟：普通局总收入约 +6%（Copper Coin 约 +4%） |
+| Old Camera | live | rare | 5 | Photo finish: when time runs out, the hook still brings home what it's holding |  |
+| Four-Leaf Clover | live | rare | 5 | The first item you bring back every level is a critical hit |  |
+| Beast Whistle | live | rare | 5 | Creatures move 40% slower and are worth 50% more |  |
+| Blast Goggles | live | rare | 5 | Explosions are 25% bigger |  |
 | Golden Gloves | live | epic | 2 | Reel speed +10%, all items worth 10% more |  |
 | Ruby Amulet | live | epic | 2 | Critical hits pay x3 instead of x2 | 模拟：普通局约 +6%；3 层 Lucky Strike 时约 +23% |
 | Dynamite Belt | live | epic | 2 | +1 use per level for every active enhancement | 每个主动强化 +1 次，不按层数叠加 |
+| Smelling Salts | live | epic | 2 | Once a level, if time runs out before you've reached the goal, you get 8 more seconds |  |
+| Golden Goose | live | epic | 2 | A goose waddles along the surface and lays a golden egg worth $200 for every 10 items you bring back |  |
 | Midas Crown | live | legendary | 1 | All items are worth 20% more |  |
 | Titan Winch | live | legendary | 1 | Lift extra-heavy items, and heavy loads slow you much less | 和 Heavy Duty 同时拥有时效果叠加 |
 | Hourglass of Ages | live | legendary | 1 | Every level lasts 15 seconds longer |  |
+| Loaded Dice | live | legendary | 1 | Critical hit chance +10%, and critical hits pay x3 instead of x2 |  |
