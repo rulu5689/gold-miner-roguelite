@@ -8,7 +8,7 @@ import { SpritePool } from "./spritePool";
 const DEPTH = 2;
 const MOTES = 22;
 
-/** The mine breathes: lanterns flicker, mushrooms pulse, dust drifts through the light. */
+/** The mine breathes: lanterns flicker, dust drifts through the light. */
 export class Ambience {
   private readonly light: SpritePool;
   private readonly motes: { x: number; y: number; phase: number; speed: number; size: number }[];
@@ -33,9 +33,8 @@ export class Ambience {
     const t = this.time;
     this.light.begin();
     this.lights.forEach((l, i) => {
-      // A flame jumps about, a mushroom breathes
-      const k = l.kind === "lantern" ? 0.72 + 0.16 * Math.sin(t * 9 + i) * Math.sin(t * 5.3 + i * 2) + 0.12 * Math.sin(t * 23 + i) : 0.6 + 0.4 * Math.sin(t * 1.3 + i * 1.9);
-      this.light.put("fx:glow", l.x, l.y, 0, (l.radius / 32) * (0.92 + 0.08 * k), undefined, (l.kind === "lantern" ? 0.3 : 0.26) * k, l.color);
+      const k = 0.72 + 0.16 * Math.sin(t * 9 + i) * Math.sin(t * 5.3 + i * 2) + 0.12 * Math.sin(t * 23 + i);
+      this.light.put("fx:glow", l.x, l.y, 0, (l.radius / 32) * (0.92 + 0.08 * k), undefined, 0.3 * k, l.color);
     });
     for (const m of this.motes) {
       m.x += m.speed * dt;

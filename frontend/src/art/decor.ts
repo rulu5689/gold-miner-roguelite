@@ -1,6 +1,6 @@
 /**
- * What's different about each level's earth (looks only, nothing to grab): abandoned tunnels with
- * lanterns, crystal veins, glowing mushrooms and cave pockets. Seeded, so a level always looks the same.
+ * What's different about each level's earth (looks only, nothing to grab, so nothing that could pass for
+ * treasure): abandoned tunnels with lanterns, pale veins and cave pockets. Seeded, so a level always looks the same.
  */
 import type Phaser from "phaser";
 import { GAME_HEIGHT, GAME_WIDTH } from "../config";
@@ -8,27 +8,22 @@ import { GROUND_Y } from "../game/layout";
 import { fillPoly, glow, ramp, seeded, type Ctx } from "./canvas";
 import { EARTH_TOP, paintScenery, plainEarth } from "./scenery";
 
-/** Where something glows, so the scene can make it flicker. */
+/** Where a lantern hangs, so the scene can make it flicker. */
 export interface Light {
   x: number;
   y: number;
   radius: number;
   color: number;
-  /** A lantern's flame is restless; mushrooms breathe slowly. */
-  kind: "lantern" | "mushroom";
 }
 
 interface Prop {
-  kind: "cave" | "vein" | "tunnel" | "mushrooms";
+  kind: "cave" | "vein" | "tunnel";
   x: number;
   y: number;
   /** Everything else about it comes from this. */
   seed: number;
 }
 
-const TEAL = "120,220,255";
-const GREEN = "150,255,170";
-const mushroomHue = (seed: number) => (seed % 2 ? TEAL : GREEN);
 const lanternOf = (p: Prop) => ({ x: p.x + tunnelSize(p).w / 2, y: p.y + 34 });
 const tunnelSize = (p: Prop) => ({ w: 104 + (p.seed % 40), h: 74 + (p.seed % 23) });
 
@@ -51,17 +46,14 @@ export function decorProps(seed: number, level: number): Prop[] {
       const which = tunnels++ === 0 ? side : -side;
       return [GAME_WIDTH / 2 + which * (290 + rand() * 330) - 60, GROUND_Y + 13];
     }),
-    ...some("mushrooms", 6 + Math.floor(rand() * 4), () => [40 + rand() * (GAME_WIDTH - 80), top + 70 + rand() * (GAME_HEIGHT - top - 90)]),
   ];
 }
 
-/** The lanterns and mushrooms among them. */
+/** The lanterns among them. */
 export function decorLights(seed: number, level: number): Light[] {
-  return decorProps(seed, level).flatMap((p): Light[] => {
-    if (p.kind === "tunnel") return [{ ...lanternOf(p), radius: 120, color: 0xffc35a, kind: "lantern" }];
-    if (p.kind === "mushrooms") return [{ x: p.x, y: p.y - 8, radius: 44, color: mushroomHue(p.seed) === TEAL ? 0x78dcff : 0x96ffaa, kind: "mushroom" }];
-    return [];
-  });
+  return decorProps(seed, level)
+    .filter((p) => p.kind === "tunnel")
+    .map((p) => ({ ...lanternOf(p), radius: 120, color: 0xffc35a }));
 }
 
 function cave(ctx: Ctx, x: number, y: number, rand: () => number): void {
@@ -202,45 +194,6 @@ function tunnel(ctx: Ctx, p: Prop): void {
   ctx.strokeRect(lamp.x - 4.5, lamp.y - 6, 9, 13);
 }
 
-function mushrooms(ctx: Ctx, p: Prop): void {
-  const rand = seeded(p.seed);
-  const hue = mushroomHue(p.seed);
-  const { x, y } = p;
-  glow(ctx, x, y - 8, 40, `rgba(${hue},0.2)`);
-  // A ledge for them to stand on
-  ctx.fillStyle = "rgba(15,8,4,0.35)";
-  ctx.beginPath();
-  ctx.ellipse(x, y + 1.5, 22, 3.6, 0, 0, Math.PI * 2);
-  ctx.fill();
-  const count = 3 + Math.floor(rand() * 3);
-  for (let i = 0; i < count; i++) {
-    const mx = x + (i - (count - 1) / 2) * 9 + (rand() - 0.5) * 4;
-    const tall = 7 + rand() * 11;
-    const cap = 4 + rand() * 4.5;
-    const lean = (rand() - 0.5) * 3;
-    ctx.strokeStyle = ramp(ctx, 0, y - tall, 0, y, "rgba(240,234,216,0.95)", "rgba(160,146,122,0.9)");
-    ctx.lineWidth = 2.4;
-    ctx.beginPath();
-    ctx.moveTo(mx, y + 1);
-    ctx.quadraticCurveTo(mx, y - tall * 0.5, mx + lean, y - tall);
-    ctx.stroke();
-    ctx.fillStyle = ramp(ctx, 0, y - tall - cap, 0, y - tall + 1, "rgba(255,255,255,0.95)", `rgba(${hue},0.95)`, `rgba(${hue},0.6)`);
-    ctx.beginPath();
-    ctx.ellipse(mx + lean, y - tall, cap, cap * 0.8, 0, Math.PI, 0);
-    ctx.fill();
-    ctx.fillStyle = "rgba(20,40,50,0.35)";
-    ctx.beginPath();
-    ctx.ellipse(mx + lean, y - tall, cap, cap * 0.22, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = "rgba(255,255,255,0.75)";
-    for (const [dx, dy] of [[-0.4, -0.35], [0.15, -0.55], [0.5, -0.25]]) {
-      ctx.beginPath();
-      ctx.arc(mx + lean + cap * dx, y - tall + cap * dy, 0.8, 0, Math.PI * 2);
-      ctx.fill();
-    }
-  }
-}
-
 const groundKey = (seed: number, level: number) => `ground:${seed}:${level}`;
 
 /**
@@ -265,8 +218,7 @@ export function* paintGround(scene: Phaser.Scene, seed: number, level: number): 
   for (const prop of decorProps(seed, level)) {
     if (prop.kind === "cave") cave(ctx, prop.x, prop.y, seeded(prop.seed));
     else if (prop.kind === "vein") vein(ctx, prop.x, prop.y, seeded(prop.seed));
-    else if (prop.kind === "tunnel") tunnel(ctx, prop);
-    else mushrooms(ctx, prop);
+    else tunnel(ctx, prop);
     yield;
   }
   if (scene.textures.exists(key)) return; // painted in one go meanwhile

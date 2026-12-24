@@ -375,7 +375,7 @@ cd backend && source .venv/bin/activate && python -m app.registers --markdown ..
 Everything you see is drawn in code with the Canvas 2D API; there are no image files. Textures are painted once and then used as images. In `frontend/src/art/`:
 
 - `textures.ts` (gold, rocks, gems, bosses; nuggets and rocks get 3 shapes each), `itemArt.ts` (chest, TNT, pot, mole, scarab, snake, crystals), `companionArt.ts`, `minerArt.ts`, `hookArt.ts`: everything in and above the ground.
-- `scenery.ts`: sky, hills and the earth, which changes every five levels. `decor.ts` adds each level's own bits (mine supports with lanterns, glowing mushrooms, crystal veins, caves), seeded, looks only.
+- `scenery.ts`: sky, hills and the earth, which changes every five levels. `decor.ts` adds each level's own bits (mine supports with lanterns, pale veins, caves), seeded, looks only, and nothing that could pass for treasure.
 - `icons.ts`: a picture for every enhancement, trinket and transformation, by id, built from the shapes in `iconParts.ts`. **A new item needs one** (a test checks that every live item has a picture; without one it shows a chest). `ui/icon.ts` puts them on screen.
 - `plates.ts`: the wood-and-brass boards, buttons, cards and tiles behind every menu. `logo.ts`: the title.
 - `effects.ts`: dust, sparkles, explosions and coins flying to the money counter.
@@ -384,7 +384,7 @@ In `frontend/src/components/`:
 
 - `miner.ts`: the miner and winch (the drum spins with the rope, the arm cranks while reeling). Hook forms are drawn in `drawHook.ts`, along the rope's real (possibly curved) path.
 - `spectacle.ts`: the big moments. Transformations, trinkets flying to their place, haul counts, the last seconds and the "Time's up!" sign.
-- `magnetView.ts` and `auras.ts`: what Magnetron and the other transformations look like. `ambience.ts`: lanterns, mushrooms and dust. `titleShow.ts`: the miner hauling at the title's O.
+- `magnetView.ts` and `auras.ts`: what Magnetron and the other transformations look like. `ambience.ts`: lanterns and dust. `titleShow.ts`: the miner hauling at the title's O.
 
 Effects follow the settings *screen shake* and *particle effects*. Anything that repeats on every grab stays small (no shake, no flash).
 
