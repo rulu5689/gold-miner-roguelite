@@ -9,7 +9,7 @@ import type { BossInfo, RunState, Transformation } from "../game/types";
 import { MenuButton } from "../ui/menu";
 import { backdrop, fadeAway, panel, textStyle, titleStyle, UI_FONT, uiCamera } from "../ui/style";
 import { forTouch } from "../ui/touch";
-import { CARD_GAP, CARD_H, CARD_W, cardsWidth, UpgradeCard } from "../ui/upgradeCard";
+import { CARD_GAP, CARD_H, CARD_W, cardsWidth, MEDAL_Y, UpgradeCard } from "../ui/upgradeCard";
 import { nextScene, noteNewUpgrade } from "./flow";
 
 const AWNING = 74;
@@ -27,7 +27,7 @@ interface Stand {
   price: Phaser.GameObjects.Text;
 }
 
-/** After beating a boss: Squint sells random enhancements at random prices. Then on to the free upgrade. */
+/** After beating a boss: Squint sells mystery enhancements at random prices. Then on to the free upgrade. */
 export class MarketScene extends Phaser.Scene {
   private run!: RunState;
   private stands: Stand[] = [];
@@ -76,6 +76,7 @@ export class MarketScene extends Phaser.Scene {
         bosses: (this.registry.get("bosses") as BossInfo[] | undefined) ?? [],
         nextBoss: run.boss?.id,
         below: TAG_Y + TAG_H - CARD_H,
+        mystery: !offer.sold,
         locked: () => this.busy || this.picked === i || Boolean(this.run.market?.offers[i].sold),
         onPick: () => this.pick(i),
       });
@@ -133,7 +134,7 @@ export class MarketScene extends Phaser.Scene {
       const ok = canAfford(this.run, o);
       tag.setTexture(marketTexture(this, ok ? (i === this.picked ? "tagPicked" : "tag") : "tagOff"));
       price.setText(i === this.picked ? `Buy for ${fmt(o.price)}?` : fmt(o.price)).setAlpha(ok || o.sold ? 1 : 0.75);
-      price.setScale(Math.min(1, 166 / price.width));
+      price.setScale(Math.min(1, 166 / price.width)).setX(CARD_W / 2 + (o.sold ? -16 : 13)); // room for the stamp
       const transformations = (this.registry.get("transformations") as Transformation[] | undefined) ?? [];
       card.update(o.sold ? [] : familyProgress(card.upgrade, this.run, transformations), this.run.effects.extra_charges);
     });
@@ -183,10 +184,11 @@ export class MarketScene extends Phaser.Scene {
     this.select(null);
     this.stamp(i, true);
     sound.sold();
+    this.stands[i].card.reveal(() => this.burst(i));
     const all = this.run.market?.offers.every((o) => o.sold) ?? true;
     this.say(all ? "none" : `sold_${priceFeel(offer.price, this.run.market?.quota ?? 0)}`);
     this.cheer();
-    if (this.run.status !== "choosing_upgrade") void this.leave(); // nothing left to choose from
+    if (this.run.status !== "choosing_upgrade") this.time.delayedCall(2200, () => void this.leave()); // nothing left to choose from
   }
 
   private cheer(): void {
@@ -200,15 +202,24 @@ export class MarketScene extends Phaser.Scene {
     });
   }
 
-  /** SOLD, right across the card. */
+  /** What was behind the question mark, in a burst of light. */
+  private burst(i: number): void {
+    const { card } = this.stands[i];
+    const at = { x: card.x + CARD_W / 2, y: card.y + MEDAL_Y };
+    sound.fanfare([72, 79]);
+    const rays = this.add.image(at.x, at.y, "fx:rays").setBlendMode("ADD").setTint(0xffe08a).setAlpha(0);
+    this.children.moveBelow(rays, card.card);
+    this.tweens.add({ targets: rays, alpha: { from: 0.8, to: 0 }, scale: { from: 1, to: 3.2 }, angle: 80, duration: 900, ease: "Cubic.out", onComplete: () => rays.destroy() });
+    this.add.particles(at.x, at.y, "fx:spark", { speed: { min: 90, max: 330 }, scale: { start: 0.75, end: 0 }, lifespan: { min: 350, max: 700 }, rotate: { min: 0, max: 180 }, tint: [0xffffff, 0xffe082, 0xffc107], blendMode: "ADD", emitting: false }).explode(26);
+  }
+
+  /** SOLD, on the price tag: the card itself now says what you got. */
   private stamp(i: number, fresh: boolean): void {
-    const { card, price } = this.stands[i];
-    const dim = this.add.graphics().fillStyle(0x0b0603, 0.5).fillRoundedRect(6, 6, CARD_W - 12, CARD_H - 12, 16);
-    const mark = marketPart(this, "sold", CARD_W / 2, 206);
-    card.card.add([dim, mark]);
-    card.card.bringToTop(price);
+    const { card } = this.stands[i];
+    const mark = marketPart(this, "sold", CARD_W / 2 + 120, TAG_Y + 30);
+    const scale = mark.scale * 0.52;
+    card.card.add(mark.setScale(scale));
     if (!fresh) return;
-    const { scale } = mark;
     this.tweens.add({ targets: mark, scale: { from: scale * 2.2, to: scale }, alpha: { from: 0, to: 1 }, duration: 190, ease: "Quad.in" });
     const at = { x: card.x + CARD_W / 2, y: card.y + TAG_Y + 30 };
     this.add.particles(at.x, at.y, "fx:coin", { speed: { min: 120, max: 320 }, angle: { min: 210, max: 330 }, gravityY: 700, scale: { min: 0.2, max: 0.4 }, rotate: { start: 0, end: 540 }, lifespan: 900, emitting: false }).explode(12);

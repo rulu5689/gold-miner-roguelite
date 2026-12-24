@@ -638,6 +638,12 @@ const TRANSFORMATIONS: Record<string, Draw> = {
 
 /** Pictures that don't belong to an item. */
 const OTHERS: Record<string, Draw> = {
+  /** Something you don't get to see yet (Squint's Market). */
+  mystery: (ctx) => {
+    letters(ctx, "?", 0, 3, 58, ramp(ctx, 0, -22, 0, 26, GOLD[0], GOLD[1], GOLD[2]), LINE, 8);
+    sparkle(ctx, 17, -17, 8);
+    sparkle(ctx, -18, 13, 5);
+  },
   trophy: (ctx) => {
     for (const s of [-1, 1]) stroke(ctx, `M${s * 13} -15 Q${s * 27} -17 ${s * 23} -4 Q${s * 20} 4 ${s * 9} 6`, GOLD[1], 4.6, 2.2);
     shape(ctx, "M-13 25 L-11 17 H11 L13 25 Z", ramp(ctx, 0, 16, 0, 26, "#8a5a2c", "#54300f"), 2.4);

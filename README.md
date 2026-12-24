@@ -265,7 +265,7 @@ Measured with the bot of [How hard is a boss?](#how-hard-is-a-boss), 48-100 figh
 
 ### The market after a boss
 
-Beat a boss and Squint the mole opens his stall before you choose your free upgrade. He sells 3 random enhancements, and he can't read his own price tags: a price has nothing to do with what it hangs on, so the best thing in the game may cost $50 and a dud $4,000.
+Beat a boss and Squint the mole opens his stall before you choose your free upgrade. He sells 3 random enhancements, each shown as a question mark until you've paid for it: all you know is whether it's passive, active or a hook form. He can't read his own price tags either: a price has nothing to do with what it hangs on, so the best thing in the game may cost $50 and a dud $4,000.
 
 - **Prices** are drawn from a deck without putting them back: 2 bargains ($50-200), 3 fair ones (20-60% of the next level's quota: $570-1,710 on level 6) and 2 steep ones (80-160%: $2,280-4,560). So at least one of the three is never steep.
 - **What you can spend** is what you have beyond the target so far. If you were behind when you beat the boss, it's what you earned on the boss's level.

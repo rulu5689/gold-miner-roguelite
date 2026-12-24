@@ -14,6 +14,9 @@ export const CARD_GAP = 26;
 const MEDAL_R = 52;
 export const MEDAL_Y = 38;
 const NAME_Y = 112;
+/** A mystery card's question mark: large, in the middle of the card. */
+const MYSTERY_R = 88;
+const MYSTERY_Y = 186;
 
 /** How wide a row of cards is. */
 export const cardsWidth = (count: number): number => count * CARD_W + (count - 1) * CARD_GAP;
@@ -35,6 +38,8 @@ export interface UpgradeCardOptions {
   nextBoss?: string;
   /** Extra room under the card that belongs to it (a price tag). */
   below?: number;
+  /** Show a question mark instead, until `reveal()`. What kind of enhancement it is stays visible. */
+  mystery?: boolean;
   /** A card was picked already: stop reacting to the pointer. */
   locked: () => boolean;
   onPick: () => void;
@@ -49,13 +54,17 @@ export class UpgradeCard {
   readonly update: (family: string[], extraUses: number) => void;
   private readonly board: BoardImage;
   private readonly color: number;
+  /** What there is to know about it: picture, name, words, level. */
+  private readonly face: Phaser.GameObjects.Container;
+  /** What a mystery card shows instead. */
+  private cover: { box: Phaser.GameObjects.Container; mark: Phaser.GameObjects.Container } | null = null;
 
   constructor(
     private readonly scene: Phaser.Scene,
     readonly x: number,
     readonly y: number,
     readonly upgrade: Upgrade,
-    { index, owned, bosses, nextBoss, below = 0, locked, onPick }: UpgradeCardOptions,
+    { index, owned, bosses, nextBoss, below = 0, mystery = false, locked, onPick }: UpgradeCardOptions,
   ) {
     const theme = cardTheme(upgrade);
     const mid = CARD_W / 2;
@@ -66,7 +75,8 @@ export class UpgradeCard {
     const halo = (this.halo = scene.add.image(mid, MEDAL_Y, "fx:glow").setScale(4.6).setTint(theme.color).setAlpha(0).setBlendMode("ADD"));
     const picture = (this.picture = medal(scene, upgrade.id, mid, MEDAL_Y, MEDAL_R, theme.color));
     const inset = scene.add.graphics().fillStyle(0x140a04, 0.34).fillRoundedRect(16, NAME_Y + 22, CARD_W - 32, CARD_H - NAME_Y - 38, 12); // calm wood behind the words
-    card.add([board.image, inset, halo, picture]);
+    const face = (this.face = scene.add.container(0, 0, [picture]).setVisible(!mystery));
+    card.add([board.image, inset, halo, face]);
     scene.tweens.add({ targets: picture, scale: { from: 0, to: 1 }, delay: 220 + index * 110, duration: 380, ease: "Back.out" });
 
     // Key badge and type tag
@@ -87,8 +97,16 @@ export class UpgradeCard {
     const match = scene.add.text(mid, 0, note, textStyle(16, next ? "#ffd54f" : "#ffb199", { align: "center", fontStyle: next ? "bold" : "normal", wordWrap: { width: CARD_W - 52 } })).setOrigin(0.5);
     const usesLine = scene.add.text(mid, CARD_H - 62, "", textStyle(17, "#ffab91", { fontStyle: "bold" })).setOrigin(0.5);
     const familyLines = scene.add.container(0, 0);
-    card.add([name, about, match, usesLine, familyLines]);
+    face.add([name, about, match, usesLine, familyLines]);
     this.levelMark(mid, CARD_H - 34, owned, upgrade.max_stacks);
+    if (mystery) {
+      const mark = medal(scene, "mystery", mid, MYSTERY_Y, MYSTERY_R, theme.color);
+      const words = scene.add.text(mid, CARD_H - 38, "Buy it to find out", textStyle(19, "#d7c7a6")).setOrigin(0.5);
+      this.cover = { mark, box: scene.add.container(0, 0, [mark, words]) };
+      card.add(this.cover.box);
+      halo.setY(MYSTERY_Y);
+      scene.tweens.add({ targets: mark, angle: { from: -4, to: 4 }, delay: index * 300, duration: 1500, yoyo: true, repeat: -1, ease: "Sine.inOut" });
+    }
 
     const zone = scene.add.zone(x, y, CARD_W, CARD_H + below).setOrigin(0).setInteractive({ useHandCursor: true });
     zone.on("pointerover", () => !locked() && this.light(true));
@@ -124,13 +142,37 @@ export class UpgradeCard {
     this.board.look(on ? "cardLit" : "card", this.color);
     this.scene.tweens.add({ targets: this.card, y: on ? this.y - 10 : this.y, duration: 140, ease: "Quad.out" });
     this.scene.tweens.add({ targets: this.halo, alpha: on ? 0.55 : 0, duration: 160 });
-    this.scene.tweens.add({ targets: this.picture, scale: on ? 1.12 : 1, duration: 160, ease: "Back.out" });
+    this.scene.tweens.add({ targets: this.cover?.mark ?? this.picture, scale: on ? 1.12 : 1, duration: 160, ease: "Back.out" });
+  }
+
+  /** A mystery card turns over and shows what it is. */
+  reveal(onShown?: () => void): void {
+    const { cover, card, scene } = this;
+    if (!cover) return;
+    this.cover = null;
+    const turn = { k: 1 };
+    const paint = () => card.setScale(turn.k, 1).setX(this.x + ((1 - turn.k) * CARD_W) / 2); // around its middle
+    scene.tweens.add({
+      targets: turn,
+      k: 0,
+      duration: 170,
+      ease: "Quad.in",
+      onUpdate: paint,
+      onComplete: () => {
+        scene.tweens.killTweensOf(cover.mark);
+        cover.box.destroy();
+        this.halo.setY(MEDAL_Y);
+        this.face.setVisible(true);
+        onShown?.();
+        scene.tweens.add({ targets: turn, k: 1, duration: 300, ease: "Back.out", onUpdate: paint, onComplete: paint });
+      },
+    });
   }
 
   /** "New", or a row of pips: the levels you have, and the one you'd get. */
   private levelMark(x: number, y: number, owned: number, max: number): void {
     const label = this.scene.add.text(x, y, owned === 0 ? "New" : `Level ${owned + 1}`, textStyle(17, "#a5d6a7", { fontStyle: "bold" })).setOrigin(0.5);
-    this.card.add(label);
+    this.face.add(label);
     if (max < 2) return;
     const pips = this.scene.add.graphics();
     const w = label.width + 14 + max * 16;
@@ -140,6 +182,6 @@ export class UpgradeCard {
       pips.fillStyle(0x140a04, 0.9).fillCircle(px, y, 7).fillStyle(i < owned ? 0xffc933 : i === owned ? 0x8bd450 : 0x5d4a3a).fillCircle(px, y, 5);
       if (i <= owned) pips.fillStyle(0xffffff, 0.55).fillCircle(px - 1.5, y - 1.8, 1.7);
     }
-    this.card.add(pips);
+    this.face.add(pips);
   }
 }

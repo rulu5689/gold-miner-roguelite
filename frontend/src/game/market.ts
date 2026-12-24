@@ -25,18 +25,18 @@ export type Remark = "hello" | "poor" | "none" | `look_${PriceFeel}` | `sold_${P
 
 const LINES: Record<Remark, readonly string[]> = {
   hello: [
-    "Welcome! Everything here has a price. I just can't read it.",
+    "Welcome! What have I got? No idea. Buy one and tell me.",
     "Squint's the name. Prices are final. And random.",
-    "Big fellow down there gone? Lovely. Have a look around!",
-    "I priced it all myself. In the dark.",
+    "Big fellow down there gone? Lovely. Have a rummage!",
+    "I packed and priced it all myself. In the dark.",
   ],
   poor: ["Your pockets don't jingle enough for that one.", "Can't do credit. I'd never find you again."],
   none: ["That's the lot! I'll need new stock.", "Sold out? I thought that was the lamp."],
   look_steal: ["Oh, that old thing? Somebody dropped it.", "Is that a two or a seven? Call it cheap.", "Take it, it's only collecting dust."],
-  look_fair: ["A fair price! I think. Is it?", "Good, solid... whatever that is."],
-  look_steep: ["Ah, my masterpiece! Probably.", "Feel the weight of it! Must be worth a fortune.", "One of a kind. I hope that's a good thing."],
-  sold_steal: ["Ha! Sucker. ...Right?", "Gone at last! Who buys these things?"],
-  sold_fair: ["Pleasure doing business!", "Coins! I can tell by the taste."],
+  look_fair: ["A fair price! I think. Is it?", "Good, solid... whatever it is."],
+  look_steep: ["Ah, my masterpiece! Probably in there.", "Feel the weight of it! Must be worth a fortune.", "One of a kind. I hope that's a good thing."],
+  sold_steal: ["Ha! Sucker. ...Right?", "Oh! So that's where I left it."],
+  sold_fair: ["Pleasure doing business!", "Is that what it was? Fancy that."],
   sold_steep: ["You're my favourite customer. Whoever you are.", "I'm retiring! Oh wait, there's more stock."],
 };
 
