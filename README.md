@@ -244,6 +244,7 @@ Every sound is synthesised in code with Web Audio (`frontend/src/audio/`), like 
 Everything you see is drawn in code (`frontend/src/art/`), no image files. A few places to start:
 
 - `icons.ts`: a picture for every enhancement, trinket and transformation, by id, built from the shapes in `iconParts.ts`. **A new item needs one** (a test checks that every live item has a picture; until then it shows a chest). `ui/icon.ts` puts them on screen (`icon`, `medal`).
+- `textures.ts` (gold, rocks, gems, bosses), `itemArt.ts` (chest, TNT, pot, mole, scarab, snake, crystals), `companionArt.ts` and `minerArt.ts`: everything in and above the ground.
 - `plates.ts`: the wood-and-brass boards, buttons, cards and tiles behind every menu. `ui/hud.ts` is the in-level display.
 - `logo.ts` and `components/titleShow.ts`: the title, with the miner hauling at the O.
 - `components/spectacle.ts`: the big moments. Transformations, trinkets flying to their place, haul counts, the last seconds and the "Time's up!" sign.

@@ -8,7 +8,8 @@ import {
   hourglass, letters, lightning, MAGNET_CLAW, nugget, RED, rock, rope, shape, slant, speedLines, star, STEEL, stroke, tag, VIOLET, winch, WOOD,
 } from "./iconParts";
 import { GEAR_ART, type Gear } from "./minerArt";
-import { drawBarrel, drawChest, drawCrystalCluster, drawDiamond, drawGem, drawPickaxe, drawPoster } from "./textures";
+import { drawBarrel, drawChest, drawCrystalCluster } from "./itemArt";
+import { drawDiamond, drawGem, drawPickaxe, drawPoster } from "./textures";
 
 type Draw = (ctx: Ctx) => void;
 
@@ -63,7 +64,7 @@ const ENHANCEMENTS: Record<string, Draw> = {
   },
   demolition_expert: (ctx) => {
     bang(ctx, 0, -1, 28, 12, 5);
-    at(ctx, -4, -3, 1, -0.2, () => drawBarrel(ctx, 0, 0, 13, "#c62828"));
+    at(ctx, -4, -3, 1, -0.2, () => drawBarrel(ctx, 0, 0, 13));
     coin(ctx, 16, 17, 10);
   },
   interest: (ctx) => {
