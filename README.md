@@ -7,7 +7,7 @@ up gold and gems, dodge rocks and TNT, and build a run out of upgrades and trink
 the backend app name); check a name's availability before publishing. The repository and folder
 keep their original name.*
 
-**Status: MLP 0.5 — active enhancements and trinkets.**
+**Status: playable.** Three bosses (levels 5, 10 and 15), 59 enhancements, 25 trinkets, 6 transformations, 30 achievements.
 
 ## How to play
 
