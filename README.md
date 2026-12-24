@@ -77,7 +77,7 @@ Double Hook adds +1 capacity to the Black Hole and the Kraken.
 
 | Trajectory | How it flies | From level |
 |---|---|---|
-| Serpentine Line | Weaves in a wave about 90 px wide, 25% faster to make up for the longer path, and snaps at treasure on the line you aimed along; reels straight home | 1 |
+| Serpentine Line | Weaves in a wave about 90 px wide, 25% faster to make up for the longer path, and snaps at treasure on the line you aimed along; reels straight home. Almost straight in boss fights, so it can thread a hole in the armour | 1 |
 | Ricochet Hook | Bounces off the side and bottom walls once | 2 (rare) |
 | Pinball Claw | Bounces off TNT barrels (and sets them off) and snakes, up to 3 bounces; rocks are grabbed as usual | 3 (rare) |
 | Gravity Well | Bends gently toward the heaviest liftable treasure within 150 px; strength +1.5 | 1 |

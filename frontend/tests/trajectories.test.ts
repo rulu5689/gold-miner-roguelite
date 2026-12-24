@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { Hook, type Grabbable, type Point } from "../src/entities/Hook";
-import { DEFAULT_HOOK_PARAMS, type HookParams } from "../src/game/hookParams";
+import { DEFAULT_HOOK_PARAMS, levelHook, type HookParams } from "../src/game/hookParams";
+import type { HookModifiers } from "../src/game/types";
 
 type Item = Grabbable & { name: string };
 const bounds = { width: 960, height: 540 };
@@ -80,6 +81,24 @@ describe("trajectories", () => {
     const xs = tips.map((p) => p.x - ORIGIN.x);
     expect(Math.max(...xs)).toBeGreaterThan(30);
     expect(Math.min(...xs)).toBeLessThan(-30);
+  });
+
+  it("Serpentine Line flies almost straight at a boss, so it can thread the hole in a golem's armour", () => {
+    const mods = { reel_speed_mult: 1, shoot_speed_mult: 1.25, grab_radius: 0, capacity: 1, max_lift_weight: 10, strength: 0, homing: 0, wave: 1 } as HookModifiers;
+    /** Throws straight at a golem's heart, through a hole one plate wide, from different distances: what each one hits. */
+    const throws = (boss: boolean) =>
+      Array.from({ length: 20 }, (_, k) => {
+        const golem = { x: 900, y: 500 + k * 14 };
+        const ring = Array.from({ length: 11 }, (_, i) => {
+          const a = -Math.PI / 2 + ((i + 1) / 12) * Math.PI * 2;
+          return item("plate", golem.x + Math.cos(a) * 123, golem.y + Math.sin(a) * 123, { radius: 26, weight: 5, small: false, drillable: true, solid: true });
+        });
+        const hook = new Hook<Item>(golem.x, 0, levelHook(mods, boss), { width: 1800, height: 1053 });
+        return throwAt(hook, 0, [...ring, item("heart", golem.x, golem.y, { radius: 30, weight: 6, small: false })]).delivered[0];
+      });
+    expect(levelHook(mods, false).wave).toBe(1);
+    expect(throws(true).every((hit) => hit === "heart")).toBe(true);
+    expect(throws(false).some((hit) => hit === "plate")).toBe(true);
   });
 
   it("Ricochet bounces off a wall once and keeps flying", () => {

@@ -23,7 +23,7 @@ import { ACTIVE_KEYS, canUseActive } from "../game/actives";
 import { firstRockInLine } from "../game/pickaxe";
 import { inBag } from "../game/trinkets";
 import { RequestLine } from "../game/requestLine";
-import { applyModifiers, DEFAULT_HOOK_PARAMS } from "../game/hookParams";
+import { levelHook } from "../game/hookParams";
 import { GROUND_Y, HOOK_ORIGIN } from "../game/layout";
 import { saveProfile } from "../game/profile";
 import { motionAt } from "../game/motion";
@@ -281,7 +281,7 @@ export class GameScene extends Phaser.Scene {
     else if (this.run.boss) this.bossBody = this.golem = new Golem(this, this.run.boss.x, this.run.boss.y, ITEM_DEPTH - 2);
     for (const item of this.field) this.sprites.set(item.id, this.makeSprite(item));
 
-    const params = applyModifiers(DEFAULT_HOOK_PARAMS, this.run.hook);
+    const params = levelHook(this.run.hook, this.run.boss !== null);
     this.hook = new Hook<HookItem>(HOOK_ORIGIN.x, HOOK_ORIGIN.y, params, { width: GAME_WIDTH, height: GAME_HEIGHT });
     this.updateBoss(); // a boss's heart starts covered
     for (const step of paintHooks(this)) void step;
@@ -994,7 +994,7 @@ export class GameScene extends Phaser.Scene {
     if (res.bounty) this.bountyPaid();
     if (JSON.stringify(res.hook) !== JSON.stringify(this.run.hook)) {
       this.run.hook = res.hook;
-      this.hook.params = applyModifiers(DEFAULT_HOOK_PARAMS, res.hook);
+      this.hook.params = levelHook(res.hook, this.run.boss !== null);
     }
     const fresh = res.transformations.filter((id) => !this.run.transformations.includes(id));
     this.run.transformations = res.transformations;

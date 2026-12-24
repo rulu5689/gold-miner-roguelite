@@ -92,6 +92,19 @@ export const DEFAULT_HOOK_PARAMS: Readonly<HookParams> = {
   aimLine: false,
 };
 
+/**
+ * Serpentine Line barely weaves in a boss fight (radians, instead of 1): at full swing about a third of
+ * the throws at a golem hit something other than what you aimed at, and the hook couldn't thread the
+ * hole in its armour.
+ */
+export const BOSS_WAVE = 0.25;
+
+/** The hook for this level: the run's upgrades, and a calmer Serpentine Line against a boss. */
+export function levelHook(mods: HookModifiers, boss: boolean): HookParams {
+  const params = applyModifiers(DEFAULT_HOOK_PARAMS, mods);
+  return boss ? { ...params, wave: Math.min(params.wave, BOSS_WAVE) } : params;
+}
+
 /** Applies the backend's upgrade modifiers to the base hook numbers. */
 export function applyModifiers(base: Readonly<HookParams>, mods: HookModifiers): HookParams {
   return {
