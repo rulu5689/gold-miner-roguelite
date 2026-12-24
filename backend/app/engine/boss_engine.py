@@ -1,7 +1,7 @@
 """Boss levels: building a boss out of field items, its attacks, and when its heart can be taken.
 
 A boss is plates (rocks) around a heart. Because they are ordinary field items, every hook, magnet,
-drill and blast already works on them. There are three kinds:
+drill and blast already works on them. There are four kinds:
 
 - Rings (the Rock Golem): it stands still. Outer layers are physical cover; the heart can only be
   grabbed and collected once `expose_at` plates or fewer are left on the innermost layer.
@@ -12,6 +12,8 @@ drill and blast already works on them. There are three kinds:
   whenever a rule depends on it; `move_to` then puts every stone where it is, so blasts just work.
 - Burglars (the Nugget Burglar): the heart is a goblin, the armour is the loot in his sack. His rules are
   in engine/burglar.py.
+- Fossils (King Rex): the heart is the skull of a walking skeleton, the armour is its bones. Their rules are in
+  engine/fossil.py.
 
 See app/data/bosses.json.
 """
@@ -21,7 +23,7 @@ import random
 from collections.abc import Callable
 
 from app.core.rng import make_rng
-from app.engine import burglar
+from app.engine import burglar, fossil
 from app.engine.boss_parts import TNT, BossActionResult, BossRuleError
 from app.engine.boss_parts import new_items as _new_items
 from app.engine.game_content import GameContent
@@ -82,9 +84,12 @@ def body_slots(layers: list[PlateLayer], head_gap: float) -> list[tuple[str, flo
 
 def move_to(run: RunState, travelled: float | None = None) -> None:
     """Put a snake's head and stones where they are after sliding this far (None: where it last was).
-    It never goes backwards. The same for a burglar on his route. Bosses that stand still stay put."""
+    It never goes backwards. The same for a burglar on his route and a fossil on its beat. Bosses that stand
+    still stay put."""
     if run.boss and run.boss.burglar:
         return burglar.move_to(run, travelled)
+    if run.boss and run.boss.fossil:
+        return fossil.move_to(run, travelled)
     snake = run.boss.snake if run.boss else None
     if snake is None:
         return
@@ -115,8 +120,11 @@ def _close_up(run: RunState, moved: float) -> None:
 
 def eat(run: RunState, rock_id: int, content: GameContent) -> tuple[list[int], list[FieldItem]]:
     """The snake's head reached a rock on its path. It swallows it, and if it had lost any stones it grows
-    one at its tail. Returns what it ate and what grew. A stunned snake has no appetite."""
+    one at its tail. Returns what it ate and what grew. A stunned snake has no appetite. (A fossil pulls a
+    loose bone back on instead.)"""
     state = run.boss
+    if state is not None and state.fossil:
+        return fossil.rebuild(run, rock_id, content)
     if state is None or state.snake is None:
         raise BossRuleError("There is no snake on this level")
     rock = next((i for i in run.items if i.id == rock_id), None)
@@ -150,6 +158,8 @@ def heart_exposed(run: RunState) -> bool:
         return False
     if run.boss.burglar:
         return burglar.tired(run)
+    if run.boss.fossil:
+        return fossil.falling_apart(run)
     left = stones_left(run) if run.boss.snake else plates_left(run, run.boss.inner)
     return left <= run.boss.expose_at
 
@@ -159,7 +169,10 @@ def is_heart(run: RunState, item: FieldItem) -> bool:
 
 
 def check_heart(run: RunState, item: FieldItem) -> None:
-    """The heart can't be taken while it's still covered by plates (or the head while the body is whole)."""
+    """The heart can't be taken while it's still covered by plates (or the head while the body is whole), nor
+    what a fossil keeps behind its ribs."""
+    if run.boss is not None and run.boss.fossil:
+        fossil.check_treasure(run, item)
     if is_heart(run, item) and not heart_exposed(run):
         raise BossRuleError(f"The {run.boss.name} can't be taken yet")
 
@@ -170,6 +183,8 @@ def add_boss(run: RunState, boss: Boss, content: GameContent) -> None:
     rng = make_rng(run.seed, run.level, "boss", boss.id)
     if boss.burglar:
         burglar.add(run, boss, content, rng)
+    elif boss.fossil:
+        fossil.add(run, boss, content, rng)
     elif boss.snake:
         _add_snake(run, boss, content, rng)
     else:
@@ -260,6 +275,8 @@ def boss_action(run: RunState, content: GameContent) -> BossActionResult:
     rng = make_rng(run.seed, run.level, "boss-action", state.actions_done)
     if state.burglar:
         return burglar.heist(run, content, rng)
+    if state.fossil:
+        return fossil.act(run, boss, action, content, rng)
     if state.snake:
         return _snake_action(run, boss, action, content, rng)
 

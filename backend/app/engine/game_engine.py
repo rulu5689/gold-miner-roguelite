@@ -10,7 +10,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 
 from app.core.rng import make_rng
-from app.engine import boss_engine, burglar
+from app.engine import boss_engine, burglar, fossil
 from app.engine.difficulty_engine import LEVEL_DURATION_SECONDS
 from app.engine.game_content import GameContent
 from app.engine.level_engine import FIELD_AREA, WORLD_WIDTH, LevelLayout, build_level, into_reach, pick_archetype, shatter_positions
@@ -248,7 +248,7 @@ def grab(run: RunState, item_id: int, content: GameContent, boss_at: float | Non
         raise GameRuleError(f"{mineral.name} has its own rule, not a grab")
     boss_engine.check_heart(run, item)
     boss_engine.move_to(run, boss_at)
-    item.behind = None  # off the snake, onto the hook
+    item.behind = item.bone = None  # off the snake or the skeleton, onto the hook
     item.hooked = True
     e = run.effects
     if mineral.category == "hazard":
@@ -322,10 +322,11 @@ def collect_item(
     result = CollectResult(value=0, critical=False)
 
     if boss_engine.is_heart(run, item):
-        # The boss is beaten: its heart pays out, and it always drops a trinket.
+        # The boss is beaten: its heart pays out, and it always drops a trinket (some have one of their own).
         boss_engine.defeat(run)
         result.boss_defeated = True
-        available = trinket_pool(run, content)
+        own = [t for t in content.trinkets if t.dropped_by == run.boss.id and t.id not in run.trinkets]
+        available = own or trinket_pool(run, content)
         if available:
             rng = make_rng(run.seed, run.level, "boss-trinket")
             result.trinket = rng.choices(available, weights=[t.drop_weight for t in available], k=1)[0]
@@ -826,9 +827,15 @@ def _blast(
         and content.minerals_by_id[item.mineral_id].category == "rock"
         and math.hypot(item.x - x, item.y - y) <= radius + item.radius
     ]
+    spawned: list[FieldItem] = []
+    bones = [item for item in destroyed if item.bone is not None]
+    destroyed = [item for item in destroyed if item.bone is None]
     run.items = [item for item in run.items if item not in destroyed]
     paid = _pay_for_rubble(run, destroyed)
-    spawned: list[FieldItem] = []
+    if bones:  # a fossil's bones don't break: some fall off, and lie on the ground from now on
+        off, fallen = fossil.shake_loose(run, content, bones, x, y, radius)
+        destroyed += off
+        spawned += fallen
     if run.effects.blast_gold > 0 and destroyed:
         rng = make_rng(run.seed, run.level, "blast", run.next_item_id)
         spots = []
@@ -836,7 +843,7 @@ def _blast(
             a = rng.uniform(0, 2 * math.pi)
             d = rng.uniform(15, 45)
             spots.append(_clamp(x + math.cos(a) * d, y + math.sin(a) * d))
-        spawned = _spawn(run, content, NUGGET, spots)
+        spawned += _spawn(run, content, NUGGET, spots)
     if run.boss and run.boss.burglar:
         spawned += burglar.blasted(run, content, x, y, radius)
     return BlastResult(destroyed=[item.id for item in destroyed], spawned=spawned, paid=paid)
@@ -892,7 +899,8 @@ def boss_action(run: RunState, content: GameContent, boss_at: float | None = Non
 
 
 def boss_eats(run: RunState, rock_id: int, content: GameContent, boss_at: float | None = None) -> BlastResult:
-    """A boss snake's head reached a rock: it swallows it, and grows a stone if it isn't at full length."""
+    """A boss snake's head reached a rock: it swallows it, and grows a stone if it isn't at full length. Or a
+    fossil pulls a loose bone back on."""
     _require_playing(run)
     boss_engine.move_to(run, boss_at)
     eaten, grown = boss_engine.eat(run, rock_id, content)
@@ -930,11 +938,12 @@ def _plan(content: GameContent):
 
 
 def trinket_pool(run: RunState, content: GameContent) -> list[Trinket]:
-    """Trinkets that can still drop: not owned yet, and unlocked (some need an achievement)."""
+    """Trinkets that can still drop: not owned yet, and unlocked (some need an achievement). The ones only
+    a boss drops aren't among them."""
     return [
         t
         for t in content.trinkets
-        if t.id not in run.trinkets and (t.unlocked_by is None or t.unlocked_by in run.unlocked)
+        if t.id not in run.trinkets and t.dropped_by is None and (t.unlocked_by is None or t.unlocked_by in run.unlocked)
     ]
 
 

@@ -1,3 +1,4 @@
+import { isOn } from "./fossil";
 import type { BossState, FieldItem, PlateLayer } from "./types";
 
 /** Rings: the layer that covers the heart (layers go from the outermost to the innermost). */
@@ -7,15 +8,17 @@ export const innerLayer = (boss: BossState): PlateLayer => boss.layers[boss.laye
 export const bossRadius = (boss: BossState): number => boss.layers[0].ring_radius;
 
 export const isPlate = (boss: BossState | null, item: { mineral_id: string }): boolean =>
-  boss !== null && boss.layers.some((layer) => layer.plate === item.mineral_id);
+  boss !== null && (boss.layers.some((layer) => layer.plate === item.mineral_id) || (boss.fossil?.bones.some((slot) => slot.bone === item.mineral_id) ?? false));
 
 /**
  * Whether this item still counts as the boss's armour: for a golem a plate of its innermost layer, for a
- * snake any stone still riding on it (one on the hook is already off, as it is for the backend).
+ * snake any stone still riding on it, for a fossil any bone still on it (one on the hook is already off, as
+ * it is for the backend).
  */
-export function guardsHeart(boss: BossState, item: Pick<FieldItem, "mineral_id" | "behind">): boolean {
+export function guardsHeart(boss: BossState, item: Pick<FieldItem, "mineral_id" | "behind" | "bone">): boolean {
   if (boss.burglar) return false; // what guards him is in his sack, not on the field
   if (boss.snake) return isPlate(boss, item) && item.behind != null;
+  if (boss.fossil) return isOn(item);
   return item.mineral_id === innerLayer(boss).plate;
 }
 
@@ -36,7 +39,7 @@ export function stripProgress(boss: BossState, left: number): { stripped: number
     const toStrip = boss.burglar.sack_max - boss.expose_at;
     return { stripped: Math.min(toStrip, Math.max(0, boss.burglar.sack_max - left)), toStrip };
   }
-  const plates = boss.snake ? boss.layers.reduce((sum, layer) => sum + layer.plates, 0) : innerLayer(boss).plates;
+  const plates = boss.fossil ? boss.fossil.bones.length : boss.snake ? boss.layers.reduce((sum, layer) => sum + layer.plates, 0) : innerLayer(boss).plates;
   const toStrip = plates - boss.expose_at;
   return { stripped: Math.min(toStrip, Math.max(0, plates - left)), toStrip };
 }
@@ -80,7 +83,16 @@ const BURGLAR_WORDS: BossWords = {
   regrow: "Stolen!",
 };
 
-export const bossWords = (boss: BossState): BossWords => (boss.burglar ? BURGLAR_WORDS : boss.snake ? SNAKE_WORDS : GOLEM_WORDS);
+const FOSSIL_WORDS: BossWords = {
+  armored: "Won't budge! Bones first",
+  strip: "Pull his bones off",
+  exposed: "He's falling apart! Take his skull!",
+  take: "He's falling apart: take his skull!",
+  regrow: "Click! Back on",
+};
+
+export const bossWords = (boss: BossState): BossWords =>
+  boss.fossil ? FOSSIL_WORDS : boss.burglar ? BURGLAR_WORDS : boss.snake ? SNAKE_WORDS : GOLEM_WORDS;
 
 /** The goal in the HUD while there's armour to strip. */
 export function stripGoal(boss: BossState, left: number): string {

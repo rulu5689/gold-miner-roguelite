@@ -44,6 +44,8 @@ class FieldItem(BaseModel):
     smelted: bool = False
     #: Rides on a boss snake, this far behind its head along the path (0 = the head). None once it's off.
     behind: float | None = None
+    #: On a boss fossil: which place on its skeleton it's in (BoneSlot.id, "skull" or "belly"). None once it's off.
+    bone: str | None = None
     #: The player's hook has it (it stays listed until it's hauled in), so nobody else can take it.
     hooked: bool = False
 
@@ -151,8 +153,8 @@ class CreateRunRequest(BaseModel):
     achievements: list[str] = Field(default_factory=list, max_length=500)
 
 
-#: How far a boss snake has slid along its path, or a burglar has run along his route, when something
-#: happened (see SnakeState.travelled and BurglarState.travelled).
+#: How far a boss snake has slid along its path, a burglar has run along his route, or a fossil has walked,
+#: when something happened (see `travelled` in SnakeState, BurglarState and FossilState).
 BossAt = Annotated[float, Field(ge=0, allow_inf_nan=False)]
 
 
@@ -288,7 +290,8 @@ class CollectedItem(CollectResponse):
 class BossActionResponse(BaseModel):
     #: "throw" (rocks hurled into the field), "slam" (nuggets shaken loose), "regrow" (plates grow
     #: back), "barrels" (a snake's TNT is topped up), "rocks" (food drops on its path), "dash" (it speeds up),
-    #: "heist" (a burglar sets out on the route in `burglar`) or "none" (defeated, or out of attacks).
+    #: "heist" (a burglar sets out on the route in `burglar`), "stomp" (a fossil shakes rocks loose), "sweep",
+    #: "bite" (its tail and its jaws: the frontend does the rest) or "none" (defeated, or out of attacks).
     action: str
     spawned: list[FieldItem] = Field(default_factory=list)
     burglar: BurglarState | None = None

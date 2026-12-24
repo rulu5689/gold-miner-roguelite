@@ -6,7 +6,7 @@ export interface Mineral {
   /** "boss": a boss's heart (backend app/data/bosses.json). */
   category: "gold" | "gem" | "chest" | "rock" | "explosive" | "creature" | "hazard" | "crystal" | "pot" | "boss";
   size: "small" | "medium" | "large" | "huge";
-  shape: "circle" | "diamond" | "ruby" | "chest" | "barrel" | "mole" | "mole_gem" | "snake" | "scarab" | "crystal" | "shard" | "pot" | "plate" | "heart" | "stone_scale" | "snake_head" | "goblin" | "idol";
+  shape: "circle" | "diamond" | "ruby" | "chest" | "barrel" | "mole" | "mole_gem" | "snake" | "scarab" | "crystal" | "shard" | "pot" | "plate" | "heart" | "stone_scale" | "snake_head" | "goblin" | "idol" | "rex_tail" | "rex_rib" | "rex_leg" | "rex_arm" | "rex_jaw" | "rex_skull" | "rex_amber";
   radius: number;
   weight: number;
   value: number;
@@ -142,6 +142,8 @@ export interface Trinket {
   effects: Effects;
   /** Achievement that adds this trinket to the drop pool (null = always in it). */
   unlocked_by: string | null;
+  /** The boss that drops it when it's beaten (null = found in chests). */
+  dropped_by: string | null;
 }
 
 /** An achievement from register 4 (see game/achievements.ts for how stats are counted). */
@@ -217,6 +219,8 @@ export interface FieldItem {
   smelted?: boolean;
   /** Rides on a boss snake, this far behind its head along the path (0 = the head). */
   behind?: number | null;
+  /** On a boss fossil: which place on its skeleton it's in (a BoneSlot id, "skull" or "belly"). None once it's off. */
+  bone?: string | null;
 }
 
 /** One ring of a boss's armour plates, or one stretch of stones along a snake. */
@@ -268,10 +272,54 @@ export interface BurglarState {
   travelled: number;
 }
 
+/** Where one bone sits on a boss fossil, measured from its hip while it faces right (world px). */
+export interface BoneSlot {
+  id: string;
+  part: "tail" | "rib" | "leg" | "arm" | "jaw";
+  /** Mineral id of the bone that belongs here. */
+  bone: string;
+  x: number;
+  y: number;
+  turn: number;
+  scale: number;
+}
+
+/** A boss fossil (backend schemas/boss.py FossilState): a skeleton that walks up and down. See game/fossil.ts. */
+export interface FossilState {
+  speed: number;
+  limp_mult: number;
+  stride: number;
+  rest_seconds: number;
+  left: number;
+  right: number;
+  hip_y: number;
+  sit_drop: number;
+  bones: BoneSlot[];
+  skull: [number, number];
+  treasure: string;
+  treasure_at: [number, number];
+  /** The treasure can be taken once this many ribs or fewer are on. */
+  treasure_ribs: number;
+  /** A bone it wears takes this long to tear off, per unit of weight and divided by the winch's strength. */
+  tear_seconds: number;
+  /** Loose bones this near (sideways) it pulls back on. */
+  rebuild_reach: number;
+  warning_seconds: number;
+  sweep_reach: number;
+  bite_reach: number;
+  /** How long his jaws stay open for a rope, and how long he holds on to it. */
+  bite_patience: number;
+  bite_seconds: number;
+  /** Where on its beat it started, and how far it has walked since, px. */
+  start: number;
+  travelled: number;
+}
+
 /**
  * The boss on a boss level. Plates (rocks) guard its heart, which can be taken once few are left: in rings
  * around it, or (with `snake`) in a row behind it, the heart being the snake's head. With
- * `burglar` the heart is the goblin and what guards him is the loot in his sack (no layers).
+ * `burglar` the heart is the goblin and what guards him is the loot in his sack (no layers). With `fossil`
+ * the heart is the skull of a skeleton, guarded by its own bones (no layers).
  */
 export interface BossState {
   id: string;
@@ -287,6 +335,7 @@ export interface BossState {
   expose_at: number;
   snake: SnakeState | null;
   burglar: BurglarState | null;
+  fossil: FossilState | null;
   /** Seconds between attacks (burglars: in hiding between heists). */
   action_every: number;
   actions_done: number;
@@ -302,7 +351,7 @@ export interface BossInfo {
 }
 
 export interface BossActionResult {
-  action: "throw" | "slam" | "regrow" | "barrels" | "rocks" | "dash" | "heist" | "none";
+  action: "throw" | "slam" | "regrow" | "barrels" | "rocks" | "dash" | "heist" | "stomp" | "sweep" | "bite" | "none";
   spawned: FieldItem[];
   burglar: BurglarState | null;
 }

@@ -38,8 +38,9 @@
   {"id": "smelling_salts", "name": "Smelling Salts", "rarity": "epic", "status": "live", "drop_weight": 2, "description": "Once a level, if time runs out before you've reached the goal, you get 8 more seconds", "effects": {"second_wind": 8}},
   {"id": "golden_goose", "name": "Golden Goose", "rarity": "epic", "status": "live", "drop_weight": 2, "description": "A goose waddles along the surface and lays a golden egg worth $200 for every 10 items you bring back", "effects": {"goose_every": 10}},
 
-  {"id": "midas_crown",   "name": "Midas Crown",   "rarity": "legendary", "status": "live", "drop_weight": 1, "unlocked_by": "big_haul",
-   "description": "All items are worth 20% more", "effects": {"value_mult": 0.2}},
+  {"id": "midas_crown",   "name": "Midas Crown",   "rarity": "legendary", "status": "live", "drop_weight": 1, "dropped_by": "king_rex",
+   "description": "All items are worth 30% more", "effects": {"value_mult": 0.3},
+   "notes": "King Rex wears it, and only he drops it (it was an ordinary chest trinket with +20% before)"},
   {"id": "titan_winch",   "name": "Titan Winch",   "rarity": "legendary", "status": "live", "drop_weight": 1, "unlocked_by": "rock_bottom",
    "description": "Lift extra-heavy items, and heavy loads slow you much less",
    "effects": {"max_lift_weight": 20, "strength": 2},

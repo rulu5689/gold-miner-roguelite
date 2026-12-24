@@ -20,5 +20,7 @@ class Trinket(BaseModel):
     drop_weight: float = Field(default=1, gt=0)
     #: Achievement that adds this trinket to the drop pool (None = always in it).
     unlocked_by: str | None = None
+    #: The boss that drops this trinket when it's beaten (None = found in chests like the rest).
+    dropped_by: str | None = None
     #: Free-text design notes (any language). Not shown in game.
     notes: str = ""

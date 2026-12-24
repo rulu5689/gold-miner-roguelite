@@ -1,5 +1,5 @@
 {
-  "notes": "Boss levels. A boss is built from field items, so every hook, magnet, drill and blast works on it: armour plates are rocks arranged in rings (`layers`, outermost first), and the heart in the middle can only be lifted once `expose_at` plates or fewer are left on the innermost layer. Outer layers have no rule of their own: they are simply in the way. With `snake`, the heart is the head of a snake instead, the layers are stones riding behind it (neck to tail, `spacing` px each) and all of them count toward `expose_at`; it slides along a seeded loop (engine/snake_path.py). Collecting the heart defeats the boss and passes the level (any shortfall against the money target is forgiven). Attacks happen every `action_every` seconds, cycling through `actions`; the backend picks every spot from the run seed.",
+  "notes": "Boss levels. A boss is built from field items, so every hook, magnet, drill and blast works on it: armour plates are rocks arranged in rings (`layers`, outermost first), and the heart in the middle can only be lifted once `expose_at` plates or fewer are left on the innermost layer. Outer layers have no rule of their own: they are simply in the way. With `snake`, the heart is the head of a snake instead, the layers are stones riding behind it (neck to tail, `spacing` px each) and all of them count toward `expose_at`; it slides along a seeded loop (engine/snake_path.py). With `burglar`, the heart is a goblin and his armour is the loot in his sack. With `fossil`, the heart is the skull of a skeleton that walks up and down, and its armour is its own bones (`bones`: where each sits, in px from the hip while it faces right). Collecting the heart defeats the boss and passes the level (any shortfall against the money target is forgiven). Attacks happen every `action_every` seconds, cycling through `actions`; the backend picks every spot from the run seed.",
   "bosses": [
     {
       "id": "rock_golem",
@@ -89,6 +89,61 @@
       "action_every": 1.0,
       "actions": ["heist"],
       "notes": "His armour is the 8 nuggets in his sack: a hook that hits him knocks out 4, a blast beside him 5, and he puts one back with every theft (10 at most). action_every is how long he hides between heists. Tuned with a bot that aims like a person (README, How hard is a boss?): 60 fights with a typical level-15 build, 41 wins; plain hook 25; typical + Blasting Cap 45. With radius 40 instead of 36: 46, which a playtest wanted slightly harder. He was faster at first (speed 155, 1.7 s to stuff a nugget, radius 32, 3 nuggets per hit): 17 of 40, and a playtest agreed that a moving boss was too hard to aim at. No build is a dead end: every hook type won at least 7 of 8 with three times the time."
+    },
+    {
+      "id": "king_rex",
+      "name": "King Rex",
+      "blurb": "Pull off bones before he puts them back, then take his skull.",
+      "status": "live",
+      "levels": [20],
+      "heart": "rex_skull",
+      "expose_at": 3,
+      "fossil": {
+        "speed": 70,
+        "limp_mult": 0.55,
+        "stride": 100,
+        "rest_seconds": 1.9,
+        "left": 640,
+        "right": 1232,
+        "hip_y": 735,
+        "sit_drop": 105,
+        "bones": [
+          {"id": "tail1", "part": "tail", "bone": "rex_tail_bone", "x": -101.5, "y": 12.8, "turn": -0.2, "scale": 1},
+          {"id": "tail2", "part": "tail", "bone": "rex_tail_bone", "x": -202.9, "y": 24.7, "turn": -0.02, "scale": 0.86},
+          {"id": "tail3", "part": "tail", "bone": "rex_tail_bone", "x": -289.7, "y": 17.7, "turn": 0.2, "scale": 0.73},
+          {"id": "tail4", "part": "tail", "bone": "rex_tail_bone", "x": -361, "y": -0.9, "turn": 0.32, "scale": 0.61},
+          {"id": "rib1", "part": "rib", "bone": "rex_rib", "x": 78, "y": 19, "scale": 0.86},
+          {"id": "rib2", "part": "rib", "bone": "rex_rib", "x": 112, "y": 17, "scale": 0.96},
+          {"id": "rib3", "part": "rib", "bone": "rex_rib", "x": 146, "y": 13, "scale": 0.96},
+          {"id": "rib4", "part": "rib", "bone": "rex_rib", "x": 179, "y": 2, "scale": 0.84},
+          {"id": "leg1", "part": "leg", "bone": "rex_leg", "x": 13, "y": 123},
+          {"id": "leg2", "part": "leg", "bone": "rex_leg", "x": 59, "y": 123},
+          {"id": "arm", "part": "arm", "bone": "rex_arm", "x": 211, "y": 53},
+          {"id": "jaw", "part": "jaw", "bone": "rex_jaw", "x": 376, "y": -123, "turn": 0.3}
+        ],
+        "skull": [382, -234],
+        "treasure": "rex_amber",
+        "treasure_at": [121.6, 22.8],
+        "treasure_ribs": 1,
+        "rebuild_reach": 330,
+        "blast_per_bone": 27.5,
+        "barrels": 3,
+        "more_barrels": 1,
+        "max_barrels": 4,
+        "warning_seconds": 0.9,
+        "sweep_reach": 190,
+        "tear_seconds": 0.55,
+        "bite_reach": 130,
+        "bite_patience": 2.4,
+        "bite_seconds": 1.4
+      },
+      "field_share": 0,
+      "rock_share": 0,
+      "keep_clear": 0,
+      "action_every": 4.5,
+      "actions": ["sweep", "barrels", "bite", "stomp"],
+      "throw_rocks": ["rock_small", "rock_large"],
+      "notes": "12 bones, 9 have to go. What the hook reels in is gone for good; what a blast shakes off (one bone per blast_per_bone px of its radius) he pulls back on, one per rest. A bone he wears has to be torn off first (tear_seconds x weight / the hook's strength), which is what makes TNT and a strong winch worth it: without it he fell in 36 s every time. Bot that aims like a person (README, How hard is a boss?), 36-40 fights each: Practice's build (10 picks) wins 64%, a full run's 19 picks 98% (about 50 s), a plain hook 12%. Bore Drill needs about 27 s, Blasting Cap 48 s (16 s when its pop still shook off as many bones as a barrel). Next knobs: tear_seconds (0.75) with speed 80 and action_every 4 gives 78% with 19 picks."
     }
   ]
 }

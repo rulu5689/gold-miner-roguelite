@@ -364,7 +364,7 @@ Specific pairs that do something extra together.
 | Dynamite Belt | live | epic | 2 | +1 use per level for every active enhancement | 每个主动强化 +1 次，不按层数叠加 |
 | Smelling Salts | live | epic | 2 | Once a level, if time runs out before you've reached the goal, you get 8 more seconds |  |
 | Golden Goose | live | epic | 2 | A goose waddles along the surface and lays a golden egg worth $200 for every 10 items you bring back |  |
-| Midas Crown | live | legendary | 1 | All items are worth 20% more |  |
+| Midas Crown | live | legendary | 1 | All items are worth 30% more | King Rex wears it, and only he drops it (it was an ordinary chest trinket with +20% before) |
 | Titan Winch | live | legendary | 1 | Lift extra-heavy items, and heavy loads slow you much less | 和 Heavy Duty 同时拥有时效果叠加 |
 | Hourglass of Ages | live | legendary | 1 | Every level lasts 15 seconds longer |  |
 | Loaded Dice | live | legendary | 1 | Critical hit chance +10%, and critical hits pay x3 instead of x2 |  |

@@ -598,9 +598,11 @@ const TRINKETS: Record<string, Draw> = {
     shape(ctx, "M-23 15 L-26 -14 L-12 -1 L0 -23 L12 -1 L26 -14 L23 15 Z", ramp(ctx, -20, -20, 20, 16, ...GOLD), 2.6);
     solid(ctx, rounded(-24, 13, 48, 9, 3), ramp(ctx, -24, 0, 24, 0, ...GOLD.slice(1)), 2.4);
     for (const [x, y, colors] of [[-26, -15, BLUE], [0, -24, RED], [26, -15, BLUE]] as const) solid(ctx, oval(x, y, 3.8, 3.8), slant(ctx, x, y, 4, colors), 2);
-    drawGem(ctx, 0, 4, 6.4, "#e5304f", 6);
-    for (const x of [-13, 13]) solid(ctx, oval(x, 7, 2.6, 2.6), "#4fd08a", 1.4);
-    glint(ctx, -16, 2, 1.6, 5, 0.1, 0.8);
+    // The stones as King Rex wears them: one has been missing for 66 million years
+    drawGem(ctx, 0, 5, 6.4, "#e5307f", 4);
+    drawGem(ctx, -13.5, 7, 4.4, "#4fb4e8", 4);
+    solid(ctx, new Path2D("M13.5 3 L17.5 7 L13.5 11 L9.5 7 Z"), "#4a2c0c", 1.6);
+    glint(ctx, -17, 0, 1.6, 5, 0.1, 0.8);
   },
   titan_winch: (ctx) => {
     gear(ctx, -2, 2, 24, GOLD, 10);

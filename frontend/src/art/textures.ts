@@ -10,6 +10,7 @@ import type { Mineral } from "../game/types";
 import { ART_SCALE, fillPoly, glow, hashString, oval, paint, polygon, ramp, rounded, seeded, shade, solid, sparkle, withShadow, type Ctx } from "./canvas";
 import { drawIdol } from "./companionArt";
 import { drawBarrel, drawChest, drawCrystal, drawCrystalCluster, drawMole, drawPot, drawScarab, drawSnake } from "./itemArt";
+import { rexTexture, type RexPart } from "./rexArt";
 
 export { ART_SCALE } from "./canvas";
 
@@ -806,6 +807,7 @@ export function golemTextures(scene: Phaser.Scene): { torso: string; head: strin
 }
 
 export function mineralTexture(scene: Phaser.Scene, mineral: Mineral, shape = 0, variant?: "gold" | "gem" | "rock"): string {
+  if (mineral.shape.startsWith("rex_") && !variant) return rexTexture(scene, mineral.shape.slice("rex_".length) as RexPart, shape);
   const irregular = mineral.shape === "circle" || mineral.shape === "stone_scale";
   const v = irregular ? shape % SHAPE_VARIANTS : 0;
   const key = `mineral:${mineral.id}:${v}${variant ? `:${variant}` : ""}`;

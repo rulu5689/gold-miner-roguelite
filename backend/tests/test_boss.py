@@ -69,7 +69,7 @@ def test_boss_level_has_no_random_loot():
 def test_only_boss_levels_have_a_boss():
     run = game_engine.new_run("r", 3, content)
     at = {level: b.id for b in content.bosses for level in b.levels}
-    assert at == {5: "rock_golem", 10: "rock_snake", 15: "nugget_burglar"}
+    assert at == {5: "rock_golem", 10: "rock_snake", 15: "nugget_burglar", 20: "king_rex"}
     for _ in range(16):
         assert (run.boss.id if run.boss else None) == at.get(run.level)
         run.money = 10**9

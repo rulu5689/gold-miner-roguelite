@@ -4,7 +4,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field, model_validator
 
-BossAction = Literal["throw", "slam", "regrow", "barrels", "rocks", "dash", "heist"]
+BossAction = Literal["throw", "slam", "regrow", "barrels", "rocks", "dash", "heist", "stomp", "sweep", "bite"]
 
 
 class PlateLayer(BaseModel):
@@ -72,12 +72,73 @@ class BurglarSpec(BaseModel):
     max_barrels: int = Field(default=0, ge=0)
 
 
+class BoneSlot(BaseModel):
+    """Where one bone sits on a fossil: measured from its hip while it faces right (world px)."""
+
+    id: str
+    part: Literal["tail", "rib", "leg", "arm", "jaw"]
+    #: Mineral id of the bone that belongs here.
+    bone: str
+    x: float
+    y: float
+    #: How the frontend shows it: turned this far (radians), and this much bigger or smaller.
+    turn: float = 0
+    scale: float = Field(default=1, gt=0)
+
+
+class FossilSpec(BaseModel):
+    """What makes a boss a fossil: a skeleton that walks up and down the field. Its armour is its own bones;
+    what a blast shakes off it puts back on, what the hook reels in is gone for good."""
+
+    #: World px per second while it walks, and with one leg.
+    speed: float = Field(gt=0)
+    limp_mult: float = Field(gt=0, le=1)
+    #: It walks this far (px), then stands still and sniffs for this long (seconds).
+    stride: float = Field(gt=0)
+    rest_seconds: float = Field(gt=0)
+    #: Its hip stays between these (world x) at this height (world y); without legs it sits this much lower.
+    left: float
+    right: float
+    hip_y: float
+    sit_drop: float = Field(ge=0)
+    #: Its bones. Tail bones are listed from the hip out: when one goes the rest close up.
+    bones: list[BoneSlot] = Field(min_length=1)
+    #: Where its skull (the heart) sits.
+    skull: tuple[float, float]
+    #: Something valuable inside its ribs (a mineral id): can be taken once this many ribs or fewer are on.
+    treasure: str
+    treasure_at: tuple[float, float]
+    treasure_ribs: int = Field(ge=0)
+    #: Loose bones within this distance (sideways) it pulls back on while it rests.
+    rebuild_reach: float = Field(gt=0)
+    #: A blast shakes loose one bone for every this many px of its radius, and at least one: a TNT barrel
+    #: takes off a whole armful, Blasting Cap's little pop a single bone.
+    blast_per_bone: float = Field(gt=0)
+    #: TNT on its ground at the start; "barrels" drops this many more, up to max_barrels at a time.
+    barrels: int = Field(default=0, ge=0, le=6)
+    more_barrels: int = Field(default=0, ge=0)
+    max_barrels: int = Field(default=0, ge=0)
+    #: The hook has to tear a bone off: it takes this long per unit of weight, divided by the hook's strength.
+    #: (Bones that already lie on the ground come along right away.)
+    tear_seconds: float = Field(default=0, ge=0)
+    #: It roars this long before a sweep, a bite or a stomp.
+    warning_seconds: float = Field(gt=0)
+    #: "sweep": its tail knocks back a hook on its way out within this distance of the tail.
+    sweep_reach: float = Field(ge=0)
+    #: "bite": its jaws stay open for `bite_patience` seconds, and a rope that comes within reach of its mouth
+    #: (it can lift and duck its head) is held for `bite_seconds`.
+    bite_reach: float = Field(ge=0)
+    bite_patience: float = Field(ge=0)
+    bite_seconds: float = Field(ge=0)
+
+
 class Boss(BaseModel):
     """A boss built from field items: armour that has to go before its heart can be taken.
 
     Usually the armour is rocks in rings around the heart. With `snake`, the heart is the snake's head and
     the armour follows it in a row (`layers` from the neck to the tail). With `burglar`, the heart is a
-    goblin and the armour is the loot in his sack (no `layers`).
+    goblin and the armour is the loot in his sack (no `layers`). With `fossil`, the heart is the skull of
+    a skeleton and the armour is its bones (no `layers`).
     """
 
     id: str
@@ -92,10 +153,11 @@ class Boss(BaseModel):
     #: The armour, outermost layer first. Outer layers are cover: the hook has to get past them.
     layers: list[PlateLayer] = Field(default_factory=list)
     #: The heart can be lifted once this many plates or fewer are left (rings: on the innermost layer;
-    #: snakes: on the whole body; burglars: nuggets in the sack).
+    #: snakes: on the whole body; burglars: nuggets in the sack; fossils: bones on the skeleton).
     expose_at: int = Field(ge=0)
     snake: SnakeSpec | None = None
     burglar: BurglarSpec | None = None
+    fossil: FossilSpec | None = None
     #: Share of the level's normal field value that stays around the boss (0: the field is the boss's alone).
     field_share: float = Field(ge=0, le=1)
     #: Share of the field's rocks that stay (so rocky themes don't bury the boss).
@@ -125,10 +187,25 @@ class Boss(BaseModel):
             if self.expose_at >= len(self.burglar.sack) or len(self.burglar.sack) > self.burglar.sack_max:
                 raise ValueError("the sack must hold more than expose_at and at most sack_max")
             return self
+        if self.fossil:
+            if self.snake or self.layers:
+                raise ValueError("a fossil's armour is its bones, not plates")
+            if not set(self.actions) <= {"stomp", "sweep", "bite", "barrels"}:
+                raise ValueError("fossils only stomp, sweep, bite and shake TNT loose")
+            ids = [slot.id for slot in self.fossil.bones]
+            if len(set(ids)) < len(ids):
+                raise ValueError("every bone needs its own place")
+            if self.expose_at >= len(ids):
+                raise ValueError("expose_at must be below the number of bones")
+            if self.fossil.left >= self.fossil.right:
+                raise ValueError("a fossil needs room to walk")
+            return self
         if not self.layers:
             raise ValueError("a boss needs armour")
         if "heist" in self.actions:
             raise ValueError("only burglars go on heists")
+        if {"stomp", "sweep", "bite"} & set(self.actions):
+            raise ValueError("only fossils stomp, sweep and bite")
         if len({layer.plate for layer in self.layers}) < len(self.layers):
             raise ValueError("each layer needs its own kind of plate")
         if self.snake:
@@ -189,12 +266,23 @@ class BurglarState(BurglarSpec):
     travelled: float = 0
 
 
+class FossilState(FossilSpec):
+    """A fossil on the current level. It walks up and down between `left` and `right`: where it is and which
+    way it faces follow from one number, `travelled`."""
+
+    #: Where on its beat it started: up to right - left it's walking right, after that back left.
+    start: float
+    #: How far it has walked (px). The frontend walks it and says so whenever a rule needs it.
+    travelled: float = 0
+
+
 class BossState(BaseModel):
     """The boss on the current level."""
 
     id: str
     name: str
-    #: Where the heart is (rings: the plates stand around it; snakes, burglars: when last heard of).
+    #: Where the heart is (rings: the plates stand around it; snakes, burglars: when last heard of;
+    #: fossils: where the hip was).
     x: float
     y: float
     heart: str
@@ -203,6 +291,7 @@ class BossState(BaseModel):
     expose_at: int
     snake: SnakeState | None = None
     burglar: BurglarState | None = None
+    fossil: FossilState | None = None
     action_every: float
     #: Attacks so far this level.
     actions_done: int = 0

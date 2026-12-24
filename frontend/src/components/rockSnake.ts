@@ -2,7 +2,7 @@ import Phaser from "phaser";
 import { SNAKE_GLOW } from "../art/textures";
 import { LUMP_SPEED, Slither } from "../game/snake";
 import type { BossState } from "../game/types";
-import type { BossBody } from "./bossBody";
+import { drawStunned, type BossBody } from "./bossBody";
 
 const SPINE = 0x2b3324;
 const SPINE_HURT = 0x8c3b2a;
@@ -142,8 +142,10 @@ export class RockSnake implements BossBody {
     }
     this.drawRattle(g);
     if (this.headless) return;
-    if (this.slither.staggered) this.drawStunned(g);
-    else this.drawTongue(g);
+    if (this.slither.staggered) {
+      const { x, y } = this.slither.at(0);
+      drawStunned(g, x, y, this.clock, 44);
+    } else this.drawTongue(g);
   }
 
   /** A ring around every rock it's going to swallow, brighter as it gets close. */
@@ -168,21 +170,6 @@ export class RockSnake implements BossBody {
       const r = 8 - k * 1.3;
       g.fillStyle(0x6b4a1c, 1).fillCircle(x, y, r);
       g.fillStyle(0xe0a94a, 1).fillCircle(x - 1, y - 1.5, r * 0.68);
-    }
-  }
-
-  /** The head can be taken: a golden glow around it, and stars circling it. */
-  private drawStunned(g: Phaser.GameObjects.Graphics): void {
-    const { x, y } = this.slither.at(0);
-    const pulse = 0.5 + 0.5 * Math.sin(this.clock * 7);
-    for (let k = 0; k < 4; k++) g.fillStyle(0xffd54f, 0.1 + 0.05 * pulse).fillCircle(x, y, 44 + k * 8 + pulse * 6);
-    for (let k = 0; k < 4; k++) {
-      const a = this.clock * 3.2 + (k * Math.PI) / 2;
-      const sx = x + Math.cos(a) * 62;
-      const sy = y + Math.sin(a) * 50;
-      g.fillStyle(0xfff3b0, 1);
-      g.fillTriangle(sx - 9, sy, sx + 9, sy, sx, sy - 3.5).fillTriangle(sx - 9, sy, sx + 9, sy, sx, sy + 3.5);
-      g.fillTriangle(sx, sy - 9, sx, sy + 9, sx - 3.5, sy).fillTriangle(sx, sy - 9, sx, sy + 9, sx + 3.5, sy);
     }
   }
 

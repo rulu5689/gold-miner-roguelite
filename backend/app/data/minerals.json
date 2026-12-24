@@ -25,5 +25,12 @@
   {"id": "snake_body_stone", "name": "Snake Body Stone", "category": "rock", "size": "medium", "shape": "stone_scale", "radius": 27, "weight": 6, "value": 70, "color": "#6d7a5b", "spawn_weight": 1, "min_level": 1, "spawns": false},
   {"id": "snake_tail_stone", "name": "Snake Tail Stone", "category": "rock", "size": "medium", "shape": "stone_scale", "radius": 22, "weight": 4, "value": 45, "color": "#8a9470", "spawn_weight": 1, "min_level": 1, "spawns": false},
   {"id": "snake_head", "name": "Rock Snake Head", "category": "boss", "size": "medium", "shape": "snake_head", "radius": 36, "weight": 8, "value": 2600, "color": "#4d5a48", "spawn_weight": 1, "min_level": 1, "spawns": false},
-  {"id": "goblin", "name": "Nugget Burglar", "category": "boss", "size": "medium", "shape": "goblin", "radius": 36, "weight": 5, "value": 4000, "color": "#7fa650", "spawn_weight": 1, "min_level": 1, "spawns": false}
+  {"id": "goblin", "name": "Nugget Burglar", "category": "boss", "size": "medium", "shape": "goblin", "radius": 36, "weight": 5, "value": 4000, "color": "#7fa650", "spawn_weight": 1, "min_level": 1, "spawns": false},
+  {"id": "rex_tail_bone", "name": "Rex Tail Bone", "category": "rock", "size": "medium", "shape": "rex_tail", "radius": 27, "weight": 4, "value": 100, "color": "#b58c58", "spawn_weight": 1, "min_level": 1, "spawns": false},
+  {"id": "rex_rib", "name": "Rex Rib", "category": "rock", "size": "medium", "shape": "rex_rib", "radius": 26, "weight": 3, "value": 100, "color": "#b58c58", "spawn_weight": 1, "min_level": 1, "spawns": false},
+  {"id": "rex_leg", "name": "Rex Leg", "category": "rock", "size": "large", "shape": "rex_leg", "radius": 42, "weight": 8, "value": 220, "color": "#b58c58", "spawn_weight": 1, "min_level": 1, "spawns": false},
+  {"id": "rex_arm", "name": "Rex Arm", "category": "rock", "size": "medium", "shape": "rex_arm", "radius": 24, "weight": 2, "value": 150, "color": "#b58c58", "spawn_weight": 1, "min_level": 1, "spawns": false},
+  {"id": "rex_jaw", "name": "Rex Jaw", "category": "rock", "size": "large", "shape": "rex_jaw", "radius": 40, "weight": 7, "value": 220, "color": "#b58c58", "spawn_weight": 1, "min_level": 1, "spawns": false},
+  {"id": "rex_amber", "name": "Warm Amber", "category": "gem", "size": "medium", "shape": "rex_amber", "radius": 38, "weight": 5, "value": 1500, "color": "#ffb52e", "spawn_weight": 1, "min_level": 1, "spawns": false},
+  {"id": "rex_skull", "name": "King Rex's Skull", "category": "boss", "size": "large", "shape": "rex_skull", "radius": 66, "weight": 9, "value": 5500, "color": "#b58c58", "spawn_weight": 1, "min_level": 1, "spawns": false}
 ]

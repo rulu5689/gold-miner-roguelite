@@ -225,6 +225,29 @@ class Sound {
     for (let i = 0; i < 4; i++) this.tone(2300 + Math.random() * 1200, 0.12, { gain: 0.05, at: 0.1 + i * 0.06 });
   }
 
+  /** King Rex roars: he's about to do something. */
+  roar(): void {
+    this.noise(0.95, { type: "lowpass", freq: 1300, to: 240, q: 1.6, gain: 0.34, attack: 0.09 });
+    this.tone(128, 0.9, { type: "sawtooth", gain: 0.2, to: 58, attack: 0.07, filter: 720 });
+    this.tone(191, 0.7, { type: "sawtooth", gain: 0.08, to: 84, attack: 0.05, filter: 900 });
+  }
+
+  /** A bone is about to tear off: the rope creaks for this long. */
+  creak(seconds: number): void {
+    for (let at = 0; at < seconds; at += 0.09) this.tone(90 + 90 * (at / seconds) + Math.random() * 20, 0.08, { type: "sawtooth", gain: 0.06, to: 150, at, filter: 900 });
+  }
+
+  /** His jaws snap shut. */
+  snap(): void {
+    this.noise(0.07, { type: "bandpass", freq: 1900, q: 1.2, gain: 0.34, attack: 0.001 });
+    this.tone(210, 0.12, { type: "square", gain: 0.13, to: 80, filter: 900 });
+  }
+
+  /** Old bones knocking against each other. */
+  bones(count = 5): void {
+    for (let i = 0; i < count; i++) this.tone(620 + Math.random() * 760, 0.07, { type: "triangle", gain: 0.13, to: 420, at: i * 0.055 + Math.random() * 0.02, attack: 0.002 });
+  }
+
   shatter(): void {
     for (let i = 0; i < 6; i++) this.tone(2200 + Math.random() * 2600, 0.25, { gain: 0.05, at: i * 0.035 });
     this.noise(0.15, { type: "highpass", freq: 5000, gain: 0.1 });

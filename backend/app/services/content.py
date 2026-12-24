@@ -199,6 +199,11 @@ def load_bosses() -> tuple[Boss, ...]:
         for mineral_id in [*b.burglar.sack, *b.burglar.nuggets] if b.burglar else []:
             if mineral_id not in by_id or by_id[mineral_id].category != "gold":
                 raise RegisterError(f"boss {b.id}: a burglar steals nuggets, not {mineral_id!r}")
+        for slot in b.fossil.bones if b.fossil else []:
+            if slot.bone not in by_id or by_id[slot.bone].category != "rock":
+                raise RegisterError(f"boss {b.id}: bones must be rocks (so drills work on them), not {slot.bone!r}")
+        if b.fossil and (b.fossil.treasure not in by_id or by_id[b.fossil.treasure].category != "gem"):
+            raise RegisterError(f"boss {b.id}: its treasure must be a gem, not {b.fossil.treasure!r}")
         if by_id[b.heart].category != "boss":
             raise RegisterError(f"boss {b.id}: the heart must have category 'boss'")
         if b.status != "live":
@@ -207,6 +212,12 @@ def load_bosses() -> tuple[Boss, ...]:
             if level in seen_levels:
                 raise RegisterError(f"level {level} has two bosses: {seen_levels[level]} and {b.id}")
             seen_levels[level] = b.id
+    live = {b.id for b in bosses if b.status == "live"}
+    for t in load_trinkets():
+        if t.dropped_by is not None and t.status == "live" and t.dropped_by not in live:
+            raise RegisterError(f"{t.id}: dropped by {t.dropped_by!r}, which isn't a live boss, so it could never drop")
+        if t.dropped_by is not None and t.unlocked_by is not None:
+            raise RegisterError(f"{t.id}: a boss's own trinket needs no achievement")
     return tuple(b for b in bosses if b.status == "live")
 
 

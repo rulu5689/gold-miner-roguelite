@@ -40,7 +40,7 @@ export class LevelEndScene extends Phaser.Scene {
     const heading = boss_name
       ? boss_defeated
         ? `${boss_name} defeated!`
-        : `The ${boss_name} wins`
+        : `${boss_name} wins`
       : run.practice
       ? passed
         ? `Level ${run.level}: passed!`

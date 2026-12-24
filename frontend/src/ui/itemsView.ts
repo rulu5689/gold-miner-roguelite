@@ -177,6 +177,7 @@ function trinketEntries(ctx: ItemsContext): Entry[] {
       const owned = ctx.run?.trinkets.includes(t.id) ? 1 : 0;
       const by = t.unlocked_by ? ctx.achievements.find((a) => a.id === t.unlocked_by) : undefined;
       const locked = by && !(by.id in ctx.profile.achievements) ? `Unlock the achievement “${by.name}” (${by.description}) to add it to golden chests.` : "";
+      const boss = t.dropped_by && !owned && !ctx.profile.discovered.includes(t.id) ? "Somebody down there is wearing it. Beat them, and it's yours." : "";
       return {
         id: t.id,
         name: t.name,
@@ -186,7 +187,7 @@ function trinketEntries(ctx: ItemsContext): Entry[] {
         owned,
         bagged: owned > 0 && !ctx.run?.equipped.includes(t.id),
         known: !locked && (owned > 0 || ctx.profile.discovered.includes(t.id)),
-        locked,
+        locked: locked || boss,
       };
     });
 }
