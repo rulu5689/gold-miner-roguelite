@@ -110,7 +110,7 @@ After any bounce the hook snaps toward the nearest treasure ahead, so bank shots
 | Tithe Shrine | 10% of every haul goes to a shrine; at the end of a level with $500+ saved, it buys you a random trinket |
 | Crit Cascade | A critical hit refills one use of a random active |
 | Knockout Coin | Hauls worth $300+ knock the rock nearest the winch out of the field |
-| Jackpot Bell | A throw that brings back 3+ items pays double for every item in it |
+| Jackpot Bell | A throw that brings back 3+ items pays 50% more for every item in it |
 | Scrap Baron | Every 5 rocks you bring back pay $250 and add +1% to all values |
 | Family Heirloom | Every level you finish without using an active adds +5% to all values (up to +30%) |
 | Gold Rain Totem | Every 20 s, 2 nuggets fall into the field (3 showers per level) |

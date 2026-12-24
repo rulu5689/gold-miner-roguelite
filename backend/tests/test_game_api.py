@@ -178,4 +178,4 @@ def test_a_haul_leaves_out_what_its_own_knockout_coin_hit():
     game_engine._recompute(state, game_content())
     items = client.post(f"/game/runs/{rid}/haul", json={"item_ids": [0, 1, 2]}).json()["items"]
     assert [i["item_id"] for i in items] == [0, 2] and items[0]["destroyed_ids"] == [1]
-    assert [i["value"] for i in items] == [1200, 100]  # still a haul of 3 for the Jackpot Bell
+    assert [i["value"] for i in items] == [900, 75]  # still a haul of 3 for the Jackpot Bell

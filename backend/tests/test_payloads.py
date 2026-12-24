@@ -208,8 +208,9 @@ def test_knockout_coin_removes_the_rock_nearest_the_winch():
     assert ids(run.items) == [2]
 
 
-def test_jackpot_bell_doubles_big_throws():
+def test_jackpot_bell_pays_half_again_for_big_throws():
     mult = 1 + fx("jackpot_bell").jackpot_mult
+    assert mult == 1.5
     run = make_run([item(0, "gold_large", 400, 400), item(1, "gold_large", 500, 400)], {"jackpot_bell": 1})
     assert game_engine.collect_item(run, 0, content, haul_size=2).value == 400
     assert game_engine.collect_item(run, 1, content, haul_size=3).value == round(400 * mult)

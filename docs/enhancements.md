@@ -107,7 +107,7 @@ Ideas that change how the game plays, not just its numbers.
 | Crystal Garden | live | passive | 1 | When you collect a crystal's last shard, a new cluster grows somewhere else (once per crystal) |  | Balance: crystals pay ~1.5x over a level. Live (the simulator does not model it). |
 | Snake Charmer | live | passive | 1 | Snakes don't bite you any more: hook them and sell them for $80 |  | Balance: removes a danger and adds a little income; double with Beastmaster. Live (the simulator does not model it). |
 | Family Heirloom | live | passive | 1 | Every level you finish without using an active adds +5% to all values for the rest of the run (up to +30%) |  | Balance: an anti-synergy with actives, on purpose. Live (the simulator does not model it). |
-| Jackpot Bell | live | passive | 1 | If a single throw brings back 3 or more items, the bell rings and the whole haul is worth double |  | Balance: only multi-grab builds trigger it; that's the point. Live (the simulator does not model it). |
+| Jackpot Bell | live | passive | 1 | If a single throw brings back 3 or more items, the bell rings and the whole haul is worth 50% more |  | Balance: only multi-grab builds trigger it; that's the point. +50% (it was double, which was +45% to +82% money for the builds that ring it often). Live (the simulator does not model it). |
 | Scrap Baron | live | passive | 1 | Rocks you bring back are melted into scrap: every 5 scrap pays $250 and adds +1% to all values |  | Balance: turns rocks from junk into a slow-burn investment. Live (the simulator does not model it). |
 
 ## Planned: payload
