@@ -1,4 +1,4 @@
-import type { RunState, Trinket } from "./types";
+import type { RunState } from "./types";
 
 type Loadout = Pick<RunState, "trinkets" | "equipped" | "trinket_slots">;
 
@@ -19,12 +19,4 @@ export function clickTrinket(run: Loadout, picked: string | null, id: string): {
   if (!run.trinkets.includes(id)) return { equipped, picked };
   if (equipped.length < run.trinket_slots) return { equipped: [...equipped, id], picked: null };
   return { equipped, picked: picked === id ? null : id };
-}
-
-/** The level screen's line: "Trinkets: Lucky Charm · Copper Coin   (+1 in your bag)". */
-export function trinketLine(run: Loadout, defs: ReadonlyMap<string, Pick<Trinket, "name">>): string {
-  if (run.trinkets.length === 0) return "";
-  const names = run.equipped.map((id) => defs.get(id)?.name ?? id).join(" · ");
-  const bag = inBag(run).length;
-  return `Trinkets: ${names || "none in use"}${bag > 0 ? `   (+${bag} in your bag)` : ""}`;
 }

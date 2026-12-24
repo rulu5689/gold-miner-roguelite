@@ -18,6 +18,7 @@ import type { SaveCodes } from "../game/saveCode";
 import { continueWith, storeSavedRun, type LevelStart, type SavedRun } from "../game/savedRun";
 import { ACTIVE_KEYS, canUseActive } from "../game/actives";
 import { firstRockInLine } from "../game/pickaxe";
+import { inBag } from "../game/trinkets";
 import { RequestLine } from "../game/requestLine";
 import { applyModifiers, DEFAULT_HOOK_PARAMS } from "../game/hookParams";
 import { GROUND_Y, HOOK_ORIGIN } from "../game/layout";
@@ -25,14 +26,13 @@ import { saveProfile } from "../game/profile";
 import { motionAt } from "../game/motion";
 import type { BurglarState, CollectResult, CompanionResult, FieldItem, GrabResult, Mineral, RunState, Transformation, Trinket, Upgrade } from "../game/types";
 import { ActiveButton, Hud, pauseButton } from "../ui/hud";
+import { kindColor, rarityColor } from "../ui/icon";
 import { aim, FrameWatch, setGraphics, sharpness } from "../ui/screen";
 import { panel, textStyle } from "../ui/style";
-import { forTouch } from "../ui/touch";
 import type { BossBody } from "../components/bossBody";
 import { Goblin } from "../components/goblin";
 import { Golem } from "../components/golem";
 import { RockSnake } from "../components/rockSnake";
-import { trinketLine } from "../game/trinkets";
 import { bossRadius, bossWords, guardsHeart, isFood, isPlate, isSolid, stripGoal, stripProgress } from "../game/boss";
 import { closeUp, LUMP_SPEED } from "../game/snake";
 
@@ -286,9 +286,8 @@ export class GameScene extends Phaser.Scene {
     this.lightning = this.add.graphics().setDepth(HOOK_DEPTH + 1).setBlendMode("ADD");
 
     this.hud = new Hud(this);
-    this.hud.setUpgrades(this.upgradeSummary());
-    this.hud.setTrinkets(this.trinketSummary());
-    this.hud.setTransformations(this.transformationNames());
+    this.showBuild();
+    this.hud.setTransformations(this.transformationBadges());
     this.hud.setTheme(this.run.practice ? `${this.run.archetype_name} · Practice` : this.run.archetype_name);
     this.createActiveButtons();
     pauseButton(this, this.hud.root, () => {
@@ -942,7 +941,7 @@ export class GameScene extends Phaser.Scene {
     const fresh = res.transformations.filter((id) => !this.run.transformations.includes(id));
     this.run.transformations = res.transformations;
     if (fresh.length > 0) {
-      this.hud.setTransformations(this.transformationNames());
+      this.hud.setTransformations(this.transformationBadges());
       this.miner.wear(res.transformations);
       fresh.forEach((id, i) => this.time.delayedCall(i * 2400, () => this.banner(id)));
     }
@@ -950,7 +949,7 @@ export class GameScene extends Phaser.Scene {
       this.run.trinkets.push(res.trinket.id);
       this.run.equipped = res.equipped;
       this.trinketDefs.set(res.trinket.id, res.trinket);
-      this.hud.setTrinkets(this.trinketSummary());
+      this.showBuild();
     }
     if (res.charges_added > 0) for (const id of Object.keys(this.run.active_charges)) this.run.active_charges[id] += res.charges_added;
     if (res.refilled) this.run.active_charges[res.refilled] = (this.run.active_charges[res.refilled] ?? 0) + 1;
@@ -1324,8 +1323,8 @@ export class GameScene extends Phaser.Scene {
 
   // --- Transformations ------------------------------------------------------------------------
 
-  private transformationNames(): string[] {
-    return this.run.transformations.map((id) => this.transformationDefs.get(id)?.name ?? id);
+  private transformationBadges(): { id: string; name: string }[] {
+    return this.run.transformations.map((id) => ({ id, name: this.transformationDefs.get(id)?.name ?? id }));
   }
 
   /** The level number, its theme and a line about it, fading out over the first seconds. */
@@ -1409,19 +1408,14 @@ export class GameScene extends Phaser.Scene {
   // --- Active enhancements ----------------------------------------------------
 
   private createActiveButtons(): void {
-    const w = 250;
-    const h = forTouch(64, 44);
-    this.actives.forEach((_, i) => {
-      const y = UI_HEIGHT - 14 - (this.actives.length - i) * (h + 8);
-      this.activeButtons.push(new ActiveButton(this, this.hud.root, UI_WIDTH - 16 - w, y, w, h, ACTIVE_KEYS[i], () => this.useActive(i)));
-    });
+    this.activeButtons = this.actives.map((active, i) => new ActiveButton(this, this.hud.root, i, this.actives.length, active.id, ACTIVE_KEYS[i], () => this.useActive(i)));
   }
 
   private updateActiveButtons(): void {
     this.actives.forEach((active, i) => {
       const charges = this.run.active_charges[active.id] ?? 0;
       const usable = charges > 0 && active.action !== null && canUseActive(active.action, this.hook.state, this.hook.carried.length, this.carriedRocks().length);
-      this.activeButtons[i].set(active.name, charges, usable);
+      this.activeButtons[i].set(charges, usable);
     });
   }
 
@@ -1685,15 +1679,15 @@ export class GameScene extends Phaser.Scene {
     return { text: stripGoal(boss, this.guardsLeft), share: stripped / toStrip, done: false };
   }
 
-  private trinketSummary(): string {
-    return trinketLine(this.run, this.trinketDefs);
-  }
-
-  private upgradeSummary(): string {
-    const owned = Object.entries(this.run.upgrades)
-      .filter(([id]) => this.upgradeDefs.get(id)?.kind !== "active") // actives have their own buttons
-      .map(([id, n]) => `${this.upgradeDefs.get(id)?.name ?? id}${n > 1 ? ` x${n}` : ""}`);
-    return owned.length ? `Upgrades: ${owned.join(" · ")}` : "";
+  /** Trinkets in use and enhancements as icons at the bottom of the screen. */
+  private showBuild(): void {
+    const trinkets = this.run.equipped.flatMap((id) => {
+      const t = this.trinketDefs.get(id);
+      return t ? [{ id, name: t.name, description: t.description, count: 1, color: rarityColor(t) }] : [];
+    });
+    const item = (u: Upgrade) => ({ id: u.id, name: u.name, description: u.description, count: this.run.upgrades[u.id] ?? 0, color: kindColor(u) });
+    const passives = Object.keys(this.run.upgrades).flatMap((id) => this.upgradeDefs.get(id) ?? []).filter((u) => u.kind !== "active");
+    this.hud.setBuild(trinkets, passives.map(item), this.actives.map(item), inBag(this.run).length);
   }
 
   /** The hook, its rope and everything that glows around it. */

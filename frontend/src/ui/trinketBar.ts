@@ -1,14 +1,15 @@
 import type Phaser from "phaser";
 import { clickTrinket, inBag } from "../game/trinkets";
 import type { RunState, Trinket } from "../game/types";
+import { icon } from "./icon";
 import { panel, RARITY_COLOR, textStyle } from "./style";
 import { forTouch, TOUCH } from "./touch";
 
 export const TRINKET_BAR_W = 1160;
-export const TRINKET_BAR_H = forTouch(180, 138);
+export const TRINKET_BAR_H = forTouch(180, 150);
 const PAD = 20;
-const SLOT_W = 176;
-const SLOT_H = forTouch(54, 40);
+const SLOT_W = 190;
+const SLOT_H = forTouch(56, 50);
 const SLOT_GAP = 10;
 const CHIP_GAP = 8;
 /** Bag chips shrink when there are too many to fit. */
@@ -18,7 +19,7 @@ const CHIP_SIZES = [
       { height: 42, rowGap: 6, font: 17, maxRows: 3 },
       { height: 32, rowGap: 4, font: 15, maxRows: 4 },
     ],
-    [{ height: 28, rowGap: 6, font: 15, maxRows: 3 }],
+    [{ height: 32, rowGap: 5, font: 15, maxRows: 3 }],
   ),
   { height: 20, rowGap: 5, font: 12, maxRows: 4 },
 ];
@@ -162,9 +163,13 @@ export class TrinketBar {
     return this.options.fresh.has(id) ? `${this.name(id)}  NEW` : this.name(id);
   }
 
+  private chipHeight(font: number): number {
+    return CHIP_SIZES.find((size) => size.font === font)?.height ?? SLOT_H;
+  }
+
   private chipWidth(id: string, font: number): number {
     const probe = this.scene.add.text(0, 0, this.label(id), textStyle(font));
-    const w = probe.width + 22;
+    const w = probe.width + 26 + Math.min(this.chipHeight(font) - 6, font * 2.5);
     probe.destroy();
     return w;
   }
@@ -178,15 +183,20 @@ export class TrinketBar {
       const held = id === this.picked;
       const target = this.picked !== null && active; // the next click swaps this one out
       g.clear();
-      g.fillStyle(active ? 0x4a3019 : 0x1c120b, active ? 1 : 0.9).fillRoundedRect(x, y, w, h, 10);
-      g.fillStyle(color, active ? 0.95 : 0.5).fillRoundedRect(x, y, 7, h, { tl: 10, bl: 10, tr: 0, br: 0 });
+      g.fillStyle(0x000000, 0.35).fillRoundedRect(x + 1, y + 3, w, h, 10);
+      g.fillStyle(active ? 0x5e3b1f : 0x24160c, 1).fillRoundedRect(x, y, w, h, 10);
+      g.fillStyle(color, active ? 0.42 : 0.2).fillRoundedRect(x, y, w, h, 10);
+      g.fillStyle(0xffffff, active ? 0.12 : 0.05).fillRoundedRect(x + 3, y + 2, w - 6, h * 0.42, 8);
       g.lineStyle(focused || held ? 3 : 2, held ? 0xffd54f : focused ? 0xfff3d6 : target ? 0xffb74d : color, focused || held || target ? 1 : active ? 0.9 : 0.45).strokeRoundedRect(x, y, w, h, 10);
     };
     paint(id === this.focus);
     this.borders.set(id, paint);
     this.content.add(g);
-    const text = scene.add.text(x + w / 2 + 3, y + h / 2, this.label(id), textStyle(size, active ? "#fff3d6" : "#cbbdb2")).setOrigin(0.5);
-    if (text.width > w - 18) text.setScale((w - 18) / text.width);
+    const pic = Math.min(h - 6, size * 2.5);
+    this.content.add(icon(scene, id, x + 7 + pic / 2, y + h / 2, pic).setAlpha(active ? 1 : 0.8));
+    const room = w - pic - 20;
+    const text = scene.add.text(x + pic + 12, y + h / 2, this.label(id), textStyle(size, active ? "#fff3d6" : "#cbbdb2")).setOrigin(0, 0.5);
+    if (text.width > room) text.setScale(room / text.width);
     this.content.add(text);
     const reach = forTouch(active ? 12 : 2, 0);
     const zone = scene.add.zone(x, y - reach, w, h + 2 * reach).setOrigin(0).setInteractive({ useHandCursor: true });

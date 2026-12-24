@@ -1,6 +1,8 @@
 import type Phaser from "phaser";
+import { BoardImage } from "../art/plates";
 import type { Profile } from "../game/profile";
 import type { Achievement, RunState, Transformation, Trinket, Upgrade } from "../game/types";
+import { icon, kindColor, medal, TRANSFORMATION_COLOR } from "./icon";
 import { tabs } from "./menu";
 import { panel, RARITY_COLOR, textStyle, titleStyle } from "./style";
 import { forTouch } from "./touch";
@@ -29,9 +31,19 @@ interface Entry {
   locked: string;
 }
 
-const COLS = 8;
-const TILE_W = 150;
-const TILE_H = 54;
+/** The room for tiles. */
+const GRID = { top: 192, height: 434, width: 1200 };
+const TILE_MAX = 112;
+const TILE_GAP = 9;
+
+/** The largest tiles that all fit, and how many go in a row. */
+export function tileSize(count: number, { width, height }: { width: number; height: number } = GRID, gap = TILE_GAP, max = TILE_MAX): { size: number; columns: number } {
+  for (let size = max; size > 24; size--) {
+    const columns = Math.floor((width + gap) / (size + gap));
+    if (Math.ceil(count / columns) * (size + gap) - gap <= height) return { size, columns: Math.min(columns, Math.max(1, count)) };
+  }
+  return { size: 24, columns: Math.floor((width + gap) / (24 + gap)) };
+}
 
 /** The Items screen: every live enhancement, trinket and transformation, what you own this run, and what you've found so far. */
 export function itemsView(
@@ -45,44 +57,97 @@ export function itemsView(
   const groups = [enhancementEntries(ctx), trinketEntries(ctx), transformationEntries(ctx)];
   const entries = groups[tab];
   const known = entries.filter((e) => e.known).length;
-  parent.add(scene.add.text(width / 2, 62, "Items", titleStyle(54)).setOrigin(0.5));
-  parent.add(scene.add.text(width / 2, 112, `Found ${known} / ${entries.length}${ctx.run ? (tab === 1 ? "   ·   gold border = in use, brown border = in your bag" : "   ·   gold border = owned this run") : ""}`, textStyle(20, "#f3e5c0")).setOrigin(0.5));
+  parent.add(scene.add.text(width / 2, 50, "Items", titleStyle(54)).setOrigin(0.5));
+  parent.add(scene.add.text(width / 2, 100, `Found ${known} / ${entries.length}${ctx.run ? (tab === 1 ? "   ·   bright = in use, dim = in your bag" : "   ·   bright = owned this run") : ""}`, textStyle(20, "#f3e5c0")).setOrigin(0.5));
   const labels = ["Enhancements", "Trinkets", "Transformations"].map((l, i) => `${l} ${groups[i].filter((e) => e.known).length}/${groups[i].length}`);
-  tabs(scene, parent, width / 2 - 330, 140, labels, tab, onTab);
+  tabs(scene, parent, width / 2 - 330, 130, labels, tab, onTab);
 
-  // Detail panel at the bottom, filled on hover
-  const dy = 640;
-  parent.add(panel(scene, width / 2 - 560, dy, 1120, 110, 0.9));
-  const title = scene.add.text(width / 2 - 536, dy + 14, forTouch("Tap an item to see what it does", "Hover an item to see what it does"), textStyle(22, "#ffe082", { fontStyle: "bold" }));
-  const body = scene.add.text(width / 2 - 536, dy + 48, "", textStyle(forTouch(20, 17), "#f3e5c0", { wordWrap: { width: 1070 } }));
-  parent.add([title, body]);
+  // What the item under the mouse does, at the bottom
+  const dy = 648;
+  const dx = width / 2 - 600;
+  parent.add(panel(scene, dx, dy, 1200, 128));
+  const picture = scene.add.container(dx + 70, dy + 64);
+  const title = scene.add.text(dx + 132, dy + 16, tab === 2 ? `Own ${ctx.transformations[0]?.needs ?? 3} pieces of a family and you transform` : forTouch("Tap an item to see what it does", "Point at an item to see what it does"), textStyle(23, "#ffe082", { fontStyle: "bold" }));
+  const body = scene.add.text(dx + 132, dy + 48, "", textStyle(18, "#f3e5c0", { wordWrap: { width: 1040 } }));
+  parent.add([picture, title, body]);
   const show = (e: Entry) => {
-    if (!e.known) {
-      title.setText("???");
-      body.setText(e.locked ? `Locked. ${e.locked}` : "Not found yet. Own it in a run to add it to your collection.");
-      return;
+    picture.removeAll(true);
+    const frame = medal(scene, e.id, 0, 0, 46, e.known ? e.color : UNKNOWN);
+    if (!e.known) hide(frame.list[1] as Phaser.GameObjects.Image);
+    picture.add(frame);
+    let [name, text] = ["???", e.locked ? `Locked. ${e.locked}` : "Not found yet. Own it in a run to add it to your collection."];
+    if (e.known) {
+      name = `${e.name}   ·   ${e.kind}${e.bagged ? "   ·   in your bag" : e.owned ? `   ·   owned${e.owned > 1 ? ` ×${e.owned}` : ""}` : ""}`;
+      text = e.bagged ? `${e.description}. No effect while it's in your bag: swap it in on the upgrade screen after a level.` : e.description;
     }
-    title.setText(`${e.name}   ·   ${e.kind}${e.bagged ? "   ·   in your bag" : e.owned ? `   ·   owned${e.owned > 1 ? ` ×${e.owned}` : ""}` : ""}`);
-    body.setText(e.bagged ? `${e.description}. No effect while it's in your bag: swap it in on the upgrade screen after a level.` : e.description);
+    title.setText(name);
+    body.setText(text);
+    let size = forTouch(20, 18);
+    while (body.setFontSize(size).height > 72 && size > 12) size--;
   };
 
-  const left = width / 2 - (COLS * (TILE_W + 10) - 10) / 2;
-  entries.forEach((e, i) => {
-    const x = left + (i % COLS) * (TILE_W + 10);
-    // 8 columns x 6 rows fit above the detail panel
-    const y = 196 + Math.floor(i / COLS) * (TILE_H + 8);
-    const g = scene.add.graphics();
-    g.fillStyle(e.known ? 0x3b2414 : 0x1c120b, 0.95).fillRoundedRect(x, y, TILE_W, TILE_H, 10);
-    g.fillStyle(e.known ? e.color : 0x3e3530, 0.9).fillRoundedRect(x, y, 8, TILE_H, { tl: 10, bl: 10, tr: 0, br: 0 });
-    g.lineStyle(e.owned ? 3 : 1.5, e.bagged ? 0xa1887f : e.owned ? 0xffd54f : 0x5d4037).strokeRoundedRect(x, y, TILE_W, TILE_H, 10);
-    parent.add(g);
-    const name = e.known ? e.name : e.locked ? "Locked" : "???";
-    parent.add(scene.add.text(x + 18, y + TILE_H / 2, name, textStyle(14, e.known ? "#fff3d6" : "#8d7f74", { wordWrap: { width: TILE_W - 40 } })).setOrigin(0, 0.5));
-    if (e.owned > 1) parent.add(scene.add.text(x + TILE_W - 10, y + TILE_H / 2, `×${e.owned}`, textStyle(15, "#ffd54f", { fontStyle: "bold" })).setOrigin(1, 0.5));
-    const zone = scene.add.zone(x, y, TILE_W, TILE_H).setOrigin(0).setInteractive();
-    zone.on("pointerover", () => show(e));
-    parent.add(zone);
+  const cursor = scene.add.graphics();
+  const point = (x: number, y: number, size: number, e: Entry) => {
+    cursor.clear().lineStyle(4, 0xfff3d6).strokeRoundedRect(x - 2, y - 2, size + 4, size + 4, 13);
+    show(e);
+  };
+  if (tab === 2) families(scene, parent, ctx, entries, new Map([...groups[0], ...groups[1]].map((e) => [e.id, e])), width, point);
+  else {
+    const { size, columns } = tileSize(entries.length);
+    const step = size + TILE_GAP;
+    const rows = Math.ceil(entries.length / columns);
+    const left = width / 2 - (columns * step - TILE_GAP) / 2;
+    const top = GRID.top + (GRID.height - (rows * step - TILE_GAP)) / 2;
+    entries.forEach((e, i) => tile(scene, parent, e, left + (i % columns) * step, top + Math.floor(i / columns) * step, size, point));
+  }
+  parent.add(cursor);
+}
+
+/** One item: its picture on a wooden tile, lit if it's owned. */
+function tile(scene: Phaser.Scene, parent: Phaser.GameObjects.Container, e: Entry, x: number, y: number, size: number, onPoint: (x: number, y: number, size: number, e: Entry) => void): void {
+  const board = new BoardImage(scene, x, y, size, size, e.owned && !e.bagged ? "buttonLit" : e.known ? "tile" : "slot", e.known ? e.color : undefined);
+  const image = icon(scene, e.id, x + size / 2, y + size / 2, size * 0.78);
+  if (!e.known) hide(image);
+  else if (e.bagged) image.setAlpha(0.6);
+  parent.add([board.image, image]);
+  if (!e.known) parent.add(scene.add.text(x + size / 2, y + size / 2, e.locked && size > 60 ? "Locked" : "?", textStyle(e.locked && size > 60 ? Math.round(size / 6) : Math.round(size / 2.6), "#a1887f", { fontStyle: "bold" })).setOrigin(0.5));
+  if (e.owned > 1) parent.add(scene.add.text(x + size - (size > 60 ? 8 : 4), y + size - (size > 60 ? 6 : 1), `×${e.owned}`, textStyle(size > 60 ? 17 : 13, "#ffe082", { fontStyle: "bold" })).setOrigin(1));
+  const zone = scene.add.zone(x, y, size, size).setOrigin(0).setInteractive();
+  zone.on("pointerover", () => {
+    scene.tweens.add({ targets: image, angle: { from: -6, to: 0 }, duration: 260, ease: "Back.out" });
+    onPoint(x, y, size, e);
   });
+  parent.add(zone);
+}
+
+/** The transformations, each with the pieces that lead to it: what you have is lit. */
+function families(scene: Phaser.Scene, parent: Phaser.GameObjects.Container, ctx: ItemsContext, entries: Entry[], items: ReadonlyMap<string, Entry>, width: number, onPoint: (x: number, y: number, size: number, e: Entry) => void): void {
+  const [w, h, gap] = [392, 211, 12];
+  entries.forEach((e, i) => {
+    const x = width / 2 - 600 + (i % 3) * (w + gap);
+    const y = GRID.top + Math.floor(i / 3) * (h + gap);
+    const t = ctx.transformations.find((other) => other.id === e.id)!;
+    const members = t.members.flatMap((id) => items.get(id) ?? []);
+    const have = members.filter((m) => m.owned && !m.bagged).length;
+    parent.add(new BoardImage(scene, x, y, w, h, e.owned ? "cardLit" : "card", e.owned ? undefined : 0x8d6e53).image);
+    parent.add(medal(scene, e.id, x + 58, y + 60, 38, e.color));
+    parent.add(scene.add.text(x + 108, y + 18, e.name, textStyle(24, e.owned ? "#ffe082" : "#fff3d6", { fontStyle: "bold" })));
+    const progress = e.owned ? "Active!" : `${have} of ${t.needs}`;
+    parent.add(scene.add.text(x + w - 22, y + 33, progress, textStyle(17, e.owned ? "#a5d6a7" : have > 0 ? "#ffd54f" : "#a1887f", { fontStyle: "bold" })).setOrigin(1, 0.5));
+    const about = scene.add.text(x + 108, y + 50, t.description, textStyle(16, "#f3e5c0", { wordWrap: { width: w - 128 } }));
+    for (let size = 16; about.height > 70 && size > 11; ) about.setFontSize(--size);
+    parent.add(about);
+    const size = Math.min(48, (w - 40 + 6) / members.length - 6);
+    const left = x + w / 2 - (members.length * (size + 6) - 6) / 2;
+    members.forEach((m, k) => tile(scene, parent, m, left + k * (size + 6), y + 134 + (48 - size) / 2, size, onPoint));
+  });
+}
+
+const UNKNOWN = 0x6d5a4c;
+
+/** Not found yet: only its outline shows. */
+function hide(image: Phaser.GameObjects.Image): void {
+  image.setTintFill(0x0e0704).setAlpha(0.75);
 }
 
 function enhancementEntries(ctx: ItemsContext): Entry[] {
@@ -96,7 +161,7 @@ function enhancementEntries(ctx: ItemsContext): Entry[] {
         name: u.name,
         kind: u.hook_form ? "Hook form" : u.kind === "active" ? "Active" : "Passive",
         description: u.description,
-        color: u.hook_form ? 0xffb300 : u.kind === "active" ? 0xff7043 : 0x64b5f6,
+        color: kindColor(u),
         owned,
         known: owned > 0 || ctx.profile.discovered.includes(u.id),
         locked: "",
@@ -127,23 +192,16 @@ function trinketEntries(ctx: ItemsContext): Entry[] {
 }
 
 function transformationEntries(ctx: ItemsContext): Entry[] {
-  const names = new Map<string, string>([...ctx.upgrades, ...ctx.trinkets].map((i) => [i.id, i.name]));
-  const owned = new Set([...Object.keys(ctx.run?.upgrades ?? {}), ...(ctx.run?.equipped ?? [])]); // trinkets in the bag don't count
   return ctx.transformations
     .filter((t) => t.status === "live")
-    .map((t) => {
-      const members = t.members.filter((m) => names.has(m));
-      const have = members.filter((m) => owned.has(m));
-      const list = members.map((m) => (owned.has(m) ? `${names.get(m)} ✓` : names.get(m))).join(", ");
-      return {
-        id: t.id,
-        name: t.name,
-        kind: `Transformation (${have.length}/${t.needs})`,
-        description: `${t.description}.  Own any ${t.needs}: ${list}.`,
-        color: 0xce93d8,
-        owned: ctx.run?.transformations.includes(t.id) ? 1 : 0,
-        known: true, // transformations are always shown, so players can plan for them
-        locked: "",
-      };
-    });
+    .map((t) => ({
+      id: t.id,
+      name: t.name,
+      kind: "Transformation",
+      description: t.description,
+      color: TRANSFORMATION_COLOR,
+      owned: ctx.run?.transformations.includes(t.id) ? 1 : 0,
+      known: true, // always shown, so players can plan for them
+      locked: "",
+    }));
 }

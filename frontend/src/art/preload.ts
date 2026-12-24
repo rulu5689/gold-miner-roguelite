@@ -8,6 +8,7 @@ import type { Mineral } from "../game/types";
 import { paintCompanions } from "./companionArt";
 import { paintDecor } from "./decor";
 import { paintHooks } from "./hookArt";
+import { paintIcons } from "./icons";
 import { paintMiner } from "./minerArt";
 import { paintScenery } from "./scenery";
 import { Slices } from "./slices";
@@ -30,6 +31,7 @@ export function* paintItems(scene: Phaser.Scene, minerals: readonly Mineral[]): 
   yield* paintHooks(scene);
   yield* paintMiner(scene);
   yield* paintCompanions(scene);
+  yield* paintIcons(scene);
 }
 
 /** Work through `slices` while `scene` runs, a few milliseconds per frame. Resolves when it's all done. */

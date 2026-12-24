@@ -34,7 +34,7 @@ function eye(ctx: Ctx, x: number, y: number, r: number): void {
   ctx.fill();
 }
 
-function hardHat(ctx: Ctx, x: number, y: number, s: number): void {
+export function hardHat(ctx: Ctx, x: number, y: number, s: number): void {
   ctx.save();
   ctx.translate(x, y);
   ctx.scale(s, s);
@@ -203,27 +203,29 @@ function pup(ctx: Ctx, open: boolean): void {
 
 export const companionTexture = (part: CompanionPart): string => `companion:${part}`;
 
+/** How each part is drawn, pivot at 0, 0; the icons use these too. */
+export const COMPANION_ART: Record<CompanionPart, (ctx: Ctx) => void> = {
+  moleBody,
+  moleDigging,
+  golemBody,
+  golemArm,
+  golemLeg,
+  gooseBody,
+  gooseWing,
+  gooseLeg,
+  goldenEgg,
+  pupShut: (ctx) => pup(ctx, false),
+  pupOpen: (ctx) => pup(ctx, true),
+};
+
 /** Paint all parts (does nothing the second time). */
 export function* paintCompanions(scene: Phaser.Scene): Generator<void> {
-  const draw: Record<CompanionPart, (ctx: Ctx) => void> = {
-    moleBody,
-    moleDigging,
-    golemBody,
-    golemArm,
-    golemLeg,
-    gooseBody,
-    gooseWing,
-    gooseLeg,
-    goldenEgg,
-    pupShut: (ctx) => pup(ctx, false),
-    pupOpen: (ctx) => pup(ctx, true),
-  };
   for (const part of Object.keys(COMPANION_PARTS) as CompanionPart[]) {
     const { w, h, px, py } = COMPANION_PARTS[part];
     paint(scene, companionTexture(part), w * ART_SCALE, h * ART_SCALE, (ctx) => {
       ctx.scale(ART_SCALE, ART_SCALE);
       ctx.translate(px, py);
-      draw[part](ctx);
+      COMPANION_ART[part](ctx);
     });
   }
   yield;

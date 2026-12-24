@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { GameApi } from "../src/api/game";
-import { clickTrinket, inBag, trinketLine } from "../src/game/trinkets";
+import { clickTrinket, inBag } from "../src/game/trinkets";
 
 const run = (equipped: string[], bag: string[] = []) => ({ trinkets: [...equipped, ...bag], equipped, trinket_slots: 3 });
 
@@ -24,16 +24,8 @@ describe("clickTrinket", () => {
   });
 });
 
-describe("trinket display", () => {
-  const defs = new Map([["a", { name: "Lucky Charm" }], ["b", { name: "Copper Coin" }]]);
-
-  it("lists what's in use and counts the bag", () => {
-    expect(inBag(run(["a"], ["b"]))).toEqual(["b"]);
-    expect(trinketLine(run([]), defs)).toBe("");
-    expect(trinketLine(run(["a", "b"]), defs)).toBe("Trinkets: Lucky Charm · Copper Coin");
-    expect(trinketLine(run(["a"], ["b"]), defs)).toBe("Trinkets: Lucky Charm   (+1 in your bag)");
-    expect(trinketLine(run([], ["b"]), defs)).toBe("Trinkets: none in use   (+1 in your bag)");
-  });
+it("the bag holds what isn't in use", () => {
+  expect(inBag(run(["a"], ["b"]))).toEqual(["b"]);
 });
 
 it("sends the whole loadout to the backend", async () => {

@@ -1,4 +1,5 @@
 import type Phaser from "phaser";
+import { BoardImage } from "../art/plates";
 import { addScenery } from "../art/scenery";
 import { effectTextures } from "../art/textures";
 import { UI_HEIGHT, UI_SCALE, UI_WIDTH } from "../config";
@@ -28,14 +29,9 @@ export function titleStyle(size: number, color = "#ffd54f"): Phaser.Types.GameOb
   return textStyle(size, color, { fontFamily: TITLE_FONT, fontStyle: "bold", strokeThickness: Math.round(size / 8) });
 }
 
-/** A dark wooden panel with a gold rim. */
-export function panel(scene: Phaser.Scene, x: number, y: number, w: number, h: number, alpha = 0.82): Phaser.GameObjects.Graphics {
-  const g = scene.add.graphics();
-  g.fillStyle(0x000000, 0.25).fillRoundedRect(x + 3, y + 5, w, h, 14);
-  g.fillStyle(0x2b1a0e, alpha).fillRoundedRect(x, y, w, h, 14);
-  g.lineStyle(2, 0xd4a017, 0.9).strokeRoundedRect(x, y, w, h, 14);
-  g.lineStyle(1, 0xffe9a8, 0.25).strokeRoundedRect(x + 4, y + 4, w - 8, h - 8, 11);
-  return g;
+/** A dark wooden panel with a brass rim. */
+export function panel(scene: Phaser.Scene, x: number, y: number, w: number, h: number, alpha = 0.95): Phaser.GameObjects.Image {
+  return new BoardImage(scene, x, y, w, h, "panel", undefined, alpha).image;
 }
 
 /**

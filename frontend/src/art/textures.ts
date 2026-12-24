@@ -38,7 +38,7 @@ function roundedPath(pts: [number, number][], round: number): Path2D {
 }
 
 /** A nugget: a smooth, lumpy piece of metal with soft planes, dents and a bright glint. */
-function drawNugget(ctx: Ctx, cx: number, cy: number, r: number, base: string, rand: () => number): void {
+export function drawNugget(ctx: Ctx, cx: number, cy: number, r: number, base: string, rand: () => number): void {
   const sides = 9;
   const turn = rand() * 6;
   const at = (i: number, d: number, dx = 0, dy = 0): [number, number] => {
@@ -118,7 +118,7 @@ function drawNugget(ctx: Ctx, cx: number, cy: number, r: number, base: string, r
 }
 
 /** A rock: flat broken faces, lit from the top left, with cracks, chips and a little moss. */
-function drawRock(ctx: Ctx, cx: number, cy: number, r: number, base: string, rand: () => number): void {
+export function drawRock(ctx: Ctx, cx: number, cy: number, r: number, base: string, rand: () => number): void {
   const sides = 9;
   const turn = rand() * 6;
   const point = (i: number, d: number, dx = 0, dy = 0): [number, number] => {
@@ -200,7 +200,7 @@ function drawRock(ctx: Ctx, cx: number, cy: number, r: number, base: string, ran
 }
 
 /** A cut stone seen from above: a bright table in the middle, facets around it that flash light and dark. */
-function drawGem(ctx: Ctx, cx: number, cy: number, r: number, base: string, sides: number): void {
+export function drawGem(ctx: Ctx, cx: number, cy: number, r: number, base: string, sides: number): void {
   const start = -Math.PI / 2 + Math.PI / sides;
   const outer = polygon(cx, cy, r, sides, start);
   const inner = polygon(cx, cy - r * 0.04, r * 0.55, sides, start);
@@ -239,7 +239,7 @@ function drawGem(ctx: Ctx, cx: number, cy: number, r: number, base: string, side
 }
 
 /** The classic diamond, seen from the side: a flat crown over a deep point. */
-function drawDiamond(ctx: Ctx, cx: number, cy: number, r: number, base: string): void {
+export function drawDiamond(ctx: Ctx, cx: number, cy: number, r: number, base: string): void {
   const top = cy - r * 0.72;
   const belt = cy - r * 0.2;
   const tip: [number, number] = [cx, cy + r * 1.02];
@@ -278,7 +278,7 @@ function drawDiamond(ctx: Ctx, cx: number, cy: number, r: number, base: string):
   sparkle(ctx, cx - r * 0.42, cy - r * 0.55, r * 0.55);
 }
 
-function drawChest(ctx: Ctx, cx: number, cy: number, r: number): void {
+export function drawChest(ctx: Ctx, cx: number, cy: number, r: number): void {
   const w = r * 2.3;
   const h = r * 1.75;
   const x = cx - w / 2;
@@ -340,7 +340,7 @@ function drawChest(ctx: Ctx, cx: number, cy: number, r: number): void {
   sparkle(ctx, x + w * 0.85, y + lidH * 0.3, r * 0.35, 0.8);
 }
 
-function drawBarrel(ctx: Ctx, cx: number, cy: number, r: number, base: string): void {
+export function drawBarrel(ctx: Ctx, cx: number, cy: number, r: number, base: string): void {
   const w = r * 1.7;
   const h = r * 2.1;
   const x = cx - w / 2;
@@ -469,7 +469,7 @@ function drawMole(ctx: Ctx, cx: number, cy: number, r: number, withGem: boolean)
   if (withGem) drawDiamond(ctx, cx + bw * 0.35, cy - bh * 0.95, r * 0.5, "#9ff3ff");
 }
 
-function drawSnake(ctx: Ctx, cx: number, cy: number, r: number, base: string): void {
+export function drawSnake(ctx: Ctx, cx: number, cy: number, r: number, base: string): void {
   const len = r * 2.6;
   const amp = r * 0.45;
   const pts: [number, number][] = [];
@@ -585,7 +585,7 @@ function drawCrystalPrism(ctx: Ctx, x: number, y: number, w: number, h: number, 
   ctx.restore();
 }
 
-function drawCrystalCluster(ctx: Ctx, cx: number, cy: number, r: number, base: string): void {
+export function drawCrystalCluster(ctx: Ctx, cx: number, cy: number, r: number, base: string): void {
   withShadow(ctx, r, () => {
     ctx.fillStyle = "#5d4037";
     ctx.beginPath();
@@ -1240,8 +1240,7 @@ export function lootSackTexture(scene: Phaser.Scene, radius: number): string {
 }
 
 /** Bounty Board: a "wanted" poster on a nail. */
-function drawPoster(ctx: Ctx): void {
-  ctx.scale(ART_SCALE, ART_SCALE);
+export function drawPoster(ctx: Ctx): void {
   solid(ctx, new Path2D("M5 7 L35 5 L36 27 L30 38 L26 31 L21 40 L16 32 L10 37 L5 28 Z"), ramp(ctx, 0, 4, 0, 38, "#fff4d2", "#ecd29a", "#c79a5a"), 2);
   ctx.fillStyle = "#8c1f1a";
   ctx.font = '900 7px Georgia, "Times New Roman", serif';
@@ -1265,7 +1264,10 @@ export function drawPickaxe(ctx: Ctx): void {
 // --- Effects and icons -----------------------------------------------------------------------
 
 export function effectTextures(scene: Phaser.Scene): void {
-  paint(scene, "fx:poster", 40 * ART_SCALE, 44 * ART_SCALE, drawPoster);
+  paint(scene, "fx:poster", 40 * ART_SCALE, 44 * ART_SCALE, (ctx) => {
+    ctx.scale(ART_SCALE, ART_SCALE);
+    drawPoster(ctx);
+  });
   paint(scene, "fx:pickaxe", 60 * ART_SCALE, 60 * ART_SCALE, (ctx) => {
     ctx.scale(ART_SCALE, ART_SCALE);
     ctx.translate(30, 30);

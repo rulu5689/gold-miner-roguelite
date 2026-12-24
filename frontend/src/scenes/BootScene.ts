@@ -4,12 +4,15 @@ import { ApiError } from "../api/client";
 import { GameApi } from "../api/game";
 import { PlayerApi } from "../api/player";
 import { checkBackendHealth } from "../api/health";
+import { BoardImage } from "../art/plates";
 import { paintItems, paintLevel, workThrough } from "../art/preload";
 import { Slices } from "../art/slices";
 import { ART_SCALE, mineralTexture, SHAPE_VARIANTS } from "../art/textures";
-import { API_BASE_URL, IS_DEV } from "../config";
+import { TitleShow } from "../components/titleShow";
+import { API_BASE_URL, IS_DEV, UI_HEIGHT, UI_SCALE, UI_WIDTH } from "../config";
 import { sound } from "../audio/sound";
 import { AchievementTracker } from "../game/achievements";
+import { GROUND_Y } from "../game/layout";
 import { loadProfile, saveProfile } from "../game/profile";
 import { SaveCodes } from "../game/saveCode";
 import { continueWith, loadSavedRun, storeSavedRun, type SavedRun } from "../game/savedRun";
@@ -17,9 +20,8 @@ import type { Mineral } from "../game/types";
 import type { ToastScene } from "./ToastScene";
 import { MenuButton } from "../ui/menu";
 import { backendStatusLabel } from "../ui/statusText";
-import { backdrop, fadeAway, uiCamera, textStyle, titleStyle } from "../ui/style";
+import { backdrop, fadeAway, uiCamera, textStyle } from "../ui/style";
 import { forTouch } from "../ui/touch";
-import { GAME_TITLE, UI_HEIGHT, UI_WIDTH } from "../config";
 
 type MenuItem = [label: string, key: string, onPress: (button: MenuButton) => void];
 
@@ -76,22 +78,23 @@ export class BootScene extends Phaser.Scene {
   create(): void {
     document.getElementById("loading")?.remove(); // index.html showed it until now
     const { width, height } = uiCamera(this);
-    backdrop(this, 0.45);
+    backdrop(this, 0.3);
     this.cameras.main.fadeIn(300, 0, 0, 0);
     this.nextSeed = Math.floor(Math.random() * 2 ** 31);
 
-    const title = this.add.text(width / 2, height / 2 - 150, GAME_TITLE, titleStyle(96)).setOrigin(0.5);
-    this.add.text(width / 2, height / 2 - 70, "ROGUELITE", textStyle(40, "#ffe0b2", { fontStyle: "bold", letterSpacing: 12 })).setOrigin(0.5);
-    this.tweens.add({ targets: title, y: title.y - 6, duration: 1600, yoyo: true, repeat: -1, ease: "Sine.inOut" });
+    new TitleShow(this, width / 2, 298, GROUND_Y / UI_SCALE);
+    const sign = new BoardImage(this, width / 2 - 150, 432, 300, 46, "panel").image.setDepth(12);
+    const label = this.add.text(width / 2 + 6, 455, "ROGUELITE", textStyle(24, "#ffe0b2", { fontStyle: "bold", letterSpacing: 12 })).setOrigin(0.5).setDepth(12);
+    for (const part of [sign, label]) this.tweens.add({ targets: part, alpha: { from: 0, to: 1 }, duration: 500 });
 
-    const prompt = this.add.text(width / 2, height / 2 + 200, "Loading...", textStyle(30, "#ffffff", { fontStyle: "bold" })).setOrigin(0.5);
+    const prompt = this.add.text(width / 2, height / 2 + 232, "Loading...", textStyle(30, "#ffffff", { fontStyle: "bold" })).setOrigin(0.5);
     void this.open(prompt);
   }
 
   /** Load everything (however long it takes the server to be there), paint what the levels need, then show the menu. */
   private async open(prompt: Phaser.GameObjects.Text): Promise<void> {
     const status = IS_DEV ? this.add.text(16, UI_HEIGHT - 14, backendStatusLabel("checking"), textStyle(15, "#bdbdbd")).setOrigin(0, 1) : null;
-    const bar = new LoadingBar(this, UI_WIDTH / 2, UI_HEIGHT / 2 + 240);
+    const bar = new LoadingBar(this, UI_WIDTH / 2, UI_HEIGHT / 2 + 268);
     for (;;) {
       const fetched = this.fetchAll((share) => bar.set(0.4 * share));
       void checkBackendHealth(API_BASE_URL).then((s) => status?.active && status.setText(backendStatusLabel(s)).setColor(s === "connected" ? "#a5d6a7" : "#ff8a80"));
@@ -130,7 +133,7 @@ export class BootScene extends Phaser.Scene {
     const gap = 110;
     shown.forEach((m, i) => {
       const x = width / 2 + (i - (shown.length - 1) / 2) * gap;
-      const y = height / 2 + 30;
+      const y = height / 2 + 146;
       const img = this.add.image(x, y, mineralTexture(this, m, i)).setScale((1 / ART_SCALE) * 1.3).setAlpha(0);
       this.tweens.add({ targets: img, alpha: 1, delay: i * 70, duration: 300 });
       this.tweens.add({ targets: img, y: y - 8, duration: 1200 + i * 90, yoyo: true, repeat: -1, ease: "Sine.inOut" });

@@ -480,6 +480,9 @@ function beastmasterGear(ctx: Ctx, ox: number, oy: number): void {
   ctx.stroke(new Path2D("M-14 -34 l3 4 M-17 -24 l4 3 M-8 -41 l2 4 M-16 -13 l4 2"));
 }
 
+/** How each hat is drawn, the neck at (ox, oy); the icons use these too. */
+export const GEAR_ART: Record<Gear, (ctx: Ctx, ox: number, oy: number) => void> = { tycoonGear, demolitionistGear, magnetronGear, chronomancerGear, wandererGear, beastmasterGear };
+
 export function minerTexture(part: MinerPart): string {
   return `miner:${part}`;
 }
@@ -496,12 +499,7 @@ export function* paintMiner(scene: Phaser.Scene): Generator<void> {
     upperArm: drawUpperArm,
     foreArm: drawForeArm,
     beam: (ctx, px, py) => drawBeam(ctx, px, py, 84),
-    tycoonGear,
-    demolitionistGear,
-    magnetronGear,
-    chronomancerGear,
-    wandererGear,
-    beastmasterGear,
+    ...GEAR_ART,
   };
   for (const part of Object.keys(MINER_PARTS) as MinerPart[]) {
     const { w, h, px, py } = MINER_PARTS[part];

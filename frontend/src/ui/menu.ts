@@ -1,4 +1,5 @@
 import type Phaser from "phaser";
+import { BoardImage } from "../art/plates";
 import { sound } from "../audio/sound";
 import { textStyle } from "./style";
 import { forTouch, tapStep } from "./touch";
@@ -8,7 +9,7 @@ const REACH = forTouch(7, 0);
 
 /** A wide menu button: wooden plate, gold rim when focused. Lives inside `parent`. */
 export class MenuButton {
-  private bg: Phaser.GameObjects.Graphics;
+  private board: BoardImage;
   private label: Phaser.GameObjects.Text;
   private arrows: Phaser.GameObjects.Text[] = [];
   private focused = false;
@@ -27,7 +28,7 @@ export class MenuButton {
     /** Stepping a value: Left / Right arrow keys, or pressing the ◀ ▶ ends of the button. */
     readonly onAdjust?: (dir: -1 | 1) => void,
   ) {
-    this.bg = scene.add.graphics();
+    this.board = new BoardImage(scene, x, y, w, h, "button");
     this.label = scene.add.text(x + w / 2, y + h / 2, text, textStyle(size, "#fff3d6", { fontStyle: "bold" })).setOrigin(0.5);
     if (onAdjust) this.arrows = ["◀", "▶"].map((a, i) => scene.add.text(i ? x + w - 28 : x + 28, y + h / 2, a, textStyle(size, "#ffca28")).setOrigin(0.5));
     this.zone = scene.add.zone(x - REACH, y - REACH, w + 2 * REACH, h + 2 * REACH).setOrigin(0).setInteractive({ useHandCursor: true });
@@ -37,13 +38,14 @@ export class MenuButton {
       sound.click();
       onPress();
     });
-    parent.add([this.bg, this.label, ...this.arrows, this.zone]);
-    this.paint();
+    parent.add([this.board.image, this.label, ...this.arrows, this.zone]);
   }
 
   setFocus(on: boolean): this {
+    if (on === this.focused) return this;
     this.focused = on;
-    this.paint();
+    this.board.look(on ? "buttonLit" : "button");
+    this.label.setColor(on ? "#ffe9a8" : "#fff3d6");
     return this;
   }
 
@@ -56,15 +58,6 @@ export class MenuButton {
   showArrows(on: boolean): this {
     this.arrows.forEach((a) => a.setVisible(on));
     return this;
-  }
-
-  private paint(): void {
-    const { x, y, w, h } = this;
-    const g = this.bg.clear();
-    g.fillStyle(0x000000, 0.3).fillRoundedRect(x + 2, y + 4, w, h, 12);
-    g.fillStyle(this.focused ? 0x6d4321 : 0x3b2414, 0.95).fillRoundedRect(x, y, w, h, 12);
-    g.lineStyle(this.focused ? 3 : 2, this.focused ? 0xffe082 : 0x8d6e63, 1).strokeRoundedRect(x, y, w, h, 12);
-    this.label.setColor(this.focused ? "#ffe082" : "#fff3d6");
   }
 }
 
@@ -121,8 +114,10 @@ export function tabs(
     const text = scene.add.text(0, 0, label, textStyle(20, i === active ? "#2a1607" : "#f3e5c0", { fontStyle: "bold", strokeThickness: i === active ? 0 : 3 }));
     const w = text.width + 36;
     const g = scene.add.graphics();
-    g.fillStyle(i === active ? 0xffca28 : 0x3b2414, 0.95).fillRoundedRect(cx, y, w, 38, 19);
-    g.lineStyle(2, i === active ? 0xffe082 : 0x8d6e63).strokeRoundedRect(cx, y, w, 38, 19);
+    g.fillStyle(0x000000, 0.35).fillRoundedRect(cx + 1, y + 4, w, 38, 19);
+    g.fillStyle(i === active ? 0xffca28 : 0x4d2e16, 1).fillRoundedRect(cx, y, w, 38, 19);
+    g.fillStyle(0xffffff, i === active ? 0.35 : 0.08).fillRoundedRect(cx + 4, y + 3, w - 8, 14, 9);
+    g.lineStyle(2, i === active ? 0xfff0b0 : 0x8d6e63).strokeRoundedRect(cx, y, w, 38, 19);
     text.setPosition(cx + w / 2, y + 19).setOrigin(0.5);
     const zone = scene.add.zone(cx, y - 2 * REACH, w, 38 + 4 * REACH).setOrigin(0).setInteractive({ useHandCursor: true });
     zone.on("pointerdown", () => {

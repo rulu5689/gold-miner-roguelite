@@ -11,12 +11,12 @@ export const PIECES = {
   goldLinkSide: { w: 13, h: 13, step: 9 },
   ironLink: { w: 13, h: 13, step: 9 },
   ironLinkSide: { w: 13, h: 13, step: 9 },
-  tether: { w: 22, h: 10, step: 10 },
+  tether: { w: 22, h: 5, step: 5 },
   tentacle: { w: 24, h: 9, step: 5 },
   tentacleSucker: { w: 24, h: 9, step: 5 },
   worm: { w: 26, h: 14, step: 9 },
   lightning: { w: 20, h: 10, step: 10 },
-  flame: { w: 22, h: 10, step: 10 },
+  flame: { w: 22, h: 4, step: 4 },
 } as const;
 export type Piece = keyof typeof PIECES;
 
@@ -492,6 +492,44 @@ function pebble(ctx: Ctx, seed: number): void {
 }
 
 /** Paint every piece and head in steps (does nothing the second time). */
+const FIRE = ["rgba(255,190,90,A)", "rgba(255,120,60,A)", "rgba(255,235,190,A)"];
+const VIOLET = ["rgba(190,90,255,A)", "rgba(110,80,255,A)", "rgba(240,170,255,A)", "rgba(255,150,120,A)"];
+
+/** How each head is drawn (facing down, pivot at 0, 0); the icons use these too. */
+export const HEAD_ART: Record<Head, (ctx: Ctx) => void> = {
+  hub: (ctx) => hub(ctx, STEEL),
+  prong: (ctx) => prong(ctx, STEEL),
+  prongBack: (ctx) => prongBack(ctx, STEEL),
+  goldHub: (ctx) => {
+    hub(ctx, GOLDEN, 7.8);
+    sparkle(ctx, -3, -3, 3.6);
+  },
+  goldProng: (ctx) => prong(ctx, GOLDEN),
+  goldProngBack: (ctx) => prongBack(ctx, GOLDEN),
+  magnetHub,
+  northProng: (ctx) => prong(ctx, NORTH, STEEL),
+  southProng: (ctx) => prong(ctx, SOUTH, STEEL),
+  coreHub,
+  drillBit0: (ctx) => drillBit(ctx, 0),
+  drillBit1: (ctx) => drillBit(ctx, 0.25),
+  drillBit2: (ctx) => drillBit(ctx, 0.5),
+  drillBit3: (ctx) => drillBit(ctx, 0.75),
+  drillMotor,
+  krakenTip,
+  wormHead,
+  wormTeeth,
+  discOuter: (ctx) => disc(ctx, 5, 13, 38, VIOLET),
+  discInner: (ctx) => disc(ctx, 9, 11, 25, FIRE),
+  holeCore,
+  swirl,
+  phoenixBody,
+  phoenixWing,
+  phoenixTail,
+  pebble0: (ctx) => pebble(ctx, 3),
+  pebble1: (ctx) => pebble(ctx, 14),
+  pebble2: (ctx) => pebble(ctx, 27),
+};
+
 export function* paintHooks(scene: Phaser.Scene): Generator<void> {
   const pieces: Record<Piece, (ctx: Ctx, h: number) => void> = {
     rope: ropePiece,
@@ -515,47 +553,12 @@ export function* paintHooks(scene: Phaser.Scene): Generator<void> {
     });
   }
   yield;
-  const FIRE = ["rgba(255,190,90,A)", "rgba(255,120,60,A)", "rgba(255,235,190,A)"];
-  const VIOLET = ["rgba(190,90,255,A)", "rgba(110,80,255,A)", "rgba(240,170,255,A)", "rgba(255,150,120,A)"];
-  const heads: Record<Head, (ctx: Ctx) => void> = {
-    hub: (ctx) => hub(ctx, STEEL),
-    prong: (ctx) => prong(ctx, STEEL),
-    prongBack: (ctx) => prongBack(ctx, STEEL),
-    goldHub: (ctx) => {
-      hub(ctx, GOLDEN, 7.8);
-      sparkle(ctx, -3, -3, 3.6);
-    },
-    goldProng: (ctx) => prong(ctx, GOLDEN),
-    goldProngBack: (ctx) => prongBack(ctx, GOLDEN),
-    magnetHub,
-    northProng: (ctx) => prong(ctx, NORTH, STEEL),
-    southProng: (ctx) => prong(ctx, SOUTH, STEEL),
-    coreHub,
-    drillBit0: (ctx) => drillBit(ctx, 0),
-    drillBit1: (ctx) => drillBit(ctx, 0.25),
-    drillBit2: (ctx) => drillBit(ctx, 0.5),
-    drillBit3: (ctx) => drillBit(ctx, 0.75),
-    drillMotor,
-    krakenTip,
-    wormHead,
-    wormTeeth,
-    discOuter: (ctx) => disc(ctx, 5, 13, 38, VIOLET),
-    discInner: (ctx) => disc(ctx, 9, 11, 25, FIRE),
-    holeCore,
-    swirl,
-    phoenixBody,
-    phoenixWing,
-    phoenixTail,
-    pebble0: (ctx) => pebble(ctx, 3),
-    pebble1: (ctx) => pebble(ctx, 14),
-    pebble2: (ctx) => pebble(ctx, 27),
-  };
-  for (const head of Object.keys(heads) as Head[]) {
+  for (const head of Object.keys(HEAD_ART) as Head[]) {
     const { size, py } = HEADS[head];
     paint(scene, headKey(head), size * ART_SCALE, size * ART_SCALE, (ctx) => {
       ctx.scale(ART_SCALE, ART_SCALE);
       ctx.translate(size / 2, size * py);
-      heads[head](ctx);
+      HEAD_ART[head](ctx);
     });
     if (size > 50) yield;
   }

@@ -2,7 +2,10 @@ import Phaser from "phaser";
 import { paintAhead } from "../art/preload";
 import { sound } from "../audio/sound";
 import { levelQuota } from "../game/practice";
+import type { AchievementTracker } from "../game/achievements";
 import type { LevelPlan, LevelResult } from "../game/types";
+import { fillBar } from "../ui/hud";
+import { icon, medal } from "../ui/icon";
 import { MenuButton } from "../ui/menu";
 import { backdrop, uiCamera, panel, textStyle, titleStyle } from "../ui/style";
 import { forTouch } from "../ui/touch";
@@ -12,7 +15,7 @@ export class LevelEndScene extends Phaser.Scene {
     super("LevelEndScene");
   }
 
-  create({ run, passed, money, target, shrine_trinket, heirloom, boss_name, boss_defeated }: LevelResult): void {
+  create({ run, passed, money, target, shrine_trinket, heirloom, interest, boss_name, boss_defeated }: LevelResult): void {
     const { width, height } = uiCamera(this);
     backdrop(this, 0.6);
     this.cameras.main.fadeIn(250, 0, 0, 0);
@@ -20,9 +23,19 @@ export class LevelEndScene extends Phaser.Scene {
     if (passed) sound.levelPassed();
     else sound.gameOver();
 
-    const pw = 640;
-    const ph = 400;
-    panel(this, width / 2 - pw / 2, height / 2 - ph / 2, pw, ph, 0.9);
+    const pw = 720;
+    const ph = 430;
+    const top = height / 2 - ph / 2 + 6;
+    panel(this, width / 2 - pw / 2, top, pw, ph);
+
+    // A badge on top: gold for a level won, a stopped clock for one lost
+    if (passed) {
+      const rays = this.add.image(width / 2, top + 4, "fx:rays").setBlendMode("ADD").setTint(0xffd76a).setAlpha(0).setScale(0.6);
+      this.tweens.add({ targets: rays, alpha: 0.55, scale: 2.6, duration: 500, ease: "Cubic.out" });
+      this.tweens.add({ targets: rays, angle: 360, duration: 26000, repeat: -1 });
+    }
+    const seal = medal(this, boss_defeated ? "midas_crown" : passed ? "gold_rush" : "rush_hour", width / 2, top + 4, 56, passed ? 0xffc933 : 0x9a5a4a).setScale(0);
+    this.tweens.add({ targets: seal, scale: 1, delay: 80, duration: 420, ease: "Back.out" });
 
     const heading = boss_name
       ? boss_defeated
@@ -35,7 +48,7 @@ export class LevelEndScene extends Phaser.Scene {
       : passed
         ? `Level ${run.level - 1} complete!`
         : "Game Over";
-    const title = this.add.text(width / 2, height / 2 - 100, heading, titleStyle(58, passed ? "#ffd54f" : "#ff8a80")).setOrigin(0.5).setScale(0.6);
+    const title = this.add.text(width / 2, top + 106, heading, titleStyle(54, passed ? "#ffd54f" : "#ff8a80")).setOrigin(0.5).setScale(0.6);
     const fits = Math.min(1, (pw - 80) / title.width); // boss names can be long
     this.tweens.add({ targets: title, scale: fits, duration: 350, ease: "Back.out" });
 
@@ -43,31 +56,57 @@ export class LevelEndScene extends Phaser.Scene {
     const plan = this.registry.get("levels") as LevelPlan | undefined;
     const quota = run.practice && plan ? levelQuota(plan, run.level) : 0;
     const shown = quota ? { have: money - (target - quota), need: quota } : { have: money, need: target };
-    const fmt = (n: number) => `$${Math.max(0, n).toLocaleString("en-US")}`;
-    this.add
-      .text(width / 2, height / 2 - 20, `${fmt(shown.have)}  of  ${fmt(shown.need)}${quota ? "  this level" : ""}`, textStyle(34, "#fff3d6", { fontStyle: "bold" }))
-      .setOrigin(0.5);
+    const fmt = (n: number) => `$${Math.max(0, Math.round(n)).toLocaleString("en-US")}`;
+    const total = this.add.text(width / 2, top + 178, "", textStyle(36, "#fff3d6", { fontStyle: "bold" })).setOrigin(0.5);
 
-    // How far past (or short of) the target the level ended
-    // A beaten boss counts as reaching the target.
+    // The money counts up while the bar fills: past the target, or short of it. A beaten boss counts as reaching it.
     const share = boss_defeated ? 1 : Math.min(1, Math.max(0, shown.have) / Math.max(1, shown.need));
     const bar = this.add.graphics();
-    const bx = width / 2 - 240;
-    const by = height / 2 + 25;
-    bar.fillStyle(0x000000, 0.5).fillRoundedRect(bx, by, 480, 18, 9);
-    bar.fillStyle(passed ? 0x66bb6a : 0xef5350).fillRoundedRect(bx, by, Math.max(18, 480 * share), 18, 9);
-    const extras: { text: string; color: string }[] = [];
-    if (passed && money > target) extras.push({ text: `+$${money - target} carried over`, color: "#a5d6a7" });
+    const count = { k: 0 };
+    let ticks = 0;
+    const paint = () => {
+      total.setText(`${fmt(Math.max(0, shown.have) * count.k)}  of  ${fmt(shown.need)}${quota ? "  this level" : ""}`);
+      fillBar(bar.clear(), width / 2 - 260, top + 210, 520, 20, share * count.k, passed ? 0x66bb6a : 0xef5350);
+      if (count.k < 1 && Math.floor(count.k * 9) > ticks) {
+        ticks++;
+        sound.coin(60 + ticks * 20);
+      }
+    };
+    paint();
+    this.tweens.add({
+      targets: count,
+      k: 1,
+      delay: 260,
+      duration: 900,
+      ease: "Cubic.out",
+      onUpdate: paint,
+      onComplete: () => {
+        paint();
+        if (!passed) return;
+        this.tweens.add({ targets: total, scale: { from: 1.18, to: 1 }, duration: 260, ease: "Back.out" });
+        this.coinShower(width / 2, top);
+      },
+    });
+
+    const extras: { text: string; color: string; icon?: string }[] = [];
+    if (passed && money > target) extras.push({ text: `+${fmt(money - target)} carried over`, color: "#a5d6a7" });
     if (boss_defeated && money < target) extras.push({ text: "Beating the boss covers the target", color: "#a5d6a7" });
     if (boss_name && !boss_defeated) extras.push({ text: "Only beating the boss wins a boss level", color: "#ffab91" });
-    if (shrine_trinket) extras.push({ text: `Tithe Shrine gave you ${shrine_trinket.name}!${run.equipped.includes(shrine_trinket.id) ? "" : " It's in your bag."}`, color: "#e1bee7" });
-    if (heirloom > 0) extras.push({ text: `Family Heirloom: +${Math.round(heirloom * 100)}% to all values`, color: "#ffe082" });
-    extras.forEach(({ text, color }, i) => this.add.text(width / 2, by + 40 + i * 26, text, textStyle(20, color)).setOrigin(0.5));
+    if (interest > 0) extras.push({ text: `Interest: +${fmt(interest)}`, color: "#ffe082", icon: "interest" });
+    if (shrine_trinket) extras.push({ text: `Tithe Shrine gave you ${shrine_trinket.name}!${run.equipped.includes(shrine_trinket.id) ? "" : " It's in your bag."}`, color: "#e1bee7", icon: shrine_trinket.id });
+    if (heirloom > 0) extras.push({ text: `Family Heirloom: +${Math.round(heirloom * 100)}% to all values`, color: "#ffe082", icon: "family_heirloom" });
+    const gap = Math.min(34, 124 / Math.max(1, extras.length));
+    extras.forEach(({ text, color, icon: id }, i) => {
+      const y = top + 262 + i * gap;
+      const line = this.add.text(width / 2 + (id ? 18 : 0), y, text, textStyle(20, color)).setOrigin(0.5);
+      const parts = id ? [line, icon(this, id, line.x - line.width / 2 - 22, y, 32)] : [line];
+      for (const part of parts) this.tweens.add({ targets: part.setAlpha(0), alpha: 1, x: { from: part.x - 24, to: part.x }, delay: 620 + i * 160, duration: 260, ease: "Quad.out" });
+    });
 
     const prompt = this.add
       .text(
         width / 2,
-        height / 2 + 168,
+        top + ph - 34,
         `${forTouch("Tap", "Press SPACE or click")} to ${run.practice ? "practice again" : passed ? "continue" : "try again"}`,
         textStyle(24),
       )
@@ -88,11 +127,30 @@ export class LevelEndScene extends Phaser.Scene {
       if (run.practice) {
         const toTitle = () => this.scene.start("BootScene");
         this.input.keyboard?.once("keydown-ESC", toTitle);
-        new MenuButton(this, this.add.container(0, 0), width / 2 - 150, height / 2 + ph / 2 + 24, 300, forTouch(76, 54), forTouch("Back to title", "Back to title  (Esc)"), toTitle, 22);
+        new MenuButton(this, this.add.container(0, 0), width / 2 - 150, top + ph + 18, 300, forTouch(76, 54), forTouch("Back to title", "Back to title  (Esc)"), toTitle, 22);
       }
       this.input.on("pointerdown", (_p: Phaser.Input.Pointer, over: Phaser.GameObjects.GameObject[]) => {
         if (over.length === 0) next();
       });
+    });
+  }
+
+  /** Coins rain down behind the panel's edge. */
+  private coinShower(x: number, y: number): void {
+    const reduced = (this.registry.get("tracker") as AchievementTracker | undefined)?.profile.settings.effects === "reduced";
+    this.add.particles(0, 0, "fx:coin", {
+      x: { min: x - 380, max: x + 380 },
+      y: y - 160,
+      speedY: { min: 120, max: 320 },
+      speedX: { min: -40, max: 40 },
+      gravityY: 520,
+      scale: { min: 0.24, max: 0.5 },
+      rotate: { start: 0, end: 540 },
+      alpha: { start: 1, end: 0, ease: "Expo.in" },
+      lifespan: 1700,
+      frequency: 38,
+      quantity: 1,
+      duration: reduced ? 250 : 1100,
     });
   }
 }
