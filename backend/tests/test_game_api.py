@@ -136,3 +136,46 @@ def test_shatter_endpoint():
     assert res.status_code == 200
     assert [s["id"] for s in res.json()["shards"]] == [1000, 1001, 1002]
     assert client.post(f"/game/runs/{rid}/collect", json={"item_id": 1000}).status_code == 200
+
+
+def _field_of(rid, *items):
+    from app.schemas.run import FieldItem
+    from app.services import game_service
+
+    state = game_service.store.get(rid)
+    state.items = [FieldItem(id=i, mineral_id=m, x=700 + 40 * i, y=500, radius=14, weight=w, value=v) for i, m, w, v in items]
+    return state
+
+
+def test_a_haul_is_paid_out_in_one_go():
+    rid = client.post("/game/runs", json={"seed": 7}).json()["run_id"]
+    state = _field_of(rid, (0, "gold_small", 1, 50), (1, "rock_small", 2, 11), (2, "gold_medium", 3, 200))
+    res = client.post(f"/game/runs/{rid}/haul", json={"item_ids": [2, 0, 1]})
+    assert res.status_code == 200
+    items = res.json()["items"]
+    assert [(i["item_id"], i["value"], i["money"]) for i in items] == [(2, 200, 200), (0, 50, 250), (1, 11, 261)]
+    assert state.items == []
+
+
+def test_a_haul_counts_as_a_whole_or_not_at_all():
+    rid = client.post("/game/runs", json={"seed": 7}).json()["run_id"]
+    state = _field_of(rid, (0, "gold_small", 1, 50), (1, "tnt_barrel", 2, 0))
+    url = f"/game/runs/{rid}/haul"
+    for bad in ([0, 1], [0, 0], [0, 99]):
+        assert client.post(url, json={"item_ids": bad}).status_code == 400
+    assert client.post(url, json={"item_ids": []}).status_code == 422
+    assert client.post(url, json={"item_ids": list(range(51))}).status_code == 422
+    assert state.money == 0 and len(state.items) == 2
+
+
+def test_a_haul_leaves_out_what_its_own_knockout_coin_hit():
+    from app.engine import game_engine
+    from app.services.content import game_content
+
+    rid = client.post("/game/runs", json={"seed": 7}).json()["run_id"]
+    state = _field_of(rid, (0, "gold_large", 5, 600), (1, "rock_small", 2, 11), (2, "gold_small", 1, 50))
+    state.upgrades["knockout_coin"] = state.upgrades["jackpot_bell"] = 1
+    game_engine._recompute(state, game_content())
+    items = client.post(f"/game/runs/{rid}/haul", json={"item_ids": [0, 1, 2]}).json()["items"]
+    assert [i["item_id"] for i in items] == [0, 2] and items[0]["destroyed_ids"] == [1]
+    assert [i["value"] for i in items] == [1200, 100]  # still a haul of 3 for the Jackpot Bell

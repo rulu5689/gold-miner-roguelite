@@ -364,6 +364,10 @@ All art is drawn in code; there are no image files.
 The hook (`frontend/src/entities/Hook.ts`) flies along a path: its heading can be changed mid-flight by stacking trajectory modifiers (curve, wave, homing, gravity, wall and obstacle bounces, chain leaps), and reeling brings it back along that path (curves and waves pull taut and come straight home).
 - `frontend/src/ui/`: the in-level HUD (`hud.ts`) and shared text and panel styles (`style.ts`).
 
+**Loading:** nothing is painted while you play. The title screen paints every item (with a progress bar) and the first level's scenery; the screens between levels paint the next level's, a few milliseconds per frame (`art/preload.ts`, `art/slices.ts`). The game runs on real time, not on frame counts, so a slow computer shows fewer frames but never slow motion (Phaser's own frame smoothing did exactly that for the first seconds of a level, so it's off).
+
+**Slow or broken connections:** the backend decides what everything pays, so calls go out one after another (`game/requestLine.ts`) and a throw's whole haul is one call. If an answer takes more than 1.5 s, the game holds still, clock included, and says so; dropped calls are tried again for about a minute. If an answer got lost on the way, the level goes on from the run as the backend has it.
+
 The world is 1872 × 1053 game units (backend `level_engine.py` and frontend `config.ts` must agree); the canvas scales to fit the window. The HUD and menus are laid out in a fixed 1440 × 810 UI space scaled up by `UI_SCALE` (the HUD is one scaled container; menus zoom their camera), so zooming the world out never shrinks the text or buttons.
 
 ## Roadmap
@@ -472,6 +476,7 @@ Endpoints (full list at `/docs`):
 | `GET /game/runs/{id}` | Current run state |
 | `POST /game/runs/{id}/grab` | Hook grabbed item `{"item_id", "boss_at"?}` (`boss_at` = how far a boss snake has slid, also for `explode`, `boss` and `actives`); on-grab payloads answer (transmuted, echo copies, blasted rocks, time bonus, lightning) |
 | `POST /game/runs/{id}/collect` | Hook brought item `{"item_id", "haul_size"?}` back (`haul_size` = items in the same throw); returns money earned, crit, and what triggers did (spawned/destroyed items, refills, bonuses, transformations) |
+| `POST /game/runs/{id}/haul` | Everything one throw brought back, `{"item_ids", "haul_size"?, "boss_at"?}`, all or nothing: the same answer as `collect` for each item. The game uses this one |
 | `POST /game/runs/{id}/gold-rain` | Gold Rain Totem: returns the nuggets that fell |
 | `POST /game/runs/{id}/explode` | Hook touched barrel `{"item_id"}`; returns destroyed rock ids (and Demolitionist nuggets) |
 | `POST /game/runs/{id}/boss` | The boss's next attack; returns what it did and the items it spawned |

@@ -13,9 +13,14 @@
       #turn { display: none; position: fixed; left: 0; right: 0; bottom: 14%; text-align: center; color: #ffe082; font: bold 18px "Trebuchet MS", "Segoe UI", Verdana, sans-serif; pointer-events: none; }
       @media (orientation: portrait) and (pointer: coarse) { #turn { display: block; } }
       #game { height: 100%; } /* Phaser centres the canvas */
+      /* Until the game's code is here (the title screen removes it) */
+      #loading { position: fixed; inset: 0; display: grid; place-content: center; text-align: center; color: #ffd54f; font: bold 44px Georgia, "Times New Roman", serif; }
+      #loading small { margin-top: 14px; font: 18px "Trebuchet MS", "Segoe UI", Verdana, sans-serif; color: #f3e5c0; animation: breathe 1.2s ease-in-out infinite alternate; }
+      @keyframes breathe { to { opacity: 0.35; } }
     </style>
   </head>
   <body>
+    <div id="loading">One More Rock<small>Loading...</small></div>
     <div id="game"></div>
     <div id="turn">Turn your screen sideways for a bigger game</div>
     <script type="module" src="/src/main.ts"></script>

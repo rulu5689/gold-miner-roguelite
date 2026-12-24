@@ -15,6 +15,9 @@ const game = new Phaser.Game({
   height: GAME_HEIGHT,
   backgroundColor: "#0b0603",
   antialias: true,
+  // Phaser's smoothing counts every frame as at most 1/60 s for the first 120 frames (and again each time the
+  // window gets the focus), so a browser drawing fewer frames than that plays the first seconds in slow motion.
+  fps: { smoothStep: false },
   input: { activePointers: 3 }, // two thumbs: a second finger counts while the first is still down
   scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
   // ToastScene last so achievement toasts draw over everything, the pause menu included.

@@ -1,9 +1,10 @@
 import Phaser from "phaser";
 import type { GameApi } from "../api/game";
+import { paintAhead } from "../art/preload";
 import { sound } from "../audio/sound";
 import { familyProgress } from "../game/transformations";
 import type { RunState, Transformation, Trinket, Upgrade } from "../game/types";
-import { backdrop, uiCamera, textStyle, titleStyle, UI_FONT } from "../ui/style";
+import { backdrop, fadeAway, uiCamera, textStyle, titleStyle, UI_FONT } from "../ui/style";
 import { forTouch } from "../ui/touch";
 import { TRINKET_BAR_W, TrinketBar } from "../ui/trinketBar";
 
@@ -40,6 +41,7 @@ export class UpgradeScene extends Phaser.Scene {
     const api = this.registry.get("api") as GameApi;
     backdrop(this, 0.65);
     this.cameras.main.fadeIn(250, 0, 0, 0);
+    paintAhead(this, run);
 
     // With trinkets to manage, everything moves up to make room for them.
     const hasTrinkets = run.trinkets.length > 0;
@@ -53,9 +55,13 @@ export class UpgradeScene extends Phaser.Scene {
       this.choosing = true;
       sound.fanfare([72, 79]);
       await this.saving;
+      const dark = fadeAway(this); // covers the trip to the server
       try {
-        this.scene.start("GameScene", await api.chooseUpgrade(run.run_id, upgrade.id));
+        const [next] = await Promise.all([api.chooseUpgrade(run.run_id, upgrade.id), dark]);
+        this.scene.start("GameScene", next);
       } catch {
+        await dark;
+        this.cameras.main.fadeIn(200, 0, 0, 0);
         this.choosing = false;
         this.showError();
       }

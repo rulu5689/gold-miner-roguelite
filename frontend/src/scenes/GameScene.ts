@@ -10,8 +10,9 @@ import { Hook, type HookState } from "../entities/Hook";
 import { sound } from "../audio/sound";
 import type { AchievementTracker } from "../game/achievements";
 import type { SaveCodes } from "../game/saveCode";
-import { storeSavedRun, type LevelStart, type SavedRun } from "../game/savedRun";
+import { continueWith, storeSavedRun, type LevelStart, type SavedRun } from "../game/savedRun";
 import { ACTIVE_KEYS, canUseActive } from "../game/actives";
+import { RequestLine } from "../game/requestLine";
 import { applyModifiers, DEFAULT_HOOK_PARAMS } from "../game/hookParams";
 import { GROUND_Y, HOOK_ORIGIN } from "../game/layout";
 import { motionAt } from "../game/motion";
@@ -40,6 +41,12 @@ type HookItem = FieldItem & {
 
 /** Longest frame we simulate in one go (avoids huge jumps after a tab switch). */
 const MAX_FRAME_SECONDS = 0.1;
+/** The first frames of a level take as long as building it did: they don't count. */
+const SETTLING_FRAMES = 2;
+/** A haul's items pay out this far apart, ms. */
+const PAYOUT_GAP_MS = 110;
+/** Out of step with the backend again this soon after catching up: something is really wrong. */
+const CATCH_UP_EVERY_MS = 10_000;
 const ITEM_DEPTH = 5;
 const CREATURE_DEPTH = 6;
 const TREASURE = new Set(["gold", "gem", "chest", "creature", "crystal", "pot"]);
@@ -139,8 +146,12 @@ export class GameScene extends Phaser.Scene {
   private heartOpen = false;
   private bossWon = false;
   private heartPulse: Phaser.Tweens.Tween | null = null;
-  /** Backend calls run one after another, so "finish level" always comes after the last collect. */
-  private requests: Promise<unknown> = Promise.resolve();
+  /** Backend calls run one after another, so "finish level" always comes after the last haul. */
+  private line!: RequestLine;
+  /** The game holds still while an answer from the backend is overdue. */
+  private holding = false;
+  private waitingNotice: Phaser.GameObjects.Container | null = null;
+  private settling = 0;
 
   constructor() {
     super("GameScene");
@@ -173,7 +184,13 @@ export class GameScene extends Phaser.Scene {
     this.lastHookState = "swinging";
     this.targetReached = false;
     this.activeButtons = [];
-    this.requests = Promise.resolve();
+    this.line = new RequestLine({
+      onWaiting: (waiting) => this.hold(waiting),
+      onStopped: (why) => (why === "out-of-step" ? void this.catchUp() : this.showError()),
+    });
+    this.holding = false;
+    this.waitingNotice = null;
+    this.settling = SETTLING_FRAMES;
     this.bossBody = this.golem = this.snake = this.goblin = null;
     this.growing.clear();
     this.bossClock = saved?.boss_clock ?? 0;
@@ -247,6 +264,8 @@ export class GameScene extends Phaser.Scene {
     });
     this.actives.forEach((_, i) => this.input.keyboard?.on(`keydown-${ACTIVE_KEYS[i]}`, () => this.useActive(i)));
 
+    const line = this.line;
+    this.events.once("shutdown", () => line.mute());
     this.cameras.main.fadeIn(300, 0, 0, 0);
     sound.startMusic(this.run.seed * 31 + this.run.level);
     this.reeled = 0;
@@ -257,7 +276,11 @@ export class GameScene extends Phaser.Scene {
   }
 
   update(_time: number, deltaMs: number): void {
-    if (this.ended) return;
+    if (this.ended || this.holding) return;
+    if (this.settling > 0) {
+      this.settling--;
+      return;
+    }
     const dt = Math.min(deltaMs / 1000, MAX_FRAME_SECONDS);
 
     if (!this.timerPaused) this.timeLeft -= dt;
@@ -342,7 +365,7 @@ export class GameScene extends Phaser.Scene {
       this.tracker.best("haul_size", delivered.length);
       if (delivered.length >= 3 && this.run.effects.jackpot_mult > 0) this.tracker.add("jackpots");
     }
-    for (const item of delivered) this.collect(item, delivered.length);
+    if (delivered.length > 0) this.collect(delivered);
 
     // The claw snaps shut on a load and opens wide as it flies out.
     const grip = this.hook.carried.length > 0 ? 1 : this.hook.state === "shooting" ? 0 : 0.55;
@@ -643,10 +666,36 @@ export class GameScene extends Phaser.Scene {
   }
 
   private send<T>(call: () => Promise<T>): Promise<T> {
-    const next = this.requests.then(call);
-    this.requests = next.catch(() => undefined);
-    next.catch(() => this.showError());
-    return next;
+    return this.line.send(call);
+  }
+
+  /** An answer is overdue: hold the game, clock included, until it's here. */
+  private hold(waiting: boolean): void {
+    this.holding = waiting;
+    this.waitingNotice?.destroy();
+    this.waitingNotice = null;
+    if (!waiting) return;
+    this.waitingNotice = this.add.container(GAME_WIDTH / 2, GAME_HEIGHT / 2).setDepth(50).setScale(UI_SCALE);
+    const label = this.add.text(0, 0, "Waiting for the game server...", textStyle(24, "#ffe0b2")).setOrigin(0.5);
+    this.waitingNotice.add([panel(this, -240, -40, 480, 80, 0.95), label]);
+    this.tweens.add({ targets: label, alpha: 0.4, duration: 600, yoyo: true, repeat: -1 });
+  }
+
+  /** An answer got lost, so the backend is ahead of this screen: go on from the run as the backend has it. */
+  private async catchUp(): Promise<void> {
+    const before = (this.registry.get("caughtUpAt") as number | undefined) ?? -Infinity;
+    if (performance.now() - before < CATCH_UP_EVERY_MS) return this.showError();
+    this.registry.set("caughtUpAt", performance.now());
+    this.hold(true);
+    const saved = this.snapshot();
+    try {
+      const run = await this.api.resumeRun(this.run.run_id);
+      if (!this.scene.isActive()) return;
+      if (run.status === "playing") this.scene.restart(continueWith(run, saved));
+      else this.scene.start("UpgradeScene", run); // the answer to "level finished" was the lost one
+    } catch {
+      this.showError();
+    }
   }
 
   /** Chronomancer: the clock stops while treasure is on its way up. */
@@ -748,21 +797,27 @@ export class GameScene extends Phaser.Scene {
 
   // --- Collecting -----------------------------------------------------------------------------
 
-  private collect(item: FieldItem, haulSize: number): void {
-    this.swallow(item.id);
-    if (this.gone.has(item.id)) return;
+  /** Everything a throw brought back goes to the backend together, and pays out one item after the other. */
+  private collect(items: HookItem[]): void {
+    items.forEach((item) => this.swallow(item.id));
     const at = this.bossAt;
-    void this.send(() => (this.gone.has(item.id) ? Promise.resolve(null) : this.api.collect(this.run.run_id, item.id, haulSize, at))).then(
-      (res) => {
-        if (!res) return;
-        this.trackHaul(item, res);
-        this.applyCollect(res, haulSize);
+    const pay = async () => {
+      const ids = items.map((item) => item.id).filter((id) => !this.gone.has(id));
+      return ids.length > 0 ? (await this.api.haul(this.run.run_id, ids, items.length, at)).items : [];
+    };
+    void this.send(pay).then((paid) => {
+      paid.forEach((res, i) => {
+        this.trackHaul(items.find((item) => item.id === res.item_id)!, res);
+        this.applyCollect(res);
+        if (i === 0) this.showPayout(res, items.length);
+        else this.time.delayedCall(i * PAYOUT_GAP_MS, () => this.showPayout(res, items.length));
         if (res.boss_defeated) this.bossDefeated();
-      },
-    );
+      });
+    });
   }
 
-  private applyCollect(res: CollectResult, haulSize: number): void {
+  /** What an item changed: the run, the hook, the field. */
+  private applyCollect(res: CollectResult): void {
     this.run.crit_chance = res.crit_chance;
     this.run.gold_rush_items = res.gold_rush_items;
     this.run.effects = res.effects;
@@ -777,7 +832,27 @@ export class GameScene extends Phaser.Scene {
       this.hud.setTransformations(this.transformationNames());
       fresh.forEach((id, i) => this.time.delayedCall(i * 2400, () => this.banner(id)));
     }
+    if (res.trinket) {
+      this.run.trinkets.push(res.trinket.id);
+      this.run.equipped = res.equipped;
+      this.trinketDefs.set(res.trinket.id, res.trinket);
+      this.hud.setTrinkets(this.trinketSummary());
+    }
+    if (res.charges_added > 0) for (const id of Object.keys(this.run.active_charges)) this.run.active_charges[id] += res.charges_added;
+    if (res.refilled) this.run.active_charges[res.refilled] = (this.run.active_charges[res.refilled] ?? 0) + 1;
+    if (res.hot) this.hotNext = true;
+    if (res.destroyed_ids.length > 0) this.knockout(res.destroyed_ids);
+    const grown = res.spawned.filter((i) => this.mineral(i).category === "crystal");
+    if (grown.length > 0) this.spawnItems(grown, "pop");
+    const fountain = res.spawned.filter((i) => !grown.includes(i));
+    if (fountain.length > 0) {
+      this.spawnItems(fountain, "fly");
+      this.popup("Coin Fountain!", "#ffe082", HOOK_ORIGIN.x, GROUND_Y + 50, 24);
+    }
+  }
 
+  /** What an item paid: words above the winch, and coins flying to the money counter. */
+  private showPayout(res: CollectResult, haulSize: number): void {
     const arrive = () => {
       if (res.value > 0) sound.coin(res.value);
       this.run.money = res.money;
@@ -787,10 +862,6 @@ export class GameScene extends Phaser.Scene {
     };
     let y = GROUND_Y - 55;
     if (res.trinket) {
-      this.run.trinkets.push(res.trinket.id);
-      this.run.equipped = res.equipped;
-      this.trinketDefs.set(res.trinket.id, res.trinket);
-      this.hud.setTrinkets(this.trinketSummary());
       const bagged = !res.equipped.includes(res.trinket.id);
       this.popup(`Trinket: ${res.trinket.name}!${bagged ? "  (in your bag)" : ""}`, "#e1bee7", HOOK_ORIGIN.x, y, 30);
       y -= 36;
@@ -809,27 +880,16 @@ export class GameScene extends Phaser.Scene {
       y -= 32;
     }
     if (res.charges_added > 0) {
-      for (const id of Object.keys(this.run.active_charges)) this.run.active_charges[id] += res.charges_added;
       this.popup(`+${res.charges_added} use of every active!`, "#ffab91", HOOK_ORIGIN.x, y, 22);
       y -= 30;
     }
     if (res.refilled) {
-      this.run.active_charges[res.refilled] = (this.run.active_charges[res.refilled] ?? 0) + 1;
       this.popup(`Crit Cascade: +1 ${this.upgradeDefs.get(res.refilled)?.name ?? res.refilled}`, "#ffab91", HOOK_ORIGIN.x, y, 22);
       y -= 30;
     }
     if (res.hot) {
       sound.power();
-      this.hotNext = true;
       this.popup("Hot streak! Next throw x3 reel", "#ff9e80", HOOK_ORIGIN.x, y, 24);
-    }
-    if (res.destroyed_ids.length > 0) this.knockout(res.destroyed_ids);
-    const grown = res.spawned.filter((i) => this.mineral(i).category === "crystal");
-    if (grown.length > 0) this.spawnItems(grown, "pop");
-    const fountain = res.spawned.filter((i) => !grown.includes(i));
-    if (fountain.length > 0) {
-      this.spawnItems(fountain, "fly");
-      this.popup("Coin Fountain!", "#ffe082", HOOK_ORIGIN.x, GROUND_Y + 50, 24);
     }
 
     if (res.value >= CHEER_VALUE || res.trinket) this.miner.cheer();
@@ -1212,8 +1272,11 @@ export class GameScene extends Phaser.Scene {
 
   /** Note in the browser where this run is, so it can be continued after closing the page. */
   private remember(): void {
-    if (this.run.practice) return;
-    storeSavedRun({
+    if (!this.run.practice) storeSavedRun(this.snapshot());
+  }
+
+  private snapshot(): SavedRun {
+    return {
       run_id: this.run.run_id,
       level: this.run.level,
       time_left: this.timeLeft,
@@ -1222,7 +1285,7 @@ export class GameScene extends Phaser.Scene {
       rain_clock: this.rainClock,
       ...this.tracker.tallies(),
       saved_at: Date.now(),
-    });
+    };
   }
 
   // --- Achievements and the pause menu ----------------------------------------------------------
@@ -1288,6 +1351,7 @@ export class GameScene extends Phaser.Scene {
   }
 
   private showError(): void {
+    this.hold(false);
     this.ended = true;
     panel(this, UI_WIDTH / 2 - 330, UI_HEIGHT / 2 - 70, 660, 140, 0.95).setDepth(50).setScale(UI_SCALE);
     this.add

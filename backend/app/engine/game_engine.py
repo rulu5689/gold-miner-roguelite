@@ -6,6 +6,7 @@ seed, the level and what it is for, so a run replays exactly.
 """
 
 import math
+from collections.abc import Callable
 from dataclasses import dataclass, field
 
 from app.core.rng import make_rng
@@ -15,6 +16,7 @@ from app.engine.game_content import GameContent
 from app.engine.level_engine import FIELD_AREA, WORLD_WIDTH, LevelLayout, build_level, into_reach, pick_archetype, shatter_positions
 from app.engine.typical import typical_upgrades
 from app.engine.upgrade_engine import active_transformations, hook_modifiers, offer_upgrades, total_effects
+from app.schemas.mineral import Mineral
 from app.schemas.run import FieldItem, Motion, RunState
 from app.schemas.trinket import Trinket
 from app.schemas.upgrade import Enhancement
@@ -261,13 +263,7 @@ def collect_item(
     run: RunState, item_id: int, content: GameContent, haul_size: int = 1, boss_at: float | None = None
 ) -> CollectResult:
     """The hook brought an item back to the miner. `haul_size` = items the same throw brought back."""
-    item = _find_item(run, item_id)
-    mineral = content.minerals_by_id[item.mineral_id]
-    if mineral.category in ("explosive", "hazard", "crystal"):
-        raise GameRuleError(f"{mineral.name} cannot be collected")
-    if item.weight > run.hook.max_lift_weight:
-        raise GameRuleError("Item is too heavy to lift")
-    boss_engine.check_heart(run, item)
+    item, mineral = _find_collectable(run, item_id, content)
     boss_engine.move_to(run, boss_at)
     run.items.remove(item)
     e = run.effects
@@ -346,6 +342,30 @@ def collect_item(
             result.destroyed.append(target.id)
     _after_haul(run, item, content, result)
     return result
+
+
+def collect_haul(
+    run: RunState,
+    item_ids: list[int],
+    content: GameContent,
+    haul_size: int | None = None,
+    boss_at: float | None = None,
+    on_paid: Callable[[int, CollectResult], None] = lambda item_id, result: None,
+) -> None:
+    """Everything one throw brought back, in order; `on_paid` hears about each item right after it's paid.
+    All of it is checked first, so a haul counts as a whole or not at all. An item that an earlier one of
+    the same haul removed (Knockout Coin) is left out."""
+    if len(set(item_ids)) != len(item_ids):
+        raise GameRuleError("The same item can't be in a haul twice")
+    for item_id in item_ids:
+        _find_collectable(run, item_id, content)
+    gone: set[int] = set()
+    for item_id in item_ids:
+        if item_id in gone:
+            continue
+        result = collect_item(run, item_id, content, haul_size or len(item_ids), boss_at)
+        gone.update(result.destroyed)
+        on_paid(item_id, result)
 
 
 def _feed_rock(run: RunState, rock: FieldItem, content: GameContent, result: CollectResult) -> None:
@@ -789,6 +809,18 @@ def _spawn(
 def _require_playing(run: RunState) -> None:
     if run.status != "playing":
         raise GameRuleError(f"Run is not in play (status: {run.status})")
+
+
+def _find_collectable(run: RunState, item_id: int, content: GameContent) -> tuple[FieldItem, Mineral]:
+    """An item on the field that the hook may bring back."""
+    item = _find_item(run, item_id)
+    mineral = content.minerals_by_id[item.mineral_id]
+    if mineral.category in ("explosive", "hazard", "crystal"):
+        raise GameRuleError(f"{mineral.name} cannot be collected")
+    if item.weight > run.hook.max_lift_weight:
+        raise GameRuleError("Item is too heavy to lift")
+    boss_engine.check_heart(run, item)
+    return item, mineral
 
 
 def _find_item(run: RunState, item_id: int) -> FieldItem:

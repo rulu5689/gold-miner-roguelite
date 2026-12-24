@@ -135,22 +135,32 @@ function mushrooms(ctx: Ctx, x: number, y: number, rand: () => number): void {
 
 /** Texture key for a level's decor layer (transparent except for the scenery bits). */
 export function decorTexture(scene: Phaser.Scene, seed: number, level: number): string {
-  const key = `decor:${seed}:${level}`;
-  if (scene.textures.exists(key)) return key;
-  // Only one level's decor is kept in memory.
-  for (const old of scene.textures.getTextureKeys()) if (old.startsWith("decor:")) scene.textures.remove(old);
-  const texture = scene.textures.createCanvas(key, GAME_WIDTH, GAME_HEIGHT);
-  if (!texture) return key;
-  const ctx = texture.getContext();
+  for (const step of paintDecor(scene, seed, level)) void step;
+  return decorKey(seed, level);
+}
+
+const decorKey = (seed: number, level: number) => `decor:${seed}:${level}`;
+
+/** Paints a level's decor one bit at a time (see Slices); the texture appears once it's finished. */
+export function* paintDecor(scene: Phaser.Scene, seed: number, level: number): Generator<void> {
+  const key = decorKey(seed, level);
+  if (scene.textures.exists(key)) return;
+  const canvas = document.createElement("canvas");
+  canvas.width = GAME_WIDTH;
+  canvas.height = GAME_HEIGHT;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return;
   const rand = seeded(seed * 7919 + level * 104729);
   const top = GROUND_Y + 30;
 
   for (let i = 0; i < 3 + Math.floor(rand() * 3); i++) {
     caveNook(ctx, 80 + rand() * (GAME_WIDTH - 160), top + 80 + rand() * (GAME_HEIGHT - top - 120), 40 + rand() * 50, 22 + rand() * 18, rand);
+    yield;
   }
   for (let i = 0; i < 3 + Math.floor(rand() * 3); i++) {
     const color = "rgba(150,200,230,A)"; // pale blue, so it never looks like a purple crystal shard
     crystalVein(ctx, rand() * GAME_WIDTH, top + rand() * (GAME_HEIGHT - top - 40), 80 + rand() * 160, (rand() - 0.5) * 0.8, color, rand);
+    yield;
   }
   // Old mine supports near the surface, away from the winch in the middle
   const supports = 1 + Math.floor(rand() * 2);
@@ -158,10 +168,14 @@ export function decorTexture(scene: Phaser.Scene, seed: number, level: number): 
     const side = i === 0 ? (rand() < 0.5 ? -1 : 1) : -1;
     const x = GAME_WIDTH / 2 + side * (260 + rand() * 360);
     mineSupport(ctx, x, GROUND_Y + 14, 70 + rand() * 50, 70 + rand() * 30);
+    yield;
   }
   for (let i = 0; i < 5 + Math.floor(rand() * 4); i++) {
     mushrooms(ctx, 30 + rand() * (GAME_WIDTH - 60), top + 60 + rand() * (GAME_HEIGHT - top - 80), rand);
+    yield;
   }
-  texture.refresh();
-  return key;
+  if (scene.textures.exists(key)) return; // painted in one go meanwhile
+  // Only one level's decor is kept in memory.
+  for (const old of scene.textures.getTextureKeys()) if (old.startsWith("decor:")) scene.textures.remove(old);
+  scene.textures.addCanvas(key, canvas);
 }

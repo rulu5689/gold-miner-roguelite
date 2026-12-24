@@ -1,4 +1,4 @@
-import type { BlastResult, BossActionResult, CollectResult, FieldItem, GrabResult, LevelResult, PracticeRequest, RunState, UseActiveResult } from "../game/types";
+import type { BlastResult, BossActionResult, FieldItem, HaulResult, GrabResult, LevelResult, PracticeRequest, RunState, UseActiveResult } from "../game/types";
 import { requestJson } from "./client";
 
 const post = (body?: unknown): RequestInit => ({
@@ -38,9 +38,9 @@ export class GameApi {
     return requestJson(this.baseUrl, `/game/runs/${runId}/grab`, post({ item_id: itemId, boss_at: bossAt }), this.fetchFn);
   }
 
-  /** `haulSize`: how many items the same throw brought back. */
-  collect(runId: string, itemId: number, haulSize = 1, bossAt?: number): Promise<CollectResult> {
-    return requestJson(this.baseUrl, `/game/runs/${runId}/collect`, post({ item_id: itemId, haul_size: haulSize, boss_at: bossAt }), this.fetchFn);
+  /** Everything one throw brought back is paid out together. `haulSize`: how many items it had caught (a blast may have taken some). */
+  haul(runId: string, itemIds: number[], haulSize = itemIds.length, bossAt?: number): Promise<HaulResult> {
+    return requestJson(this.baseUrl, `/game/runs/${runId}/haul`, post({ item_ids: itemIds, haul_size: haulSize, boss_at: bossAt }), this.fetchFn);
   }
 
   /** Gold Rain Totem: nuggets fall into the field. */

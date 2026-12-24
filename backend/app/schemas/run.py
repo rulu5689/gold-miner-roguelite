@@ -165,6 +165,14 @@ class CollectRequest(BaseModel):
     boss_at: BossAt | None = None
 
 
+class HaulRequest(BaseModel):
+    #: What one throw brought back, in order. Far more than any hook can carry.
+    item_ids: list[int] = Field(min_length=1, max_length=50)
+    #: How many items the throw had caught (Jackpot Bell), when a blast took some of them on the way up.
+    haul_size: int | None = Field(default=None, ge=1)
+    boss_at: BossAt | None = None
+
+
 class GrabResponse(BaseModel):
     item_id: int
     #: The grabbed item's value now (Alchemist's Touch may have changed it).
@@ -223,6 +231,16 @@ class CollectResponse(BaseModel):
     boss_defeated: bool = False
     transformations: list[str] = Field(default_factory=list)
     effects: Effects = Field(default_factory=Effects)
+
+
+class HaulResponse(BaseModel):
+    #: One entry per item, in the order they were paid out, each with the state right after it. An item
+    #: that an earlier one of the same haul knocked away is missing.
+    items: list["CollectedItem"]
+
+
+class CollectedItem(CollectResponse):
+    item_id: int
 
 
 class BossActionResponse(BaseModel):

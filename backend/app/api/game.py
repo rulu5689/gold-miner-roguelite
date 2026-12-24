@@ -14,6 +14,8 @@ from app.schemas.run import (
     EquipTrinketsRequest,
     ExplodeResponse,
     GrabResponse,
+    HaulRequest,
+    HaulResponse,
     ItemRequest,
     LevelResult,
     RunState,
@@ -66,6 +68,12 @@ def grab(run_id: str, body: ItemRequest) -> GrabResponse:
 @router.post("/runs/{run_id}/collect", response_model=CollectResponse)
 def collect(run_id: str, body: CollectRequest) -> CollectResponse:
     return _handle(game_service.collect, run_id, body.item_id, body.haul_size, body.boss_at)
+
+
+@router.post("/runs/{run_id}/haul", response_model=HaulResponse)
+def haul(run_id: str, body: HaulRequest) -> HaulResponse:
+    """Everything one throw brought back, paid out together (one round trip, however many items)."""
+    return _handle(game_service.haul, run_id, body.item_ids, body.haul_size, body.boss_at)
 
 
 @router.post("/runs/{run_id}/gold-rain", response_model=SpawnResponse)

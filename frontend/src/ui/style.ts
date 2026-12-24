@@ -44,6 +44,14 @@ export function uiCamera(scene: Phaser.Scene): { width: number; height: number }
   return { width: UI_WIDTH, height: UI_HEIGHT };
 }
 
+/** Fade the scene to black. Resolves once it's dark. */
+export function fadeAway(scene: Phaser.Scene, ms = 220): Promise<void> {
+  return new Promise((resolve) => {
+    scene.cameras.main.once("camerafadeoutcomplete", () => resolve());
+    scene.cameras.main.fadeOut(ms, 0, 0, 0);
+  });
+}
+
 /** The game's scenery, dimmed, as a backdrop for menus (call after uiCamera). */
 export function backdrop(scene: Phaser.Scene, dim = 0.55): void {
   prepareArt(scene);

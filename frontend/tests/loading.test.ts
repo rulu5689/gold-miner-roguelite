@@ -1,0 +1,111 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { ApiError } from "../src/api/client";
+import { Slices } from "../src/art/slices";
+import { GIVE_UP_MS, RequestLine, RETRY_MS, SLOW_MS } from "../src/game/requestLine";
+
+describe("Slices", () => {
+  it("works in short stretches until it's done", () => {
+    let clock = 0;
+    const seen: number[] = [];
+    function* work() {
+      for (let i = 0; i < 5; i++) {
+        seen.push(i);
+        clock += 4; // every step takes 4 ms
+        yield;
+      }
+    }
+    const slices = new Slices(work(), () => clock);
+    expect(slices.run(6)).toBe(false);
+    expect(seen).toEqual([0, 1]);
+    expect(slices.run(0)).toBe(false); // always at least one step
+    expect(seen).toEqual([0, 1, 2]);
+    expect(slices.run(100)).toBe(true);
+    expect(seen).toHaveLength(5);
+    expect(slices.steps).toBe(5);
+    expect(slices.run(6)).toBe(true);
+  });
+});
+
+describe("RequestLine", () => {
+  beforeEach(() => void vi.useFakeTimers());
+  afterEach(() => void vi.useRealTimers());
+
+  const setup = () => {
+    const events: string[] = [];
+    const line = new RequestLine({ onWaiting: (w) => events.push(w ? "waiting" : "back"), onStopped: (why) => events.push(why) });
+    return { line, events };
+  };
+  const after = <T>(ms: number, answer: T) => () => new Promise<T>((done) => setTimeout(() => done(answer), ms));
+
+  it("makes calls one after another, whatever they take", async () => {
+    const { line, events } = setup();
+    const order: string[] = [];
+    void line.send(after(300, "a")).then((a) => order.push(a));
+    void line.send(after(10, "b")).then((b) => order.push(b));
+    await vi.advanceTimersByTimeAsync(299);
+    expect(order).toEqual([]);
+    await vi.advanceTimersByTimeAsync(20);
+    expect(order).toEqual(["a", "b"]);
+    expect(events).toEqual([]);
+  });
+
+  it("says when an answer is overdue, and when it's here", async () => {
+    const { line, events } = setup();
+    void line.send(after(SLOW_MS + 500, 1));
+    await vi.advanceTimersByTimeAsync(SLOW_MS);
+    expect(events).toEqual(["waiting"]);
+    await vi.advanceTimersByTimeAsync(500);
+    expect(events).toEqual(["waiting", "back"]);
+  });
+
+  it("tries again when the connection drops, and goes on in order", async () => {
+    const { line, events } = setup();
+    const order: number[] = [];
+    let tries = 0;
+    void line.send(async () => (++tries < 3 ? Promise.reject(tries === 1 ? new TypeError("Failed to fetch") : new ApiError("busy", 503)) : 7)).then((x) => order.push(x));
+    void line.send(async () => 8).then((x) => order.push(x));
+    await vi.advanceTimersByTimeAsync(RETRY_MS[0] + RETRY_MS[1] + 1);
+    expect(order).toEqual([7, 8]);
+    expect(events).toEqual(["waiting", "back"]);
+  });
+
+  it("asks again when an answer never comes", async () => {
+    const { line } = setup();
+    let tries = 0;
+    const got = vi.fn();
+    void line.send(() => (++tries === 1 ? new Promise<number>(() => undefined) : Promise.resolve(5))).then(got);
+    await vi.advanceTimersByTimeAsync(GIVE_UP_MS + RETRY_MS[0] + 1);
+    expect(got).toHaveBeenCalledWith(5);
+  });
+
+  it("stops when the backend refuses a call (it may have got the lost one)", async () => {
+    const { line, events } = setup();
+    const got = vi.fn();
+    void line.send(() => Promise.reject(new ApiError("Item 3 is not on the field", 400))).then(got);
+    const later = vi.fn(async () => 1);
+    void line.send(later).then(got);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(events).toEqual(["out-of-step"]);
+    expect(got).not.toHaveBeenCalled();
+    expect(later).not.toHaveBeenCalled();
+  });
+
+  it("gives up after about a minute", async () => {
+    const { line, events } = setup();
+    void line.send(() => Promise.reject(new TypeError("Failed to fetch")));
+    await vi.advanceTimersByTimeAsync(RETRY_MS.reduce((a, b) => a + b) + 10);
+    expect(events).toEqual(["waiting", "unreachable"]);
+  });
+
+  it("once muted, still makes the calls but tells nobody", async () => {
+    const { line, events } = setup();
+    const got = vi.fn();
+    const call = vi.fn(after(SLOW_MS * 2, 1));
+    void line.send(call).then(got);
+    line.mute();
+    await vi.advanceTimersByTimeAsync(SLOW_MS * 3);
+    expect(call).toHaveBeenCalled();
+    expect(got).not.toHaveBeenCalled();
+    expect(events).toEqual([]);
+  });
+});

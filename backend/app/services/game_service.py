@@ -7,9 +7,11 @@ from app.engine import game_engine
 from app.schemas.boss import BurglarState
 from app.schemas.run import (
     BossActionResponse,
+    CollectedItem,
     CollectResponse,
     ExplodeResponse,
     GrabResponse,
+    HaulResponse,
     LevelResult,
     PracticeRequest,
     RunState,
@@ -77,7 +79,23 @@ def collect(run_id: str, item_id: int, haul_size: int = 1, boss_at: float | None
     run = store.get(run_id)
     result = game_engine.collect_item(run, item_id, game_content(), haul_size, boss_at)
     store.save(run)
-    return CollectResponse(
+    return CollectResponse(**_paid(run, result))
+
+
+def haul(run_id: str, item_ids: list[int], haul_size: int | None = None, boss_at: float | None = None) -> HaulResponse:
+    """Everything one throw brought back, in one go."""
+    run = store.get(run_id)
+    paid: list[CollectedItem] = []
+    game_engine.collect_haul(
+        run, item_ids, game_content(), haul_size, boss_at, lambda i, r: paid.append(CollectedItem(item_id=i, **_paid(run, r)))
+    )
+    store.save(run)
+    return HaulResponse(items=paid)
+
+
+def _paid(run: RunState, result: game_engine.CollectResult) -> dict:
+    """What an item paid, and the run right after it."""
+    return dict(
         value=result.value,
         money=run.money,
         critical=result.critical,

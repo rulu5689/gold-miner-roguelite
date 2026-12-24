@@ -364,6 +364,11 @@ export interface CollectResult {
   effects: Effects;
 }
 
+/** What a throw paid: one entry per item, each with the run right after it. */
+export interface HaulResult {
+  items: (CollectResult & { item_id: number })[];
+}
+
 export interface GrabResult {
   item_id: number;
   value: number;

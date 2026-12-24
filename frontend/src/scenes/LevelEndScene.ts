@@ -1,4 +1,5 @@
 import Phaser from "phaser";
+import { paintAhead } from "../art/preload";
 import { sound } from "../audio/sound";
 import { levelQuota } from "../game/practice";
 import type { LevelPlan, LevelResult } from "../game/types";
@@ -15,6 +16,7 @@ export class LevelEndScene extends Phaser.Scene {
     const { width, height } = uiCamera(this);
     backdrop(this, 0.6);
     this.cameras.main.fadeIn(250, 0, 0, 0);
+    if (passed && !run.practice) paintAhead(this, run); // the next level's scenery
     if (passed) sound.levelPassed();
     else sound.gameOver();
 
