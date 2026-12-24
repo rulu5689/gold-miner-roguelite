@@ -342,8 +342,8 @@ def test_bore_drill_shreds_rocks_only():
         upgrades={"bore_drill": 1},
     )
     assert run.hook.drill == 1 and run.hook.shoot_speed_mult == pytest.approx(1 + fx("bore_drill").shoot_speed_mult)
-    assert game_engine.drill_item(run, 0, content) == [0]
-    assert game_engine.drill_item(run, 1, content) == [1]  # boulders too
+    assert game_engine.drill_item(run, 0, content).destroyed == [0]
+    assert game_engine.drill_item(run, 1, content).destroyed == [1]  # boulders too
     assert run.money == 0
     with pytest.raises(GameRuleError):
         game_engine.drill_item(run, 2, content)  # not a rock

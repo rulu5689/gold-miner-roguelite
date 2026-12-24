@@ -1,0 +1,290 @@
+/** The companions as textures, in parts so they can walk: mole, little golem, goose and the chest pup. All face right. */
+import type Phaser from "phaser";
+import { ART_SCALE, fillPoly, LINE, oval, paint, ramp, rounded, seeded, shade, solid, sparkle, type Ctx } from "./canvas";
+
+/** Size of each part and where its pivot sits (world units). Feet are at the pivot of the bodies. */
+export const COMPANION_PARTS = {
+  moleBody: { w: 52, h: 44, px: 24, py: 38 },
+  moleDigging: { w: 60, h: 34, px: 30, py: 28 }, // the heap of earth moving along
+  golemBody: { w: 48, h: 48, px: 24, py: 34 }, // pivot: between the hips
+  golemArm: { w: 18, h: 28, px: 9, py: 5 },
+  golemLeg: { w: 18, h: 18, px: 9, py: 4 },
+  gooseBody: { w: 60, h: 60, px: 28, py: 42 },
+  gooseWing: { w: 34, h: 24, px: 28, py: 9 },
+  gooseLeg: { w: 16, h: 16, px: 6, py: 3 },
+  goldenEgg: { w: 24, h: 28, px: 12, py: 24 },
+  pupShut: { w: 48, h: 44, px: 24, py: 38 },
+  pupOpen: { w: 48, h: 44, px: 24, py: 38 },
+} as const;
+export type CompanionPart = keyof typeof COMPANION_PARTS;
+
+const FUR = ["#a9805f", "#755340", "#43291f"] as const;
+const FEATHER = ["#ffffff", "#f2ecdd", "#c9bfa8"] as const;
+const BEAK = ["#ffc65a", "#f08a1c", "#b4570a"] as const;
+
+/** A round, shiny eye. */
+function eye(ctx: Ctx, x: number, y: number, r: number): void {
+  ctx.fillStyle = "#1b0f0a";
+  ctx.beginPath();
+  ctx.arc(x, y, r, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = "#ffffff";
+  ctx.beginPath();
+  ctx.arc(x + r * 0.3, y - r * 0.35, r * 0.4, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+function hardHat(ctx: Ctx, x: number, y: number, s: number): void {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(s, s);
+  solid(ctx, new Path2D("M-10 0 Q-10 -12 0 -12 Q10 -12 10 0 Z"), ramp(ctx, 0, -12, 0, 1, "#fff0a0", "#ffc928", "#d08a0a"), 2);
+  solid(ctx, rounded(-12.5, -2, 25, 3.6, 1.8), ramp(ctx, 0, -2, 0, 2, "#ffe07a", "#c98208"), 1.8);
+  solid(ctx, oval(6, -6, 3, 3), "#fffbe0", 1.4);
+  ctx.restore();
+}
+
+function moleBody(ctx: Ctx): void {
+  ctx.strokeStyle = LINE;
+  ctx.lineCap = "round";
+  ctx.lineWidth = 3.6;
+  const tail = new Path2D("M-15 -8 Q-22 -8 -21 -14");
+  ctx.stroke(tail);
+  ctx.strokeStyle = "#f3a8b8";
+  ctx.lineWidth = 1.8;
+  ctx.stroke(tail);
+  for (const x of [-8, 6]) solid(ctx, oval(x, -1.6, 4.4, 2.4), "#f3a8b8", 1.6);
+  const body = new Path2D("M-16 -8 Q-17 -24 -1 -25 Q10 -25 14 -17 Q24 -13 24 -8.5 Q23 -4 14 -4 Q2 -1 -10 -3 Q-16 -4 -16 -8 Z");
+  solid(ctx, body, ramp(ctx, 0, -26, 0, 0, ...FUR), 2);
+  ctx.save();
+  ctx.clip(body);
+  ctx.fillStyle = "rgba(255,226,190,0.45)";
+  ctx.beginPath();
+  ctx.ellipse(-1, -3, 12, 6, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+  solid(ctx, oval(24, -9, 3.4, 3), ramp(ctx, 0, -12, 0, -6, "#ffc2cf", "#e0708c"), 1.6);
+  eye(ctx, 13.5, -14.5, 2);
+  // Big digging claws
+  for (const dx of [0, 3.4, 6.8]) solid(ctx, new Path2D(`M${5 + dx} -8 Q${9 + dx} -5 ${8 + dx} -0.5 Q${5 + dx} -3 ${3.5 + dx} -6 Z`), "#ffe6d2", 1.2);
+  hardHat(ctx, 5, -22, 0.82);
+}
+
+function moleDigging(ctx: Ctx): void {
+  const rand = seeded(7);
+  solid(ctx, new Path2D("M-26 2 Q-20 -10 -9 -13 Q0 -20 10 -13 Q20 -9 26 2 Z"), ramp(ctx, 0, -18, 0, 2, "#a9744a", "#774a2b", "#4a2a16"), 2);
+  for (let i = 0; i < 16; i++) {
+    const x = -20 + rand() * 40;
+    const y = -1 - rand() * 12 * (1 - Math.abs(x) / 26);
+    solid(ctx, oval(x, y, 1.4 + rand() * 2, 1.2 + rand() * 1.4), rand() < 0.5 ? "#8b5a35" : "#c0895a", 0.8);
+  }
+  hardHat(ctx, 1, -14, 0.7);
+}
+
+const STONE = ["#c7c2b8", "#8f897f", "#565049"] as const;
+
+function golemBody(ctx: Ctx): void {
+  const chest = new Path2D("M-15 -2 L-18 -14 L-12 -25 L4 -28 L16 -22 L18 -10 L13 0 L-4 3 Z");
+  solid(ctx, chest, ramp(ctx, -14, -28, 14, 2, ...STONE), 2.2);
+  ctx.save();
+  ctx.clip(chest);
+  fillPoly(ctx, [[-18, -14], [-12, -25], [4, -28], [-2, -18]], "rgba(255,255,255,0.25)");
+  fillPoly(ctx, [[18, -10], [13, 0], [-4, 3], [4, -7]], "rgba(20,12,6,0.25)");
+  // Moss on its shoulders
+  ctx.fillStyle = "#7fae3e";
+  for (const [x, y, r] of [[-12, -25, 5], [-6, -28, 5], [1, -29, 4], [12, -25, 4]]) {
+    ctx.beginPath();
+    ctx.ellipse(x, y, r, r * 0.7, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+  // One glowing crack for a heart, two eyes
+  ctx.strokeStyle = "#ffb43a";
+  ctx.lineWidth = 1.8;
+  ctx.lineCap = "round";
+  ctx.stroke(new Path2D("M-3 -7 L0 -4 L-2 -1"));
+  for (const x of [2, 11]) {
+    ctx.fillStyle = "#2a1c10";
+    ctx.beginPath();
+    ctx.ellipse(x, -15.5, 3.4, 3.8, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#ffd76a";
+    ctx.beginPath();
+    ctx.arc(x + 0.5, -15.5, 2.2, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.strokeStyle = LINE;
+  ctx.lineWidth = 1.6;
+  ctx.stroke(new Path2D("M4 -8.5 Q7.5 -6 11 -8.8"));
+  // A sprout on its head
+  ctx.strokeStyle = "#4f7f22";
+  ctx.lineWidth = 1.8;
+  ctx.stroke(new Path2D("M3 -28 Q3 -33 6 -35"));
+  solid(ctx, new Path2D("M6 -35 Q12 -40 15 -35 Q11 -31 6 -35 Z"), "#9bd14e", 1.4);
+}
+
+function golemArm(ctx: Ctx): void {
+  solid(ctx, new Path2D("M-4 -3 L4 -3 L5 8 L-4.5 8 Z"), ramp(ctx, -5, 0, 5, 0, ...STONE), 1.8);
+  solid(ctx, new Path2D("M-6 8 L5 7 L7 15 L2 20 L-6 18 L-7.5 12 Z"), ramp(ctx, -7, 6, 6, 20, ...STONE), 1.8);
+}
+
+function golemLeg(ctx: Ctx): void {
+  solid(ctx, new Path2D("M-5 -3 L5 -3 L6 8 L7 11 L-6 11 L-6 6 Z"), ramp(ctx, -6, 0, 6, 0, ...STONE), 1.8);
+}
+
+function gooseBody(ctx: Ctx): void {
+  // Tail, body and neck in one, then the head
+  const body = new Path2D("M-24 -18 Q-20 -14 -17 -14 Q-12 -24 2 -22 Q8 -22 9 -28 Q8 -36 10 -38 L18 -36 Q17 -28 19 -18 Q20 -4 6 -2 Q-12 0 -18 -8 Q-23 -10 -24 -18 Z");
+  solid(ctx, body, ramp(ctx, 0, -36, 0, 0, ...FEATHER), 2.2);
+  solid(ctx, new Path2D("M22 -37.5 L31 -34.5 Q29 -31.5 21.5 -32.5 Z"), ramp(ctx, 0, -38, 0, -31, ...BEAK), 1.6);
+  solid(ctx, oval(15.5, -36, 7.2, 6.2), ramp(ctx, 0, -42, 0, -30, ...FEATHER), 2);
+  ctx.fillStyle = "#f2ecdd";
+  ctx.fillRect(11.5, -34, 5.6, 6);
+  eye(ctx, 17.5, -37, 1.6);
+  // A gold ribbon with a bell
+  solid(ctx, new Path2D("M8.7 -27 Q13.5 -24 18.2 -26.5 L18 -23 Q13.5 -20.6 8.8 -23.6 Z"), "#d8323c", 1.4);
+  solid(ctx, oval(14.6, -20.6, 2.6, 2.8), ramp(ctx, 0, -23, 0, -18, "#fff3a8", "#ffc12f", "#b97708"), 1.3);
+}
+
+function gooseWing(ctx: Ctx): void {
+  solid(ctx, new Path2D("M2 -6 Q-10 -9 -24 -3 Q-20 -1 -21 1 Q-16 2 -16 5 Q-10 5 -9 8 Q2 9 4 0 Z"), ramp(ctx, 0, -8, 0, 9, "#ffffff", "#e3dac6", "#b9ae95"), 1.8);
+  ctx.strokeStyle = "rgba(120,104,78,0.6)";
+  ctx.lineWidth = 1;
+  ctx.stroke(new Path2D("M-18 0 Q-8 -2 -1 0 M-12 4 Q-6 2 0 3"));
+}
+
+function gooseLeg(ctx: Ctx): void {
+  ctx.strokeStyle = LINE;
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+  const leg = new Path2D("M0 -1 L0 7 M-2 9 L7 9 L0 6.4");
+  ctx.lineWidth = 4;
+  ctx.stroke(leg);
+  ctx.strokeStyle = "#f08a1c";
+  ctx.lineWidth = 2;
+  ctx.stroke(leg);
+}
+
+function goldenEgg(ctx: Ctx): void {
+  solid(ctx, new Path2D("M0 0 C-9 0 -10 -9 -7.5 -14 C-5.5 -19 -2.5 -21 0 -21 C2.5 -21 5.5 -19 7.5 -14 C10 -9 9 0 0 0 Z"), ramp(ctx, -6, -20, 7, 0, "#fffbd0", "#ffd23e", "#c47d08"), 2);
+  sparkle(ctx, -3, -14, 4.5);
+}
+
+/** A golden chest with stubby legs, a tail and (when it opens up) teeth and a tongue. */
+function pup(ctx: Ctx, open: boolean): void {
+  const wood = ramp(ctx, 0, -28, 0, -4, "#c98b4c", "#8a5627", "#5b3515");
+  const gold = ramp(ctx, 0, -30, 0, -3, "#fff1a8", "#ffc42c", "#a87400");
+  ctx.strokeStyle = LINE;
+  ctx.lineCap = "round";
+  ctx.lineWidth = 5;
+  const tail = new Path2D("M-16 -12 Q-23 -14 -21 -21");
+  ctx.stroke(tail);
+  ctx.strokeStyle = "#a96c35";
+  ctx.lineWidth = 2.6;
+  ctx.stroke(tail);
+  for (const x of [-12, 7]) solid(ctx, rounded(x, -6, 7, 6, 2.4), "#7a4a1e", 1.8);
+  if (open) {
+    solid(ctx, new Path2D("M-15 -17 L18 -17 L17 -12 L-15 -12 Z"), "#5a1220", 1.6);
+    solid(ctx, new Path2D("M4 -15 Q14 -18 22 -11 Q22 -5 17 -6 Q13 -12 4 -11 Z"), ramp(ctx, 0, -16, 0, -5, "#ff9db0", "#e0506c"), 1.5);
+  }
+  solid(ctx, rounded(-16, -15, 33, 12, 2.4), wood, 2);
+  for (const x of [-13, 9]) solid(ctx, rounded(x, -15, 4.4, 12, 1), gold, 1.1);
+  ctx.save();
+  ctx.translate(-16, -15);
+  ctx.rotate(open ? -0.42 : 0);
+  solid(ctx, new Path2D("M0 0 L0 -6 Q2 -13 16 -13 Q31 -13 33 -6 L33 0 Z"), wood, 2);
+  for (const x of [3, 25]) solid(ctx, rounded(x, -11.4, 4.4, 11.4, 1), gold, 1.1);
+  if (open) for (let i = 0; i < 6; i++) solid(ctx, new Path2D(`M${3 + i * 4.8} 0 L${5.4 + i * 4.8} 4.6 L${7.8 + i * 4.8} 0 Z`), "#fffdf2", 1);
+  eye(ctx, 12.5, -6, 2.3);
+  eye(ctx, 20.5, -6, 2.3);
+  ctx.restore();
+  if (!open) solid(ctx, rounded(-3, -17, 7, 7, 1.6), gold, 1.4);
+}
+
+export const companionTexture = (part: CompanionPart): string => `companion:${part}`;
+
+/** Paint all parts (does nothing the second time). */
+export function* paintCompanions(scene: Phaser.Scene): Generator<void> {
+  const draw: Record<CompanionPart, (ctx: Ctx) => void> = {
+    moleBody,
+    moleDigging,
+    golemBody,
+    golemArm,
+    golemLeg,
+    gooseBody,
+    gooseWing,
+    gooseLeg,
+    goldenEgg,
+    pupShut: (ctx) => pup(ctx, false),
+    pupOpen: (ctx) => pup(ctx, true),
+  };
+  for (const part of Object.keys(COMPANION_PARTS) as CompanionPart[]) {
+    const { w, h, px, py } = COMPANION_PARTS[part];
+    paint(scene, companionTexture(part), w * ART_SCALE, h * ART_SCALE, (ctx) => {
+      ctx.scale(ART_SCALE, ART_SCALE);
+      ctx.translate(px, py);
+      draw[part](ctx);
+    });
+  }
+  yield;
+}
+
+/** A part as an image that turns around its pivot. */
+export function companionPart(scene: Phaser.Scene, part: CompanionPart): Phaser.GameObjects.Image {
+  const { w, h, px, py } = COMPANION_PARTS[part];
+  return scene.add
+    .image(0, 0, companionTexture(part))
+    .setOrigin(px / w, py / h)
+    .setScale(1 / ART_SCALE);
+}
+
+/** The Golden Idol of the Treasure Map: a grinning gold statue with ruby eyes, `r` in radius. */
+export function drawIdol(ctx: Ctx, cx: number, cy: number, r: number): void {
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.scale(r / 26, r / 26);
+  const gold = ramp(ctx, -18, -28, 18, 28, "#fff6bd", "#ffd343", "#e39a12", "#9a5c04");
+  const deep = ramp(ctx, 0, -20, 0, 26, "#ffcf45", "#b87209");
+  ctx.shadowColor = "rgba(20,10,0,0.55)";
+  ctx.shadowBlur = 9;
+  ctx.shadowOffsetY = 4;
+  solid(ctx, rounded(-17, 19, 34, 8, 2), deep, 2.4);
+  ctx.shadowColor = "transparent";
+  // A crown of rays behind the head
+  for (let i = -2; i <= 2; i++) {
+    ctx.save();
+    ctx.translate(0, -8);
+    ctx.rotate(i * 0.42);
+    solid(ctx, new Path2D("M-4 -14 L0 -25 L4 -14 Z"), gold, 1.8);
+    ctx.restore();
+  }
+  for (const s of [-1, 1]) solid(ctx, oval(s * 17, -6, 5, 6.5), deep, 2); // ears
+  solid(ctx, rounded(-15, -21, 30, 28, 9), gold, 2.4);
+  solid(ctx, new Path2D("M-13 6 L13 6 L17 20 L-17 20 Z"), gold, 2.2);
+  // Brow, ruby eyes, nose and a wide grin
+  solid(ctx, new Path2D("M-12 -12 Q0 -17 12 -12 L12 -9 Q0 -13 -12 -9 Z"), deep, 1.4);
+  for (const s of [-1, 1]) {
+    solid(ctx, oval(s * 6.2, -6, 4, 3.4), "#5b0a16", 1.4);
+    ctx.fillStyle = "#ff3b5f";
+    ctx.beginPath();
+    ctx.ellipse(s * 6.2, -6, 2.7, 2.3, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#ffd3dc";
+    ctx.beginPath();
+    ctx.arc(s * 6.2 - 0.8, -6.9, 0.9, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  solid(ctx, new Path2D("M0 -6 L3 0 L-3 0 Z"), deep, 1.2);
+  solid(ctx, rounded(-9, 1.6, 18, 4.6, 2), "#fffbe8", 1.4);
+  ctx.strokeStyle = LINE;
+  ctx.lineWidth = 0.9;
+  for (const x of [-4.5, 0, 4.5]) ctx.stroke(new Path2D(`M${x} 1.6 V6.2`));
+  // Hands folded over a carved belly
+  solid(ctx, oval(0, 14, 5, 4.4), "#23b8a6", 1.6);
+  for (const s of [-1, 1]) solid(ctx, oval(s * 9, 13.5, 4.2, 3), gold, 1.6);
+  ctx.strokeStyle = shade("#9a5c04", 0, 0.8);
+  ctx.lineWidth = 1.1;
+  for (let x = -12; x <= 12; x += 6) ctx.stroke(new Path2D(`M${x - 2} 24.5 L${x} 21.5 L${x + 2} 24.5`));
+  sparkle(ctx, -9, -16, 6);
+  ctx.restore();
+}

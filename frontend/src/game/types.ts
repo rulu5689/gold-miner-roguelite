@@ -6,7 +6,7 @@ export interface Mineral {
   /** "boss": a boss's heart (backend app/data/bosses.json). */
   category: "gold" | "gem" | "chest" | "rock" | "explosive" | "creature" | "hazard" | "crystal" | "pot" | "boss";
   size: "small" | "medium" | "large" | "huge";
-  shape: "circle" | "diamond" | "ruby" | "chest" | "barrel" | "mole" | "mole_gem" | "snake" | "scarab" | "crystal" | "shard" | "pot" | "plate" | "heart" | "stone_scale" | "snake_head" | "goblin";
+  shape: "circle" | "diamond" | "ruby" | "chest" | "barrel" | "mole" | "mole_gem" | "snake" | "scarab" | "crystal" | "shard" | "pot" | "plate" | "heart" | "stone_scale" | "snake_head" | "goblin" | "idol";
   radius: number;
   weight: number;
   value: number;
@@ -91,9 +91,30 @@ export interface Effects {
   lodestone_radius: number;
   magnet_all: number;
   reach: number;
+  melt_rocks: number;
+  bounty: number;
+  lucky_seven: number;
+  idol: number;
+  interest: number;
+  rush_bonus: number;
+  level_money: number;
+  rock_value: number;
+  blast_pay: number;
+  first_crit: number;
+  time_per_rock: number;
+  photo_finish: number;
+  second_wind: number;
+  bite_proof: number;
+  charm_snakes: number;
+  creature_slow: number;
+  creature_value: number;
+  mole: number;
+  golem: number;
+  goose_every: number;
+  companion_speed: number;
 }
 
-export type ActiveAction = "destroy_carried" | "add_time" | "boost_reel" | "value_boost" | "explode_at_hook";
+export type ActiveAction = "destroy_carried" | "add_time" | "boost_reel" | "value_boost" | "explode_at_hook" | "smelt_carried" | "smash_rock";
 
 /** An enhancement from register 1 (the upgrade pool holds the live ones). */
 export interface Upgrade {
@@ -192,6 +213,8 @@ export interface FieldItem {
   parent_id?: number | null;
   /** Turned to stone by Alchemist's Touch: worth (and counts as) a rock. */
   petrified?: boolean;
+  /** Turned to gold by the Smelter: no longer counts as a rock. */
+  smelted?: boolean;
   /** Rides on a boss snake, this far behind its head along the path (0 = the head). */
   behind?: number | null;
 }
@@ -288,6 +311,9 @@ export interface BossActionResult {
 export interface BlastResult {
   destroyed_ids: number[];
   spawned: FieldItem[];
+  /** Demolition Expert: what the blast paid, and the money after it. */
+  paid: number;
+  money: number;
   /** The burglar on this level after it (his sack may have changed). */
   burglar: BurglarState | null;
 }
@@ -335,6 +361,12 @@ export interface RunState {
   transformations: string[];
   static_charge: number;
   shrine: number;
+  /** Items brought back in the whole run (Lucky Seven, Golden Goose). */
+  hauls: number;
+  /** Bounty Board: the item that's wanted on this level. */
+  bounty_id: number | null;
+  /** Something was brought back on this level already. */
+  first_haul_done: boolean;
   upgrade_choices: Upgrade[];
 }
 
@@ -357,6 +389,13 @@ export interface CollectResult {
   hot: boolean;
   bonus: number;
   bonus_reason: string;
+  /** Hourglass Sand: seconds to add to the clock. */
+  time_bonus: number;
+  /** Lucky Seven: worth triple. */
+  lucky: boolean;
+  hauls: number;
+  /** The treasure on the Bounty Board. */
+  bounty: boolean;
   shrine: number;
   /** This was the boss's heart: the boss is defeated and the level is won. */
   boss_defeated: boolean;
@@ -383,6 +422,8 @@ export interface GrabResult {
   spawned: FieldItem[];
   /** Item id -> new value (Prism Claw). JSON object keys are strings. */
   boosted: Record<string, number>;
+  paid: number;
+  money: number;
   burglar: BurglarState | null;
 }
 
@@ -394,7 +435,20 @@ export interface UseActiveResult {
   destroyed_ids: number[];
   spawned: FieldItem[];
   gold_rush_items: number;
+  /** Smelter: item id -> new value. */
+  revalued: Record<string, number>;
+  paid: number;
+  money: number;
   burglar: BurglarState | null;
+}
+
+/** What a companion did: the mole's nugget paid `value`, the golem left `spawned` behind. */
+export interface CompanionResult {
+  who: "mole" | "golem";
+  item_id: number;
+  value: number;
+  money: number;
+  spawned: FieldItem[];
 }
 
 export interface LevelResult {
@@ -404,6 +458,8 @@ export interface LevelResult {
   run: RunState;
   shrine_trinket: Trinket | null;
   heirloom: number;
+  /** Interest: earned on your money at the end of the level. */
+  interest: number;
   /** A boss level: the boss's name and whether it was beaten. */
   boss_name: string;
   boss_defeated: boolean;

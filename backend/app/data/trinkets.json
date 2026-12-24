@@ -7,6 +7,10 @@
    "description": "Grab range +4 px", "effects": {"grab_radius": 4}},
   {"id": "copper_coin",   "name": "Copper Coin",   "rarity": "common", "status": "live", "drop_weight": 10,
    "description": "All items are worth 5% more", "effects": {"value_mult": 0.05}},
+  {"id": "rubber_band", "name": "Rubber Band", "rarity": "common", "status": "live", "drop_weight": 10, "description": "The hook shoots 12% faster", "effects": {"shoot_speed_mult": 0.12}},
+  {"id": "loose_change", "name": "Loose Change", "rarity": "common", "status": "live", "drop_weight": 10, "description": "Start every level with $75", "effects": {"level_money": 75}},
+  {"id": "rock_hammer", "name": "Rock Hammer", "rarity": "common", "status": "live", "drop_weight": 10, "description": "Rocks are worth three times as much", "effects": {"rock_value": 2}},
+  {"id": "snake_boots", "name": "Snake Boots", "rarity": "common", "status": "live", "drop_weight": 8, "description": "Snake bites don't cost you any time", "effects": {"bite_proof": 1}},
 
   {"id": "miners_watch",  "name": "Miner's Watch", "rarity": "rare",   "status": "live", "drop_weight": 5,
    "description": "Every level lasts 5 seconds longer", "effects": {"time_bonus": 5}},
@@ -18,6 +22,10 @@
   {"id": "gem_pouch",     "name": "Gem Pouch",     "rarity": "rare",   "status": "live", "drop_weight": 5,
    "description": "Gems are worth 25% more: diamonds, rubies, crystal shards, Diamond Moles", "effects": {"gem_value": 0.25},
    "notes": "Alchemist's Touch 变出的宝石也算。模拟：普通局总收入约 +6%（Copper Coin 约 +4%）"},
+  {"id": "old_camera", "name": "Old Camera", "rarity": "rare", "status": "live", "drop_weight": 5, "description": "Photo finish: when time runs out, the hook still brings home what it's holding", "effects": {"photo_finish": 1}},
+  {"id": "four_leaf_clover", "name": "Four-Leaf Clover", "rarity": "rare", "status": "live", "drop_weight": 5, "description": "The first item you bring back every level is a critical hit", "effects": {"first_crit": 1}},
+  {"id": "beast_whistle", "name": "Beast Whistle", "rarity": "rare", "status": "live", "drop_weight": 5, "description": "Creatures move 40% slower and are worth 50% more", "effects": {"creature_slow": 0.4, "creature_value": 0.5}},
+  {"id": "blast_goggles", "name": "Blast Goggles", "rarity": "rare", "status": "live", "drop_weight": 5, "description": "Explosions are 25% bigger", "effects": {"blast_mult": 0.25}},
 
   {"id": "golden_gloves", "name": "Golden Gloves", "rarity": "epic",   "status": "live", "drop_weight": 2, "unlocked_by": "deep_pockets",
    "description": "Reel speed +10%, all items worth 10% more", "effects": {"reel_speed_mult": 0.1, "value_mult": 0.1}},
@@ -27,6 +35,8 @@
   {"id": "dynamite_belt", "name": "Dynamite Belt", "rarity": "epic",   "status": "live", "drop_weight": 2,
    "description": "+1 use per level for every active enhancement", "effects": {"extra_charges": 1},
    "notes": "每个主动强化 +1 次，不按层数叠加"},
+  {"id": "smelling_salts", "name": "Smelling Salts", "rarity": "epic", "status": "live", "drop_weight": 2, "description": "Once a level, if time runs out before you've reached the goal, you get 8 more seconds", "effects": {"second_wind": 8}},
+  {"id": "golden_goose", "name": "Golden Goose", "rarity": "epic", "status": "live", "drop_weight": 2, "description": "A goose waddles along the surface and lays a golden egg worth $200 for every 10 items you bring back", "effects": {"goose_every": 10}},
 
   {"id": "midas_crown",   "name": "Midas Crown",   "rarity": "legendary", "status": "live", "drop_weight": 1, "unlocked_by": "big_haul",
    "description": "All items are worth 20% more", "effects": {"value_mult": 0.2}},
@@ -35,5 +45,6 @@
    "effects": {"max_lift_weight": 20, "strength": 2},
    "notes": "和 Heavy Duty 同时拥有时效果叠加"},
   {"id": "hourglass",     "name": "Hourglass of Ages", "rarity": "legendary", "status": "live", "drop_weight": 1, "unlocked_by": "into_the_dark",
-   "description": "Every level lasts 15 seconds longer", "effects": {"time_bonus": 15}}
+   "description": "Every level lasts 15 seconds longer", "effects": {"time_bonus": 15}},
+  {"id": "loaded_dice", "name": "Loaded Dice", "rarity": "legendary", "status": "live", "drop_weight": 1, "description": "Critical hit chance +10%, and critical hits pay x3 instead of x2", "effects": {"crit_chance": 0.1, "crit_mult": 1}}
 ]

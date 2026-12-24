@@ -1,4 +1,4 @@
-import type { BlastResult, BossActionResult, FieldItem, HaulResult, GrabResult, LevelResult, PracticeRequest, RunState, UseActiveResult } from "../game/types";
+import type { BlastResult, BossActionResult, CompanionResult, FieldItem, HaulResult, GrabResult, LevelResult, PracticeRequest, RunState, UseActiveResult } from "../game/types";
 import { requestJson } from "./client";
 
 const post = (body?: unknown): RequestInit => ({
@@ -39,8 +39,8 @@ export class GameApi {
   }
 
   /** Everything one throw brought back is paid out together. `haulSize`: how many items it had caught (a blast may have taken some). */
-  haul(runId: string, itemIds: number[], haulSize = itemIds.length, bossAt?: number): Promise<HaulResult> {
-    return requestJson(this.baseUrl, `/game/runs/${runId}/haul`, post({ item_ids: itemIds, haul_size: haulSize, boss_at: bossAt }), this.fetchFn);
+  haul(runId: string, itemIds: number[], haulSize = itemIds.length, bossAt?: number, timeLeft?: number): Promise<HaulResult> {
+    return requestJson(this.baseUrl, `/game/runs/${runId}/haul`, post({ item_ids: itemIds, haul_size: haulSize, boss_at: bossAt, time_left: timeLeft }), this.fetchFn);
   }
 
   /** Gold Rain Totem: nuggets fall into the field. */
@@ -80,8 +80,14 @@ export class GameApi {
     return requestJson(this.baseUrl, `/game/runs/${runId}/shatter`, post({ item_id: itemId }), this.fetchFn);
   }
 
-  drill(runId: string, itemId: number, bossAt?: number): Promise<{ destroyed_ids: number[] }> {
+  /** The hook went through a rock: Bore Drill shreds it, Phoenix melts it (the nugget is in `spawned`). */
+  drill(runId: string, itemId: number, bossAt?: number): Promise<BlastResult> {
     return requestJson(this.baseUrl, `/game/runs/${runId}/drill`, post({ item_id: itemId, boss_at: bossAt }), this.fetchFn);
+  }
+
+  /** The mole fetched a nugget, or the golem stomped a rock. */
+  companion(runId: string, who: CompanionResult["who"], itemId: number): Promise<CompanionResult> {
+    return requestJson(this.baseUrl, `/game/runs/${runId}/companion`, post({ who, item_id: itemId }), this.fetchFn);
   }
 
   useActive(

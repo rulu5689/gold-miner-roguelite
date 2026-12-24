@@ -9,6 +9,8 @@ from app.schemas.run import (
     BossActionResponse,
     CollectedItem,
     CollectResponse,
+    CompanionRequest,
+    CompanionResponse,
     ExplodeResponse,
     GrabResponse,
     HaulResponse,
@@ -71,23 +73,33 @@ def grab(run_id: str, item_id: int, boss_at: float | None = None) -> GrabRespons
         destroyed_ids=result.destroyed,
         spawned=result.spawned,
         boosted=result.boosted,
+        paid=result.paid,
+        money=run.money,
         burglar=_burglar(run),
     )
 
 
-def collect(run_id: str, item_id: int, haul_size: int = 1, boss_at: float | None = None) -> CollectResponse:
+def collect(run_id: str, item_id: int, haul_size: int = 1, boss_at: float | None = None, time_left: float | None = None) -> CollectResponse:
     run = store.get(run_id)
-    result = game_engine.collect_item(run, item_id, game_content(), haul_size, boss_at)
+    result = game_engine.collect_item(run, item_id, game_content(), haul_size, boss_at, time_left)
     store.save(run)
     return CollectResponse(**_paid(run, result))
 
 
-def haul(run_id: str, item_ids: list[int], haul_size: int | None = None, boss_at: float | None = None) -> HaulResponse:
+def haul(
+    run_id: str, item_ids: list[int], haul_size: int | None = None, boss_at: float | None = None, time_left: float | None = None
+) -> HaulResponse:
     """Everything one throw brought back, in one go."""
     run = store.get(run_id)
     paid: list[CollectedItem] = []
     game_engine.collect_haul(
-        run, item_ids, game_content(), haul_size, boss_at, lambda i, r: paid.append(CollectedItem(item_id=i, **_paid(run, r)))
+        run,
+        item_ids,
+        game_content(),
+        haul_size,
+        boss_at,
+        time_left,
+        lambda i, r: paid.append(CollectedItem(item_id=i, **_paid(run, r))),
     )
     store.save(run)
     return HaulResponse(items=paid)
@@ -112,6 +124,10 @@ def _paid(run: RunState, result: game_engine.CollectResult) -> dict:
         hot=result.hot,
         bonus=result.bonus,
         bonus_reason=result.bonus_reason,
+        time_bonus=result.time_bonus,
+        lucky=result.lucky,
+        hauls=run.hauls,
+        bounty=result.bounty,
         boss_defeated=result.boss_defeated,
         shrine=run.shrine,
         transformations=run.transformations,
@@ -130,7 +146,7 @@ def explode(run_id: str, item_id: int, boss_at: float | None = None) -> ExplodeR
     run = store.get(run_id)
     blast = game_engine.explode(run, item_id, game_content(), boss_at)
     store.save(run)
-    return ExplodeResponse(destroyed_ids=blast.destroyed, spawned=blast.spawned, burglar=_burglar(run))
+    return ExplodeResponse(destroyed_ids=blast.destroyed, spawned=blast.spawned, paid=blast.paid, money=run.money, burglar=_burglar(run))
 
 
 def shatter(run_id: str, item_id: int) -> ShatterResponse:
@@ -167,9 +183,16 @@ def hit(run_id: str, boss_at: float | None = None) -> ExplodeResponse:
 
 def drill(run_id: str, item_id: int, boss_at: float | None = None) -> ExplodeResponse:
     run = store.get(run_id)
-    destroyed = game_engine.drill_item(run, item_id, game_content(), boss_at)
+    result = game_engine.drill_item(run, item_id, game_content(), boss_at)
     store.save(run)
-    return ExplodeResponse(destroyed_ids=destroyed)
+    return ExplodeResponse(destroyed_ids=result.destroyed, spawned=result.spawned, money=run.money)
+
+
+def companion(run_id: str, body: CompanionRequest) -> CompanionResponse:
+    run = store.get(run_id)
+    result = game_engine.companion(run, body.who, body.item_id, game_content())
+    store.save(run)
+    return CompanionResponse(who=body.who, item_id=body.item_id, value=result.paid, money=run.money, spawned=result.spawned)
 
 
 def use_active(run_id: str, body: UseActiveRequest) -> UseActiveResponse:
@@ -184,6 +207,9 @@ def use_active(run_id: str, body: UseActiveRequest) -> UseActiveResponse:
         destroyed_ids=result.destroyed_ids,
         spawned=result.spawned,
         gold_rush_items=run.gold_rush_items,
+        revalued=result.revalued,
+        paid=result.paid,
+        money=run.money,
         burglar=_burglar(run),
     )
 
@@ -200,6 +226,7 @@ def finish_level(run_id: str) -> LevelResult:
         run=run,
         shrine_trinket=end.shrine_trinket,
         heirloom=end.heirloom,
+        interest=end.interest,
         boss_name=end.boss_name,
         boss_defeated=end.boss_defeated,
     )

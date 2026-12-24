@@ -43,10 +43,31 @@ SUPPORTED_EFFECTS = frozenset(HookModifiers.model_fields) | {
     "blast_gold",
     "time_per_1000",
     "reel_pauses_timer",
+    "melt_rocks",
+    "bounty",
+    "lucky_seven",
+    "idol",
+    "interest",
+    "rush_bonus",
+    "level_money",
+    "rock_value",
+    "blast_pay",
+    "first_crit",
+    "time_per_rock",
+    "photo_finish",
+    "second_wind",
+    "bite_proof",
+    "charm_snakes",
+    "creature_slow",
+    "creature_value",
+    "mole",
+    "golem",
+    "goose_every",
+    "companion_speed",
 }
 
 #: Hook forms the frontend can draw and the engine supports.
-SUPPORTED_HOOK_FORMS = frozenset({"sandworm", "black_hole", "bore_drill", "kraken", "midas_claw"})
+SUPPORTED_HOOK_FORMS = frozenset({"sandworm", "black_hole", "bore_drill", "kraken", "midas_claw", "phoenix"})
 
 #: Active actions the game implements, with the params each one needs.
 SUPPORTED_ACTIONS: dict[str, frozenset[str]] = {
@@ -55,6 +76,8 @@ SUPPORTED_ACTIONS: dict[str, frozenset[str]] = {
     "boost_reel": frozenset({"mult", "seconds"}),
     "value_boost": frozenset({"mult", "items"}),
     "explode_at_hook": frozenset({"radius"}),
+    "smelt_carried": frozenset({"per_weight"}),
+    "smash_rock": frozenset({"nuggets"}),
 }
 
 

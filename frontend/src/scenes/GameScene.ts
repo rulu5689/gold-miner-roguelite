@@ -6,6 +6,7 @@ import { Effects } from "../art/effects";
 import { addScenery } from "../art/scenery";
 import { ART_SCALE, effectTextures, mineralTexture } from "../art/textures";
 import { Auras } from "../components/auras";
+import { Companions } from "../components/companions";
 import { HookView, type Lash } from "../components/hookView";
 import { drawBolt, MagnetView } from "../components/magnetView";
 import { Miner } from "../components/miner";
@@ -16,12 +17,13 @@ import type { AchievementTracker } from "../game/achievements";
 import type { SaveCodes } from "../game/saveCode";
 import { continueWith, storeSavedRun, type LevelStart, type SavedRun } from "../game/savedRun";
 import { ACTIVE_KEYS, canUseActive } from "../game/actives";
+import { firstRockInLine } from "../game/pickaxe";
 import { RequestLine } from "../game/requestLine";
 import { applyModifiers, DEFAULT_HOOK_PARAMS } from "../game/hookParams";
 import { GROUND_Y, HOOK_ORIGIN } from "../game/layout";
 import { saveProfile } from "../game/profile";
 import { motionAt } from "../game/motion";
-import type { BurglarState, CollectResult, FieldItem, GrabResult, Mineral, RunState, Transformation, Trinket, Upgrade } from "../game/types";
+import type { BurglarState, CollectResult, CompanionResult, FieldItem, GrabResult, Mineral, RunState, Transformation, Trinket, Upgrade } from "../game/types";
 import { ActiveButton, Hud, pauseButton } from "../ui/hud";
 import { aim, FrameWatch, setGraphics, sharpness } from "../ui/screen";
 import { panel, textStyle } from "../ui/style";
@@ -80,6 +82,11 @@ const DASH_WARNING_MS = 450;
 const LIGHTNING_TARGETS = 1;
 /** Tithe Shrine: what the shrine needs at the end of a level to give a trinket. */
 const SHRINE_PRICE = 500;
+/** Creatures never get slower than this share off, however many whistles there are. */
+const SLOWEST_CREATURES = 0.7;
+/** Rush Hour: the last seconds of a level. Lucky Seven: every this many items (both as in the backend). */
+const RUSH_SECONDS = 10;
+const LUCKY_EVERY = 7;
 /** Categories the lightning can pull (crystals would just shatter). */
 const LIFTABLE_TREASURE = new Set(["gold", "gem", "chest", "creature", "pot"]);
 
@@ -108,6 +115,13 @@ export class GameScene extends Phaser.Scene {
   private hookView!: HookView;
   private magnetView!: MagnetView;
   private auras!: Auras;
+  private companions!: Companions<HookItem>;
+  /** Bounty Board: the poster over the wanted treasure. */
+  private poster: Phaser.GameObjects.Container | null = null;
+  /** Old Camera: time is up, but the hook is still bringing something home. */
+  private photoFinish = false;
+  /** Smelling Salts were used on this level. */
+  private salted = false;
   /** Lead Line dots. */
   private aimDots!: Phaser.GameObjects.Graphics;
   /** Gold shaking in the ground near a Magnetron hook. */
@@ -129,6 +143,8 @@ export class GameScene extends Phaser.Scene {
   private hotThrow = false;
   /** Static Charge fired: strike as soon as the hook is out. */
   private pendingLightning = false;
+  /** Nuggets the mole is carrying home, with what the backend says they pay. */
+  private readonly molePay = new Map<number, { sprite: Phaser.GameObjects.Image | undefined; paid: Promise<CompanionResult> }>();
   private rainClock = 0;
   private rains = 0;
   /** Tycoon: money at level start, and how many $1,000 steps have paid out. */
@@ -207,6 +223,10 @@ export class GameScene extends Phaser.Scene {
     this.holding = false;
     this.waitingNotice = null;
     this.settling = SETTLING_FRAMES;
+    this.poster = null;
+    this.molePay.clear();
+    this.photoFinish = false;
+    this.salted = false;
     this.bossBody = this.golem = this.snake = this.goblin = null;
     this.growing.clear();
     this.bossClock = saved?.boss_clock ?? 0;
@@ -255,6 +275,14 @@ export class GameScene extends Phaser.Scene {
     this.effects = new Effects(this, this.tracker.profile.settings);
     this.magnetView = new MagnetView(this, HOOK_DEPTH - 0.5, ITEM_DEPTH - 0.5, this.tracker.profile.settings);
     this.auras = new Auras(this, HOOK_DEPTH - 0.4, this.tracker.profile.settings);
+    this.companions = new Companions(this, GROUND_Y, { surface: 9.5, underground: CREATURE_DEPTH + 0.4 }, this.effects, {
+      nugget: () => this.nearest((i) => i.mineral_id === "gold_small" && !i.petrified, (i) => Math.hypot(i.x - HOOK_ORIGIN.x, i.y - HOOK_ORIGIN.y)),
+      rock: () => this.nearest((i) => this.isLooseRock(i), (i) => i.y),
+      isThere: (item) => this.field.includes(item),
+      take: (item) => this.moleTakes(item),
+      delivered: (item) => this.moleDelivers(item),
+      stomp: (item) => this.golemStomps(item),
+    });
     this.lightning = this.add.graphics().setDepth(HOOK_DEPTH + 1).setBlendMode("ADD");
 
     this.hud = new Hud(this);
@@ -268,6 +296,7 @@ export class GameScene extends Phaser.Scene {
       this.pause();
     });
     this.introduceLevel();
+    this.pinBounty();
     this.trackLevelStart();
 
     // Treasure twinkles now and then
@@ -303,7 +332,7 @@ export class GameScene extends Phaser.Scene {
     const dt = Math.min(deltaMs / 1000, MAX_FRAME_SECONDS);
     if (sharpness() > 1 && this.frames.tooSlow(deltaMs)) this.drawFaster();
 
-    if (!this.timerPaused) this.timeLeft -= dt;
+    if (!this.timerPaused && !this.photoFinish) this.timeLeft -= dt;
     const whole = Math.ceil(this.timeLeft);
     if (whole !== this.lastTick) {
       this.lastTick = whole;
@@ -311,8 +340,7 @@ export class GameScene extends Phaser.Scene {
       sound.setIntensity(whole <= 10 ? 1 : 0);
       this.remember();
     }
-    if (this.timeLeft <= 0) {
-      this.timeLeft = 0;
+    if (this.timeLeft <= 0 && !this.goesOn()) {
       this.endLevel();
       return;
     }
@@ -324,7 +352,7 @@ export class GameScene extends Phaser.Scene {
     this.bossTick(dt);
     if (this.pendingLightning && this.hook.state !== "swinging") this.strike();
 
-    this.clock += dt;
+    this.clock += dt * (1 - Math.min(SLOWEST_CREATURES, this.run.effects.creature_slow));
     this.moveCreatures();
     this.moveSnake(dt);
     this.moveGoblin(dt);
@@ -370,7 +398,7 @@ export class GameScene extends Phaser.Scene {
         item.behind = null; // off the snake, if it was riding on one
         const m = this.mineral(item);
         if (m.category === "explosive") this.detonate(item);
-        else if (m.category === "hazard") this.bite(item);
+        else if (m.category === "hazard" && !this.run.effects.charm_snakes) this.bite(item);
         else if (m.category === "crystal") this.shatterCrystal(item);
         else {
           this.effects.dust(item.x, item.y, m.category === "rock" ? 0x9e9e9e : 0xc8a27a, 8);
@@ -397,9 +425,34 @@ export class GameScene extends Phaser.Scene {
     // The claw snaps shut on a load and opens wide as it flies out.
     const grip = this.hook.carried.length > 0 ? 1 : this.hook.state === "shooting" ? 0 : 0.55;
     this.clawGrip += (grip - this.clawGrip) * Math.min(1, dt * (grip > this.clawGrip ? 35 : 9));
+    this.companions.update(dt, this.crew);
+    this.followBounty();
     this.miner.update(dt, this.hook.state, this.reelStrain(), { x: this.hook.tipX, y: this.hook.tipY });
     this.updateHud();
     this.drawHook(dt);
+  }
+
+  /** Time is up. Smelling Salts give a few more seconds (once), and an Old Camera waits for what's on the hook. */
+  private goesOn(): boolean {
+    this.timeLeft = 0;
+    const e = this.run.effects;
+    const short = this.run.boss ? !this.bossWon : this.run.money < this.run.target;
+    if (e.second_wind > 0 && !this.salted && short) {
+      this.salted = true;
+      this.timeLeft = e.second_wind;
+      this.popup(`Smelling salts!  +${e.second_wind}s`, "#80d8ff", HOOK_ORIGIN.x, GROUND_Y + 60, 34);
+      this.miner.flinch();
+      sound.power();
+      return true;
+    }
+    if (e.photo_finish <= 0 || this.hook.state !== "reeling" || this.hook.carried.length === 0) return false;
+    if (!this.photoFinish) {
+      this.photoFinish = true;
+      this.popup("Photo finish!", "#fff3d6", HOOK_ORIGIN.x, GROUND_Y + 60, 36);
+      this.cameras.main.flash(180, 255, 255, 255);
+      sound.shutter();
+    }
+    return true;
   }
 
   /** This computer can't keep up: draw fewer pixels from now on (the player can undo it in Options). */
@@ -500,14 +553,15 @@ export class GameScene extends Phaser.Scene {
   private toHookItem(item: FieldItem): HookItem {
     const m = this.mineral(item);
     if (item.motion) this.homes.set(item.id, { x: item.x, y: item.y });
+    const charmed = m.category === "hazard" && this.run.effects.charm_snakes > 0;
     return {
       ...item,
       small: m.size === "small",
       magnetic: m.size === "small" && m.category === "gold",
-      homingTarget: TREASURE.has(m.category),
+      homingTarget: TREASURE.has(m.category) || charmed,
       vacuumable: m.category !== "explosive" && m.category !== "hazard",
       drillable: m.category === "rock",
-      solid: isSolid(m.category, item, this.run.boss, this.run.hook.phase > 0),
+      solid: !charmed && isSolid(m.category, item, this.run.boss, this.run.hook.phase > 0),
       metal: m.category === "gold",
     };
   }
@@ -669,9 +723,9 @@ export class GameScene extends Phaser.Scene {
     this.hook.drop([snake]);
     this.field.push(snake);
     this.hook.state = "reeling";
-    const seconds = this.mineral(snake).bite_seconds ?? 0;
+    const seconds = this.run.effects.bite_proof > 0 ? 0 : (this.mineral(snake).bite_seconds ?? 0);
     this.timeLeft = Math.max(0, this.timeLeft - seconds);
-    this.popup(`Snake bite!  -${seconds}s`, "#ff8a80", this.hook.tipX, this.hook.tipY - 34, 28);
+    this.popup(seconds > 0 ? `Snake bite!  -${seconds}s` : "Snake boots: no harm done", "#ff8a80", this.hook.tipX, this.hook.tipY - 34, 28);
     this.effects.shake(160, 0.004);
     sound.bite();
     this.tracker.add("snake_bites");
@@ -765,6 +819,7 @@ export class GameScene extends Phaser.Scene {
       this.timeLeft += res.time_bonus;
       this.popup(`+${res.time_bonus}s`, "#80d8ff", item.x, item.y - 30, 20);
     }
+    this.payRubble(res.paid, res.money, item);
     if (res.destroyed_ids.length > 0 || res.spawned.length > 0 || this.run.effects.blast_on_grab > 0) {
       // Blasting Cap fires on every grab, so it gets the light version (no shake, no big flash)
       this.effects.minorExplosion(item.x, item.y, this.run.effects.blast_on_grab * (1 + this.run.effects.blast_mult));
@@ -849,14 +904,17 @@ export class GameScene extends Phaser.Scene {
   private collect(items: HookItem[]): void {
     items.forEach((item) => this.swallow(item.id));
     const at = this.bossAt;
+    const timeLeft = this.timeLeft;
     const pay = async () => {
       const ids = items.map((item) => item.id).filter((id) => !this.gone.has(id));
-      return ids.length > 0 ? (await this.api.haul(this.run.run_id, ids, items.length, at)).items : [];
+      return ids.length > 0 ? (await this.api.haul(this.run.run_id, ids, items.length, at, timeLeft)).items : [];
     };
     void this.send(pay).then((paid) => {
       paid.forEach((res, i) => {
-        this.trackHaul(items.find((item) => item.id === res.item_id)!, res);
+        const item = items.find((other) => other.id === res.item_id)!;
+        this.trackHaul(item, res);
         this.applyCollect(res);
+        if (this.run.effects.mimic_rocks > 0 && this.countsAs(item) === "rock") this.companions.feedPup(res.bonus_reason.includes("Mimic Pup") || res.trinket !== null);
         if (i === 0) this.showPayout(res, items.length);
         else this.time.delayedCall(i * PAYOUT_GAP_MS, () => this.showPayout(res, items.length));
         if (res.boss_defeated) this.bossDefeated();
@@ -870,6 +928,13 @@ export class GameScene extends Phaser.Scene {
     this.run.gold_rush_items = res.gold_rush_items;
     this.run.effects = res.effects;
     this.run.shrine = res.shrine;
+    this.run.hauls = res.hauls;
+    this.run.first_haul_done = true;
+    if (res.time_bonus > 0) {
+      this.timeLeft += res.time_bonus;
+      this.popup(`+${res.time_bonus}s`, "#80d8ff", HOOK_ORIGIN.x - 90, GROUND_Y - 20, 22);
+    }
+    if (res.bounty) this.bountyPaid();
     if (JSON.stringify(res.hook) !== JSON.stringify(this.run.hook)) {
       this.run.hook = res.hook;
       this.hook.params = applyModifiers(DEFAULT_HOOK_PARAMS, res.hook);
@@ -904,7 +969,7 @@ export class GameScene extends Phaser.Scene {
   private showPayout(res: CollectResult, haulSize: number): void {
     const arrive = () => {
       if (res.value > 0) sound.coin(res.value);
-      this.run.money = res.money;
+      this.run.money = Math.max(this.run.money, res.money); // a blast may have paid in the meantime
       this.hud.pulseMoney();
       this.checkTycoon();
       this.checkTargetReached();
@@ -917,13 +982,14 @@ export class GameScene extends Phaser.Scene {
     }
     if (!res.trinket || res.value > 0) {
       const eaten = res.eaten > 0 ? `  (worm ate $${res.eaten})` : "";
-      const jackpot = haulSize >= 3 && res.effects.jackpot_mult > 0 ? "JACKPOT!  " : "";
+      const jackpot = `${res.lucky ? "LUCKY SEVEN x3!  " : ""}${haulSize >= 3 && res.effects.jackpot_mult > 0 ? "JACKPOT!  " : ""}`;
       if (jackpot || res.value >= CHEER_VALUE * 2) sound.fanfare();
       if (res.critical) sound.crit();
       if (res.critical) this.popup(`${jackpot}CRITICAL x${2 + res.effects.crit_mult}!  +$${res.value}${eaten}`, "#ff80ab", HOOK_ORIGIN.x + 50, y, 30);
       else this.popup(`${jackpot}+$${res.value}${eaten}`, jackpot ? "#ffd54f" : "#b9f6ca", HOOK_ORIGIN.x + 50, y, jackpot ? 32 : 28);
       y -= 36;
     }
+    if (res.bonus_reason.includes("Golden egg")) this.companions.layEgg(this.hud.coinTarget, () => this.hud.pulseMoney());
     if (res.bonus > 0) {
       this.popup(`${res.bonus_reason}  +$${res.bonus}`, "#ffe082", HOOK_ORIGIN.x - 60, y, 24);
       y -= 32;
@@ -972,6 +1038,113 @@ export class GameScene extends Phaser.Scene {
     this.tycoonPaid = due;
     this.timeLeft += seconds;
     this.popup(`Tycoon +${seconds}s`, "#ffd54f", (UI_WIDTH - 180) * UI_SCALE, 150 * UI_SCALE, 28);
+  }
+
+  // --- Bounties and companions ------------------------------------------------------------------
+
+  /** Bounty Board: a poster hangs over the treasure that's wanted. */
+  private pinBounty(): void {
+    const wanted = this.field.find((item) => item.id === this.run.bounty_id);
+    if (!wanted) return;
+    const paper = this.add.image(0, 0, "fx:poster").setScale(1 / ART_SCALE);
+    this.poster = this.add.container(wanted.x, wanted.y, [paper]).setDepth(CREATURE_DEPTH + 1);
+    this.tweens.add({ targets: paper, angle: { from: -5, to: 5 }, duration: 900, yoyo: true, repeat: -1, ease: "Sine.inOut" });
+  }
+
+  private followBounty(): void {
+    if (!this.poster) return;
+    const wanted = this.field.find((item) => item.id === this.run.bounty_id) ?? this.hook.carried.find((item) => item.id === this.run.bounty_id);
+    if (wanted) this.poster.setPosition(wanted.x, wanted.y - wanted.radius - 24);
+    else if (this.gone.has(this.run.bounty_id ?? -1)) this.poster.setVisible(false);
+  }
+
+  private bountyPaid(): void {
+    this.run.bounty_id = null;
+    const poster = this.poster;
+    this.poster = null;
+    if (!poster) return;
+    this.effects.burst(poster.x, poster.y, 0xffe082, 12);
+    this.tweens.add({ targets: poster, y: poster.y - 50, scale: 1.8, alpha: 0, duration: 700, ease: "Cubic.out", onComplete: () => poster.destroy() });
+  }
+
+  private get crew() {
+    const e = this.run.effects;
+    return { mole: e.mole > 0, golem: e.golem > 0, goose: e.goose_every > 0, pup: e.mimic_rocks > 0, pace: 1 + e.companion_speed };
+  }
+
+  private nearest(which: (item: HookItem) => boolean, distance: (item: HookItem) => number): HookItem | null {
+    return this.field.filter(which).reduce<HookItem | null>((best, item) => (best && distance(best) <= distance(item) ? best : item), null);
+  }
+
+  /** What an item counts as now (the backend's _category). */
+  private countsAs(item: FieldItem): Mineral["category"] {
+    if (item.petrified) return "rock";
+    if (item.smelted) return "gold";
+    const { category } = this.mineral(item);
+    return category === "hazard" ? "creature" : category;
+  }
+
+  private isLooseRock(item: HookItem): boolean {
+    const m = this.mineral(item);
+    return m.category === "rock" && m.spawns;
+  }
+
+  /** The mole reached a nugget: it's the mole's now. */
+  private moleTakes(item: HookItem): Phaser.GameObjects.Image | undefined {
+    this.field = this.field.filter((other) => other !== item);
+    this.gone.add(item.id);
+    const sprite = this.sprites.get(item.id);
+    this.sprites.delete(item.id);
+    this.molePay.set(item.id, { sprite, paid: this.send(() => this.api.companion(this.run.run_id, "mole", item.id)) });
+    return sprite;
+  }
+
+  private moleDelivers(item: HookItem): void {
+    const job = this.molePay.get(item.id);
+    this.molePay.delete(item.id);
+    if (!job) return;
+    const { sprite, paid } = job;
+    if (sprite) this.tweens.add({ targets: sprite, x: HOOK_ORIGIN.x, y: HOOK_ORIGIN.y, scale: 0, duration: 260, ease: "Quad.in", onComplete: () => sprite.destroy() });
+    void paid.then(({ value, money }) => this.earn(value, money, HOOK_ORIGIN.x - 70, GROUND_Y - 62));
+  }
+
+  /** The little golem came down hard: the rock below falls to pieces, and a nugget is left. */
+  private golemStomps(rock: HookItem): void {
+    this.field = this.field.filter((item) => item !== rock);
+    this.gone.add(rock.id);
+    sound.grab("rock");
+    const sent = this.send(() => this.api.companion(this.run.run_id, "golem", rock.id));
+    // The tremor runs down to the rock
+    const depth = Math.max(0, rock.y - GROUND_Y);
+    for (let d = 40; d < depth; d += 45) this.time.delayedCall(d * 0.5, () => this.effects.dust(rock.x + (Math.random() - 0.5) * 16, GROUND_Y + d, 0x8d6e63, 3));
+    this.time.delayedCall(depth * 0.5, () => {
+      this.crumble(rock);
+      void sent.then(({ spawned }) => this.spawnItems(spawned, "pop"));
+    });
+  }
+
+  /** A rock falls to pieces. */
+  private crumble(rock: HookItem): void {
+    this.removeSprite(rock.id);
+    this.effects.chips(rock.x, rock.y, 0x9e9e9e, 10);
+    this.effects.dust(rock.x, rock.y, 0x9e9e9e, 14);
+  }
+
+  /** Demolition Expert: rocks that were blown up pay. */
+  private payRubble(paid: number, money: number, at: { x: number; y: number }): void {
+    if (paid > 0) this.earn(paid, money, at.x, at.y - 34);
+  }
+
+  /** Money that didn't come from the hook. */
+  private earn(value: number, money: number, x: number, y: number): void {
+    this.popup(`+$${value}`, "#ffe082", x, y, 24);
+    this.effects.coins(x, y + 20, this.hud.coinTarget, Math.min(6, Math.max(2, Math.round(value / 60))), () => {
+      sound.coin(value);
+      this.run.money = Math.max(this.run.money, money);
+      this.hud.pulseMoney();
+      this.checkTycoon();
+      this.checkTargetReached();
+    });
   }
 
   // --- Mid-level spawns -----------------------------------------------------------------------
@@ -1193,8 +1366,9 @@ export class GameScene extends Phaser.Scene {
     this.effects.explosion(barrel.x, barrel.y, radius);
     this.tracker.add("barrels");
     const at = this.bossAt;
-    void this.send(() => this.api.explode(this.run.run_id, barrel.id, at)).then(({ destroyed_ids, spawned, burglar }) => {
+    void this.send(() => this.api.explode(this.run.run_id, barrel.id, at)).then(({ destroyed_ids, spawned, burglar, paid, money }) => {
       this.removeDestroyed(destroyed_ids);
+      this.payRubble(paid, money, barrel);
       this.tracker.best("blast_rocks", destroyed_ids.length);
       this.spawnItems(this.spillLoot(spawned, burglar), "fly", barrel);
     });
@@ -1212,8 +1386,12 @@ export class GameScene extends Phaser.Scene {
     this.field = this.field.filter((item) => item !== rock);
     this.removeSprite(rock.id);
     this.effects.dust(rock.x, rock.y, parseInt(this.mineral(rock).color.slice(1), 16), 16);
+    if (this.run.effects.melt_rocks > 0) {
+      this.effects.flare(rock.x, rock.y, rock.radius * 2.4, 0xff8a2e, 320);
+      this.effects.burst(rock.x, rock.y, 0xffb347, 8);
+    } else this.effects.chips(rock.x, rock.y, 0x9e9e9e, 6);
     const at = this.bossAt;
-    void this.send(() => this.api.drill(this.run.run_id, rock.id, at));
+    void this.send(() => this.api.drill(this.run.run_id, rock.id, at)).then(({ spawned }) => this.spawnItems(spawned, "pop"));
   }
 
   /** Remove destroyed items from the field, and from the hook if they were being carried. */
@@ -1242,7 +1420,7 @@ export class GameScene extends Phaser.Scene {
   private updateActiveButtons(): void {
     this.actives.forEach((active, i) => {
       const charges = this.run.active_charges[active.id] ?? 0;
-      const usable = charges > 0 && active.action !== null && canUseActive(active.action, this.hook.state, this.hook.carried.length);
+      const usable = charges > 0 && active.action !== null && canUseActive(active.action, this.hook.state, this.hook.carried.length, this.carriedRocks().length);
       this.activeButtons[i].set(active.name, charges, usable);
     });
   }
@@ -1251,7 +1429,12 @@ export class GameScene extends Phaser.Scene {
     const active = this.actives[index];
     if (!active || !active.action || this.ended) return;
     const charges = this.run.active_charges[active.id] ?? 0;
-    if (charges <= 0 || !canUseActive(active.action, this.hook.state, this.hook.carried.length)) return;
+    if (charges <= 0 || !canUseActive(active.action, this.hook.state, this.hook.carried.length, this.carriedRocks().length)) return;
+    const rock = active.action === "smash_rock" ? firstRockInLine(HOOK_ORIGIN.x, HOOK_ORIGIN.y, this.hook.angle, this.field.filter((i) => this.mineral(i).category === "rock")) : null;
+    if (active.action === "smash_rock" && !rock) {
+      this.popup("No rock that way", "#ffcc80", HOOK_ORIGIN.x, GROUND_Y - 55, 24);
+      return;
+    }
     if (active.action === "destroy_carried" && this.hook.carried.some((item) => this.isHeart(item))) {
       this.popup("Not that one: reel it in!", "#ffcc80", HOOK_ORIGIN.x, GROUND_Y - 55, 26);
       return;
@@ -1261,6 +1444,7 @@ export class GameScene extends Phaser.Scene {
 
     const body: Parameters<GameApi["useActive"]>[1] = { enhancement_id: active.id };
     const p = active.params;
+    let landed: Promise<void> = Promise.resolve();
     switch (active.action) {
       case "destroy_carried": {
         const items = this.hook.dropAll();
@@ -1287,16 +1471,69 @@ export class GameScene extends Phaser.Scene {
         body.boss_at = this.bossAt;
         this.effects.explosion(body.x, body.y, p.radius * (1 + this.run.effects.blast_mult));
         break;
+      case "smelt_carried":
+        body.item_ids = this.carriedRocks().map((item) => item.id);
+        break;
+      case "smash_rock":
+        body.item_ids = [rock!.id];
+        body.boss_at = this.bossAt;
+        landed = this.throwPickaxe(rock!);
+        break;
     }
 
     void this.send(() => this.api.useActive(this.run.run_id, body)).then((res) => {
       this.run.active_charges[active.id] = res.charges_left;
       this.run.gold_rush_items = res.gold_rush_items;
       this.run.gold_rush_mult = res.params.mult ?? this.run.gold_rush_mult;
+      for (const [id, value] of Object.entries(res.revalued)) this.smelt(Number(id), value);
+      if (res.action === "smash_rock") {
+        void landed.then(() => {
+          this.payRubble(res.paid, res.money, rock!);
+          this.spawnItems(res.spawned, "pop");
+        });
+        return;
+      }
+      this.payRubble(res.paid, res.money, { x: body.x ?? HOOK_ORIGIN.x, y: body.y ?? HOOK_ORIGIN.y });
       if (res.destroyed_ids.length > 0) this.removeDestroyed(res.destroyed_ids);
       if (res.action === "explode_at_hook") this.tracker.best("blast_rocks", res.destroyed_ids.length);
       const spawned = this.spillLoot(res.spawned, res.burglar);
       if (spawned.length > 0) this.spawnItems(spawned, "fly", { x: body.x ?? HOOK_ORIGIN.x, y: body.y ?? HOOK_ORIGIN.y });
+    });
+  }
+
+  /** Rocks on the hook that the Smelter could turn into gold. */
+  private carriedRocks(): HookItem[] {
+    return this.hook.carried.filter((item) => this.countsAs(item) === "rock");
+  }
+
+  /** Smelter: a carried rock glows white-hot and turns to gold. */
+  private smelt(id: number, value: number): void {
+    const item = this.hook.carried.find((other) => other.id === id);
+    if (!item) return;
+    item.value = value;
+    item.smelted = true;
+    item.petrified = false;
+    this.effects.flare(item.x, item.y, item.radius * 3, 0xffb347, 420);
+    this.goldify(item);
+    this.popup(`Smelted!  $${value}`, "#ffd54f", item.x, item.y - item.radius - 24, 24);
+    sound.sparkle();
+  }
+
+  /** The pickaxe spins off to `rock` and smashes it. Resolves when it hits. */
+  private throwPickaxe(rock: HookItem): Promise<void> {
+    this.field = this.field.filter((item) => item !== rock); // nothing else can have it now
+    this.gone.add(rock.id);
+    this.miner.jolt();
+    const axe = this.add.image(HOOK_ORIGIN.x, HOOK_ORIGIN.y, "fx:pickaxe").setScale(1 / ART_SCALE).setDepth(HOOK_DEPTH + 0.5);
+    const far = Math.hypot(rock.x - axe.x, rock.y - axe.y);
+    return new Promise((resolve) => {
+      this.tweens.add({ targets: axe, angle: (rock.x < axe.x ? -1 : 1) * Math.round(far / 90 + 1) * 180, x: rock.x, y: rock.y, duration: 90 + far * 0.55, onComplete: () => {
+        axe.destroy();
+        this.crumble(rock);
+        this.effects.burst(rock.x, rock.y, 0xffffff, 6);
+        sound.grab("rock");
+        resolve();
+      } });
     });
   }
 
@@ -1355,7 +1592,7 @@ export class GameScene extends Phaser.Scene {
   /** Stats for one collected item (called with the backend's answer). */
   private trackHaul(item: FieldItem, res: CollectResult): void {
     const t = this.tracker;
-    const category = item.petrified ? "rock" : this.mineral(item).category;
+    const category = this.countsAs(item);
     if (category === "rock") t.add("rocks_collected");
     else t.add("treasure_collected");
     if (item.mineral_id === "diamond" || item.mineral_id === "mole_diamond") t.add("diamonds"); // the mole carries one
@@ -1417,6 +1654,9 @@ export class GameScene extends Phaser.Scene {
     const e = this.run.effects;
     if (this.hotThrow || this.hotNext) status.push("Hot!");
     if (this.timerPaused) status.push("Time stopped");
+    if (e.rush_bonus > 0 && this.timeLeft <= RUSH_SECONDS) status.push(`Rush hour +${Math.round(e.rush_bonus * 100)}%`);
+    if (e.first_crit > 0 && !this.run.first_haul_done && !this.run.crits_disabled) status.push("First haul: crit");
+    if (e.lucky_seven > 0) status.push(LUCKY_EVERY - 1 - (this.run.hauls % LUCKY_EVERY) === 0 ? "Next haul x3!" : `Lucky Seven ${this.run.hauls % LUCKY_EVERY}/${LUCKY_EVERY}`);
     if (e.static_charges > 0) status.push(`Charge ${this.run.static_charge}/${e.static_charges}`);
     if (e.tithe > 0) status.push(`Shrine $${this.run.shrine}/${SHRINE_PRICE}`);
     let critLine = "";

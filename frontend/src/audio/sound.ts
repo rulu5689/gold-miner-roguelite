@@ -172,6 +172,13 @@ class Sound {
     this.tone(3520, 0.35, { type: "sine", gain: 0.07, at: 0.05 });
   }
 
+  /** Old Camera: click, and the shutter falls. */
+  shutter(): void {
+    this.noise(0.05, { type: "highpass", freq: 3500, gain: 0.3, attack: 0.001 });
+    this.tone(1400, 0.04, { type: "square", gain: 0.06, to: 700 });
+    this.noise(0.09, { type: "bandpass", freq: 1800, gain: 0.25, attack: 0.001, at: 0.09 });
+  }
+
   explosion(): void {
     this.noise(0.9, { type: "lowpass", freq: 1800, to: 120, gain: 0.55, attack: 0.002 });
     this.tone(90, 0.6, { type: "sine", gain: 0.5, to: 35 });

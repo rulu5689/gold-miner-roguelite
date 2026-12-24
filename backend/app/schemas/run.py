@@ -40,6 +40,8 @@ class FieldItem(BaseModel):
     petrified: bool = False
     #: Alchemist's Touch turned this nugget into a gem (Gem Pouch counts it).
     transmuted: bool = False
+    #: Smelter turned this rock into gold (it no longer counts as a rock).
+    smelted: bool = False
     #: Rides on a boss snake, this far behind its head along the path (0 = the head). None once it's off.
     behind: float | None = None
     #: The player's hook has it (it stays listed until it's hauled in), so nobody else can take it.
@@ -119,6 +121,12 @@ class RunState(BaseModel):
     rocks_fed: int = 0
     rains: int = 0
     used_active: bool = False
+    #: Bounty Board: the item that's wanted on this level.
+    bounty_id: int | None = None
+    #: Something was brought back on this level already (Four-Leaf Clover is for the first one).
+    first_haul_done: bool = False
+    #: How often each companion has helped on this level.
+    companion_uses: dict[str, int] = Field(default_factory=dict)
     #: Crystals that already grew back (or grew from a regrowth), so they don't regrow again.
     regrown: list[int] = Field(default_factory=list)
     #: Offered after passing a level, while status is "choosing_upgrade".
@@ -148,6 +156,27 @@ class CreateRunRequest(BaseModel):
 BossAt = Annotated[float, Field(ge=0, allow_inf_nan=False)]
 
 
+#: Seconds left on the level's clock (the frontend keeps it).
+TimeLeft = Annotated[float, Field(ge=0, allow_inf_nan=False)]
+
+
+class CompanionRequest(BaseModel):
+    """A companion got to work: the mole on a small nugget, the golem on a rock."""
+
+    who: Literal["mole", "golem"]
+    item_id: int
+
+
+class CompanionResponse(BaseModel):
+    who: str
+    item_id: int
+    #: What the mole's nugget paid.
+    value: int = 0
+    money: int
+    #: What the golem left behind.
+    spawned: list[FieldItem] = Field(default_factory=list)
+
+
 class ItemRequest(BaseModel):
     item_id: int
     #: Sent on the level of a boss that moves.
@@ -163,6 +192,7 @@ class CollectRequest(BaseModel):
     #: How many items the same throw brought back (Jackpot Bell).
     haul_size: int = Field(default=1, ge=1)
     boss_at: BossAt | None = None
+    time_left: TimeLeft | None = None
 
 
 class HaulRequest(BaseModel):
@@ -171,6 +201,8 @@ class HaulRequest(BaseModel):
     #: How many items the throw had caught (Jackpot Bell), when a blast took some of them on the way up.
     haul_size: int | None = Field(default=None, ge=1)
     boss_at: BossAt | None = None
+    #: Seconds left on the clock when it was delivered (Rush Hour).
+    time_left: TimeLeft | None = None
 
 
 class GrabResponse(BaseModel):
@@ -192,6 +224,9 @@ class GrabResponse(BaseModel):
     spawned: list[FieldItem] = Field(default_factory=list)
     #: Items whose value changed (Prism Claw): item id -> new value.
     boosted: dict[int, int] = Field(default_factory=dict)
+    #: Demolition Expert: what the blast paid, and the money after it.
+    paid: int = 0
+    money: int = 0
     burglar: BurglarState | None = None
 
 
@@ -225,6 +260,13 @@ class CollectResponse(BaseModel):
     #: Extra money paid on top of the haul (Scrap Baron, Mimic Pup gold) and what it was for.
     bonus: int = 0
     bonus_reason: str = ""
+    #: Seconds to add to the clock (Hourglass Sand).
+    time_bonus: float = 0
+    #: Lucky Seven: this one was worth triple. `hauls` counts every item brought back in the run.
+    lucky: bool = False
+    hauls: int = 0
+    #: This was the treasure on the Bounty Board.
+    bounty: bool = False
     #: Money saved in the Tithe Shrine this level.
     shrine: int = 0
     #: This was the boss's heart: the boss is defeated and the level is won.
@@ -279,6 +321,11 @@ class UseActiveResponse(BaseModel):
     destroyed_ids: list[int] = Field(default_factory=list)
     spawned: list[FieldItem] = Field(default_factory=list)
     gold_rush_items: int
+    #: Smelter: items whose value changed: item id -> new value.
+    revalued: dict[int, int] = Field(default_factory=dict)
+    #: Demolition Expert: what the blast paid, and the money after it.
+    paid: int = 0
+    money: int = 0
     burglar: BurglarState | None = None
 
 
@@ -291,6 +338,9 @@ class ExplodeResponse(BaseModel):
     destroyed_ids: list[int]
     #: Demolitionist: gold left behind by the blast. A burglar boss: loot knocked out of his sack.
     spawned: list[FieldItem] = Field(default_factory=list)
+    #: Demolition Expert: what the blast paid, and the money after it.
+    paid: int = 0
+    money: int = 0
     #: The burglar on this level after this (his sack may have changed).
     burglar: BurglarState | None = None
 
@@ -305,6 +355,8 @@ class LevelResult(BaseModel):
     shrine_trinket: Trinket | None = None
     #: Family Heirloom grew (value added).
     heirloom: float = 0
+    #: Interest earned on your money (already in the run's money).
+    interest: int = 0
     #: A boss level: the boss's name, and whether it was defeated (that's what passes the level).
     boss_name: str = ""
     boss_defeated: bool = False

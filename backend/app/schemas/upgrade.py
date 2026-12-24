@@ -156,6 +156,51 @@ class Effects(BaseModel):
     magnet_all: float = 0
     #: Kraken: once a throw, small loot within this many px of the tip gets lashed onto the hook (0 = off).
     reach: float = 0
+    #: Phoenix: 1 = a rock the hook burns through leaves a small nugget (goes with `drill`).
+    melt_rocks: float = 0
+    # Money
+    #: Bounty Board: each level one treasure is wanted; bringing it back pays this much extra.
+    bounty: float = 0
+    #: Lucky Seven: 1 = every 7th item brought back is worth triple.
+    lucky_seven: float = 0
+    #: Treasure Map: every level hides an idol worth this share of the level's quota.
+    idol: float = 0
+    #: Interest: share of your money added at the end of a level (on $8,000 at most).
+    interest: float = 0
+    #: Rush Hour: extra value in the last 10 seconds of a level.
+    rush_bonus: float = 0
+    #: Loose Change: money at the start of every level.
+    level_money: float = 0
+    #: Rock Hammer: extra value for rocks (2 = worth three times as much).
+    rock_value: float = 0
+    #: Demolition Expert: 1 = rocks destroyed by a blast pay their value.
+    blast_pay: float = 0
+    #: Four-Leaf Clover: 1 = the first item of every level is a critical hit.
+    first_crit: float = 0
+    # Time
+    #: Hourglass Sand: seconds added per rock brought back.
+    time_per_rock: float = 0
+    #: Old Camera: 1 = when time runs out, the hook still brings home what it holds.
+    photo_finish: float = 0
+    #: Smelling Salts: once a level, this many more seconds if time runs out short of the goal.
+    second_wind: float = 0
+    #: Snake Boots: 1 = snake bites cost no time.
+    bite_proof: float = 0
+    # Creatures and companions
+    #: Snake Charmer: snakes don't bite, and sell for this much (0 = off).
+    charm_snakes: float = 0
+    #: Creatures move this much slower (0.5 = half speed).
+    creature_slow: float = 0
+    #: Extra value for creatures (1 = worth double).
+    creature_value: float = 0
+    #: Mole Companion: 1 = a mole fetches a small nugget every few seconds.
+    mole: float = 0
+    #: Rock Golem companion: 1 = a little golem stomps a rock to pieces every few seconds.
+    golem: float = 0
+    #: Golden Goose: it lays a golden egg every this many items brought back.
+    goose_every: float = 0
+    #: Beastmaster: companions work this much faster (1 = twice as often).
+    companion_speed: float = 0
 
     def used_fields(self) -> set[str]:
         return {name for name in type(self).model_fields if getattr(self, name) != 0}

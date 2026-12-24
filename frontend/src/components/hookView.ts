@@ -35,6 +35,8 @@ export class HookView {
   /** The claw's recoil when it snaps shut. */
   private snap = 0;
   private time = 0;
+  /** Phoenix: where the tip was in the last frames. */
+  private readonly wake: Point[] = [];
 
   constructor(scene: Phaser.Scene, depth: number) {
     this.rope = new SpritePool(scene, depth);
@@ -58,6 +60,7 @@ export class HookView {
     else if (form === "kraken") this.kraken(pose, lashes);
     else if (form === "bore_drill") this.drill(pose);
     else if (form === "black_hole") this.blackHole(pose, look.pull);
+    else if (form === "phoenix") this.phoenix(pose, dt);
     else if (form === "midas_claw") this.claw(pose, ["goldLink", "goldLinkSide"], "goldHub", "goldProng", "goldProng", "goldProngBack");
     else if (look.magnet > 0) this.claw(pose, ["rope"], look.magnet === 2 ? "coreHub" : "magnetHub", "southProng", "northProng", "prongBack", look.magnet === 2 ? 1.12 : 1);
     else this.claw(pose, ["rope"], "hub", "prong", "prong", "prongBack");
@@ -133,6 +136,36 @@ export class HookView {
       this.lay(["tentacle", "tentacle", "tentacleSucker"], [from, lash.to], 0, (s) => 0.5 - 0.28 * s.t, (s) => Math.sin(Math.PI * s.t) * Math.sin(s.t * 9 - t * 30) * 0.05 * length * lash.wiggle);
       const heading = Math.atan2(lash.to.x - from.x, lash.to.y - from.y);
       this.part("krakenTip", lash.to.x, lash.to.y, -heading, 0.55);
+    }
+  }
+
+  /** The firebird: wings beat on the way out and close around the loot, with fire streaming off it. */
+  private phoenix(h: HookPose, dt: number): void {
+    const t = this.time;
+    this.lay(["flame"], h.path, 26, (s) => 0.55 + 0.45 * s.t + 0.14 * Math.sin(s.d * 0.16 - t * 26), (s) => Math.sin(s.d * 0.05 - t * 12) * 3.5 * Math.sin(Math.PI * s.t), this.light, (s) => 0.55 + 0.4 * s.t);
+    const back = { x: -Math.sin(h.angle), y: -Math.cos(h.angle) };
+    const side = { x: back.y, y: -back.x };
+    this.wake.unshift({ x: h.tipX, y: h.tipY });
+    this.wake.length = Math.min(this.wake.length, dt > 0 ? 12 : 1);
+    this.wake.forEach((p, i) => {
+      const k = 1 - i / 12;
+      const flutter = Math.sin(t * 30 + i * 2.1) * 5 * (1 - k);
+      this.light.put("fx:glow", p.x + back.x * i * 3 + side.x * flutter, p.y + back.y * i * 3 + side.y * flutter - (1 - k) * 8, 0, 1.25 * k + 0.25, undefined, 0.42 * k, i < 3 ? 0xffe9a0 : i < 7 ? 0xff9a35 : 0xe8451a);
+    });
+    const beat = Math.sin(t * 15);
+    const fold = 0.95 * h.grip;
+    const spread = 0.35 * beat * (1 - 0.7 * h.grip) + fold;
+    this.part("phoenixTail", h.tipX + back.x * 14, h.tipY + back.y * 14, -h.angle + Math.sin(t * 7) * 0.09, 0.92 + 0.05 * beat);
+    for (const s of [1, -1]) {
+      const x = h.tipX + back.x * 10 + side.x * -s * 7;
+      const y = h.tipY + back.y * 10 + side.y * -s * 7;
+      this.part("phoenixWing", x, y, -h.angle + s * spread, 1 + 0.12 * this.snap, s < 0);
+    }
+    this.part("phoenixBody", h.tipX, h.tipY, -h.angle, 1 + 0.14 * this.snap);
+    for (let i = 0; i < 5; i++) {
+      const life = (t * 1.9 + i / 5) % 1;
+      const a = i * 2.4 + Math.floor(t * 1.9 + i / 5) * 1.7;
+      this.light.put("fx:spark", h.tipX + back.x * (12 + life * 40) + Math.cos(a) * (10 + life * 14), h.tipY + back.y * (12 + life * 40) + Math.sin(a) * 9 - life * 14, a, 0.5 * (1 - life), undefined, 1 - life, 0xffc45a);
     }
   }
 

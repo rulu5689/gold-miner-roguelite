@@ -1,11 +1,11 @@
 /** The miner and the winch as textures, in parts so they can move: body, head, arms, drum, crank, frame. */
 import type Phaser from "phaser";
-import { ART_SCALE, fillPoly, glow, paint, ramp, sparkle, type Ctx } from "./canvas";
+import { ART_SCALE, fillPoly, glow, LINE, oval, paint, ramp, rounded, solid, sparkle, type Ctx } from "./canvas";
 
 export type MinerPart = "frame" | "drum" | "crank" | "body" | "head" | "headBlink" | "upperArm" | "foreArm" | "beam" | Gear;
 
 /** What the miner puts on for a transformation (on top of the hard hat, or instead of it). */
-export type Gear = "tycoonGear" | "demolitionistGear" | "magnetronGear" | "chronomancerGear" | "wandererGear";
+export type Gear = "tycoonGear" | "demolitionistGear" | "magnetronGear" | "chronomancerGear" | "wandererGear" | "beastmasterGear";
 
 /** Size of each part and where its pivot sits in it (world units). */
 export const MINER_PARTS: Record<MinerPart, { w: number; h: number; px: number; py: number }> = {
@@ -23,6 +23,7 @@ export const MINER_PARTS: Record<MinerPart, { w: number; h: number; px: number; 
   magnetronGear: { w: 64, h: 90, px: 30, py: 78 },
   chronomancerGear: { w: 64, h: 90, px: 30, py: 78 },
   wandererGear: { w: 64, h: 90, px: 30, py: 78 },
+  beastmasterGear: { w: 64, h: 90, px: 30, py: 78 },
 };
 export const CRANK_REACH = 18;
 export const UPPER_ARM = 23;
@@ -31,28 +32,6 @@ export const FORE_ARM = 25;
 const SKIN = ["#ffdcae", "#eeb880", "#c98a55"] as const;
 const SHIRT = ["#f0564a", "#cf2f2a", "#8f1a1c"] as const;
 const DENIM = ["#5b7fd6", "#3a57b0", "#22356f"] as const;
-const LINE = "#2a1408";
-
-/** Fill the current path with a color ramp, with a dark outline around it. */
-function solid(ctx: Ctx, path: Path2D, style: string | CanvasGradient, line = 2.4): void {
-  ctx.lineJoin = "round";
-  ctx.lineWidth = line;
-  ctx.strokeStyle = LINE;
-  ctx.stroke(path);
-  ctx.fillStyle = style;
-  ctx.fill(path);
-}
-
-const rounded = (x: number, y: number, w: number, h: number, r: number | number[]): Path2D => {
-  const p = new Path2D();
-  p.roundRect(x, y, w, h, r);
-  return p;
-};
-const oval = (x: number, y: number, rx: number, ry: number, turn = 0): Path2D => {
-  const p = new Path2D();
-  p.ellipse(x, y, rx, ry, turn, 0, Math.PI * 2);
-  return p;
-};
 
 function plank(ctx: Ctx, x: number, y: number, w: number, h: number): void {
   solid(ctx, rounded(x, y, w, h, 2), ramp(ctx, 0, y, 0, y + h, "#c08a4e", "#94622f", "#664019"), 2);
@@ -471,6 +450,36 @@ function wandererGear(ctx: Ctx, ox: number, oy: number): void {
   solid(ctx, new Path2D("M-26 -20 Q-20 -26 -12 -23.5 Q1 -28.5 15 -23.5 Q26 -25 30 -17 Q14 -23.5 1 -22.5 Q-12 -22 -26 -20 Z"), leather, 2);
 }
 
+/** Beastmaster: a bear's head for a hood, ears and all. */
+function beastmasterGear(ctx: Ctx, ox: number, oy: number): void {
+  ctx.translate(ox, oy);
+  const fur = ramp(ctx, -14, -50, 12, -16, "#c08a5a", "#875530", "#4b2a14");
+  for (const x of [-11, 9]) {
+    solid(ctx, oval(x, -46, 6, 6), fur, 2);
+    ctx.fillStyle = "#e8b592";
+    ctx.beginPath();
+    ctx.arc(x, -45.4, 3, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  // Hood down the neck, then the bear's face over the brow
+  solid(ctx, new Path2D("M-18 -2 Q-24 -30 -13 -42 Q0 -51 13 -41 Q19 -34 18 -24 L8 -21.5 Q-4 -24 -10 -19 Q-10 -10 -12 0 Z"), fur, 2.2);
+  solid(ctx, new Path2D("M4 -36 Q14 -40 21 -33 Q26 -30 25 -25.5 Q20 -22 9 -23 Q3 -28 4 -36 Z"), ramp(ctx, 0, -38, 0, -22, "#e3b48a", "#a8713f"), 1.8);
+  solid(ctx, oval(24, -30.4, 2.8, 2.3), "#2a1408", 1);
+  ctx.fillStyle = "#1b0f0a";
+  ctx.beginPath();
+  ctx.arc(9, -36.5, 2, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = "#ffffff";
+  ctx.beginPath();
+  ctx.arc(9.7, -37.2, 0.8, 0, Math.PI * 2);
+  ctx.fill();
+  for (const x of [11, 15.4, 19.8]) solid(ctx, new Path2D(`M${x} -23 L${x + 1.6} -18.6 L${x + 3.2} -23 Z`), "#fffdf2", 1);
+  // Tufts of fur, and a string of claws around the neck
+  ctx.strokeStyle = "rgba(42,20,8,0.45)";
+  ctx.lineWidth = 1.2;
+  ctx.stroke(new Path2D("M-14 -34 l3 4 M-17 -24 l4 3 M-8 -41 l2 4 M-16 -13 l4 2"));
+}
+
 export function minerTexture(part: MinerPart): string {
   return `miner:${part}`;
 }
@@ -492,6 +501,7 @@ export function* paintMiner(scene: Phaser.Scene): Generator<void> {
     magnetronGear,
     chronomancerGear,
     wandererGear,
+    beastmasterGear,
   };
   for (const part of Object.keys(MINER_PARTS) as MinerPart[]) {
     const { w, h, px, py } = MINER_PARTS[part];

@@ -16,6 +16,7 @@ export const PIECES = {
   tentacleSucker: { w: 24, h: 9, step: 5 },
   worm: { w: 26, h: 14, step: 9 },
   lightning: { w: 20, h: 10, step: 10 },
+  flame: { w: 22, h: 10, step: 10 },
 } as const;
 export type Piece = keyof typeof PIECES;
 
@@ -43,6 +44,9 @@ export const HEADS = {
   discInner: { size: 60, py: 0.5 },
   holeCore: { size: 40, py: 0.5 },
   swirl: { size: 200, py: 0.5 },
+  phoenixBody: { size: 72, py: 0.6 },
+  phoenixWing: { size: 80, py: 0.5 }, // the shoulder is in the middle; it reaches right
+  phoenixTail: { size: 72, py: 0.9 },
   pebble0: { size: 20, py: 0.5 },
   pebble1: { size: 20, py: 0.5 },
   pebble2: { size: 20, py: 0.5 },
@@ -414,6 +418,65 @@ function swirl(ctx: Ctx): void {
   ctx.fill();
 }
 
+const FLAME = ["#fff6bd", "#ffc93a", "#ff7a1c", "#c92f12"] as const;
+
+/** The firebird diving: head and beak down, chest behind. */
+function phoenixBody(ctx: Ctx): void {
+  // Talons tucked against the belly
+  for (const s of [-1, 1]) outlined(ctx, new Path2D(`M${s * 5} -4 Q${s * 13} 2 ${s * 9} 11 Q${s * 7} 5 ${s * 2} 3 Z`), ramp(ctx, 0, -4, 0, 11, "#ffd76a", "#b86a0c"), 1.6);
+  const chest = new Path2D("M0 -26 Q13 -20 12 -6 Q11 6 0 9 Q-11 6 -12 -6 Q-13 -20 0 -26 Z");
+  outlined(ctx, chest, ramp(ctx, 0, -26, 0, 9, "#c92f12", "#ff7a1c", "#ffc93a"), 2.2);
+  ctx.save();
+  ctx.clip(chest);
+  ctx.strokeStyle = "rgba(255,246,190,0.75)";
+  ctx.lineWidth = 1.4;
+  for (let row = 0; row < 4; row++) for (let i = -2; i <= 2; i++) ctx.stroke(new Path2D(`M${i * 6 + (row % 2) * 3 - 3} ${-18 + row * 6} q3 4 6 0`));
+  ctx.restore();
+  // Crest feathers streaming back from the head
+  for (const [x, turn] of [[-4, 0.5], [4, -0.5], [0, 0]]) {
+    ctx.save();
+    ctx.translate(x, 6);
+    ctx.rotate(turn);
+    outlined(ctx, new Path2D("M-2.6 0 Q-4.6 -10 0 -17 Q4.6 -10 2.6 0 Z"), ramp(ctx, 0, -17, 0, 0, ...FLAME), 1.5);
+    ctx.restore();
+  }
+  outlined(ctx, circle(0, 11, 8.4), ramp(ctx, 0, 2, 0, 20, "#ff8a26", "#ffd24a", "#fff3b0"), 2);
+  outlined(ctx, new Path2D("M-4.6 15.5 Q0 13 4.6 15.5 Q3 22 0 26.5 Q-3 22 -4.6 15.5 Z"), ramp(ctx, -4, 0, 4, 0, "#8c4a08", "#f2a21c", "#8c4a08"), 1.6);
+  for (const s of [-1, 1]) {
+    ctx.fillStyle = LINE;
+    ctx.beginPath();
+    ctx.ellipse(s * 4.4, 11.5, 1.9, 2.5, s * 0.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#ffffff";
+    ctx.beginPath();
+    ctx.arc(s * 4.1, 10.7, 0.8, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
+/** The right wing, spread: long feathers from red at the shoulder to white-hot tips. */
+function phoenixWing(ctx: Ctx): void {
+  const feather = (angle: number, length: number, width: number): void => {
+    ctx.save();
+    ctx.rotate(angle);
+    outlined(ctx, new Path2D(`M0 ${-width} Q${length * 0.6} ${-width * 1.5} ${length} 0 Q${length * 0.6} ${width * 1.1} 0 ${width} Z`), ramp(ctx, 0, 0, length, 0, "#c92f12", "#ff7a1c", "#ffc93a", "#fff6bd"), 1.7);
+    ctx.restore();
+  };
+  for (let i = 0; i < 6; i++) feather(-1.05 + i * 0.24, 37 - Math.abs(i - 1.5) * 2.4, 3.6);
+  for (let i = 0; i < 4; i++) feather(-0.85 + i * 0.26, 21, 3.4);
+  outlined(ctx, new Path2D("M-4 5 Q-3 -9 14 -16 Q12 -6 6 4 Q0 9 -4 5 Z"), ramp(ctx, 0, -14, 6, 6, "#ff8a26", "#c92f12"), 1.8);
+}
+
+function phoenixTail(ctx: Ctx): void {
+  for (const [turn, length] of [[-0.42, 44], [0.42, 44], [-0.2, 54], [0.2, 54], [0, 60]]) {
+    ctx.save();
+    ctx.rotate(turn);
+    outlined(ctx, new Path2D(`M-3 0 Q-7 ${-length * 0.7} 0 ${-length} Q7 ${-length * 0.7} 3 0 Z`), ramp(ctx, 0, -length, 0, 0, "#fff6bd", "#ffb12c", "#ef5a16", "#c92f12"), 1.6);
+    outlined(ctx, new Path2D(`M0 ${-length + 3} q-3.4 6 0 11 q3.4 -5 0 -11 Z`), "#fff9d8", 0.9);
+    ctx.restore();
+  }
+}
+
 function pebble(ctx: Ctx, seed: number): void {
   const rand = seeded(seed);
   const pts = Array.from({ length: 7 }, (_, i): [number, number] => {
@@ -440,6 +503,7 @@ export function* paintHooks(scene: Phaser.Scene): Generator<void> {
     tentacle: (ctx, h) => tentaclePiece(ctx, h, false),
     tentacleSucker: (ctx, h) => tentaclePiece(ctx, h, true),
     worm: wormPiece,
+    flame: (ctx, h) => glowPiece(ctx, h, "rgba(255,120,30,A)", "#fff3c0"),
     lightning: (ctx, h) => glowPiece(ctx, h, "rgba(80,170,255,A)", "#f2fbff"),
   };
   for (const piece of Object.keys(pieces) as Piece[]) {
@@ -479,6 +543,9 @@ export function* paintHooks(scene: Phaser.Scene): Generator<void> {
     discInner: (ctx) => disc(ctx, 9, 11, 25, FIRE),
     holeCore,
     swirl,
+    phoenixBody,
+    phoenixWing,
+    phoenixTail,
     pebble0: (ctx) => pebble(ctx, 3),
     pebble1: (ctx) => pebble(ctx, 14),
     pebble2: (ctx) => pebble(ctx, 27),

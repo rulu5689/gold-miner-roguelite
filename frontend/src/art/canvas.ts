@@ -80,6 +80,31 @@ export function sparkle(ctx: Ctx, x: number, y: number, size: number, alpha = 0.
 }
 
 
+/** The dark outline of everything drawn like a cartoon: miner, companions, icons. */
+export const LINE = "#2a1408";
+
+/** Fill a shape, with a dark outline around it. */
+export function solid(ctx: Ctx, path: Path2D, style: string | CanvasGradient, line = 2.4): void {
+  ctx.lineJoin = "round";
+  ctx.lineWidth = line;
+  ctx.strokeStyle = LINE;
+  ctx.stroke(path);
+  ctx.fillStyle = style;
+  ctx.fill(path);
+}
+
+export const rounded = (x: number, y: number, w: number, h: number, r: number | number[]): Path2D => {
+  const p = new Path2D();
+  p.roundRect(x, y, w, h, r);
+  return p;
+};
+
+export const oval = (x: number, y: number, rx: number, ry: number, turn = 0): Path2D => {
+  const p = new Path2D();
+  p.ellipse(x, y, rx, ry, turn, 0, Math.PI * 2);
+  return p;
+};
+
 /** A soft round light, brightest in the middle. */
 export function glow(ctx: Ctx, x: number, y: number, r: number, color: string, middle = 0): void {
   const g = ctx.createRadialGradient(x, y, 0, x, y, r);

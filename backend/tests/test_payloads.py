@@ -314,8 +314,8 @@ def test_demolitionist_empty_blasts_leave_no_gold():
     assert result.destroyed == [] and result.spawned == []
 
 
-def test_planned_transformations_are_not_in_the_game():
-    assert {t.id for t in content.transformations} == {"magnetron", "demolitionist", "tycoon", "chronomancer", "wanderer"}
+def test_the_transformations_in_the_game():
+    assert {t.id for t in content.transformations} == {"magnetron", "demolitionist", "beastmaster", "tycoon", "chronomancer", "wanderer"}
 
 
 # --- API -----------------------------------------------------------------------------------------

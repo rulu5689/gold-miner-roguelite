@@ -45,6 +45,16 @@ SCRAP_PAYOUT = 250
 SCRAP_VALUE = 0.01
 GOLD_RAINS_PER_LEVEL = 3
 PRISM_TARGETS = 3
+LUCKY_EVERY = 7
+LUCKY_MULT = 3
+#: Interest is paid on at most this much money.
+INTEREST_ON = 8000
+#: Rush Hour: the last seconds of a level.
+RUSH_SECONDS = 10
+GOOSE_EGG = 200
+IDOL = "golden_idol"
+#: How often each companion may help in one level (twice that for a Beastmaster).
+COMPANION_USES = 10
 #: Run-long value bonuses stop growing here, so they can't snowball forever.
 GREEDY_MAX = 0.25
 HEIRLOOM_MAX = 0.30
@@ -68,6 +78,13 @@ class CollectResult:
     bonus: int = 0
     bonus_reason: str = ""
     boss_defeated: bool = False
+    time_bonus: float = 0
+    lucky: bool = False
+    bounty: bool = False
+
+    def add_bonus(self, amount: int, reason: str) -> None:
+        self.bonus += amount
+        self.bonus_reason = f"{self.bonus_reason} + {reason}" if self.bonus_reason else reason
 
 
 @dataclass
@@ -81,12 +98,14 @@ class GrabResult:
     destroyed: list[int] = field(default_factory=list)
     spawned: list[FieldItem] = field(default_factory=list)
     boosted: dict[int, int] = field(default_factory=dict)
+    paid: int = 0
 
 
 @dataclass
 class BlastResult:
     destroyed: list[int]
     spawned: list[FieldItem]
+    paid: int = 0
 
 
 @dataclass
@@ -94,6 +113,8 @@ class ActiveResult:
     enhancement: Enhancement
     destroyed_ids: list[int]
     spawned: list[FieldItem] = field(default_factory=list)
+    revalued: dict[int, int] = field(default_factory=dict)
+    paid: int = 0
 
 
 @dataclass
@@ -101,6 +122,7 @@ class LevelEnd:
     passed: bool
     shrine_trinket: Trinket | None = None
     heirloom: float = 0
+    interest: int = 0
     boss_name: str = ""
     boss_defeated: bool = False
 
@@ -209,15 +231,17 @@ def grab(run: RunState, item_id: int, content: GameContent, boss_at: float | Non
     until it is collected. `boss_at`: how far a boss snake had slid (it moves, and blasts need to know)."""
     item = _find_item(run, item_id)
     mineral = content.minerals_by_id[item.mineral_id]
-    if mineral.category in ("explosive", "hazard", "crystal"):
+    if mineral.category in ("explosive", "crystal") or (mineral.category == "hazard" and not run.effects.charm_snakes):
         raise GameRuleError(f"{mineral.name} has its own rule, not a grab")
     boss_engine.check_heart(run, item)
     boss_engine.move_to(run, boss_at)
     item.behind = None  # off the snake, onto the hook
     item.hooked = True
     e = run.effects
+    if mineral.category == "hazard":
+        item.value = int(e.charm_snakes)
     result = GrabResult(value=item.value)
-    treasure = mineral.category in TREASURE
+    treasure = _category(item, mineral) in TREASURE
 
     if e.static_charges > 0:
         run.static_charge += 1
@@ -251,7 +275,7 @@ def grab(run: RunState, item_id: int, content: GameContent, boss_at: float | Non
             result.boosted[o.id] = o.value
     if e.blast_on_grab > 0:
         blast = _blast(run, item.x, item.y, e.blast_on_grab, content, keep=item)
-        result.destroyed, result.spawned = blast.destroyed, result.spawned + blast.spawned
+        result.destroyed, result.spawned, result.paid = blast.destroyed, result.spawned + blast.spawned, blast.paid
     result.value = item.value
     return result
 
@@ -259,10 +283,25 @@ def grab(run: RunState, item_id: int, content: GameContent, boss_at: float | Non
 # --- Collecting (triggers) -----------------------------------------------------------------------
 
 
+def _category(item: FieldItem, mineral: Mineral) -> str:
+    """What an item counts as now: stone is a rock, smelted rock is gold, a charmed snake is a creature."""
+    if item.petrified:
+        return "rock"
+    if item.smelted:
+        return "gold"
+    return "creature" if mineral.category == "hazard" else mineral.category
+
+
 def collect_item(
-    run: RunState, item_id: int, content: GameContent, haul_size: int = 1, boss_at: float | None = None
+    run: RunState,
+    item_id: int,
+    content: GameContent,
+    haul_size: int = 1,
+    boss_at: float | None = None,
+    time_left: float | None = None,
 ) -> CollectResult:
-    """The hook brought an item back to the miner. `haul_size` = items the same throw brought back."""
+    """The hook brought an item back to the miner. `haul_size` = items the same throw brought back,
+    `time_left` = seconds on the clock when it did."""
     item, mineral = _find_collectable(run, item_id, content)
     boss_engine.move_to(run, boss_at)
     run.items.remove(item)
@@ -280,14 +319,20 @@ def collect_item(
             result.charges_added = _gain_trinket(run, result.trinket)
             _recompute(run, content)
 
-    # Streaks and rock-fed rules (a petrified nugget is a rock now)
-    category = "rock" if item.petrified else mineral.category
+    # Streaks and rock-fed rules
+    category = _category(item, mineral)
     if category in TREASURE:
         run.streak += 1
         result.hot = e.hot_streak > 0 and run.streak % int(e.hot_streak) == 0
     elif category == "rock":
         run.streak = 0
+        result.time_bonus += e.time_per_rock
         _feed_rock(run, item, content, result)
+    if item.id == run.bounty_id:
+        run.bounty_id = None
+        run.money += int(e.bounty)
+        result.bounty = True
+        result.add_bonus(int(e.bounty), "Bounty")
 
     if mineral.category == "chest":
         trinket = _roll_chest_trinket(run, item, content)
@@ -299,11 +344,22 @@ def collect_item(
             return result
 
     base = item.value
+    if category == "rock":
+        base *= 1 + e.rock_value
     if category == "rock" and run.rock_value_per_weight > 0:
         base = max(base, round(run.rock_value_per_weight * item.weight))
     gem = mineral.category == "gem" or mineral.holds_gem or item.transmuted
-    value = base * (1 + run.value_mult + (e.gem_value if gem else 0))
-    result.critical = make_rng(run.seed, run.level, "crit", item.id).random() < run.crit_chance
+    extra = e.gem_value if gem else 0
+    if category == "creature":
+        extra += e.creature_value
+    if time_left is not None and time_left <= RUSH_SECONDS:
+        extra += e.rush_bonus
+    value = base * (1 + run.value_mult + extra)
+    sure = e.first_crit > 0 and not run.first_haul_done and not run.crits_disabled
+    result.critical = sure or make_rng(run.seed, run.level, "crit", item.id).random() < run.crit_chance
+    if e.lucky_seven > 0 and (run.hauls + 1) % LUCKY_EVERY == 0:
+        value *= LUCKY_MULT
+        result.lucky = True
     if result.critical:
         value *= 2 + e.crit_mult
     if run.gold_rush_items > 0:
@@ -350,6 +406,7 @@ def collect_haul(
     content: GameContent,
     haul_size: int | None = None,
     boss_at: float | None = None,
+    time_left: float | None = None,
     on_paid: Callable[[int, CollectResult], None] = lambda item_id, result: None,
 ) -> None:
     """Everything one throw brought back, in order; `on_paid` hears about each item right after it's paid.
@@ -363,7 +420,7 @@ def collect_haul(
     for item_id in item_ids:
         if item_id in gone:
             continue
-        result = collect_item(run, item_id, content, haul_size or len(item_ids), boss_at)
+        result = collect_item(run, item_id, content, haul_size or len(item_ids), boss_at, time_left)
         gone.update(result.destroyed)
         on_paid(item_id, result)
 
@@ -375,12 +432,11 @@ def _feed_rock(run: RunState, rock: FieldItem, content: GameContent, result: Col
         if run.scrap % SCRAP_PER_PAYOUT == 0:
             run.money += SCRAP_PAYOUT
             run.bonus_value_mult += SCRAP_VALUE
-            result.bonus += SCRAP_PAYOUT
-            result.bonus_reason = "Scrap Baron"
+            result.add_bonus(SCRAP_PAYOUT, "Scrap Baron")
             _recompute(run, content)
     if e.mimic_rocks > 0:
         run.rocks_fed += 1
-        if run.rocks_fed >= e.mimic_rocks:
+        if run.rocks_fed >= _sooner(run, e.mimic_rocks):
             run.rocks_fed = 0
             rng = make_rng(run.seed, run.level, "mimic", rock.id)
             available = trinket_pool(run, content)
@@ -393,14 +449,22 @@ def _feed_rock(run: RunState, rock: FieldItem, content: GameContent, result: Col
                 chest = content.minerals_by_id[MIMIC_CHEST]
                 gold = rng.randint(chest.value, chest.value_max or chest.value)
                 run.money += gold
-                result.bonus += gold
-                result.bonus_reason = "Mimic Pup"
+                result.add_bonus(gold, "Mimic Pup")
+
+
+def _sooner(run: RunState, every: float) -> int:
+    """A companion that acts every so many items: a Beastmaster's needs fewer."""
+    return math.ceil(every / (1 + run.effects.companion_speed))
 
 
 def _after_haul(run: RunState, item: FieldItem, content: GameContent, result: CollectResult) -> None:
-    """Fountains and regrowing crystals: things that happen after any haul."""
+    """Fountains, golden eggs and regrowing crystals: things that happen after any haul."""
     e = run.effects
     run.hauls += 1
+    run.first_haul_done = True
+    if e.goose_every > 0 and run.hauls % _sooner(run, e.goose_every) == 0:
+        run.money += GOOSE_EGG
+        result.add_bonus(GOOSE_EGG, "Golden egg")
     if e.fountain_every > 0 and run.hauls % int(e.fountain_every) == 0:
         rng = make_rng(run.seed, run.level, "fountain", run.hauls)
         spots = [
@@ -442,16 +506,45 @@ def shatter(run: RunState, item_id: int, content: GameContent) -> list[FieldItem
     return _spawn(run, content, mineral.shatter_into, spots, parent_id=crystal.id)
 
 
-def drill_item(run: RunState, item_id: int, content: GameContent, boss_at: float | None = None) -> list[int]:
-    """Bore Drill: the hook shredded a rock it passed through. No money."""
+def drill_item(run: RunState, item_id: int, content: GameContent, boss_at: float | None = None) -> BlastResult:
+    """The hook went straight through a rock. Bore Drill shreds it (no money); Phoenix melts it into a
+    small nugget (not a boss's plates)."""
     item = _find_item(run, item_id)
+    mineral = content.minerals_by_id[item.mineral_id]
     if run.hook.drill <= 0:
         raise GameRuleError("The hook cannot drill")
-    if content.minerals_by_id[item.mineral_id].category != "rock":
+    if mineral.category != "rock":
         raise GameRuleError("Only rocks can be drilled")
     boss_engine.move_to(run, boss_at)
     run.items.remove(item)
-    return [item.id]
+    melted = _spawn(run, content, NUGGET, [(item.x, item.y)]) if run.effects.melt_rocks > 0 and mineral.spawns else []
+    return BlastResult(destroyed=[item.id], spawned=melted)
+
+
+def companion(run: RunState, who: str, item_id: int, content: GameContent) -> BlastResult:
+    """A companion got to work on an item the hook doesn't have: the mole brings a small nugget home (it
+    pays what it's worth, and doesn't count as a haul), the golem stomps a rock and leaves a nugget."""
+    item = _find_item(run, item_id)
+    mineral = content.minerals_by_id[item.mineral_id]
+    e = run.effects
+    if (e.mole if who == "mole" else e.golem) <= 0:
+        raise GameRuleError(f"No {who} on this run")
+    used = run.companion_uses.get(who, 0)
+    if used >= COMPANION_USES * (1 + e.companion_speed):
+        raise GameRuleError(f"The {who} is done for this level")
+    if item.hooked:
+        raise GameRuleError("The hook has it")
+    if who == "mole" and item.mineral_id != NUGGET:
+        raise GameRuleError("The mole only carries small nuggets")
+    if who == "golem" and not (mineral.category == "rock" and mineral.spawns):
+        raise GameRuleError("The golem only stomps loose rocks")
+    run.companion_uses[who] = used + 1
+    run.items.remove(item)
+    if who == "golem":
+        return BlastResult(destroyed=[item.id], spawned=_spawn(run, content, NUGGET, [(item.x, item.y)]))
+    value = round((stone_value(item.weight) if item.petrified else item.value) * (1 + run.value_mult))
+    run.money += value
+    return BlastResult(destroyed=[item.id], spawned=[], paid=value)
 
 
 def gold_rain(run: RunState, content: GameContent) -> list[FieldItem]:
@@ -510,7 +603,25 @@ def use_active(
                 raise GameRuleError("Hook position is required")
             boss_engine.move_to(run, boss_at)
             blast = _blast(run, x, y, params["radius"], content)
-            result.destroyed_ids, result.spawned = blast.destroyed, blast.spawned
+            result.destroyed_ids, result.spawned, result.paid = blast.destroyed, blast.spawned, blast.paid
+        case "smelt_carried":
+            rocks = [r for i in item_ids or [] if _is_loose_rock(r := _find_item(run, i), content) and r.hooked]
+            if not rocks:
+                raise GameRuleError("There is no rock on the hook")
+            for rock in rocks:
+                rock.smelted, rock.petrified = True, False
+                rock.value = round(rock.weight * params["per_weight"])
+                result.revalued[rock.id] = rock.value
+        case "smash_rock":
+            rock = _find_item(run, item_ids[0]) if item_ids else None
+            if rock is None or rock.hooked or content.minerals_by_id[rock.mineral_id].category != "rock":
+                raise GameRuleError("The pickaxe needs a rock to hit")
+            boss_engine.move_to(run, boss_at)
+            run.items.remove(rock)
+            result.destroyed_ids = [rock.id]
+            result.paid = _pay_for_rubble(run, [rock])
+            if content.minerals_by_id[rock.mineral_id].spawns:  # not off a boss
+                result.spawned = _spawn(run, content, NUGGET, [(rock.x, rock.y)] * int(params["nuggets"]))
         case "add_time" | "boost_reel":
             pass  # Timer and reel speed live in the frontend; the backend only counts the use.
         case _:
@@ -552,6 +663,8 @@ def finish_level(run: RunState, content: GameContent) -> LevelEnd:
             run.heirloom_total += gain
             run.bonus_value_mult += gain
             end.heirloom = gain
+        end.interest = round(min(run.money, INTEREST_ON) * e.interest)
+        run.money += end.interest
         _recompute(run, content)
         run.level += 1
         layout = new_level(run.seed, run.level, content)
@@ -626,6 +739,33 @@ def _start_level(run: RunState, content: GameContent) -> None:
     run.streak = 0
     run.rains = 0
     run.used_active = False
+    run.first_haul_done = False
+    run.companion_uses = {}
+    run.money += int(run.effects.level_money)
+    run.bounty_id = None
+    if run.boss:
+        return  # a boss level is about the boss
+    if run.effects.idol > 0:
+        value = round(_plan(content).quota(run.level) * run.effects.idol / 10) * 10
+        _spawn(run, content, IDOL, [_deep_spot(run, content.minerals_by_id[IDOL].radius)], value=value)
+    if run.effects.bounty > 0:
+        wanted = [
+            i.id
+            for i in run.items
+            if i.weight <= run.hook.max_lift_weight and content.minerals_by_id[i.mineral_id].category in TREASURE and i.mineral_id != NUGGET
+        ]
+        if wanted:
+            run.bounty_id = make_rng(run.seed, run.level, "bounty").choice(wanted)
+
+
+def _deep_spot(run: RunState, radius: float) -> tuple[float, float]:
+    """Somewhere near the bottom with as much room around it as 40 tries can find."""
+    rng = make_rng(run.seed, run.level, "idol")
+    spots = [
+        into_reach(rng.uniform(FIELD_AREA.left + 60, FIELD_AREA.right - 60), rng.uniform(FIELD_AREA.bottom - 260, FIELD_AREA.bottom - radius - 15))
+        for _ in range(40)
+    ]
+    return max(spots, key=lambda s: min((math.hypot(s[0] - i.x, s[1] - i.y) - i.radius for i in run.items), default=0))
 
 
 def _recompute(run: RunState, content: GameContent) -> None:
@@ -674,6 +814,7 @@ def _blast(
         and math.hypot(item.x - x, item.y - y) <= radius + item.radius
     ]
     run.items = [item for item in run.items if item not in destroyed]
+    paid = _pay_for_rubble(run, destroyed)
     spawned: list[FieldItem] = []
     if run.effects.blast_gold > 0 and destroyed:
         rng = make_rng(run.seed, run.level, "blast", run.next_item_id)
@@ -685,7 +826,21 @@ def _blast(
         spawned = _spawn(run, content, NUGGET, spots)
     if run.boss and run.boss.burglar:
         spawned += burglar.blasted(run, content, x, y, radius)
-    return BlastResult(destroyed=[item.id for item in destroyed], spawned=spawned)
+    return BlastResult(destroyed=[item.id for item in destroyed], spawned=spawned, paid=paid)
+
+
+def _pay_for_rubble(run: RunState, rocks: list[FieldItem]) -> int:
+    """Demolition Expert: rocks that were blown to pieces pay their value."""
+    if run.effects.blast_pay <= 0:
+        return 0
+    paid = round(sum(rock.value for rock in rocks) * (1 + run.effects.rock_value) * (1 + run.value_mult))
+    run.money += paid
+    return paid
+
+
+def _is_loose_rock(item: FieldItem, content: GameContent) -> bool:
+    """A rock (or a nugget turned to stone) that isn't gold already."""
+    return not item.smelted and _category(item, content.minerals_by_id[item.mineral_id]) == "rock"
 
 
 def field_seed(seed: int, level: int, content: GameContent) -> int:
@@ -815,7 +970,7 @@ def _find_collectable(run: RunState, item_id: int, content: GameContent) -> tupl
     """An item on the field that the hook may bring back."""
     item = _find_item(run, item_id)
     mineral = content.minerals_by_id[item.mineral_id]
-    if mineral.category in ("explosive", "hazard", "crystal"):
+    if mineral.category in ("explosive", "crystal") or (mineral.category == "hazard" and not run.effects.charm_snakes):
         raise GameRuleError(f"{mineral.name} cannot be collected")
     if item.weight > run.hook.max_lift_weight:
         raise GameRuleError("Item is too heavy to lift")

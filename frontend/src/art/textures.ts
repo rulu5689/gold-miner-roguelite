@@ -7,7 +7,8 @@
  */
 import type Phaser from "phaser";
 import type { Mineral } from "../game/types";
-import { ART_SCALE, fillPoly, glow, hashString, paint, polygon, ramp, seeded, shade, sparkle, withShadow, type Ctx } from "./canvas";
+import { ART_SCALE, fillPoly, glow, hashString, oval, paint, polygon, ramp, rounded, seeded, shade, solid, sparkle, withShadow, type Ctx } from "./canvas";
+import { drawIdol } from "./companionArt";
 
 export { ART_SCALE } from "./canvas";
 
@@ -1218,6 +1219,8 @@ export function mineralTexture(scene: Phaser.Scene, mineral: Mineral, shape = 0,
         return drawStoneScale(ctx, c, c, r, mineral.color, rand);
       case "snake_head":
         return drawSnakeHead(ctx, c, c, r, mineral.color, rand);
+      case "idol":
+        return drawIdol(ctx, c, c, r);
       case "goblin":
         return drawGoblin(ctx, c, c, r, mineral.color);
       default:
@@ -1236,9 +1239,38 @@ export function lootSackTexture(scene: Phaser.Scene, radius: number): string {
   return key;
 }
 
+/** Bounty Board: a "wanted" poster on a nail. */
+function drawPoster(ctx: Ctx): void {
+  ctx.scale(ART_SCALE, ART_SCALE);
+  solid(ctx, new Path2D("M5 7 L35 5 L36 27 L30 38 L26 31 L21 40 L16 32 L10 37 L5 28 Z"), ramp(ctx, 0, 4, 0, 38, "#fff4d2", "#ecd29a", "#c79a5a"), 2);
+  ctx.fillStyle = "#8c1f1a";
+  ctx.font = '900 7px Georgia, "Times New Roman", serif';
+  ctx.textAlign = "center";
+  ctx.fillText("WANTED", 20.5, 14, 27);
+  ctx.fillStyle = "#3b2410";
+  ctx.font = '900 15px Georgia, "Times New Roman", serif';
+  ctx.fillText("$$$", 20.5, 28, 26);
+  solid(ctx, oval(20.5, 6, 2.2, 2.2), "#b8c2c8", 1.2);
+}
+
+/** A pickaxe, its middle at (0, 0). */
+export function drawPickaxe(ctx: Ctx): void {
+  ctx.save();
+  ctx.rotate(Math.PI / 4);
+  solid(ctx, rounded(-2.6, -18, 5.2, 42, 2), ramp(ctx, -3, 0, 3, 0, "#c98f52", "#8a5a2c", "#5a3816"), 2);
+  solid(ctx, new Path2D("M-24 -8 Q-14 -22 0 -22 Q14 -22 24 -8 Q12 -14 5 -13.5 L-5 -13.5 Q-12 -14 -24 -8 Z"), ramp(ctx, 0, -22, 0, -9, "#f4f8fa", "#a9b6be", "#4f5c64"), 2.2);
+  ctx.restore();
+}
+
 // --- Effects and icons -----------------------------------------------------------------------
 
 export function effectTextures(scene: Phaser.Scene): void {
+  paint(scene, "fx:poster", 40 * ART_SCALE, 44 * ART_SCALE, drawPoster);
+  paint(scene, "fx:pickaxe", 60 * ART_SCALE, 60 * ART_SCALE, (ctx) => {
+    ctx.scale(ART_SCALE, ART_SCALE);
+    ctx.translate(30, 30);
+    drawPickaxe(ctx);
+  });
   paint(scene, "fx:spark", 48, 48, (ctx) => sparkle(ctx, 24, 24, 22));
   paint(scene, "fx:dust", 32, 32, (ctx) => glow(ctx, 16, 16, 16, "rgba(255,255,255,0.9)"));
   paint(scene, "fx:glow", 64, 64, (ctx) => {
