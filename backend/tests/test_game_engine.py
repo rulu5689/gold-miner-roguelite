@@ -306,7 +306,7 @@ def test_sandworm_eats_part_of_the_loot():
     run = make_run([item(0, "gold_large", 300, 300)], upgrades={"sandworm": 1})
     eat = fx("sandworm").loot_eaten
     assert run.hook_form == "sandworm" and run.loot_eaten == eat
-    assert run.hook.shoot_speed_mult > 2 and run.hook.reel_speed_mult > 1.5 and run.hook.homing > 0
+    assert run.hook.shoot_speed_mult > 2 and run.hook.reel_speed_mult > 1 and run.hook.homing > 0
     result = game_engine.collect_item(run, 0, content)
     assert (result.value, result.eaten) == (400 - round(400 * eat), round(400 * eat))
     assert run.money == result.value

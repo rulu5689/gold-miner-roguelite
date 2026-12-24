@@ -70,9 +70,9 @@
 
   {"id": "sandworm",      "name": "Sandworm",      "kind": "passive", "status": "live", "max_stacks": 1,
    "hook_form": "sandworm", "tags": ["hook", "game_changer"], "min_level": 3, "offer_weight": 0.4,
-   "description": "Your hook becomes a giant sandworm: shoots 2.5x faster, reels 2x faster and homes in on treasure, but eats 22% of every haul",
-   "effects": {"shoot_speed_mult": 1.5, "reel_speed_mult": 1.0, "homing": 0.5, "loot_eaten": 0.22},
-   "notes": "钩子形态（每局只能有一种）。homing = 每秒最多转 0.5 弧度，只追前方 ±20° 内的金子/宝石/宝箱"},
+   "description": "Your hook becomes a giant sandworm: shoots 2.5x faster, reels 1.5x faster and bends toward treasure, but eats 22% of every haul",
+   "effects": {"shoot_speed_mult": 1.5, "reel_speed_mult": 0.5, "homing": 0.25, "loot_eaten": 0.22},
+   "notes": "钩子形态（每局只能有一种）。homing = 每秒最多转 0.25 弧度，只追前方 ±20° 内的金子/宝石/宝箱。Playtest: too strong at 2x reel and homing 0.5 (+36% money for a bot that aims like a person; Bore Drill +22%). Now +19%. The homing is nearly all of its worth: without it, +1%"},
   {"id": "kraken",        "name": "Kraken Tentacle", "kind": "passive", "status": "live", "max_stacks": 1,
    "hook_form": "kraken", "tags": ["hook", "game_changer"], "min_level": 3, "offer_weight": 0.4,
    "description": "Your hook becomes a tentacle: grabs everything in its path, up to 2 items of any size (rocks too), once a throw lashes out to snatch a small item up to 12 px away, and hauls heavy loads with ease",

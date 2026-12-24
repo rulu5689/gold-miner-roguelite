@@ -62,7 +62,7 @@ After each level you pick 1 of 3 from all **live** enhancements in register 1, p
 
 | Form | Upside | Drawback | From level |
 |---|---|---|---|
-| Sandworm | Shoots 2.5× faster, reels 2× faster, homes in on treasure ahead of it | Eats 22% of every haul | 3 |
+| Sandworm | Shoots 2.5× faster, reels 1.5× faster, bends toward treasure ahead of it | Eats 22% of every haul | 3 |
 | Black Hole | Sucks in every liftable item within 35 px (creatures too) and carries up to 2 of any size | Rocks get sucked in too; shoots 45% slower, reels 20% slower | 4 |
 | Bore Drill | Shreds every rock it touches (boulders too) and keeps going | Shredded rocks earn nothing | 3 |
 | Kraken Tentacle | Grabs everything in its path, up to 2 items of any size; once a throw lashes out to snatch a small item up to 12 px from the tip (simulated: 1.41×); strength +1 | Rocks in the path get grabbed too | 3 |
@@ -593,6 +593,8 @@ cd frontend && npm run balance -- balance-input.json human
 In this bigger, busier world misses are more common, which spreads the `speed` numbers out: passives measure ~1.05–1.20× and hook forms 1.21–1.39×.
 
 **After the rule of 1 more item per pick:** Kraken 1.52 → 1.41× (still the strongest single pick), Black Hole 1.21 → 1.12×, Orbiting Pebbles 1.14 → 1.06×, Magnetic Hook 1.08 → 1.04×; a Magnetron build stays at about 1.4×, also with its limit lowered from 5 items a throw to 4 (its value is mostly in the first few nuggets and the medium gold). The typical run's times barely moved, so the quotas and the seed pool stayed as they were.
+
+**Sandworm, toned down after a playtest:** its homing makes up for a shaky hand, so it was worth more to a person than to this bot, which aims well (aim error 0.04 rad). With an error of 0.08 rad it earned 36% more than the same build without it (Bore Drill 22%). Now it reels 1.5× instead of 2× and turns half as fast: 19% (for the bot that aims well: 27% before, 15% now).
 
 **Known gaps** (from the latest run):
 - Double Hook (0.96×) and Precision (1.06×) are below target and need a redesign rather than new numbers.
