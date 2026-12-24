@@ -252,6 +252,13 @@ def equip_trinkets(run_id: str, trinket_ids: list[str]) -> RunState:
     return run
 
 
+def buy(run_id: str, upgrade_id: str) -> RunState:
+    run = store.get(run_id)
+    game_engine.buy(run, upgrade_id, game_content())
+    store.save(run)
+    return run
+
+
 def choose_upgrade(run_id: str, upgrade_id: str) -> RunState:
     run = store.get(run_id)
     game_engine.choose_upgrade(run, upgrade_id, game_content())

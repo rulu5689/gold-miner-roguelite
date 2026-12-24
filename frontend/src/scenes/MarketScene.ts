@@ -1,0 +1,223 @@
+import Phaser from "phaser";
+import type { GameApi } from "../api/game";
+import { marketPart, marketTexture, stall } from "../art/marketArt";
+import { paintAhead } from "../art/preload";
+import { sound } from "../audio/sound";
+import { afterBuying, canAfford, priceFeel, remark, toGo, type Remark } from "../game/market";
+import { familyProgress } from "../game/transformations";
+import type { BossInfo, RunState, Transformation } from "../game/types";
+import { MenuButton } from "../ui/menu";
+import { backdrop, fadeAway, panel, textStyle, titleStyle, UI_FONT, uiCamera } from "../ui/style";
+import { forTouch } from "../ui/touch";
+import { CARD_GAP, CARD_H, CARD_W, cardsWidth, UpgradeCard } from "../ui/upgradeCard";
+import { nextScene, noteNewUpgrade } from "./flow";
+
+const AWNING = 74;
+const COUNTER = 284;
+const CARD_Y = 326;
+/** The price tag hangs over the card's bottom edge. */
+const TAG_Y = CARD_H - 10;
+const TAG_H = 62;
+
+const fmt = (n: number): string => `$${Math.round(n).toLocaleString("en-US")}`;
+
+interface Stand {
+  card: UpgradeCard;
+  tag: Phaser.GameObjects.Image;
+  price: Phaser.GameObjects.Text;
+}
+
+/** After beating a boss: Squint sells random enhancements at random prices. Then on to the free upgrade. */
+export class MarketScene extends Phaser.Scene {
+  private run!: RunState;
+  private stands: Stand[] = [];
+  /** The offer that's selected: picking it once more buys it. */
+  private picked: number | null = null;
+  /** Waiting for the backend, or leaving. */
+  private busy = false;
+  private purse!: Phaser.GameObjects.Text;
+  private goal!: Phaser.GameObjects.Text;
+  private words!: Phaser.GameObjects.Text;
+  private bubble!: Phaser.GameObjects.Container;
+  private faces!: { calm: Phaser.GameObjects.Image; joy: Phaser.GameObjects.Image; head: Phaser.GameObjects.Container };
+  private said = 0;
+
+  constructor() {
+    super("MarketScene");
+  }
+
+  create(run: RunState): void {
+    this.run = run;
+    this.stands = [];
+    this.picked = null;
+    this.busy = false;
+    this.said = run.seed + run.level;
+    const { width, height } = uiCamera(this);
+    backdrop(this, 0.6);
+    this.cameras.main.fadeIn(250, 0, 0, 0);
+    paintAhead(this, run, 900);
+
+    const { back, front } = stall(this, width, AWNING, COUNTER);
+    this.addSquint(back, front, width / 2);
+    this.add.text(width / 2, 34, "Squint's Market", titleStyle(44)).setOrigin(0.5);
+
+    panel(this, 116, AWNING + 26, 366, 146, 0.94);
+    this.add.text(140, AWNING + 52, "To spend", textStyle(19, "#d7ccc8")).setOrigin(0, 0.5);
+    this.purse = this.add.text(140, AWNING + 82, "", textStyle(30, "#ffd54f", { fontStyle: "bold" })).setOrigin(0, 0.5);
+    this.add.text(140, AWNING + 118, `To earn on level ${run.level}`, textStyle(19, "#d7ccc8")).setOrigin(0, 0.5);
+    this.goal = this.add.text(140, AWNING + 146, "", textStyle(24, "#fff3d6", { fontStyle: "bold" })).setOrigin(0, 0.5);
+
+    const offers = run.market?.offers ?? [];
+    const x0 = (width - cardsWidth(offers.length)) / 2;
+    offers.forEach((offer, i) => {
+      const card = new UpgradeCard(this, x0 + i * (CARD_W + CARD_GAP), CARD_Y, offer.upgrade, {
+        index: i,
+        owned: (run.upgrades[offer.upgrade.id] ?? 0) - (offer.sold ? 1 : 0),
+        bosses: (this.registry.get("bosses") as BossInfo[] | undefined) ?? [],
+        nextBoss: run.boss?.id,
+        below: TAG_Y + TAG_H - CARD_H,
+        locked: () => this.busy || this.picked === i || Boolean(this.run.market?.offers[i].sold),
+        onPick: () => this.pick(i),
+      });
+      const tag = marketPart(this, "tag", CARD_W / 2, TAG_Y);
+      const price = this.add.text(CARD_W / 2 + 13, TAG_Y + 32, "", { fontFamily: UI_FONT, fontSize: "27px", fontStyle: "bold", color: "#3a2010", resolution: 2.6 }).setOrigin(0.5);
+      card.card.add([tag, price]);
+      this.stands.push({ card, tag, price });
+      if (offer.sold) this.stamp(i, false);
+    });
+    const leave = new MenuButton(this, this.add.container(0, 0), width / 2 - 170, height - 72, 340, forTouch(62, 52), forTouch("Leave the market", "Leave the market  (Enter)"), () => void this.leave(), 22);
+    leave.setFocus(false);
+    this.refresh();
+    this.say("hello");
+
+    ["ONE", "TWO", "THREE"].slice(0, offers.length).forEach((key, i) => this.input.keyboard?.on(`keydown-${key}`, () => this.pick(i)));
+    this.input.keyboard?.on("keydown-ENTER", (event: KeyboardEvent) => !event.repeat && void this.leave());
+  }
+
+  /** Behind the counter: Squint, breathing and peering about. */
+  private addSquint(back: Phaser.GameObjects.Image, front: Phaser.GameObjects.Image, x: number): void {
+    const body = marketPart(this, "body", x, COUNTER + 4);
+    const calm = marketPart(this, "head");
+    const joy = marketPart(this, "headJoy").setVisible(false);
+    const head = this.add.container(x, COUNTER - 74, [calm, joy]);
+    this.faces = { calm, joy, head };
+    const paws = [-78, 78].map((dx) => marketPart(this, "paw", x + dx, COUNTER + 2).setFlipX(dx > 0));
+    this.children.moveAbove(body, back);
+    this.children.moveAbove(head, body);
+    this.children.moveAbove(front, head);
+    paws.forEach((paw) => this.children.moveAbove(paw, front));
+    this.tweens.add({ targets: [body, head], scaleY: "*=1.02", duration: 1500, yoyo: true, repeat: -1, ease: "Sine.inOut" });
+    this.tweens.add({ targets: head, angle: { from: -2.5, to: 2.5 }, x: { from: x - 4, to: x + 4 }, duration: 2600, yoyo: true, repeat: -1, ease: "Sine.inOut" });
+    this.words = this.add.text(208, 0, "", { fontFamily: UI_FONT, fontSize: "21px", color: "#3a2010", align: "center", wordWrap: { width: 320 }, resolution: 2.6 }).setOrigin(0.5);
+    this.bubble = this.add.container(x + 100, COUNTER - 112, [marketPart(this, "bubble"), this.words]);
+  }
+
+  private say(kind: Remark): void {
+    this.words.setText(remark(kind, this.said++));
+    this.tweens.killTweensOf(this.bubble);
+    this.tweens.add({ targets: this.bubble, scale: { from: 0.86, to: 1 }, duration: 220, ease: "Back.out" });
+  }
+
+  /** Amounts and price tags; what a selected offer would leave is shown before you buy it. */
+  private refresh(): void {
+    const { market } = this.run;
+    if (!market) return;
+    const offer = this.picked === null ? null : market.offers[this.picked];
+    const left = offer && afterBuying(this.run, offer.price);
+    const arrow = (now: string, then: string | null) => (then === null || then === now ? now : `${now}  →  ${then}`);
+    this.purse.setText(arrow(fmt(market.purse), left && fmt(left.purse)));
+    this.goal.setText(arrow(fmt(toGo(this.run)), left && fmt(left.toGo)));
+    this.goal.setColor((left?.toGo ?? toGo(this.run)) > toGo(this.run) ? "#ffab91" : "#fff3d6");
+    this.stands.forEach(({ card, tag, price }, i) => {
+      const o = market.offers[i];
+      const ok = canAfford(this.run, o);
+      tag.setTexture(marketTexture(this, ok ? (i === this.picked ? "tagPicked" : "tag") : "tagOff"));
+      price.setText(i === this.picked ? `Buy for ${fmt(o.price)}?` : fmt(o.price)).setAlpha(ok || o.sold ? 1 : 0.75);
+      price.setScale(Math.min(1, 166 / price.width));
+      const transformations = (this.registry.get("transformations") as Transformation[] | undefined) ?? [];
+      card.update(o.sold ? [] : familyProgress(card.upgrade, this.run, transformations), this.run.effects.extra_charges);
+    });
+  }
+
+  /** Once to select (it shows what you'd have left), once more to buy. */
+  private pick(i: number): void {
+    const offer = this.run.market?.offers[i];
+    if (this.busy || !offer || offer.sold) return;
+    if (!canAfford(this.run, offer)) {
+      sound.nope();
+      this.select(null);
+      this.say("poor");
+      const { price } = this.stands[i];
+      this.tweens.add({ targets: price, x: { from: price.x - 6, to: price.x }, duration: 260, ease: "Elastic.out" });
+      return;
+    }
+    if (this.picked === i) return void this.buy(i);
+    sound.click();
+    this.select(i);
+    this.say(`look_${priceFeel(offer.price, this.run.market?.quota ?? 0)}`);
+  }
+
+  private select(i: number | null): void {
+    if (this.picked !== null && this.picked !== i) this.stands[this.picked].card.light(false);
+    this.picked = i;
+    if (i !== null) this.stands[i].card.light(true);
+    this.refresh();
+  }
+
+  private async buy(i: number): Promise<void> {
+    const offer = this.run.market!.offers[i];
+    const api = this.registry.get("api") as GameApi;
+    this.busy = true;
+    try {
+      this.run = await api.buy(this.run.run_id, offer.upgrade.id);
+    } catch {
+      if (!this.scene.isActive()) return;
+      this.busy = false;
+      this.select(null);
+      this.words.setText("Hm? Lost the connection there. Try again!");
+      return;
+    }
+    noteNewUpgrade(this, offer.upgrade.id);
+    if (!this.scene.isActive()) return;
+    this.busy = false;
+    this.select(null);
+    this.stamp(i, true);
+    sound.sold();
+    const all = this.run.market?.offers.every((o) => o.sold) ?? true;
+    this.say(all ? "none" : `sold_${priceFeel(offer.price, this.run.market?.quota ?? 0)}`);
+    this.cheer();
+    if (this.run.status !== "choosing_upgrade") void this.leave(); // nothing left to choose from
+  }
+
+  private cheer(): void {
+    const { calm, joy, head } = this.faces;
+    calm.setVisible(false);
+    joy.setVisible(true);
+    this.tweens.add({ targets: head, y: COUNTER - 88, duration: 130, yoyo: true, repeat: 2, ease: "Quad.out" });
+    this.time.delayedCall(1700, () => {
+      calm.setVisible(true);
+      joy.setVisible(false);
+    });
+  }
+
+  /** SOLD, right across the card. */
+  private stamp(i: number, fresh: boolean): void {
+    const { card, price } = this.stands[i];
+    const dim = this.add.graphics().fillStyle(0x0b0603, 0.5).fillRoundedRect(6, 6, CARD_W - 12, CARD_H - 12, 16);
+    const mark = marketPart(this, "sold", CARD_W / 2, 206);
+    card.card.add([dim, mark]);
+    card.card.bringToTop(price);
+    if (!fresh) return;
+    const { scale } = mark;
+    this.tweens.add({ targets: mark, scale: { from: scale * 2.2, to: scale }, alpha: { from: 0, to: 1 }, duration: 190, ease: "Quad.in" });
+    const at = { x: card.x + CARD_W / 2, y: card.y + TAG_Y + 30 };
+    this.add.particles(at.x, at.y, "fx:coin", { speed: { min: 120, max: 320 }, angle: { min: 210, max: 330 }, gravityY: 700, scale: { min: 0.2, max: 0.4 }, rotate: { start: 0, end: 540 }, lifespan: 900, emitting: false }).explode(12);
+  }
+
+  private async leave(): Promise<void> {
+    if (this.busy) return;
+    this.busy = true;
+    await fadeAway(this);
+    this.scene.start(nextScene({ ...this.run, market: null }), this.run);
+  }
+}

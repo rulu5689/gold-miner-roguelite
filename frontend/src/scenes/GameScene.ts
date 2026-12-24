@@ -43,6 +43,7 @@ import { bossRadius, bossWords, guardsHeart, isFood, isPlate, isSolid, neighbour
 import { BELLY, closeUpTail, countOn, hasRoomFor, isLooseBone, isOn, isTucked } from "../game/fossil";
 import { nearestOn, pulledAside } from "../game/rope";
 import { closeUp, hasPassed, INSIDE_BLAST, LUMP_EXTRA, LUMP_SPEED, SNATCH_REACH } from "../game/snake";
+import { nextScene, takeNewUpgrades } from "./flow";
 
 /** A field item plus the flags the hook needs. */
 type HookItem = FieldItem & {
@@ -1195,7 +1196,7 @@ export class GameScene extends Phaser.Scene {
       const run = await this.api.resumeRun(this.run.run_id);
       if (!this.scene.isActive()) return;
       if (run.status === "playing") this.scene.restart(continueWith(run, saved));
-      else this.scene.start("UpgradeScene", run); // the answer to "level finished" was the lost one
+      else this.scene.start(nextScene(run), run); // the answer to "level finished" was the lost one
     } catch {
       this.showError();
     }
@@ -1833,12 +1834,10 @@ export class GameScene extends Phaser.Scene {
 
   /** What was picked or completed since the last level: its icon hops, and a transformation gets its moment. */
   private welcomeNewItems(): void {
-    const picked = this.registry.get("newUpgrade") as string | undefined;
-    this.registry.remove("newUpgrade");
-    if (picked) this.time.delayedCall(700, () => {
+    takeNewUpgrades(this).forEach((picked, i) => this.time.delayedCall(700 + i * 260, () => {
       this.hud.hop(picked);
       this.activeButtons[this.actives.findIndex((a) => a.id === picked)]?.nudge(true);
-    });
+    }));
     const known = this.registry.get("formsSeen") as { run: string; ids: string[] } | undefined;
     const { run_id, transformations } = this.run;
     const fresh = known?.run === run_id ? transformations.filter((id) => !known.ids.includes(id)) : [];

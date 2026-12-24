@@ -18,6 +18,7 @@ keep their original name.*
 - Hooking a **crystal cluster** shatters it into 3 crystal shards that scatter nearby; collect them one by one (or all at once with the Black Hole, Kraken or Double Hook).
 - **Giant gold** and **boulders** are too heavy to lift until you have **Heavy Duty**.
 - After each level you pass, **choose 1 of 3 upgrades** (click a card or press 1/2/3). Upgrades stack.
+- After beating a **boss**, a market opens first: buy random enhancements at random prices with the money you can spare ([details](#the-market-after-a-boss)).
 - **Critical hits**: each item you bring back has a chance to be worth double. Every **ruby** you collect adds +5% crit chance for the rest of the run.
 - **Active enhancements** appear as buttons in the bottom-right corner. Press **Q / W / E / R / T** (in the order you picked them) or click the button. Uses refill every level.
 - **Golden chests** have a 35% chance to hold a **trinket** instead of gold, less for every trinket you already own (×0.8 each), so a run collects about 6 by level 13. Trinkets last for the rest of the run and never repeat. **Three work at once**; the rest wait in your bag, and you swap them on the upgrade screen.
@@ -261,6 +262,19 @@ Some items that earn little are exactly right against one boss. None of them add
 | King Rex | Mimic Pup | Digs up the bones that TNT shook off him and runs away with them before he can call them back | 57% → 70% |
 
 Measured with the bot of [How hard is a boss?](#how-hard-is-a-boss), 48-100 fights each and each pair with the same build and the same aim (for the Burglar, and the Rubber Band, a bot that misjudges moving targets badly, as most people do). For Lead Line, the bot with the item aims where the ghost shows. Expect ±7 points of luck. The rules are in the `against` field of the item (`trinkets.json`, `enhancements.json`) and the effects `crack_plates`, `pin_tail`, `feed_barrels`, `bait_every`, `rope_snap`, `fetch_bones`, and `disarm` in Pickaxe Throw's `params`.
+
+### The market after a boss
+
+Beat a boss and Squint the mole opens his stall before you choose your free upgrade. He sells 3 random enhancements, and he can't read his own price tags: a price has nothing to do with what it hangs on, so the best thing in the game may cost $50 and a dud $4,000.
+
+- **Prices** are drawn from a deck without putting them back: 2 bargains ($50-200), 3 fair ones (20-60% of the next level's quota: $570-1,710 on level 6) and 2 steep ones (80-160%: $2,280-4,560). So at least one of the three is never steep.
+- **What you can spend** is what you have beyond the target so far. If you were behind when you beat the boss, it's what you earned on the boss's level.
+- **What it costs you** is the cushion for the levels ahead. The next level never asks for more than its own quota, whatever you spend; selecting a card shows both numbers before you pay. Select once to look, once more to buy; you can buy as many as you can pay for.
+- What's on sale is never among the three free upgrades that follow, and the goods never spoil each other (two hook forms, or crits next to Midas Claw). If a purchase makes a free upgrade useless, another takes its place.
+
+Is it worth it? In the balance simulator (typical run, levels 6-9, 24 seeds, passive enhancements only) one extra random enhancement earns about $385 more per level and three about $530. An average price is about $1,500, so a purchase pays for itself after some 4 to 8 levels.
+
+The deck and the number of offers are in `backend/app/data/market.json`; the rules are in `backend/app/engine/market.py` and `game_engine.buy`, the stall in `frontend/src/scenes/MarketScene.ts`. Practice has no market.
 
 ## Practice
 
@@ -544,7 +558,8 @@ Endpoints (full list at `/docs`):
 | `POST /game/runs/{id}/eat` | A boss snake reached a rock on its path (or, with Snake Charmer, a TNT barrel), or King Rex calls a loose bone back `{"item_id", "boss_at"}`; returns the rock or bone that's gone and the stone or bone he has now, if any |
 | `POST /game/runs/{id}/steal` | A burglar boss stuffed a nugget into his sack `{"item_id", "boss_at"}`; returns the nugget if he got it, and what's in his sack |
 | `POST /game/runs/{id}/hit` | The hook hit a burglar boss `{"boss_at"}`; returns the nuggets that fell out of his sack |
-| `POST /game/runs/{id}/finish-level` | Time is up; returns pass/fail, the next level and 3 upgrade choices |
+| `POST /game/runs/{id}/finish-level` | Time is up; returns pass/fail, the next level and 3 upgrade choices, and after a boss the market (`run.market`: offers, prices, what can be spent) |
+| `POST /game/runs/{id}/market` | After a boss: buy one of the enhancements on sale `{"upgrade_id"}`; returns the run |
 | `POST /game/runs/{id}/upgrades` | Pick one of the offered upgrades `{"upgrade_id"}` |
 | `POST /game/runs/{id}/trinkets` | Between levels: the trinkets to use, `{"trinket_ids": [...]}` (owned ones, at most `trinket_slots`); returns the run with its effects updated |
 | `POST /game/runs/{id}/drill` | Bore Drill shredded rock `{"item_id"}` |

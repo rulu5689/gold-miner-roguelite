@@ -1,0 +1,49 @@
+/** The market after a boss: what buying costs you, and what its merchant has to say about it. The backend decides. */
+import type { MarketOffer, RunState } from "./types";
+
+type Shopper = Pick<RunState, "money" | "target" | "market">;
+
+/** Still to earn on the next level. */
+export const toGo = (run: Pick<RunState, "money" | "target">): number => Math.max(0, run.target - run.money);
+
+export const canAfford = (run: Shopper, offer: MarketOffer): boolean => !offer.sold && offer.price <= (run.market?.purse ?? 0);
+
+/** What's left to spend, and to earn on the next level, once `price` is paid. */
+export function afterBuying(run: Shopper, price: number): { purse: number; toGo: number } {
+  const { purse = 0, quota = 0 } = run.market ?? {};
+  return { purse: purse - price, toGo: Math.max(0, Math.min(run.target - run.money + price, quota)) };
+}
+
+export type PriceFeel = "steal" | "fair" | "steep";
+
+export function priceFeel(price: number, quota: number): PriceFeel {
+  if (price <= 200) return "steal";
+  return price >= quota * 0.7 ? "steep" : "fair";
+}
+
+export type Remark = "hello" | "poor" | "none" | `look_${PriceFeel}` | `sold_${PriceFeel}`;
+
+const LINES: Record<Remark, readonly string[]> = {
+  hello: [
+    "Welcome! Everything here has a price. I just can't read it.",
+    "Squint's the name. Prices are final. And random.",
+    "Big fellow down there gone? Lovely. Have a look around!",
+    "I priced it all myself. In the dark.",
+  ],
+  poor: ["Your pockets don't jingle enough for that one.", "Can't do credit. I'd never find you again."],
+  none: ["That's the lot! I'll need new stock.", "Sold out? I thought that was the lamp."],
+  look_steal: ["Oh, that old thing? Somebody dropped it.", "Is that a two or a seven? Call it cheap.", "Take it, it's only collecting dust."],
+  look_fair: ["A fair price! I think. Is it?", "Good, solid... whatever that is."],
+  look_steep: ["Ah, my masterpiece! Probably.", "Feel the weight of it! Must be worth a fortune.", "One of a kind. I hope that's a good thing."],
+  sold_steal: ["Ha! Sucker. ...Right?", "Gone at last! Who buys these things?"],
+  sold_fair: ["Pleasure doing business!", "Coins! I can tell by the taste."],
+  sold_steep: ["You're my favourite customer. Whoever you are.", "I'm retiring! Oh wait, there's more stock."],
+};
+
+/** One of the lines for the occasion; `n` picks which (the same `n`, the same line). */
+export function remark(kind: Remark, n: number): string {
+  const lines = LINES[kind];
+  return lines[Math.abs(Math.trunc(n)) % lines.length];
+}
+
+export const REMARKS = Object.keys(LINES) as Remark[];

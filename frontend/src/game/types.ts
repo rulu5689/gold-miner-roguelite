@@ -442,6 +442,23 @@ export interface RunState {
   /** Something was brought back on this level already. */
   first_haul_done: boolean;
   upgrade_choices: Upgrade[];
+  /** Open after a boss is beaten, until the upgrade is chosen. */
+  market: Market | null;
+}
+
+export interface MarketOffer {
+  upgrade: Upgrade;
+  price: number;
+  sold: boolean;
+}
+
+/** Random enhancements at random prices (backend app/engine/market.py). */
+export interface Market {
+  offers: MarketOffer[];
+  /** What can be spent here. */
+  purse: number;
+  /** What the next level asks for at most, whatever is spent. */
+  quota: number;
 }
 
 export interface CollectResult {

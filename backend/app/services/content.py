@@ -22,6 +22,7 @@ from app.schemas.achievement import Achievement
 from app.schemas.boss import Boss, BossFile
 from app.schemas.level_design import LevelDesign
 from app.schemas.level_plan import LevelPlan
+from app.schemas.market import MarketRules
 from app.schemas.mineral import Mineral
 from app.schemas.transformation import Transformation
 from app.schemas.trinket import Trinket
@@ -181,6 +182,12 @@ def load_level_design() -> LevelDesign:
 
 
 @lru_cache
+def load_market() -> MarketRules:
+    """The market after a boss: how many offers, and the deck of prices."""
+    return MarketRules.model_validate_json((DATA_DIR / "market.json").read_text(encoding="utf-8"))
+
+
+@lru_cache
 def load_bosses() -> tuple[Boss, ...]:
     """Boss levels. Their plates, heart and thrown rocks must be known minerals; one boss per level."""
     bosses = BossFile.model_validate_json((DATA_DIR / "bosses.json").read_text(encoding="utf-8")).bosses
@@ -240,5 +247,5 @@ def game_content() -> GameContent:
     load_achievements()  # validates trinket unlocks
     live = tuple(t for t in load_transformations() if t.status == "live")
     return GameContent(
-        load_minerals(), load_upgrades(), load_live_trinkets(), live, load_level_plan(), load_level_design(), load_bosses()
+        load_minerals(), load_upgrades(), load_live_trinkets(), live, load_level_plan(), load_level_design(), load_bosses(), load_market()
     )

@@ -102,6 +102,11 @@ export class GameApi {
     return requestJson(this.baseUrl, `/game/runs/${runId}/trinkets`, post({ trinket_ids: trinketIds }), this.fetchFn);
   }
 
+  /** After a boss: buy one of the enhancements on sale. */
+  buy(runId: string, upgradeId: string): Promise<RunState> {
+    return requestJson(this.baseUrl, `/game/runs/${runId}/market`, post({ upgrade_id: upgradeId }), this.fetchFn);
+  }
+
   chooseUpgrade(runId: string, upgradeId: string): Promise<RunState> {
     return requestJson(this.baseUrl, `/game/runs/${runId}/upgrades`, post({ upgrade_id: upgradeId }), this.fetchFn);
   }

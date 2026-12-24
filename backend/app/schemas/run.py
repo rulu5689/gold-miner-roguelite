@@ -3,6 +3,7 @@ from typing import Annotated, Literal
 from pydantic import BaseModel, Field
 
 from app.schemas.boss import BossState, BurglarState
+from app.schemas.market import Market
 from app.schemas.trinket import Trinket
 from app.schemas.upgrade import Effects, Enhancement, HookModifiers
 
@@ -138,6 +139,10 @@ class RunState(BaseModel):
     regrown: list[int] = Field(default_factory=list)
     #: Offered after passing a level, while status is "choosing_upgrade".
     upgrade_choices: list[Enhancement] = Field(default_factory=list)
+    #: Open after beating a boss, before the upgrade is chosen.
+    market: Market | None = None
+    #: Money when this level began.
+    start_money: int | None = None
 
 
 class PracticeRequest(BaseModel):

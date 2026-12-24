@@ -162,6 +162,20 @@ class Sound {
     this.tone(2093 + 500 * lift, 0.2, { type: "square", gain: 0.05, at: 0.07, filter: 4500 });
   }
 
+  /** Something bought: the till's bell and drawer. */
+  sold(): void {
+    this.noise(0.05, { type: "highpass", freq: 3000, gain: 0.12 });
+    this.tone(2349, 0.5, { type: "triangle", gain: 0.14, at: 0.05 });
+    this.tone(3136, 0.55, { type: "triangle", gain: 0.1, at: 0.09 });
+    this.noise(0.12, { type: "bandpass", freq: 700, q: 2, gain: 0.2, at: 0.16 });
+  }
+
+  /** Not possible. */
+  nope(): void {
+    this.tone(196, 0.1, { type: "square", gain: 0.07, filter: 900 });
+    this.tone(155, 0.16, { type: "square", gain: 0.07, at: 0.1, filter: 900 });
+  }
+
   /** A big haul or jackpot: a quick rising arpeggio. */
   fanfare(notes = [72, 76, 79, 84]): void {
     notes.forEach((m, i) => this.tone(midiToHz(m), 0.22, { type: "square", gain: 0.07, at: i * 0.07, filter: 3500 }));

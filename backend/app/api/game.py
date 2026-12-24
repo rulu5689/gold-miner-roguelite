@@ -125,6 +125,12 @@ def choose_upgrade(run_id: str, body: ChooseUpgradeRequest) -> RunState:
     return _handle(game_service.choose_upgrade, run_id, body.upgrade_id)
 
 
+@router.post("/runs/{run_id}/market", response_model=RunState)
+def buy(run_id: str, body: ChooseUpgradeRequest) -> RunState:
+    """After a boss: buy one of the enhancements on sale."""
+    return _handle(game_service.buy, run_id, body.upgrade_id)
+
+
 @router.post("/runs/{run_id}/trinkets", response_model=RunState)
 def equip_trinkets(run_id: str, body: EquipTrinketsRequest) -> RunState:
     """Between levels: which trinkets are in use."""

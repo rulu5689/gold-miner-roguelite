@@ -1,5 +1,6 @@
 """Enhancement and trinket rules: what is offered, and what owned things do. Pure, no FastAPI."""
 
+import random
 from collections.abc import Mapping, Sequence
 
 from app.core.rng import make_rng
@@ -87,6 +88,36 @@ SUPPORTED_ACTIONS: dict[str, frozenset[str]] = {
 }
 
 
+def available_upgrades(
+    level: int,
+    owned: Mapping[str, int],
+    upgrades: Sequence[Enhancement],
+    hook_form: str | None = None,
+    crits_disabled: bool = False,
+) -> list[Enhancement]:
+    """What a run can still use: no maxed-out upgrades, none above their `min_level`, no other hook form once
+    the run has one, and no crit upgrades while crits are disabled (they would do nothing)."""
+    return [
+        u
+        for u in upgrades
+        if owned.get(u.id, 0) < u.max_stacks
+        and u.min_level <= level
+        and not (hook_form and u.hook_form and u.hook_form != hook_form)
+        and not (crits_disabled and "crit_chance" in u.effects.used_fields())
+    ]
+
+
+def draw_upgrades(pool: Sequence[Enhancement], count: int, rng: random.Random) -> list[Enhancement]:
+    """Up to `count` distinct upgrades, weighted by `offer_weight`."""
+    pool = list(pool)
+    picks: list[Enhancement] = []
+    while pool and len(picks) < count:
+        pick = rng.choices(pool, weights=[u.offer_weight for u in pool], k=1)[0]
+        picks.append(pick)
+        pool.remove(pick)
+    return picks
+
+
 def offer_upgrades(
     seed: int,
     level: int,
@@ -95,26 +126,28 @@ def offer_upgrades(
     hook_form: str | None = None,
     crits_disabled: bool = False,
 ) -> list[Enhancement]:
-    """Pick up to 3 distinct upgrades, weighted by `offer_weight`. Deterministic per (seed, level).
+    """The 3 upgrades to choose from after a level. Deterministic per (seed, level)."""
+    pool = available_upgrades(level, owned, upgrades, hook_form, crits_disabled)
+    return draw_upgrades(pool, CHOICES_PER_LEVEL, make_rng(seed, "upgrades", level))
 
-    Skips maxed-out upgrades, upgrades above their `min_level`, other hook forms once the run has one,
-    and crit upgrades while crits are disabled (they would do nothing).
-    """
-    pool = [
-        u
-        for u in upgrades
-        if owned.get(u.id, 0) < u.max_stacks
-        and u.min_level <= level
-        and not (hook_form and u.hook_form and u.hook_form != hook_form)
-        and not (crits_disabled and "crit_chance" in u.effects.used_fields())
-    ]
-    rng = make_rng(seed, "upgrades", level)
-    picks: list[Enhancement] = []
-    while pool and len(picks) < CHOICES_PER_LEVEL:
-        pick = rng.choices(pool, weights=[u.offer_weight for u in pool], k=1)[0]
-        picks.append(pick)
-        pool.remove(pick)
-    return picks
+
+def goods_for_sale(pool: Sequence[Enhancement], count: int, rng: random.Random) -> list[Enhancement]:
+    """Like `draw_upgrades`, but nothing in the result makes another pick useless: one hook form at most, and
+    no crits next to a form that disables them."""
+    pool = list(pool)
+    goods: list[Enhancement] = []
+    while pool and len(goods) < count:
+        [pick] = draw_upgrades(pool, 1, rng)
+        goods.append(pick)
+        pool = [u for u in pool if u is not pick and not _clash(u, pick)]
+    return goods
+
+
+def _clash(a: Enhancement, b: Enhancement) -> bool:
+    def kills_crits(x: Enhancement, y: Enhancement) -> bool:
+        return x.effects.no_crit > 0 and "crit_chance" in y.effects.used_fields()
+
+    return bool(a.hook_form and b.hook_form) or kills_crits(a, b) or kills_crits(b, a)
 
 
 def total_effects(

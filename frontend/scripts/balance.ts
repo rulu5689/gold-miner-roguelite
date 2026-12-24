@@ -348,6 +348,7 @@ if (perLevelFlag > 0 && process.argv[perLevelFlag + 1]) {
         level: input.levels[i].level,
         // null = never reached the quota
         seconds: r.toQuota === Infinity ? null : Math.round(r.toQuota * 10) / 10,
+        money: Math.round(r.money),
       })),
     );
   writeFileSync(process.argv[perLevelFlag + 1], JSON.stringify(out));

@@ -9,6 +9,7 @@ import { icon, medal } from "../ui/icon";
 import { MenuButton } from "../ui/menu";
 import { backdrop, uiCamera, panel, textStyle, titleStyle } from "../ui/style";
 import { forTouch } from "../ui/touch";
+import { nextScene } from "./flow";
 
 export class LevelEndScene extends Phaser.Scene {
   constructor() {
@@ -118,7 +119,7 @@ export class LevelEndScene extends Phaser.Scene {
       if (done) return;
       done = true;
       if (run.practice) this.scene.start("PracticeScene");
-      else if (passed) this.scene.start(run.status === "choosing_upgrade" ? "UpgradeScene" : "GameScene", run);
+      else if (passed) this.scene.start(nextScene(run), run);
       else this.scene.start("BootScene");
     };
     // Short delay so a key held at the end of the level doesn't skip this screen.

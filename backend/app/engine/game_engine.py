@@ -10,12 +10,21 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 
 from app.core.rng import make_rng
-from app.engine import boss_engine, burglar, fossil
+from app.engine import boss_engine, burglar, fossil, market
 from app.engine.difficulty_engine import LEVEL_DURATION_SECONDS
 from app.engine.game_content import GameContent
 from app.engine.level_engine import FIELD_AREA, WORLD_WIDTH, LevelLayout, build_level, into_reach, pick_archetype, shatter_positions
 from app.engine.typical import typical_upgrades
-from app.engine.upgrade_engine import active_transformations, hook_modifiers, offer_upgrades, total_effects
+from app.engine.upgrade_engine import (
+    CHOICES_PER_LEVEL,
+    active_transformations,
+    available_upgrades,
+    draw_upgrades,
+    goods_for_sale,
+    hook_modifiers,
+    offer_upgrades,
+    total_effects,
+)
 from app.schemas.mineral import Mineral
 from app.schemas.run import FieldItem, Motion, RunState
 from app.schemas.trinket import Trinket
@@ -163,13 +172,16 @@ def can_continue(run: RunState, content: GameContent) -> bool:
 
 def _forget_removed(run: RunState, content: GameContent) -> None:
     """Enhancements and trinkets that left the game since the run was saved leave the run too."""
-    if all(u in content.upgrades_by_id for u in [*run.upgrades, *(u.id for u in run.upgrade_choices)]) and all(
+    on_sale = [o.upgrade.id for o in run.market.offers] if run.market else []
+    if all(u in content.upgrades_by_id for u in [*run.upgrades, *(u.id for u in run.upgrade_choices), *on_sale]) and all(
         t in content.trinkets_by_id for t in run.trinkets
     ):
         return
     run.upgrades = {uid: n for uid, n in run.upgrades.items() if uid in content.upgrades_by_id}
     run.active_charges = {uid: n for uid, n in run.active_charges.items() if uid in content.upgrades_by_id}
     run.upgrade_choices = [u for u in run.upgrade_choices if u.id in content.upgrades_by_id]
+    if run.market:
+        run.market.offers = [o for o in run.market.offers if o.upgrade.id in content.upgrades_by_id]
     run.trinkets = [t for t in run.trinkets if t in content.trinkets_by_id]
     run.equipped = [t for t in run.equipped if t in content.trinkets_by_id]
     _recompute(run, content)
@@ -683,6 +695,7 @@ def finish_level(run: RunState, content: GameContent) -> LevelEnd:
     _require_playing(run)
     boss = run.boss
     end = LevelEnd(passed=boss.defeated if boss else run.money >= run.target)
+    loot = run.money - run.start_money if run.start_money is not None else 0
     if boss:
         end.boss_name, end.boss_defeated = boss.name, boss.defeated
         if boss.defeated:
@@ -715,12 +728,15 @@ def finish_level(run: RunState, content: GameContent) -> LevelEnd:
         run.next_item_id = len(run.items)
         _add_boss(run, content)
         run.regrown = []
+        spare = run.money - run.target
         run.target += _plan(content).quota(run.level)  # cumulative: surplus carries over
         run.upgrade_choices = offer_upgrades(
             run.seed, run.level, run.upgrades, content.upgrades, run.hook_form, run.crits_disabled
         )
         if run.upgrade_choices:
             run.status = "choosing_upgrade"
+            if boss and content.market:
+                _open_market(run, max(spare, loot), content)
         else:
             _start_level(run, content)
     else:
@@ -736,8 +752,54 @@ def choose_upgrade(run: RunState, upgrade_id: str, content: GameContent) -> None
         raise GameRuleError(f"Upgrade {upgrade_id} was not offered")
     run.upgrades[upgrade_id] = run.upgrades.get(upgrade_id, 0) + 1
     run.upgrade_choices = []
+    run.market = None
     _recompute(run, content)
     _start_level(run, content)
+
+
+def _open_market(run: RunState, purse: int, content: GameContent) -> None:
+    """A boss is beaten: a few enhancements are for sale that aren't among the ones to choose from."""
+    free = {u.id for u in run.upgrade_choices}
+    rng = make_rng(run.seed, run.level, "market")
+    goods = goods_for_sale([u for u in _available(run, content) if u.id not in free], content.market.offers, rng)
+    run.market = market.open_market(goods, content.market, _plan(content).quota(run.level), purse, rng)
+
+
+def buy(run: RunState, upgrade_id: str, content: GameContent) -> None:
+    """Buy an enhancement at the market. The next level never asks more than its own quota: if you spend
+    what the boss paid you while you were behind, the target comes down with it."""
+    if run.status != "choosing_upgrade" or run.market is None:
+        raise GameRuleError("The market isn't open")
+    offer = next((o for o in run.market.offers if o.upgrade.id == upgrade_id), None)
+    if offer is None or offer.sold:
+        raise GameRuleError(f"{upgrade_id} is not for sale")
+    if offer.price > run.market.purse:
+        raise GameRuleError(f"{offer.upgrade.name} costs ${offer.price}, and you can spend ${run.market.purse}")
+    offer.sold = True
+    run.market.purse -= offer.price
+    run.money -= offer.price
+    run.target = min(run.target, run.money + _plan(content).quota(run.level))
+    run.upgrades[upgrade_id] = run.upgrades.get(upgrade_id, 0) + 1
+    _recompute(run, content)
+    _drop_useless_choices(run, content)
+    if not run.upgrade_choices:  # you own everything there is
+        run.market = None
+        _start_level(run, content)
+
+
+def _available(run: RunState, content: GameContent) -> list[Enhancement]:
+    return available_upgrades(run.level, run.upgrades, content.upgrades, run.hook_form, run.crits_disabled)
+
+
+def _drop_useless_choices(run: RunState, content: GameContent) -> None:
+    """After a purchase: replace cards that would do nothing now (another hook form, crits after Midas Claw)."""
+    on_sale = {o.upgrade.id for o in run.market.offers} if run.market else set()
+    usable = [u for u in _available(run, content) if u.id not in on_sale]
+    ids = {u.id for u in usable}
+    kept = [u for u in run.upgrade_choices if u.id in ids]
+    kept_ids = {u.id for u in kept}
+    rng = make_rng(run.seed, run.level, "upgrades", "after market")
+    run.upgrade_choices = kept + draw_upgrades([u for u in usable if u.id not in kept_ids], CHOICES_PER_LEVEL - len(kept), rng)
 
 
 def equip_trinkets(run: RunState, trinket_ids: list[str], content: GameContent) -> None:
@@ -771,6 +833,7 @@ def _gain_trinket(run: RunState, trinket: Trinket) -> int:
 def _start_level(run: RunState, content: GameContent) -> None:
     """Reset per-level state: active uses refill, Gold Rush ends, streaks and rains reset."""
     run.status = "playing"
+    run.start_money = run.money
     run.active_charges = {
         uid: (e.charges or 0) * stacks + int(run.effects.extra_charges)
         for uid, stacks in run.upgrades.items()

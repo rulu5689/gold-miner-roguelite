@@ -22,6 +22,7 @@ import { MenuButton } from "../ui/menu";
 import { backendStatusLabel } from "../ui/statusText";
 import { backdrop, fadeAway, uiCamera, textStyle } from "../ui/style";
 import { forTouch } from "../ui/touch";
+import { nextScene } from "./flow";
 
 type MenuItem = [label: string, key: string, onPress: (button: MenuButton) => void];
 
@@ -206,7 +207,7 @@ export class BootScene extends Phaser.Scene {
         if (from) {
           const [run] = await Promise.all([api.resumeRun(from.run_id), dark]);
           tracker.continueRun(from);
-          this.scene.start(run.status === "choosing_upgrade" ? "UpgradeScene" : "GameScene", continueWith(run, from));
+          this.scene.start(nextScene(run), continueWith(run, from));
           return;
         }
         const [run] = await Promise.all([api.createRun(this.nextSeed, tracker.unlockedIds()), dark]);
