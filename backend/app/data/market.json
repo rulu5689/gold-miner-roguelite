@@ -1,9 +1,9 @@
 {
-  "offers": 3,
+  "offers": 1,
   "prices": [
     {"id": "bargain", "cards": 2, "low": 50, "high": 200},
     {"id": "fair", "cards": 3, "low": 0.2, "high": 0.6, "of_quota": true},
     {"id": "steep", "cards": 2, "low": 0.8, "high": 1.6, "of_quota": true}
   ],
-  "notes": "After every boss, Squint the mole sells random enhancements, shown as question marks until they're bought (only their kind is visible). He can't read his own price tags, so a price has nothing to do with what's on sale: the prices are drawn from a deck without putting them back (so never three steep ones), then handed out. of_quota: low and high are shares of the next level's quota, so prices keep up: on level 6 (quota 2850) fair is $570-1710 and steep $2280-4560 (three offers come to about $4500); bargains stay bargains. What you can spend is what you have beyond the target so far, or what you earned on the boss's level if that's more (then the target comes down with it). So the next level never asks more than its own quota, but a purchase does cost the cushion you would have had. With the simulator's typical run that is about $5500 after level 5 and $10000 after level 10; a player who only just gets there has $1500-2000, what a boss pays. So buying everything is possible for a while, but it takes most of a good player's savings."
+  "notes": "After every boss, Squint the mole sells one random enhancement, shown as a question mark until it's bought (only its kind is visible): take it or leave it. He can't read his own price tags, so a price has nothing to do with what's on sale: the price is a card drawn from a deck (with more offers, without putting them back, so never three steep ones). of_quota: low and high are shares of the next level's quota, so prices keep up: on level 6 (quota 2850) fair is $570-1710 and steep $2280-4560 (about $1500 on average); bargains stay bargains. What you can spend is what you have beyond the target so far, or what you earned on the boss's level if that's more (then the target comes down with it). So the next level never asks more than its own quota, but a purchase does cost the cushion you would have had. With the simulator's typical run that is about $5500 after level 5 and $10000 after level 10; a player who only just gets there has $1500-2000, what a boss pays."
 }

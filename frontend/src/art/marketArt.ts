@@ -224,23 +224,59 @@ export function marketPart(scene: Phaser.Scene, part: MarketPart, x = 0, y = 0):
     .setScale(1 / DENSITY);
 }
 
-/** The stall across the screen: `awning` hangs from the top, the counter's top edge is at `counter`. */
-export function stall(scene: Phaser.Scene, width: number, awning: number, counter: number): { back: Phaser.GameObjects.Image; front: Phaser.GameObjects.Image } {
-  const h = counter + 40;
-  const image = (key: string, draw: (ctx: Ctx) => void) => {
+/** Below the counter: weathered boards and a short striped cloth. Darker than the cards in front of it. */
+function shopFront(ctx: Ctx, width: number, counter: number, bottom: number): void {
+  const [x0, x1] = [62, width - 62];
+  const top = counter + 20;
+  const n = 14;
+  const w = (x1 - x0) / n;
+  const rand = seeded(9);
+  for (let i = 0; i < n; i++) {
+    const x = x0 + i * w;
+    const board = rounded(x, top, w, bottom - top - rand() * 7, [0, 0, 4, 4]);
+    solid(ctx, board, ramp(ctx, 0, top, 0, bottom, ...(i % 2 ? ["#4a2d17", "#3d2412", "#2a170b"] : ["#553519", "#452914", "#301b0d"])), 3);
+    ctx.save();
+    ctx.clip(board);
+    ctx.strokeStyle = "rgba(15,7,2,0.35)";
+    ctx.lineWidth = 1.6;
+    for (let k = 0; k < 7; k++) {
+      const gx = x + 8 + rand() * (w - 16);
+      const gy = top + rand() * (bottom - top - 90);
+      ctx.stroke(new Path2D(`M${gx} ${gy} q${rand() * 6 - 3} ${40 + rand() * 30} 0 ${90 + rand() * 90}`));
+    }
+    ctx.restore();
+    for (const y of [bottom - 26, top + 62]) {
+      ctx.fillStyle = "rgba(10,5,2,0.6)";
+      ctx.fill(oval(x + w / 2, y, 3.4, 3.4));
+    }
+  }
+  const flap = w / 2;
+  for (let i = 0; i < n * 2; i++) {
+    const x = x0 + i * flap;
+    const cloth = new Path2D(`M${x} ${top} H${x + flap} V${top + 22} A${flap / 2} 13 0 0 1 ${x} ${top + 22} Z`);
+    solid(ctx, cloth, ramp(ctx, 0, top, 0, top + 36, ...(i % 2 ? ["#b9a67e", "#94805a"] : ["#8a251b", "#611510"])), 2.4);
+  }
+  ctx.fillStyle = ramp(ctx, 0, top, 0, top + 26, "rgba(12,5,1,0.6)", "rgba(12,5,1,0)"); // the counter's shadow
+  ctx.fillRect(x0, top, x1 - x0, 26);
+}
+
+/** The stall across the screen: `awning` hangs from the top, the counter's top edge is at `counter`, its front ends at `bottom`. */
+export function stall(scene: Phaser.Scene, width: number, awning: number, counter: number, bottom: number): { back: Phaser.GameObjects.Image; front: Phaser.GameObjects.Image } {
+  const image = (key: string, h: number, draw: (ctx: Ctx) => void) => {
     paint(scene, key, width * 2, h * 2, (ctx) => {
       ctx.scale(2, 2);
       draw(ctx);
     });
     return scene.add.image(0, 0, key).setOrigin(0).setScale(0.5);
   };
-  const back = image("market:back", (ctx) => {
+  const back = image("market:back", counter + 10, (ctx) => {
     ctx.fillStyle = ramp(ctx, 0, 0, 0, counter, "rgba(20,10,4,0.82)", "rgba(52,28,12,0.7)");
     ctx.fillRect(70, 0, width - 140, counter);
     for (const x of LANTERNS.map((share) => share * width)) glow(ctx, x, awning + 46, 130, "rgba(255,196,92,0.5)");
     for (const x of [84, width - 84]) solid(ctx, rounded(x - 13, 0, 26, counter + 6, 4), ramp(ctx, x - 13, 0, x + 13, 0, ...WOOD), 3.6);
   });
-  const front = image("market:front", (ctx) => {
+  const front = image("market:front", bottom + 6, (ctx) => {
+    shopFront(ctx, width, counter, bottom);
     // Counter
     const board = rounded(28, counter, width - 56, 26, 6);
     solid(ctx, board, ramp(ctx, 0, counter, 0, counter + 26, ...WOOD), 3.6);

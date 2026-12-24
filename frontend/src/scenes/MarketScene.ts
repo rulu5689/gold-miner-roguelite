@@ -14,6 +14,7 @@ import { nextScene, noteNewUpgrade } from "./flow";
 
 const AWNING = 74;
 const COUNTER = 284;
+const SHOP_BOTTOM = 730;
 const CARD_Y = 326;
 /** The price tag hangs over the card's bottom edge. */
 const TAG_Y = CARD_H - 10;
@@ -27,7 +28,7 @@ interface Stand {
   price: Phaser.GameObjects.Text;
 }
 
-/** After beating a boss: Squint sells mystery enhancements at random prices. Then on to the free upgrade. */
+/** After beating a boss: Squint sells a mystery enhancement at a random price. Then on to the free upgrade. */
 export class MarketScene extends Phaser.Scene {
   private run!: RunState;
   private stands: Stand[] = [];
@@ -57,7 +58,7 @@ export class MarketScene extends Phaser.Scene {
     this.cameras.main.fadeIn(250, 0, 0, 0);
     paintAhead(this, run, 900);
 
-    const { back, front } = stall(this, width, AWNING, COUNTER);
+    const { back, front } = stall(this, width, AWNING, COUNTER, SHOP_BOTTOM);
     this.addSquint(back, front, width / 2);
     this.add.text(width / 2, 34, "Squint's Market", titleStyle(44)).setOrigin(0.5);
 
@@ -185,8 +186,7 @@ export class MarketScene extends Phaser.Scene {
     this.stamp(i, true);
     sound.sold();
     this.stands[i].card.reveal(() => this.burst(i));
-    const all = this.run.market?.offers.every((o) => o.sold) ?? true;
-    this.say(all ? "none" : `sold_${priceFeel(offer.price, this.run.market?.quota ?? 0)}`);
+    this.say(`sold_${priceFeel(offer.price, this.run.market?.quota ?? 0)}`);
     this.cheer();
     if (this.run.status !== "choosing_upgrade") this.time.delayedCall(2200, () => void this.leave()); // nothing left to choose from
   }

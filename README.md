@@ -18,7 +18,7 @@ keep their original name.*
 - Hooking a **crystal cluster** shatters it into 3 crystal shards that scatter nearby; collect them one by one (or all at once with the Black Hole, Kraken or Double Hook).
 - **Giant gold** and **boulders** are too heavy to lift until you have **Heavy Duty**.
 - After each level you pass, **choose 1 of 3 upgrades** (click a card or press 1/2/3). Upgrades stack.
-- After beating a **boss**, a market opens first: buy random enhancements at random prices with the money you can spare ([details](#the-market-after-a-boss)).
+- After beating a **boss**, a market opens first: one mystery enhancement at a random price, take it or leave it ([details](#the-market-after-a-boss)).
 - **Critical hits**: each item you bring back has a chance to be worth double. Every **ruby** you collect adds +5% crit chance for the rest of the run.
 - **Active enhancements** appear as buttons in the bottom-right corner. Press **Q / W / E / R / T** (in the order you picked them) or click the button. Uses refill every level.
 - **Golden chests** have a 35% chance to hold a **trinket** instead of gold, less for every trinket you already own (×0.8 each), so a run collects about 6 by level 13. Trinkets last for the rest of the run and never repeat. **Three work at once**; the rest wait in your bag, and you swap them on the upgrade screen.
@@ -265,16 +265,16 @@ Measured with the bot of [How hard is a boss?](#how-hard-is-a-boss), 48-100 figh
 
 ### The market after a boss
 
-Beat a boss and Squint the mole opens his stall before you choose your free upgrade. He sells 3 random enhancements, each shown as a question mark until you've paid for it: all you know is whether it's passive, active or a hook form. He can't read his own price tags either: a price has nothing to do with what it hangs on, so the best thing in the game may cost $50 and a dud $4,000.
+Beat a boss and Squint the mole opens his stall before you choose your free upgrade. He sells one random enhancement, shown as a question mark until you've paid for it: all you know is whether it's passive, active or a hook form. He can't read his own price tags either: the price has nothing to do with what it hangs on, so the best thing in the game may cost $50 and a dud $4,000. Take it or leave it.
 
-- **Prices** are drawn from a deck without putting them back: 2 bargains ($50-200), 3 fair ones (20-60% of the next level's quota: $570-1,710 on level 6) and 2 steep ones (80-160%: $2,280-4,560). So at least one of the three is never steep.
+- **The price** is drawn from a deck of 7: 2 bargains ($50-200), 3 fair ones (20-60% of the next level's quota: $570-1,710 on level 6) and 2 steep ones (80-160%: $2,280-4,560).
 - **What you can spend** is what you have beyond the target so far. If you were behind when you beat the boss, it's what you earned on the boss's level.
-- **What it costs you** is the cushion for the levels ahead. The next level never asks for more than its own quota, whatever you spend; selecting a card shows both numbers before you pay. Select once to look, once more to buy; you can buy as many as you can pay for.
-- What's on sale is never among the three free upgrades that follow, and the goods never spoil each other (two hook forms, or crits next to Midas Claw). If a purchase makes a free upgrade useless, another takes its place.
+- **What it costs you** is the cushion for the levels ahead. The next level never asks for more than its own quota, whatever you spend; selecting the card shows both numbers before you pay. Select once to look, once more to buy.
+- What's on sale is never among the three free upgrades that follow. If a purchase makes one of those useless (another hook form, or crits after Midas Claw), a different one takes its place.
 
-Is it worth it? In the balance simulator (typical run, levels 6-9, 24 seeds, passive enhancements only) one extra random enhancement earns about $385 more per level and three about $530. An average price is about $1,500, so a purchase pays for itself after some 4 to 8 levels.
+Is it worth it? In the balance simulator (typical run, levels 6-9, 24 seeds, passive enhancements only) one extra random enhancement earns about $385 more per level. An average price is about $1,500, so a purchase pays for itself after some 4 levels: a bargain at once, a steep one after 6 to 12.
 
-The deck and the number of offers are in `backend/app/data/market.json`; the rules are in `backend/app/engine/market.py` and `game_engine.buy`, the stall in `frontend/src/scenes/MarketScene.ts`. Practice has no market.
+The deck and the number of offers (1 to 3) are in `backend/app/data/market.json`; the rules are in `backend/app/engine/market.py` and `game_engine.buy`, the stall in `frontend/src/scenes/MarketScene.ts`. Practice has no market.
 
 ## Practice
 

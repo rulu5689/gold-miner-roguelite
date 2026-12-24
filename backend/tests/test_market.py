@@ -15,6 +15,8 @@ from app.services.content import game_content
 
 content = game_content()
 RULES = content.market
+#: The rules hold for more than one offer too (market.json decides how many there are).
+THREE = RULES.model_copy(update={"offers": 3})
 QUOTA_6 = content.levels.quota(6)
 
 
@@ -36,14 +38,15 @@ def beat_the_golem(seed: int = 1, spare: int = 5000, loot: int = 1900, upgrades:
 
 def test_it_opens_after_a_boss_only():
     run = beat_the_golem()
-    assert run.status == "choosing_upgrade" and len(run.market.offers) == RULES.offers
+    assert run.status == "choosing_upgrade" and len(run.market.offers) == RULES.offers == 1
     run = game_engine.new_run("m", 1, content)
     run.money = run.target + 5000
     game_engine.finish_level(run, content)
     assert run.status == "choosing_upgrade" and run.market is None
 
 
-def test_the_goods_are_different_from_the_free_ones_and_from_each_other():
+def test_the_goods_are_different_from_the_free_ones_and_from_each_other(monkeypatch):
+    monkeypatch.setattr(content, "market", THREE)
     for seed in range(60):
         run = beat_the_golem(seed)
         on_sale = [o.upgrade.id for o in run.market.offers]
@@ -75,7 +78,8 @@ def test_prices_run_from_a_steal_to_daylight_robbery_whatever_is_on_sale():
 def test_never_more_steep_prices_than_there_are_in_the_deck():
     steep = next(card for card in RULES.prices if card.id == "steep")
     for seed in range(300):
-        assert sum(p >= steep.low * QUOTA_6 for p in market.draw_prices(RULES, QUOTA_6, make_rng(seed, "x"))) <= steep.cards
+        prices = market.draw_prices(THREE, QUOTA_6, make_rng(seed, "x"))
+        assert len(prices) == 3 and sum(p >= steep.low * QUOTA_6 for p in prices) <= steep.cards
 
 
 def cheapest(run):
@@ -104,7 +108,8 @@ def test_you_can_only_spend_what_you_have_beyond_the_target():
         game_engine.buy(dear, cheapest(dear).upgrade.id, content)
 
 
-def test_whoever_was_behind_can_spend_what_the_boss_paid():
+def test_whoever_was_behind_can_spend_what_the_boss_paid(monkeypatch):
+    monkeypatch.setattr(content, "market", THREE)
     for seed in range(40):
         run = beat_the_golem(seed, spare=-1200, loot=1900)
         assert run.market.purse == 1900
@@ -115,7 +120,8 @@ def test_whoever_was_behind_can_spend_what_the_boss_paid():
         assert run.target - run.money == QUOTA_6
 
 
-def test_the_next_level_never_asks_more_than_its_quota():
+def test_the_next_level_never_asks_more_than_its_quota(monkeypatch):
+    monkeypatch.setattr(content, "market", THREE)
     for seed in range(60):
         run = beat_the_golem(seed, spare=1000, loot=1900)
         for offer in run.market.offers:
