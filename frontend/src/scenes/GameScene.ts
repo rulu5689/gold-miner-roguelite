@@ -1,15 +1,17 @@
 import Phaser from "phaser";
 import type { GameApi } from "../api/game";
-import { addDecor } from "../art/decor";
+import { addDecor, decorLights } from "../art/decor";
 import { paintHooks } from "../art/hookArt";
 import { Effects } from "../art/effects";
 import { addScenery } from "../art/scenery";
 import { ART_SCALE, effectTextures, mineralTexture } from "../art/textures";
+import { Ambience } from "../components/ambience";
 import { Auras } from "../components/auras";
 import { Companions } from "../components/companions";
 import { HookView, type Lash } from "../components/hookView";
 import { drawBolt, MagnetView } from "../components/magnetView";
 import { Miner } from "../components/miner";
+import { Spectacle } from "../components/spectacle";
 import { GAME_HEIGHT, GAME_WIDTH, IS_DEV, UI_HEIGHT, UI_SCALE, UI_WIDTH } from "../config";
 import { Hook, MAGNET_ALL_MAX_WEIGHT, type HookState } from "../entities/Hook";
 import { sound } from "../audio/sound";
@@ -65,6 +67,8 @@ const HOOK_DEPTH = 11;
 const PULL_SECONDS = 0.16;
 /** Kraken lash: the tentacle reaches out for this long before it yanks the loot back. */
 const LASH_EXTEND = 0.07;
+/** A transformation completed between levels is shown this long after the level starts (its name comes first), ms. */
+const FIRST_BANNER_MS = 2300;
 /** Hauls worth at least this make the miner cheer. */
 const CHEER_VALUE = 300;
 /** Hot Streak: reel speed multiplier for the hot throw. */
@@ -116,6 +120,10 @@ export class GameScene extends Phaser.Scene {
   private magnetView!: MagnetView;
   private auras!: Auras;
   private companions!: Companions<HookItem>;
+  private show!: Spectacle;
+  private ambience!: Ambience;
+  /** The most a throw has carried so far (each one more gets a count). */
+  private comboSeen = 0;
   /** Bounty Board: the poster over the wanted treasure. */
   private poster: Phaser.GameObjects.Container | null = null;
   /** Old Camera: time is up, but the hook is still bringing something home. */
@@ -213,6 +221,7 @@ export class GameScene extends Phaser.Scene {
     this.tycoonPaid = Math.max(0, Math.floor((run.money - this.levelStartMoney) / 1000));
     this.gone = new Set();
     this.throwBounces = 0;
+    this.comboSeen = 0;
     this.lastHookState = "swinging";
     this.targetReached = false;
     this.activeButtons = [];
@@ -226,7 +235,7 @@ export class GameScene extends Phaser.Scene {
     this.poster = null;
     this.molePay.clear();
     this.photoFinish = false;
-    this.salted = false;
+    this.salted = saved?.salted ?? false;
     this.bossBody = this.golem = this.snake = this.goblin = null;
     this.growing.clear();
     this.bossClock = saved?.boss_clock ?? 0;
@@ -253,6 +262,7 @@ export class GameScene extends Phaser.Scene {
     effectTextures(this);
     addScenery(this, this.run.level);
     addDecor(this, this.run.seed, this.run.level);
+    this.ambience = new Ambience(this, decorLights(this.run.seed, this.run.level));
     this.miner = new Miner(this, HOOK_ORIGIN.x, HOOK_ORIGIN.y, GROUND_Y);
     this.miner.wear(this.run.transformations);
 
@@ -274,7 +284,7 @@ export class GameScene extends Phaser.Scene {
     this.tracker.paused = this.run.practice; // practice doesn't count toward achievements
     this.effects = new Effects(this, this.tracker.profile.settings);
     this.magnetView = new MagnetView(this, HOOK_DEPTH - 0.5, ITEM_DEPTH - 0.5, this.tracker.profile.settings);
-    this.auras = new Auras(this, HOOK_DEPTH - 0.4, this.tracker.profile.settings);
+    this.auras = new Auras(this, HOOK_DEPTH - 0.4, CREATURE_DEPTH - 0.5, this.tracker.profile.settings);
     this.companions = new Companions(this, GROUND_Y, { surface: 9.5, underground: CREATURE_DEPTH + 0.4 }, this.effects, {
       nugget: () => this.nearest((i) => i.mineral_id === "gold_small" && !i.petrified, (i) => Math.hypot(i.x - HOOK_ORIGIN.x, i.y - HOOK_ORIGIN.y)),
       rock: () => this.nearest((i) => this.isLooseRock(i), (i) => i.y),
@@ -283,6 +293,7 @@ export class GameScene extends Phaser.Scene {
       delivered: (item) => this.moleDelivers(item),
       stomp: (item) => this.golemStomps(item),
     });
+    this.show = new Spectacle(this, this.effects, this.tracker.profile.settings);
     this.lightning = this.add.graphics().setDepth(HOOK_DEPTH + 1).setBlendMode("ADD");
 
     this.hud = new Hud(this);
@@ -297,6 +308,7 @@ export class GameScene extends Phaser.Scene {
     this.introduceLevel();
     this.pinBounty();
     this.trackLevelStart();
+    this.welcomeNewItems();
 
     // Treasure twinkles now and then
     this.time.addEvent({ delay: 180, loop: true, callback: () => this.twinkle() });
@@ -412,11 +424,17 @@ export class GameScene extends Phaser.Scene {
     }
     this.moveCarried(dt);
     this.updateBoss();
-    if (delivered.length > 0) {
-      this.tracker.best("haul_size", delivered.length);
-      if (delivered.length >= 3 && this.run.effects.jackpot_mult > 0) this.tracker.add("jackpots");
+    const carrying = this.hook.carried.length;
+    if (carrying > this.comboSeen && carrying >= 2) {
+      const latest = this.hook.carried[carrying - 1];
+      this.show.combo(carrying, latest.x, latest.y);
     }
+    this.comboSeen = carrying;
     if (delivered.length > 0) {
+      const jackpot = delivered.length >= 3 && this.run.effects.jackpot_mult > 0;
+      this.tracker.best("haul_size", delivered.length);
+      if (jackpot) this.tracker.add("jackpots");
+      if (delivered.length >= 3) this.show.haul(delivered.length, jackpot);
       if (this.run.transformations.includes("magnetron")) this.magnetView.discharge(HOOK_ORIGIN, delivered.length);
       this.collect(delivered);
     }
@@ -427,6 +445,8 @@ export class GameScene extends Phaser.Scene {
     this.companions.update(dt, this.crew);
     this.followBounty();
     this.miner.update(dt, this.hook.state, this.reelStrain(), { x: this.hook.tipX, y: this.hook.tipY });
+    this.ambience.update(dt);
+    this.show.update(dt, { timeLeft: this.timeLeft, paused: this.timerPaused, rush: this.run.effects.rush_bonus > 0 });
     this.updateHud();
     this.drawHook(dt);
   }
@@ -941,15 +961,18 @@ export class GameScene extends Phaser.Scene {
     const fresh = res.transformations.filter((id) => !this.run.transformations.includes(id));
     this.run.transformations = res.transformations;
     if (fresh.length > 0) {
+      this.registry.set("formsSeen", { run: this.run.run_id, ids: [...res.transformations] });
       this.hud.setTransformations(this.transformationBadges());
       this.miner.wear(res.transformations);
-      fresh.forEach((id, i) => this.time.delayedCall(i * 2400, () => this.banner(id)));
+      fresh.forEach((id, i) => this.time.delayedCall(i * 2800, () => this.banner(id)));
     }
     if (res.trinket) {
       this.run.trinkets.push(res.trinket.id);
       this.run.equipped = res.equipped;
       this.trinketDefs.set(res.trinket.id, res.trinket);
       this.showBuild();
+      const { id } = res.trinket;
+      this.show.trinket(id, rarityColor(res.trinket), this.hud.iconSpot(id), () => this.hud.hop(id));
     }
     if (res.charges_added > 0) for (const id of Object.keys(this.run.active_charges)) this.run.active_charges[id] += res.charges_added;
     if (res.refilled) this.run.active_charges[res.refilled] = (this.run.active_charges[res.refilled] ?? 0) + 1;
@@ -981,11 +1004,15 @@ export class GameScene extends Phaser.Scene {
     }
     if (!res.trinket || res.value > 0) {
       const eaten = res.eaten > 0 ? `  (worm ate $${res.eaten})` : "";
-      const jackpot = `${res.lucky ? "LUCKY SEVEN x3!  " : ""}${haulSize >= 3 && res.effects.jackpot_mult > 0 ? "JACKPOT!  " : ""}`;
+      const lucky = res.lucky ? "LUCKY SEVEN x3!  " : "";
+      const jackpot = lucky !== "" || (haulSize >= 3 && res.effects.jackpot_mult > 0);
       if (jackpot || res.value >= CHEER_VALUE * 2) sound.fanfare();
-      if (res.critical) sound.crit();
-      if (res.critical) this.popup(`${jackpot}CRITICAL x${2 + res.effects.crit_mult}!  +$${res.value}${eaten}`, "#ff80ab", HOOK_ORIGIN.x + 50, y, 30);
-      else this.popup(`${jackpot}+$${res.value}${eaten}`, jackpot ? "#ffd54f" : "#b9f6ca", HOOK_ORIGIN.x + 50, y, jackpot ? 32 : 28);
+      if (res.critical) {
+        sound.crit();
+        this.show.critical();
+      }
+      if (res.critical) this.popup(`${lucky}CRITICAL x${2 + res.effects.crit_mult}!  +$${res.value}${eaten}`, "#ff80ab", HOOK_ORIGIN.x + 50, y, 30);
+      else this.popup(`${lucky}+$${res.value}${eaten}`, jackpot ? "#ffd54f" : "#b9f6ca", HOOK_ORIGIN.x + 50, y, jackpot ? 32 : 28);
       y -= 36;
     }
     if (res.bonus_reason.includes("Golden egg")) this.companions.layEgg(this.hud.coinTarget, () => this.hud.pulseMoney());
@@ -1008,7 +1035,7 @@ export class GameScene extends Phaser.Scene {
 
     if (res.value >= CHEER_VALUE || res.trinket) this.miner.cheer();
     if (res.value > 0) {
-      const coins = Math.min(10, Math.max(2, Math.round(res.value / 60)));
+      const coins = Math.min(res.critical || res.lucky ? 16 : 10, Math.max(2, Math.round(res.value / 60)));
       this.effects.coins(HOOK_ORIGIN.x, HOOK_ORIGIN.y, this.hud.coinTarget, coins, arrive);
     } else {
       arrive();
@@ -1341,20 +1368,25 @@ export class GameScene extends Phaser.Scene {
     this.tweens.add({ targets: box, alpha: 0, y: box.y - 30, delay: 1900, duration: 600, onComplete: () => box.destroy() });
   }
 
-  /** Big banner when a transformation kicks in mid-level. */
+  /** A transformation kicks in. */
   private banner(id: string): void {
-    sound.transformation();
     const t = this.transformationDefs.get(id);
-    const cx = GAME_WIDTH / 2;
-    const cy = GAME_HEIGHT * 0.36;
-    this.cameras.main.flash(250, 255, 224, 130);
-    const box = this.add.container(cx, cy).setDepth(40).setScale(0.6 * UI_SCALE).setAlpha(0);
-    box.add(panel(this, -360, -80, 720, 160, 0.85));
-    box.add(this.add.text(0, -48, "TRANSFORMATION", textStyle(22, "#ffe0b2", { fontStyle: "bold", letterSpacing: 8 })).setOrigin(0.5));
-    box.add(this.add.text(0, -8, t?.name ?? id, textStyle(46, "#ffd54f", { fontStyle: "bold" })).setOrigin(0.5));
-    box.add(this.add.text(0, 46, t?.description ?? "", textStyle(18, "#f3e5c0", { align: "center", wordWrap: { width: 660 } })).setOrigin(0.5));
-    this.tweens.add({ targets: box, scale: UI_SCALE, alpha: 1, duration: 260, ease: "Back.out" });
-    this.tweens.add({ targets: box, alpha: 0, delay: 2000, duration: 400, onComplete: () => box.destroy() });
+    this.show.transformation(id, t?.name ?? id, t?.description ?? "", this.hud.formSpot(id), () => this.hud.hop(id));
+  }
+
+  /** What was picked or completed since the last level: its icon hops, and a transformation gets its moment. */
+  private welcomeNewItems(): void {
+    const picked = this.registry.get("newUpgrade") as string | undefined;
+    this.registry.remove("newUpgrade");
+    if (picked) this.time.delayedCall(700, () => {
+      this.hud.hop(picked);
+      this.activeButtons[this.actives.findIndex((a) => a.id === picked)]?.nudge(true);
+    });
+    const known = this.registry.get("formsSeen") as { run: string; ids: string[] } | undefined;
+    const { run_id, transformations } = this.run;
+    const fresh = known?.run === run_id ? transformations.filter((id) => !known.ids.includes(id)) : [];
+    this.registry.set("formsSeen", { run: run_id, ids: [...transformations] });
+    fresh.forEach((id, i) => this.time.delayedCall(FIRST_BANNER_MS + i * 2800, () => this.banner(id)));
   }
 
   private detonate(barrel: HookItem): void {
@@ -1535,7 +1567,9 @@ export class GameScene extends Phaser.Scene {
     this.ended = true;
     sound.stopMusic();
     this.updateHud();
-    void this.send(() => this.api.finishLevel(this.run.run_id)).then((result) => {
+    // The sign covers the wait for the result (a beaten boss had its own)
+    const seen = this.bossWon ? Promise.resolve() : this.show.sign("Time's up!", this.run.money >= this.run.target && !this.run.boss);
+    void Promise.all([this.send(() => this.api.finishLevel(this.run.run_id)), seen]).then(([result]) => {
       if (result.passed) {
         this.tracker.best("level_reached", result.run.level);
         this.tracker.levelPassed();
@@ -1562,6 +1596,7 @@ export class GameScene extends Phaser.Scene {
       time_left: this.timeLeft,
       start_money: this.levelStartMoney,
       boss_clock: this.bossClock,
+      salted: this.salted,
       rain_clock: this.rainClock,
       ...this.tracker.tallies(),
       saved_at: Date.now(),
@@ -1580,7 +1615,7 @@ export class GameScene extends Phaser.Scene {
     this.run.transformations.forEach((id) => t.see("transformations_seen", id));
     if (this.run.hook_form) t.see("hook_forms", this.run.hook_form);
     t.discover([...Object.keys(this.run.upgrades), ...this.run.trinkets]);
-    this.checkTargetReached(); // a big surplus can already cover this level's target
+    this.checkTargetReached(true); // a big surplus can already cover this level's target
   }
 
   /** Stats for one collected item (called with the backend's answer). */
@@ -1605,10 +1640,11 @@ export class GameScene extends Phaser.Scene {
   }
 
   /** The first time money reaches the target this level, note the time left. */
-  private checkTargetReached(): void {
+  private checkTargetReached(atStart = false): void {
     if (this.targetReached || this.run.money < this.run.target) return;
     this.targetReached = true;
     this.tracker.best("time_left", Math.max(0, this.timeLeft));
+    if (!atStart && !this.run.boss) this.show.targetReached();
   }
 
   private pause(): void {
@@ -1662,6 +1698,7 @@ export class GameScene extends Phaser.Scene {
       level: this.run.level,
       timeLeft: this.timeLeft,
       timeLimit: this.run.time_limit,
+      paused: this.timerPaused,
       critLine,
       status: status.join("   "),
       goal: this.bossGoal(),
@@ -1718,7 +1755,9 @@ export class GameScene extends Phaser.Scene {
     const metal = level === 2 ? this.field.filter((i) => i.metal && i.weight <= MAGNET_ALL_MAX_WEIGHT) : [];
     this.magnetView.update(dt, { level, state: h.state, tip, path, radius: params.magnetRadius, lodestone: params.lodestoneRadius, metal, carried });
     this.rattle(h.state === "shooting" ? metal.filter((i) => Math.hypot(i.x - tipX, i.y - tipY) - i.radius < params.magnetRadius * 1.7) : []);
-    this.auras.update(dt, { transformations: now, state: h.state, tip, carried, timeStopped: this.timerPaused });
+    this.effects.grand = now.includes("demolitionist");
+    const creatures = now.includes("beastmaster") ? this.field.filter((i) => i.motion && this.countsAs(i) === "creature") : [];
+    this.auras.update(dt, { transformations: now, state: h.state, tip, carried, creatures, timeStopped: this.timerPaused });
 
     // Lead Line: dots along where this aim would go.
     const g = this.aimDots.clear();

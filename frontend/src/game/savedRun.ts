@@ -22,6 +22,8 @@ export interface SavedRun {
   /** Seconds since the boss's last attack, and since the last gold rain. */
   boss_clock: number;
   rain_clock: number;
+  /** Smelling Salts were used on this level. */
+  salted: boolean;
   level_tally: TallyData;
   run_tally: TallyData;
   /** ms since epoch. */
@@ -45,6 +47,7 @@ export function parseSavedRun(raw: unknown): SavedRun | null {
     start_money: number("start_money"),
     boss_clock: number("boss_clock"),
     rain_clock: number("rain_clock"),
+    salted: raw.salted === true,
     level_tally: tally(raw.level_tally),
     run_tally: tally(raw.run_tally),
     saved_at: number("saved_at"),

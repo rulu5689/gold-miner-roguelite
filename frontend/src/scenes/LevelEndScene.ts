@@ -34,7 +34,7 @@ export class LevelEndScene extends Phaser.Scene {
       this.tweens.add({ targets: rays, alpha: 0.55, scale: 2.6, duration: 500, ease: "Cubic.out" });
       this.tweens.add({ targets: rays, angle: 360, duration: 26000, repeat: -1 });
     }
-    const seal = medal(this, boss_defeated ? "midas_crown" : passed ? "gold_rush" : "rush_hour", width / 2, top + 4, 56, passed ? 0xffc933 : 0x9a5a4a).setScale(0);
+    const seal = medal(this, boss_defeated ? "midas_crown" : passed ? "trophy" : "rush_hour", width / 2, top + 4, 56, passed ? 0xffc933 : 0x9a5a4a).setScale(0);
     this.tweens.add({ targets: seal, scale: 1, delay: 80, duration: 420, ease: "Back.out" });
 
     const heading = boss_name

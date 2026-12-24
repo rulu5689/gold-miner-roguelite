@@ -167,6 +167,17 @@ class Sound {
     notes.forEach((m, i) => this.tone(midiToHz(m), 0.22, { type: "square", gain: 0.07, at: i * 0.07, filter: 3500 }));
   }
 
+  /** One more thing on the same throw: a note higher each time. */
+  combo(count: number): void {
+    const scale = [0, 2, 4, 7, 9, 12, 14, 16];
+    this.tone(midiToHz(74 + scale[Math.min(scale.length - 1, Math.max(0, count - 2))]), 0.16, { type: "triangle", gain: 0.12 });
+  }
+
+  /** Time's up: the bell at the mine. */
+  bell(): void {
+    for (const at of [0, 0.24]) for (const [f, gain] of [[1180, 0.1], [2360, 0.05], [3190, 0.035]]) this.tone(f, 0.7, { gain, at, attack: 0.002 });
+  }
+
   crit(): void {
     this.tone(2637, 0.3, { type: "sine", gain: 0.1 });
     this.tone(3520, 0.35, { type: "sine", gain: 0.07, at: 0.05 });

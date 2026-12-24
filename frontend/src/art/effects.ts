@@ -21,6 +21,9 @@ export class Effects {
   private readonly smokeEmitter: Emitter;
   private readonly chipEmitter: Emitter;
 
+  /** Demolitionist: every explosion is a show. */
+  grand = false;
+
   constructor(
     private readonly scene: Phaser.Scene,
     private readonly settings: EffectSettings = { screenShake: true, effects: "full" },
@@ -130,6 +133,7 @@ export class Effects {
 
   /** Flash, fireball, smoke, flying rock, a shockwave as far as the blast reaches, and a scorched patch. */
   explosion(x: number, y: number, radius: number): void {
+    if (this.grand) this.fireworks(x, y, radius);
     const scorch = this.scene.add.image(x, y, "fx:smoke").setTint(0x100603).setDepth(0.5).setScale(radius / 38).setAlpha(0.5);
     this.scene.tweens.add({ targets: scorch, alpha: 0, delay: 900, duration: 1600, onComplete: () => scorch.destroy() });
     this.flare(x, y, radius * 1.7, 0xffe0a0, 300);
@@ -158,6 +162,31 @@ export class Effects {
     this.chips(x, y, 0x9a7a5c, Math.round(8 + radius / 16));
     this.shake(220, 0.007);
     sound.explosion();
+  }
+
+  /** Golden streaks that arc out of a blast and rain down, and a second ring of fire behind the first. */
+  private fireworks(x: number, y: number, radius: number): void {
+    const streaks = this.count(16);
+    for (let i = 0; i < streaks; i++) {
+      const a = (i / streaks) * Math.PI * 2 + Math.random() * 0.3;
+      const speed = radius * (2.1 + Math.random() * 1.1);
+      const spark = this.scene.add.image(x, y, "fx:glow").setDepth(DEPTH + 1.5).setBlendMode(ADD).setTint(i % 3 ? 0xffc04a : 0xfff2b0);
+      const ms = 700 + Math.random() * 350;
+      this.scene.tweens.addCounter({
+        from: 0,
+        to: 1,
+        duration: ms,
+        onUpdate: (tween) => {
+          const t = tween.getValue() ?? 1;
+          const far = speed * 0.5 * (1 - (1 - t) ** 3);
+          const vx = Math.cos(a) * speed * (1 - t) ** 2;
+          const vy = Math.sin(a) * speed * (1 - t) ** 2 + 150 * t;
+          spark.setPosition(x + Math.cos(a) * far, y + Math.sin(a) * far + 75 * t * t).setRotation(Math.atan2(vy, vx)).setScale(0.18 + 0.75 * (1 - t), 0.12 * (1.4 - t)).setAlpha(Math.min(1, (1 - t) * 2));
+        },
+        onComplete: () => spark.destroy(),
+      });
+    }
+    this.scene.time.delayedCall(110, () => this.ring(x, y, radius * 0.4, radius * 1.25, 0xff9a3a, 480, 0.8));
   }
 
   /**

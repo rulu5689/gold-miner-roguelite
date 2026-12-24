@@ -1,7 +1,7 @@
 import Phaser from "phaser";
 import { sound } from "../audio/sound";
 import type { Achievement } from "../game/types";
-import { trophy } from "../ui/menu";
+import { trophy } from "../ui/icon";
 import { panel, textStyle, uiCamera } from "../ui/style";
 import { UI_WIDTH } from "../config";
 
@@ -39,12 +39,12 @@ export class ToastScene extends Phaser.Scene {
     const h = a.reward ? 96 : 80;
     const box = this.add.container(UI_WIDTH / 2 - w / 2, -h - 20);
     box.add(panel(this, 0, 0, w, h, 0.95));
-    const g = this.add.graphics();
-    trophy(g, 46, h / 2, 40, true);
-    box.add(g);
-    box.add(this.add.text(86, 12, "ACHIEVEMENT UNLOCKED", textStyle(14, "#ffe0b2", { fontStyle: "bold", letterSpacing: 3 })));
-    box.add(this.add.text(86, 32, a.name, textStyle(24, "#ffd54f", { fontStyle: "bold" })));
-    if (a.reward) box.add(this.add.text(86, 64, `★ ${a.reward}`, textStyle(15, "#e1bee7")));
+    const cup = trophy(this, 48, h / 2, 30, true);
+    box.add(cup);
+    this.tweens.add({ targets: cup, scale: { from: 0, to: 1 }, angle: { from: -40, to: 0 }, delay: 260, duration: 380, ease: "Back.out" });
+    box.add(this.add.text(94, 12, "ACHIEVEMENT UNLOCKED", textStyle(14, "#ffe0b2", { fontStyle: "bold", letterSpacing: 3 })));
+    box.add(this.add.text(94, 32, a.name, textStyle(24, "#ffd54f", { fontStyle: "bold" })));
+    if (a.reward) box.add(this.add.text(94, 64, `★ ${a.reward}`, textStyle(15, "#e1bee7")));
     this.tweens.add({ targets: box, y: 18, duration: 320, ease: "Back.out" });
     this.tweens.add({
       targets: box,

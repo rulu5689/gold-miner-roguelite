@@ -1273,6 +1273,14 @@ export function effectTextures(scene: Phaser.Scene): void {
     ctx.translate(30, 30);
     drawPickaxe(ctx);
   });
+  // Light creeping in from the edges of the screen (stretched over all of it)
+  paint(scene, "fx:edge", 208, 117, (ctx) => {
+    ctx.scale(208 / 117, 1);
+    const g = ctx.createRadialGradient(58.5, 58.5, 44, 58.5, 58.5, 84);
+    for (const [at, alpha] of [[0, 0], [0.35, 0.12], [0.7, 0.5], [1, 0.9]]) g.addColorStop(at, `rgba(255,255,255,${alpha})`);
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, 117, 117);
+  });
   paint(scene, "fx:spark", 48, 48, (ctx) => sparkle(ctx, 24, 24, 22));
   paint(scene, "fx:dust", 32, 32, (ctx) => glow(ctx, 16, 16, 16, "rgba(255,255,255,0.9)"));
   paint(scene, "fx:glow", 64, 64, (ctx) => {
@@ -1320,6 +1328,15 @@ export function effectTextures(scene: Phaser.Scene): void {
     fillPoly(ctx, [[3, 13], [8, 3], [18, 5], [21, 14], [12, 21]], "rgba(20,12,6,0.8)");
     fillPoly(ctx, [[5, 13], [9, 5], [17, 6], [19, 13], [12, 19]], "#d8d8d8");
     fillPoly(ctx, [[7, 12], [10, 6], [15, 7], [12, 12]], "#ffffff");
+  });
+  // A bear's paw print
+  paint(scene, "fx:paw", 48, 48, (ctx) => {
+    ctx.fillStyle = "#ffffff";
+    for (const [x, y, rx, ry, turn] of [[24, 31, 11, 9, 0], [9.5, 22, 4, 5.6, -0.5], [18, 13, 4.2, 6.2, -0.15], [30, 13, 4.2, 6.2, 0.15], [38.5, 22, 4, 5.6, 0.5]]) {
+      ctx.beginPath();
+      ctx.ellipse(x, y, rx, ry, turn, 0, Math.PI * 2);
+      ctx.fill();
+    }
   });
   // A stylish clock face, and its hand (turns around the texture's middle)
   paint(scene, "fx:clock", 128, 128, (ctx) => {

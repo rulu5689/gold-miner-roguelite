@@ -21,6 +21,8 @@ export interface HudState {
   level: number;
   timeLeft: number;
   timeLimit: number;
+  /** The clock is standing still. */
+  paused: boolean;
   critLine: string;
   status: string;
   /** Boss level: the goal replaces the money target, and the bar shows progress against the boss. */
@@ -112,7 +114,7 @@ export class Hud {
     this.spots = all.map((item, i) => ({ item, x: BUILD_X + i * step + (i >= trinkets.length ? gap : 0) }));
     if (gap > 0) this.build.add(scene.add.rectangle(this.spots[trinkets.length].x - step / 2 - gap / 2, BUILD_Y, 2, 30, 0xffe0a0, 0.45));
     for (const { item, x } of this.spots) {
-      this.build.add(medal(scene, item.id, x, BUILD_Y, BUILD_R, item.color));
+      this.build.add(medal(scene, item.id, x, BUILD_Y, BUILD_R, item.color).setName(item.id));
       if (item.count > 1) this.build.add(scene.add.text(x + 9, BUILD_Y + 9, String(item.count), textStyle(16, "#ffe082", { fontStyle: "bold", strokeThickness: 5 })).setOrigin(0.5));
     }
     const end = this.spots.length > 0 ? this.spots[this.spots.length - 1].x + BUILD_R + 10 : BUILD_X - BUILD_R;
@@ -122,8 +124,7 @@ export class Hud {
 
   /** The icon of something new hops. */
   hop(id: string): void {
-    const at = this.spots.findIndex((s) => s.item.id === id);
-    const spot = this.build.list.filter((o): o is Phaser.GameObjects.Container => o instanceof Phaser.GameObjects.Container)[at];
+    const spot = [...this.build.list, ...this.forms.list].find((o) => o.name === id);
     if (spot) this.scene.tweens.add({ targets: spot, scale: { from: 2.4, to: 1 }, duration: 480, ease: "Bounce.out" });
   }
 
@@ -131,6 +132,12 @@ export class Hud {
   iconSpot(id: string): { x: number; y: number } {
     const x = this.spots.find((s) => s.item.id === id)?.x ?? BUILD_X + this.spots.length * BUILD_STEP;
     return { x: x * UI_SCALE, y: BUILD_Y * UI_SCALE };
+  }
+
+  /** Where a transformation's badge is, world coordinates. */
+  formSpot(id: string): { x: number; y: number } {
+    const badge = this.forms.list.find((o) => o.name === id) as Phaser.GameObjects.Container | undefined;
+    return { x: (badge?.x ?? 40) * UI_SCALE, y: 156 * UI_SCALE };
   }
 
   /** The level's theme ("Gem Cave"), in the level panel. */
@@ -144,7 +151,7 @@ export class Hud {
     let x = 40;
     for (const { id, name } of forms) {
       const label = this.scene.add.text(x + 28, 156, name, textStyle(20, "#ffd54f", { fontStyle: "bold" })).setOrigin(0, 0.5);
-      this.forms.add([medal(this.scene, id, x, 156, 22, TRANSFORMATION_COLOR), label]);
+      this.forms.add([medal(this.scene, id, x, 156, 22, TRANSFORMATION_COLOR).setName(id), label]);
       x += 28 + label.width + 36;
     }
   }
@@ -162,7 +169,7 @@ export class Hud {
     this.time.setScale(s.timeLeft > 0 && s.timeLeft <= 10 ? 1 + 0.3 * Math.max(0, frac - 0.6) / 0.4 : 1);
 
     const goalKey = s.goal ? `${s.goal.text}|${s.goal.share}|${s.goal.done}` : "";
-    const key = `${shown}|${s.target}|${s.level}|${Math.ceil(s.timeLeft * 4)}|${s.critLine}|${s.status}|${goalKey}`;
+    const key = `${shown}|${s.target}|${s.level}|${Math.ceil(s.timeLeft * 4)}|${s.critLine}|${s.status}|${goalKey}|${s.paused}`;
     if (key === this.last) return;
     this.last = key;
 
@@ -174,9 +181,9 @@ export class Hud {
     fillBar(this.progress.clear(), 34, 100, 334, 12, share, reached ? 0x66bb6a : s.goal ? 0xff7043 : 0xffb913);
 
     this.level.setText(`Level ${s.level}`);
-    this.time.setText(`${Math.ceil(s.timeLeft)}s`).setColor(s.timeLeft <= 10 ? "#ff8a80" : "#fff3d6");
+    this.time.setText(`${Math.ceil(s.timeLeft)}s`).setColor(s.paused ? "#9be4ff" : s.timeLeft <= 10 ? "#ff8a80" : "#fff3d6");
     const t = Math.max(0, Math.min(1, s.timeLeft / Math.max(1, s.timeLimit)));
-    fillBar(this.timer.clear(), LEVEL_X + 22, 66, LEVEL_W - 44, 16, t, t > 0.5 ? 0x66bb6a : t > 0.2 ? 0xffca28 : 0xef5350);
+    fillBar(this.timer.clear(), LEVEL_X + 22, 66, LEVEL_W - 44, 16, t, s.paused ? 0x5cc4ff : t > 0.5 ? 0x66bb6a : t > 0.2 ? 0xffca28 : 0xef5350);
 
     this.crit.setText(s.critLine);
     this.status.setText(s.status);
@@ -184,8 +191,8 @@ export class Hud {
 
   /** A little bounce when money comes in. */
   pulseMoney(): void {
-    this.scene.tweens.add({ targets: [this.money, this.coin], scale: { from: 1.2, to: 1 }, duration: 220, ease: "Back.out" });
-    this.coin.setScale(COIN_SCALE);
+    this.scene.tweens.add({ targets: this.money, scale: { from: 1.2, to: 1 }, duration: 220, ease: "Back.out" });
+    this.scene.tweens.add({ targets: this.coin, scale: { from: COIN_SCALE * 1.25, to: COIN_SCALE }, duration: 220, ease: "Back.out" });
   }
 
   /** The mouse over an icon: say what it is. (On a phone the pause menu's Items screen does that.) */
@@ -283,7 +290,7 @@ export class ActiveButton {
   }
 
   /** Used (it sinks in) or refilled (it hops). */
-  private nudge(refilled: boolean): void {
+  nudge(refilled: boolean): void {
     const size = (ACTIVE_SIZE * 0.76) / this.picture.width;
     this.scene.tweens.add({ targets: this.picture, scale: { from: size * (refilled ? 1.6 : 0.6), to: size }, duration: 320, ease: "Back.out" });
   }

@@ -634,7 +634,20 @@ const TRANSFORMATIONS: Record<string, Draw> = {
   beastmaster: hat("beastmasterGear", 1.12, 28, -1),
 };
 
-const ICONS: Record<string, Draw> = { ...ENHANCEMENTS, ...TRINKETS, ...TRANSFORMATIONS };
+/** Pictures that don't belong to an item. */
+const OTHERS: Record<string, Draw> = {
+  trophy: (ctx) => {
+    for (const s of [-1, 1]) stroke(ctx, `M${s * 13} -15 Q${s * 27} -17 ${s * 23} -4 Q${s * 20} 4 ${s * 9} 6`, GOLD[1], 4.6, 2.2);
+    shape(ctx, "M-13 25 L-11 17 H11 L13 25 Z", ramp(ctx, 0, 16, 0, 26, "#8a5a2c", "#54300f"), 2.4);
+    shape(ctx, "M-3.5 7 H3.5 L5 18 H-5 Z", ramp(ctx, -5, 0, 5, 0, GOLD[0], GOLD[1], GOLD[2]), 2.2);
+    shape(ctx, "M-16 -23 H16 Q17 2 0 10 Q-17 2 -16 -23 Z", ramp(ctx, -16, 0, 16, 0, GOLD[0], GOLD[1], GOLD[2]), 2.6);
+    star(ctx, 0, -9, 7.5);
+    glint(ctx, -10, -13, 2, 7, 0.1, 0.75);
+    sparkle(ctx, 14, -21, 9);
+  },
+};
+
+const ICONS: Record<string, Draw> = { ...ENHANCEMENTS, ...TRINKETS, ...TRANSFORMATIONS, ...OTHERS };
 
 /** The icons' own drawing size, world units. */
 const BOX = 64;

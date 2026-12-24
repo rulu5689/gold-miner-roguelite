@@ -129,18 +129,6 @@ export function tabs(
   });
 }
 
-/** A little trophy cup (gold when unlocked, grey when not). */
-export function trophy(g: Phaser.GameObjects.Graphics, x: number, y: number, size: number, unlocked: boolean): void {
-  const main = unlocked ? 0xffc107 : 0x5d5048;
-  const light = unlocked ? 0xfff59d : 0x7a6d64;
-  const s = size / 2;
-  g.fillStyle(unlocked ? 0x5d3a00 : 0x2a211c, 0.9).fillCircle(x, y, s + 4);
-  g.lineStyle(3, main).strokeCircle(x - s * 0.55, y - s * 0.2, s * 0.32).strokeCircle(x + s * 0.55, y - s * 0.2, s * 0.32);
-  g.fillStyle(main).fillRoundedRect(x - s * 0.55, y - s * 0.6, s * 1.1, s * 0.9, { tl: 2, tr: 2, bl: s * 0.5, br: s * 0.5 });
-  g.fillRect(x - s * 0.12, y + s * 0.25, s * 0.24, s * 0.3).fillRoundedRect(x - s * 0.45, y + s * 0.5, s * 0.9, s * 0.18, 2);
-  g.fillStyle(light, 0.8).fillRect(x - s * 0.35, y - s * 0.5, s * 0.14, s * 0.55);
-}
-
 /** Short money-ish number: 1200 -> "1.2k", 100000 -> "100k". */
 export function shortNumber(n: number): string {
   if (n >= 1_000_000) return `${+(n / 1_000_000).toFixed(1)}M`;

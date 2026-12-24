@@ -12,7 +12,7 @@ const memory = (): KeyValueStore & { data: Map<string, string> } => {
   return { data, getItem: (k) => data.get(k) ?? null, setItem: (k, v) => void data.set(k, v), removeItem: (k) => void data.delete(k) };
 };
 const none = { values: {}, sets: {} };
-const saved = (over: Partial<SavedRun> = {}): SavedRun => ({ run_id: "a", level: 4, time_left: 21.5, start_money: 5000, boss_clock: 2, rain_clock: 1, level_tally: none, run_tally: none, saved_at: 100, ...over });
+const saved = (over: Partial<SavedRun> = {}): SavedRun => ({ run_id: "a", level: 4, time_left: 21.5, start_money: 5000, boss_clock: 2, rain_clock: 1, salted: false, level_tally: none, run_tally: none, saved_at: 100, ...over });
 
 describe("the saved run", () => {
   it("comes back from storage as it went in", () => {
