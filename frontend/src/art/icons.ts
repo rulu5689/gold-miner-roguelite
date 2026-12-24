@@ -1,21 +1,20 @@
 /** A picture for every enhancement, trinket and transformation, by id. Shown on cards, in the HUD and on the Items screen. */
 import type Phaser from "phaser";
 import { ART_SCALE, glow, LINE, oval, paint, ramp, rounded, solid, sparkle, type Ctx } from "./canvas";
-import { COMPANION_ART, hardHat } from "./companionArt";
+import { COMPANION_ART } from "./companionArt";
 import { HEAD_ART } from "./hookArt";
 import {
   arrow, at, bang, BLUE, claw, clock, coin, COPPER, cycle, dynamite, flame, flatCoin, fuse, gear, glint, glove, GOLD, GOLD_CLAW, GREEN,
   hourglass, letters, lightning, MAGNET_CLAW, nugget, RED, rock, rope, shape, slant, speedLines, star, STEEL, stroke, tag, VIOLET, winch, WOOD,
 } from "./iconParts";
-import { GEAR_ART, type Gear } from "./minerArt";
+import { drawHat, GEAR_ART, OVER_HAT, type Gear } from "./minerArt";
 import { drawBarrel, drawChest, drawCrystalCluster } from "./itemArt";
 import { drawDiamond, drawGem, drawPickaxe, drawPoster } from "./textures";
 
 type Draw = (ctx: Ctx) => void;
 
-/** `hard`: it goes on top of the hard hat. */
-const hat = (gear: Gear, scale: number, y: number, x = 0, hard = false): Draw => (ctx) => at(ctx, x, y, scale, 0, () => {
-  if (hard) hardHat(ctx, 0, -22, 1.62);
+const hat = (gear: Gear, scale: number, y: number, x = 0): Draw => (ctx) => at(ctx, x, y, scale, 0, () => {
+  if (OVER_HAT.includes(gear)) drawHat(ctx, 0, 0);
   GEAR_ART[gear](ctx, 0, 0);
 });
 
@@ -627,8 +626,8 @@ const TRINKETS: Record<string, Draw> = {
 
 /** The hats the miner wears. */
 const TRANSFORMATIONS: Record<string, Draw> = {
-  magnetron: hat("magnetronGear", 0.96, 42, 0, true),
-  demolitionist: hat("demolitionistGear", 1.08, 43, -2, true),
+  magnetron: hat("magnetronGear", 0.88, 36, 0),
+  demolitionist: hat("demolitionistGear", 1.08, 43, -2),
   tycoon: hat("tycoonGear", 0.98, 36, -2),
   chronomancer: hat("chronomancerGear", 0.92, 43, 0),
   wanderer: hat("wandererGear", 1.02, 40, 0),

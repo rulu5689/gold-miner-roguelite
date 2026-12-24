@@ -382,7 +382,7 @@ Everything you see is drawn in code with the Canvas 2D API; there are no image f
 
 In `frontend/src/components/`:
 
-- `miner.ts`: the miner and winch (the drum spins with the rope, the arm cranks while reeling). Hook forms are drawn in `drawHook.ts`, along the rope's real (possibly curved) path.
+- `miner.ts`: the miner and winch (a hand on the hip while aiming, both on the crank while reeling, gritted teeth under a heavy load; $300 or more gets a fist pump; $800 or more, a trinket or a critical hit gets the hat waved). `photo.ts`: the Old Camera's photograph of the ground. Hook forms are drawn in `drawHook.ts`, along the rope's real (possibly curved) path.
 - `spectacle.ts`: the big moments. Transformations, trinkets flying to their place, haul counts, the last seconds and the "Time's up!" sign.
 - `magnetView.ts` and `auras.ts`: what Magnetron and the other transformations look like. `ambience.ts`: lanterns and dust. `titleShow.ts`: the miner hauling at the title's O.
 

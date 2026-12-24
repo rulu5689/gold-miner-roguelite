@@ -1,59 +1,112 @@
 import type Phaser from "phaser";
-import { CRANK_REACH, FORE_ARM, MINER_PARTS, minerPart, minerTexture, paintMiner, UPPER_ARM, type Gear } from "../art/minerArt";
+import { COG, CRANK_REACH, FORE_ARM, HAT_LIFT, HEAD_SCALE, MINER_PARTS, minerPart, minerTexture, type Mood, OVER_HAT, paintMiner, UPPER_ARM, type Gear } from "../art/minerArt";
 import type { Point } from "./rope";
 
-/** Shoulders and neck, seen from between the miner's feet. */
-const NECK = { x: 1, y: -54 };
-const NEAR_SHOULDER = { x: 9, y: -48 };
-const FAR_SHOULDER = { x: 13, y: -50 };
 /** How far left of the drum the miner stands. */
-const STAND = 45;
+export const STAND = 58;
+/** Neck and shoulders, seen from between the miner's feet. */
+const NECK = { x: 0, y: -42 };
+/** The near shoulder swings forward as the hand leaves the hip. */
+const NEAR_SHOULDER = { x: -8, y: -34.5, forward: 12 };
+const FAR_SHOULDER = { x: 13, y: -35.5 };
+/** Where the near hand rests while there's nothing to crank: on the hip (from its shoulder). */
+const HIP = polar({ x: -3, y: 15.5 });
+/** Up in the air: a fist, or the hat (from the near shoulder). */
+const FIST = polar({ x: 28, y: -25 });
+const HAT_UP = polar({ x: 26, y: -30 });
+/** Where the hand holds the hat: by the brim, in front (head units). */
+const BRIM = { x: 21, y: -20 };
+/** The lamp on the hat, from the neck (head units). */
+const LAMP = { x: 18, y: -29.6 - HAT_LIFT };
 
-/** Where each transformation's headgear sparks: on the end of the fuse, on the coil. */
-const SPARKS: Partial<Record<Gear, { x: number; y: number; tint: number }>> = {
+/** Where each transformation's headgear sparks: on the end of the fuse, on the coil (head units). */
+const SPARKS: Partial<Record<Gear, Point & { tint: number }>> = {
   demolitionistGear: { x: 10, y: -61, tint: 0xffc04a },
   magnetronGear: { x: 0.4, y: -61.5, tint: 0x5cb8ff },
 };
 
-/** Where the elbow goes when a hand has to reach `to` (it bends downward). */
+/** How long each cheer takes, seconds. */
+const CHEER = { fist: 1.45, hat: 2.1 };
+
+interface Reach {
+  turn: number;
+  far: number;
+}
+
+interface Pose {
+  /** How far the near arm is up, and where its hand goes (`dip`: this much lower). */
+  up: number;
+  hand: Reach;
+  dip: number;
+  /** 0 = the hat is on, 1 = it's in the hand. */
+  waved: number;
+  /** How tall the miner stands: 1 = as always. */
+  stretch: number;
+}
+
+/** A direction and a distance: hands swing around the shoulder instead of cutting through the chest. */
+function polar(p: Point): Reach {
+  return { turn: Math.atan2(p.y, p.x), far: Math.hypot(p.x, p.y) };
+}
+
+const mix = (a: number, b: number, k: number) => a + (b - a) * k;
+const between = (a: Reach, b: Reach, k: number): Reach => ({ turn: mix(a.turn, b.turn, k), far: mix(a.far, b.far, k) });
+const ease = (k: number) => k * k * (3 - 2 * k);
+const clamp = (v: number, low: number, high: number) => Math.max(low, Math.min(high, v));
+/** 0 before `from`, 1 after `to`, smooth in between. */
+const ramped = (t: number, from: number, to: number) => ease(clamp((t - from) / (to - from), 0, 1));
+
+const REST: Pose = { up: 0, hand: FIST, dip: 0, waved: 0, stretch: 1 };
+
+/** Where the elbow goes when a hand has to reach `to` (it bends downward, or backward with the hand on the hip). */
 function elbow(from: Point, to: Point): Point {
   const dx = to.x - from.x;
   const dy = to.y - from.y;
-  const d = Math.min(Math.hypot(dx, dy), UPPER_ARM + FORE_ARM - 0.5) || 1;
+  const real = Math.hypot(dx, dy) || 1;
+  const d = Math.min(real, UPPER_ARM + FORE_ARM - 0.5);
   const along = (d * d + UPPER_ARM * UPPER_ARM - FORE_ARM * FORE_ARM) / (2 * d);
   const aside = Math.sqrt(Math.max(0, UPPER_ARM * UPPER_ARM - along * along));
-  const ux = dx / Math.hypot(dx, dy || 0.001);
-  const uy = dy / Math.hypot(dx || 0.001, dy);
-  return { x: from.x + ux * along - uy * aside, y: from.y + uy * along + ux * aside };
+  const stretch = Math.max(1, real / d);
+  const ux = dx / real;
+  const uy = dy / real;
+  return { x: from.x + ux * along * stretch - uy * aside, y: from.y + uy * along * stretch + ux * aside };
 }
 
-/** One arm: shoulder to elbow to hand. */
+/** One arm: shoulder to elbow to hand. It stretches a little rather than let go. */
 class Arm {
   private readonly upper: Phaser.GameObjects.Image;
   private readonly fore: Phaser.GameObjects.Image;
 
-  constructor(scene: Phaser.Scene, depth: number, dim = false) {
-    this.upper = minerPart(scene, "upperArm").setDepth(depth);
-    this.fore = minerPart(scene, "foreArm").setDepth(depth);
-    if (dim) for (const part of [this.upper, this.fore]) part.setTint(0xc4b4b4);
+  constructor(scene: Phaser.Scene, depth: number, foreDepth: number, tint = 0xffffff) {
+    this.upper = minerPart(scene, "upperArm").setDepth(depth).setTint(tint);
+    this.fore = minerPart(scene, "foreArm").setDepth(foreDepth).setTint(tint);
   }
 
   reach(shoulder: Point, hand: Point): void {
     const e = elbow(shoulder, hand);
-    this.upper.setPosition(shoulder.x, shoulder.y).setRotation(Math.atan2(e.y - shoulder.y, e.x - shoulder.x));
-    this.fore.setPosition(e.x, e.y).setRotation(Math.atan2(hand.y - e.y, hand.x - e.x));
+    const { scaleY } = this.upper;
+    const place = (part: Phaser.GameObjects.Image, from: Point, to: Point, length: number) =>
+      part
+        .setPosition(from.x, from.y)
+        .setRotation(Math.atan2(to.y - from.y, to.x - from.x))
+        .setScale(scaleY * Math.max(1, Math.hypot(to.x - from.x, to.y - from.y) / length), scaleY);
+    place(this.upper, shoulder, e, UPPER_ARM);
+    place(this.fore, e, hand, FORE_ARM);
   }
 }
 
 /**
- * The miner and the winch. The drum spins with the rope (one way when shooting, the other when
- * reeling), and the miner cranks it with both hands. The head follows the hook, and blinks.
+ * The miner and the winch. The drum spins with the rope (one way when shooting, the other when reeling),
+ * driven by a cog the miner cranks. While aiming there's a hand on the hip; a heavy load is hard work and
+ * shows; good loot gets a fist pump, great loot the hat waved in the air.
  */
 export class Miner {
   private readonly drum: Phaser.GameObjects.Image;
+  private readonly cog: Phaser.GameObjects.Image;
   private readonly crank: Phaser.GameObjects.Image;
   private readonly body: Phaser.GameObjects.Image;
   private readonly head: Phaser.GameObjects.Image;
+  private readonly hat: Phaser.GameObjects.Image;
   private readonly beam: Phaser.GameObjects.Image;
   /** Headgear for the latest transformation, and the light on it. */
   private readonly gear: Phaser.GameObjects.Image;
@@ -61,13 +114,17 @@ export class Miner {
   private worn: Gear | null = null;
   private readonly near: Arm;
   private readonly far: Arm;
+  private readonly scale: number;
   private drumAngle = 0;
   private time = 0;
   private nextBlink = 2;
   private headTurn = 0;
-  /** Extra offsets driven by tweens: a hop when cheering (arms up), a shake when flinching. */
-  private readonly hop = { y: 0, arms: 0 };
-  private readonly shake = { x: 0 };
+  /** 0 = hand on the hip, 1 = both hands on the crank. */
+  private grip = 0;
+  /** 0 = the far hand holds the crank, 1 = it let go (the rope is running out). */
+  private off = 0;
+  private cheering: { kind: keyof typeof CHEER; t: number } | null = null;
+  private startled = 0;
 
   constructor(
     private readonly scene: Phaser.Scene,
@@ -77,22 +134,28 @@ export class Miner {
   ) {
     for (const step of paintMiner(scene)) void step;
     minerPart(scene, "frame", x, groundY).setDepth(8);
-    this.far = new Arm(scene, 8.5, true);
     this.body = minerPart(scene, "body").setDepth(8.6);
+    this.beam = minerPart(scene, "beam").setDepth(8.65);
     this.drum = minerPart(scene, "drum", x, drumY).setDepth(9);
-    this.crank = minerPart(scene, "crank", x, drumY).setDepth(9.1);
-    this.beam = minerPart(scene, "beam").setDepth(8.65).setAlpha(0.28);
-    this.head = minerPart(scene, "head").setDepth(9.2);
+    this.cog = minerPart(scene, "cog", x + COG.x, drumY + COG.y).setDepth(9.02);
+    this.far = new Arm(scene, 8.5, 9.08, 0xdccbc0);
+    this.crank = minerPart(scene, "crank", x + COG.x, drumY + COG.y).setDepth(9.1);
+    this.head = minerPart(scene, "calm").setDepth(9.2);
+    this.hat = minerPart(scene, "hat").setDepth(9.24);
     this.gear = minerPart(scene, "tycoonGear").setDepth(9.25).setVisible(false);
     this.spark = scene.add.image(0, 0, "fx:spark").setDepth(9.28).setBlendMode("ADD").setVisible(false);
-    this.near = new Arm(scene, 9.3);
+    this.near = new Arm(scene, 9.3, 9.31);
+    this.scale = this.body.scaleX;
     this.update(0, "swinging");
   }
 
-  /** A happy hop with both arms in the air (big haul, trinket). */
-  cheer(): void {
-    this.scene.tweens.add({ targets: this.hop, y: 14, duration: 140, yoyo: true, repeat: 2, ease: "Quad.out" });
-    this.scene.tweens.add({ targets: this.hop, arms: 1, duration: 120, hold: 620, yoyo: true, ease: "Sine.inOut" });
+  /** Good loot: a fist pump. `great` loot: the hat comes off and gets waved about. */
+  cheer(great = false): void {
+    // A transformation's headgear stays on
+    const kind = great && !this.worn ? "hat" : "fist";
+    if (this.cheering?.kind === "hat" && kind === "fist") return; // already happier than that
+    if (this.cheering?.kind === kind && this.cheering.t < CHEER[kind] * 0.6) return;
+    this.cheering = { kind, t: 0 };
   }
 
   /** Dress for the latest of these transformations. */
@@ -100,19 +163,23 @@ export class Miner {
     const gear = `${transformations[transformations.length - 1]}Gear` as Gear;
     if (gear === this.worn || !(gear in MINER_PARTS)) return;
     this.worn = gear;
-    const scale = this.head.scaleX;
-    this.gear.setTexture(minerTexture(gear)).setVisible(true).setScale(scale);
-    this.scene.tweens.add({ targets: this.gear, scaleX: { from: scale * 1.7, to: scale }, scaleY: { from: scale * 1.7, to: scale }, duration: 420, ease: "Bounce.out" });
+    if (this.cheering?.kind === "hat") this.cheering = null;
+    const hatStays = OVER_HAT.includes(gear);
+    this.hat.setVisible(hatStays);
+    this.beam.setVisible(hatStays);
+    this.gear.setTexture(minerTexture(gear)).setVisible(true).setScale(this.scale);
+    this.scene.tweens.add({ targets: this.gear, scaleX: { from: this.scale * 1.7, to: this.scale }, scaleY: { from: this.scale * 1.7, to: this.scale }, duration: 420, ease: "Bounce.out" });
   }
 
   /** A startled jolt (snake bite). */
   flinch(): void {
-    this.scene.tweens.add({ targets: this.shake, x: { from: -5, to: 5 }, duration: 50, yoyo: true, repeat: 3, onComplete: () => (this.shake.x = 0) });
+    this.startled = 0.5;
+    this.cheering = null;
   }
 
   /** The winch hiccups: something just grabbed on. */
   jolt(): void {
-    this.scene.tweens.add({ targets: this.drum, scaleX: this.drum.scaleX * 1.12, scaleY: this.drum.scaleY * 0.9, duration: 60, yoyo: true });
+    this.scene.tweens.add({ targets: this.drum, scaleX: this.scale * 1.12, scaleY: this.scale * 0.9, duration: 60, yoyo: true });
   }
 
   /**
@@ -121,61 +188,111 @@ export class Miner {
    */
   update(dt: number, state: "swinging" | "shooting" | "reeling", strain = 0, tip?: Point): void {
     this.time += dt;
-    if (state === "shooting") this.drumAngle += dt * 9;
-    if (state === "reeling") this.drumAngle -= dt * 7 * (1 - 0.7 * strain);
-    this.drum.setRotation(this.drumAngle);
-    this.crank.setRotation(this.drumAngle);
-    const crank = { x: Math.cos(this.drumAngle) * CRANK_REACH, y: Math.sin(this.drumAngle) * CRANK_REACH };
-
-    // Breathing while waiting; rocking with the crank while working it, leaning back into heavy loads
     const working = state === "reeling";
-    const breath = Math.sin(this.time * 2.5);
-    const lean = working ? -0.1 * strain + crank.x * 0.0022 : 0;
-    const feet = { x: this.x - STAND + this.shake.x, y: this.groundY - 7 - this.hop.y };
-    this.body.setPosition(feet.x, feet.y).setRotation(lean);
-    this.body.setScale(this.body.scaleX, this.body.scaleX * (working ? 1 + crank.y * 0.0012 : 1 + breath * 0.008));
+    if (state === "shooting") this.drumAngle += dt * 9;
+    if (working) this.drumAngle -= dt * 5.4 * (1 - 0.66 * strain);
+    const cogAngle = -this.drumAngle * COG.ratio;
+    this.drum.setRotation(this.drumAngle);
+    this.cog.setRotation(cogAngle);
+    this.crank.setRotation(cogAngle);
+    const axle = { x: this.x + COG.x, y: this.drumY + COG.y };
+    const turn = { x: Math.cos(cogAngle) * CRANK_REACH, y: Math.sin(cogAngle) * CRANK_REACH };
+    this.grip += ((working ? 1 : 0) - this.grip) * Math.min(1, dt * 12);
+    this.off += ((state === "shooting" ? 1 : 0) - this.off) * Math.min(1, dt * 14);
+    this.startled = Math.max(0, this.startled - dt);
 
-    const tall = this.body.scaleY / this.body.scaleX;
+    const cheer = this.celebrate(dt);
+
+    // Breathing while waiting, leaning after the hook as it flies; rocking with the crank, and back into heavy loads
+    const breath = Math.sin(this.time * 2.5);
+    const lean = mix(0.05 * this.off, -0.13 * strain + turn.x * 0.005, this.grip) - 0.07 * cheer.up;
+    const squash = cheer.stretch * mix(1 + breath * 0.012, 1 - turn.y * 0.0035, this.grip);
+    const jitter = this.startled > 0 ? Math.sin(this.startled * 62) * 5 * (this.startled / 0.5) : 0;
+    const feet = { x: this.x - STAND + jitter, y: this.groundY - 9 };
+    this.body.setPosition(feet.x, feet.y).setRotation(lean).setScale(this.scale * (2 - squash), this.scale * squash);
     const at = (p: Point): Point => {
-      const y = p.y * tall;
+      const y = p.y * squash;
       return { x: feet.x + p.x * Math.cos(lean) - y * Math.sin(lean), y: feet.y + p.x * Math.sin(lean) + y * Math.cos(lean) };
     };
 
     // The head looks along the rope, a little late
     const neck = at(NECK);
-    const look = tip ? Math.max(-0.12, Math.min(0.42, Math.atan2(tip.y - neck.y, Math.abs(tip.x - neck.x) + 90) * 0.5)) : 0;
+    const look = tip ? clamp(Math.atan2(tip.y - neck.y, Math.abs(tip.x - neck.x) + 90) * 0.42, -0.1, 0.34) : 0;
     this.headTurn += (look - this.headTurn) * Math.min(1, dt * 7);
     this.nextBlink -= dt;
     if (this.nextBlink < -0.13) this.nextBlink = 1.5 + Math.random() * 3.5;
-    const straining = working && strain > 0.6 && Math.sin(this.time * 6) > -0.4; // eyes shut from the effort
-    this.head
-      .setTexture(minerTexture(this.nextBlink < 0 || straining ? "headBlink" : "head"))
-      .setPosition(neck.x, neck.y)
-      .setRotation(this.headTurn + lean * 0.5);
-    const turn = this.head.rotation;
-    this.beam.setPosition(neck.x + 17 * Math.cos(turn) + 28.8 * Math.sin(turn), neck.y + 17 * Math.sin(turn) - 28.8 * Math.cos(turn)).setRotation(turn);
+    const facing = mix(this.headTurn, -0.16 + 0.05 * Math.sin(this.time * 14), cheer.up) + lean * 0.5;
+    this.head.setTexture(minerTexture(this.mood(working ? strain : 0))).setPosition(neck.x, neck.y).setRotation(facing);
+    /** From the neck, in head units, to where it is now. */
+    const onHead = (p: Point): Point => {
+      const [x, y] = [p.x * HEAD_SCALE, p.y * HEAD_SCALE];
+      return { x: neck.x + x * Math.cos(facing) - y * Math.sin(facing), y: neck.y + x * Math.sin(facing) + y * Math.cos(facing) };
+    };
 
-    if (this.worn) {
-      this.gear.setPosition(neck.x, neck.y).setRotation(turn);
-      const spark = SPARKS[this.worn];
-      this.spark.setVisible(spark !== undefined);
-      if (spark) {
-        this.spark
-          .setPosition(neck.x + spark.x * Math.cos(turn) - spark.y * Math.sin(turn), neck.y + spark.x * Math.sin(turn) + spark.y * Math.cos(turn))
-          .setTint(spark.tint)
-          .setRotation(this.time * 7)
-          .setScale(0.36 + 0.22 * Math.abs(Math.sin(this.time * 23)) + 0.1 * Math.random());
-      }
-    }
-
-    // Both hands on the crank, or up in the air
-    const handle = { x: this.x + crank.x, y: this.drumY + crank.y };
-    const up = this.hop.arms;
-    const wave = Math.sin(this.time * 22) * 3 * up;
-    const hand = (dx: number, raised: Point): Point => ({ x: handle.x + dx + (raised.x - handle.x - dx) * up, y: handle.y + (raised.y - handle.y) * up });
-    const near = at(NEAR_SHOULDER);
+    // Hands: near one on the hip, the crank or up in the air; far one on the crank, or off it while it spins freely
+    const near = at({ x: NEAR_SHOULDER.x + NEAR_SHOULDER.forward * Math.max(this.grip, cheer.up), y: NEAR_SHOULDER.y });
     const far = at(FAR_SHOULDER);
-    this.near.reach(near, hand(0, { x: near.x - 16 + wave, y: near.y - 42 }));
-    this.far.reach(far, hand(2, { x: far.x + 20 - wave, y: far.y - 40 }));
+    const handle = { x: axle.x + turn.x, y: axle.y + turn.y };
+    const reach = between(between(HIP, polar({ x: handle.x - near.x, y: handle.y - near.y }), this.grip), cheer.hand, cheer.up);
+    const nearHand = { x: near.x + Math.cos(reach.turn) * reach.far, y: near.y + Math.sin(reach.turn) * reach.far + cheer.dip };
+    this.near.reach(near, nearHand);
+    this.far.reach(far, { x: mix(handle.x + 1, far.x + 15, this.off), y: mix(handle.y, far.y + 3, this.off) });
+
+    // The hat sits on the head, unless it's being waved
+    const seat = onHead({ x: 0, y: -HAT_LIFT });
+    const { waved } = cheer;
+    const tilt = mix(facing, 0.95 + 0.38 * Math.sin((this.cheering?.t ?? 0) * 13), waved);
+    const [bx, by] = [BRIM.x * HEAD_SCALE, BRIM.y * HEAD_SCALE];
+    const held = { x: nearHand.x - bx * Math.cos(tilt) + by * Math.sin(tilt), y: nearHand.y - bx * Math.sin(tilt) - by * Math.cos(tilt) };
+    this.hat.setPosition(mix(seat.x, held.x, waved), mix(seat.y, held.y, waved)).setRotation(tilt);
+    const lamp = onHead(LAMP);
+    this.beam.setPosition(lamp.x, lamp.y).setRotation(facing).setAlpha(0.28 * (1 - waved));
+    this.wearGear(onHead, seat, facing);
+  }
+
+  private mood(strain: number): Mood {
+    if (this.startled > 0) return "shock";
+    if (this.cheering && this.cheering.t < CHEER[this.cheering.kind] - 0.12) return "joy";
+    if (strain > 0.42) return "strain";
+    return this.nextBlink < 0 ? "blink" : "calm";
+  }
+
+  /** Where a cheer is now. */
+  private celebrate(dt: number): Pose {
+    const c = this.cheering;
+    if (!c) return REST;
+    c.t += dt;
+    const { t } = c;
+    const all = CHEER[c.kind];
+    if (t >= all) {
+      this.cheering = null;
+      return REST;
+    }
+    // Knees bend first, then up it goes; the feet stay on the ground
+    const crouch = ramped(t, 0, 0.13) * (1 - ramped(t, 0.13, 0.24));
+    const up = ramped(t, 0.1, 0.25) * (1 - ramped(t, all - 0.25, all));
+    if (c.kind === "hat") {
+      const wave = Math.sin(t * 13);
+      // The hand is at the brim before the hat comes off, and lets go once it's back on
+      const waved = ramped(t, 0.22, 0.4) * (1 - ramped(t, all - 0.42, all - 0.24));
+      return { up, waved, hand: { turn: HAT_UP.turn + 0.16 * wave * waved, far: HAT_UP.far + 4 * waved }, dip: 0, stretch: 1 - 0.09 * crouch + 0.05 * waved };
+    }
+    // Yes! Yes! Yes!
+    const pump = t > 0.32 && t < all - 0.3 ? Math.sin(((t - 0.32) / (all - 0.62)) * Math.PI * 2) ** 2 : 0;
+    return { up, waved: 0, hand: FIST, dip: 15 * pump, stretch: 1 - 0.1 * crouch + 0.06 * up - 0.07 * pump };
+  }
+
+  private wearGear(onHead: (p: Point) => Point, seat: Point, facing: number): void {
+    if (!this.worn) return;
+    this.gear.setPosition(seat.x, seat.y).setRotation(facing);
+    const spark = SPARKS[this.worn];
+    this.spark.setVisible(spark !== undefined);
+    if (!spark) return;
+    const at = onHead({ x: spark.x, y: spark.y - HAT_LIFT });
+    this.spark
+      .setPosition(at.x, at.y)
+      .setTint(spark.tint)
+      .setRotation(this.time * 7)
+      .setScale(0.36 + 0.22 * Math.abs(Math.sin(this.time * 23)) + 0.1 * Math.random());
   }
 }

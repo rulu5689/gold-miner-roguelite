@@ -72,6 +72,8 @@ const LASH_EXTEND = 0.07;
 const FIRST_BANNER_MS = 2300;
 /** Hauls worth at least this make the miner cheer. */
 const CHEER_VALUE = 300;
+/** ...and wave the hat (so do trinkets and critical hits). */
+const HAT_VALUE = 800;
 /** Hot Streak: reel speed multiplier for the hot throw. */
 const HOT_REEL = 3;
 /** Gold Rain Totem: seconds between showers (the backend caps showers per level). */
@@ -1069,7 +1071,7 @@ export class GameScene extends Phaser.Scene {
       this.popup("Hot streak! Next throw x3 reel", "#ff9e80", HOOK_ORIGIN.x, y, 24);
     }
 
-    if (res.value >= CHEER_VALUE || res.trinket) this.miner.cheer();
+    if (res.value >= CHEER_VALUE || res.trinket) this.miner.cheer(res.value >= HAT_VALUE || res.trinket !== null || res.critical);
     if (res.value > 0) {
       const coins = Math.min(res.critical || res.lucky ? 16 : 10, Math.max(2, Math.round(res.value / 60)));
       this.effects.coins(HOOK_ORIGIN.x, HOOK_ORIGIN.y, this.hud.coinTarget, coins, arrive);

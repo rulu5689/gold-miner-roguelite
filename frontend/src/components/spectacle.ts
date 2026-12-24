@@ -5,6 +5,7 @@ import { GAME_HEIGHT, GAME_WIDTH, UI_SCALE } from "../config";
 import { GROUND_Y, HOOK_ORIGIN } from "../game/layout";
 import { medal, TRANSFORMATION_COLOR } from "../ui/icon";
 import { panel, textStyle, titleStyle } from "../ui/style";
+import { STAND } from "./miner";
 import type { Point } from "./rope";
 
 const DEPTH = 40;
@@ -99,8 +100,8 @@ export class Spectacle {
     if (this.full) effects.flare(x, y, 900, tint, 420, 0.8);
 
     // The miner lights up as the new hat drops on
-    effects.rays(HOOK_ORIGIN.x - 45, GROUND_Y - 62, 170, tint, 1500, 7.9);
-    effects.burst(HOOK_ORIGIN.x - 45, GROUND_Y - 95, tint, 16);
+    effects.rays(HOOK_ORIGIN.x - STAND, GROUND_Y - 70, 170, tint, 1500, 7.9);
+    effects.burst(HOOK_ORIGIN.x - STAND, GROUND_Y - 110, tint, 16);
     effects.ring(HOOK_ORIGIN.x, HOOK_ORIGIN.y, 20, 210, tint, 700);
 
     const rays = [0, 1].map((i) => scene.add.image(x, y, "fx:rays").setDepth(DEPTH - 0.5).setBlendMode("ADD").setTint(i ? 0xffffff : tint).setAlpha(0).setScale(0.4));
