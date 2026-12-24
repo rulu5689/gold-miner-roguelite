@@ -59,6 +59,8 @@ export interface HookParams {
   reach: number;
   /** Lead Line: show where the throw would go while aiming. */
   aimLine: boolean;
+  /** Sandworm, Kraken: how much the hook squirms while you aim (0 = a steady swing, 1 = a wild one). */
+  squirm: number;
 }
 
 export const DEFAULT_HOOK_PARAMS: Readonly<HookParams> = {
@@ -90,6 +92,7 @@ export const DEFAULT_HOOK_PARAMS: Readonly<HookParams> = {
   stickCapacity: 0,
   reach: 0,
   aimLine: false,
+  squirm: 0,
 };
 
 /**
@@ -99,10 +102,13 @@ export const DEFAULT_HOOK_PARAMS: Readonly<HookParams> = {
  */
 export const BOSS_WAVE = 0.25;
 
-/** The hook for this level: the run's upgrades, and a calmer Serpentine Line against a boss. */
+/** Sandworm and Kraken calm down in front of a boss: aiming at one is hard enough (a Kraken won 1 fight in 5 less). */
+export const BOSS_SQUIRM = 0.25;
+
+/** The hook for this level: the run's upgrades, with a calmer Serpentine Line and less squirming against a boss. */
 export function levelHook(mods: HookModifiers, boss: boolean): HookParams {
   const params = applyModifiers(DEFAULT_HOOK_PARAMS, mods);
-  return boss ? { ...params, wave: Math.min(params.wave, BOSS_WAVE) } : params;
+  return boss ? { ...params, wave: Math.min(params.wave, BOSS_WAVE), squirm: Math.min(params.squirm, BOSS_SQUIRM) } : params;
 }
 
 /** Applies the backend's upgrade modifiers to the base hook numbers. */
@@ -134,5 +140,6 @@ export function applyModifiers(base: Readonly<HookParams>, mods: HookModifiers):
     stickCapacity: mods.stick_capacity ?? 0,
     reach: mods.reach ?? 0,
     aimLine: (mods.aim_line ?? 0) > 0,
+    squirm: mods.squirm ?? 0,
   };
 }

@@ -100,6 +100,8 @@ class Effects(BaseModel):
     phase: float = 0
     #: Lead Line: 1 = a dotted line shows where the throw would go while you aim.
     aim_line: float = 0
+    #: Sandworm, Kraken: the hook squirms while you aim (0 = a steady swing, 1 = a wild one).
+    squirm: float = 0
     # Run effects
     crit_chance: float = 0
     #: Ruby Amulet: critical hits pay x(2 + this).
@@ -112,6 +114,8 @@ class Effects(BaseModel):
     extra_charges: float = 0
     #: Fraction of each haul's money that is lost (Sandworm eats it).
     loot_eaten: float = 0
+    #: Chance per throw that all of it is lost (Sandworm swallows the whole haul).
+    swallow_chance: float = 0
     #: Rocks pay at least this much per unit of weight (Midas Claw: priced like gold).
     rock_value_per_weight: float = 0
     #: 1 = critical hits are disabled for the run.
@@ -336,3 +340,5 @@ class HookModifiers(BaseModel):
     phase: float = 0
     #: Lead Line: 1 = show where the throw would go while aiming.
     aim_line: float = 0
+    #: Sandworm, Kraken: the hook squirms while you aim (0 = a steady swing, 1 = a wild one).
+    squirm: float = 0

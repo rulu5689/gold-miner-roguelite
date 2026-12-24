@@ -19,6 +19,7 @@ SUPPORTED_EFFECTS = frozenset(HookModifiers.model_fields) | {
     "time_bonus",
     "value_mult",
     "loot_eaten",
+    "swallow_chance",
     "rock_value_per_weight",
     "no_crit",
     "blast_on_grab",

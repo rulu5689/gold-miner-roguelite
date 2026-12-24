@@ -14,6 +14,8 @@ export interface HookPose {
   path: Point[];
   /** Claw: 0 = wide open (flying out), 1 = shut on a load. */
   grip: number;
+  /** Hanging from the winch while the player aims. */
+  aiming: boolean;
 }
 
 export interface Sample extends Point {

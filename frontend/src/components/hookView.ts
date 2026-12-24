@@ -9,6 +9,9 @@ const K = 1 / ART_SCALE;
 const PRONG_SHUT = -0.04;
 const PRONG_OPEN = 0.62;
 
+/** How long the Sandworm takes to get a whole haul down. */
+const GULP_SECONDS = 0.9;
+
 export interface HookLook {
   /** Hook form, or null for the plain claw. */
   form: string | null;
@@ -34,6 +37,10 @@ export class HookView {
   private twang = 0;
   /** The claw's recoil when it snaps shut. */
   private snap = 0;
+  /** The Sandworm is swallowing a whole haul: 1 = just got it, down to 0 = all gone. */
+  private gulp = 0;
+  /** How freely a living hook wriggles: 1 while you aim, 0 once it's out. */
+  private loose = 0;
   private time = 0;
   /** Phoenix: where the tip was in the last frames. */
   private readonly wake: Point[] = [];
@@ -50,10 +57,17 @@ export class HookView {
     this.snap = 1;
   }
 
+  /** The Sandworm keeps this haul for itself. */
+  swallow(): void {
+    this.gulp = 1;
+  }
+
   draw(dt: number, pose: HookPose, look: HookLook, lashes: readonly Lash[] = []): void {
     this.time += dt;
     this.twang *= Math.exp(-dt * 7);
     this.snap *= Math.exp(-dt * 11);
+    this.gulp = Math.max(0, this.gulp - dt / GULP_SECONDS);
+    this.loose += ((pose.aiming ? 1 : 0) - this.loose) * Math.min(1, dt * 12);
     for (const pool of [this.rope, this.light, this.head]) pool.begin();
     const { form } = look;
     if (form === "sandworm") this.sandworm(pose);
@@ -125,11 +139,14 @@ export class HookView {
     this.part("holeCore", h.tipX, h.tipY, 0, 1 + 0.18 * this.snap);
   }
 
+  /** A living hook wriggles on its rope while you aim. */
+  private readonly squirm = (s: Sample) => this.loose * 7 * Math.sin(Math.PI * s.t) * Math.sin(s.d * 0.14 - this.time * 9);
+
   private kraken(h: HookPose, lashes: readonly Lash[]): void {
     const t = this.time;
-    const wave = (s: Sample) => Math.sin(s.d * 0.055 - t * 8) * 6 * s.t * Math.min(1, (1 - s.t) * 12);
+    const wave = (s: Sample) => Math.sin(s.d * 0.055 - t * 8) * 6 * s.t * Math.min(1, (1 - s.t) * 12) + this.squirm(s);
     this.lay(["tentacle", "tentacleSucker", "tentacle"], h.path, 4, (s) => 1.05 - 0.45 * s.t, wave);
-    this.part("krakenTip", h.tipX, h.tipY, -h.angle + Math.sin(t * 6) * 0.12, 1 + 0.15 * this.snap);
+    this.part("krakenTip", h.tipX, h.tipY, -h.angle + Math.sin(t * 6) * (0.12 + 0.2 * this.loose), 1 + 0.15 * this.snap);
     for (const lash of lashes) {
       const from = { x: h.tipX, y: h.tipY };
       const length = Math.max(1, ropeLength([from, lash.to]));
@@ -171,11 +188,14 @@ export class HookView {
 
   private sandworm(h: HookPose): void {
     const t = this.time;
-    // A bulge runs down the body after every bite
-    const gulp = (s: Sample) => 1 + 0.45 * this.snap * Math.exp(-(((1 - s.t) * 5 - (1 - this.snap) * 4) ** 2));
-    this.lay(["worm"], h.path, 8, (s) => (0.55 + Math.min(0.45, s.d * 0.0045)) * gulp(s), (s) => Math.sin(s.d * 0.07 - t * 11) * Math.min(5, s.d * 0.04) * Math.min(1, (1 - s.t) * 10));
+    // A bulge runs down the body after every bite, and a big one when it swallows the whole haul
+    const lump = (s: Sample, size: number, left: number) => size * left * Math.exp(-(((1 - s.t) * 5 - (1 - left) * 4) ** 2));
+    const gulp = (s: Sample) => 1 + lump(s, 0.45, this.snap) + lump(s, 1.3, this.gulp);
+    const feast = 0.55 * Math.sin(Math.PI * this.gulp ** 2); // jaws wide, then shut
+    this.lay(["worm"], h.path, 8, (s) => (0.55 + Math.min(0.45, s.d * 0.0045)) * gulp(s), (s) => Math.sin(s.d * 0.07 - t * 11) * Math.min(5, s.d * 0.04) * Math.min(1, (1 - s.t) * 10) + this.squirm(s));
     const chew = h.grip > 0.8 ? 1 + 0.07 * Math.sin(t * 24) : 1.08 - 0.08 * h.grip;
-    this.part("wormHead", h.tipX, h.tipY, -h.angle, chew);
-    this.part("wormTeeth", h.tipX, h.tipY, -h.angle + t * 1.6, 1.08 - 0.3 * h.grip + 0.06 * Math.sin(t * 18));
+    const nod = 0.14 * this.loose * Math.sin(t * 7);
+    this.part("wormHead", h.tipX, h.tipY, -h.angle + nod, chew + feast);
+    this.part("wormTeeth", h.tipX, h.tipY, -h.angle + nod + t * 1.6 + this.gulp * 9, feast + 1.08 - 0.3 * h.grip + 0.06 * Math.sin(t * 18));
   }
 }

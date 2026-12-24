@@ -79,6 +79,15 @@ export const MAGNET_ALL_MAX_WEIGHT = 3;
 export const LODESTONE_PER_THROW = 1;
 /** Kraken: how many times per throw the tentacle lashes out at nearby loot. */
 export const LASHES_PER_THROW = 1;
+/**
+ * Sandworm and Kraken squirm while you aim: the swing hurries, and it surges and slackens in turns, so the
+ * moment to fire is harder to judge. It never turns back early or leaves the usual arc.
+ */
+const SQUIRM_HURRY = 0.25;
+const SQUIRM_SURGES = [
+  { size: 0.45, pace: 4.7 },
+  { size: 0.2, pace: 8.3 },
+];
 /** Longest flight before the hook gives up and reels in. */
 const MAX_FLIGHT = 4000;
 
@@ -187,6 +196,14 @@ export class Hook<T extends Grabbable> {
     return this.vacuum || this.params.grabAnySize;
   }
 
+  /** Where the swing will be in this many seconds. */
+  angleIn(seconds: number): number {
+    const { maxAngle, swingSpeed, squirm } = this.params;
+    const t = this.swingTime + seconds;
+    const surges = SQUIRM_SURGES.reduce((sum, { size, pace }) => sum + (size / pace) * Math.sin(pace * t), 0);
+    return maxAngle * Math.sin(swingSpeed * (t + squirm * (SQUIRM_HURRY * t + surges)));
+  }
+
   /** Fire the hook. Only works while swinging. Returns whether it fired. */
   fire(): boolean {
     if (this.state !== "swinging") return false;
@@ -282,7 +299,7 @@ export class Hook<T extends Grabbable> {
     switch (this.state) {
       case "swinging":
         this.swingTime += dt;
-        this.angle = this.params.maxAngle * Math.sin(this.swingTime * this.params.swingSpeed);
+        this.angle = this.angleIn(0);
         break;
       case "shooting":
         this.fly(dt, items, events);

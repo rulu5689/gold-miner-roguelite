@@ -95,6 +95,19 @@ def test_heart_is_locked_until_enough_inner_plates_are_gone():
     game_engine.grab(run, heart(run).id, content)
 
 
+def test_the_sandworm_never_swallows_the_heart():
+    for seed in range(60):
+        run = golem_run(seed)
+        run.upgrades = {"sandworm": 1}
+        game_engine._recompute(run, content)
+        assert run.effects.swallow_chance > 0
+        for p in plates(run):
+            run.items.remove(p)
+        paid = []
+        game_engine.collect_haul(run, [heart(run).id], content, on_paid=lambda item_id, result: paid.append(result))
+        assert run.boss.defeated and paid[0].value > 0 and not paid[0].swallowed
+
+
 def test_blasts_strip_plates():
     run = golem_run()
     h = heart(run)

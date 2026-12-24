@@ -63,10 +63,10 @@ After each level you pick 1 of 3 from all **live** enhancements in register 1, p
 
 | Form | Upside | Drawback | From level |
 |---|---|---|---|
-| Sandworm | Shoots 2.5× faster, reels 1.5× faster, bends toward treasure ahead of it | Eats 22% of every haul | 3 |
+| Sandworm | Shoots 2.5× faster, reels 1.5× faster, bends toward treasure ahead of it | Squirms while you aim; eats 12% of every haul, and 1 throw in 10 it swallows the lot | 3 |
 | Black Hole | Sucks in every liftable item within 35 px (creatures too) and carries up to 2 of any size | Rocks get sucked in too; shoots 45% slower, reels 20% slower | 4 |
 | Bore Drill | Shreds every rock it touches (boulders too) and keeps going | Shredded rocks earn nothing | 3 |
-| Kraken Tentacle | Grabs everything in its path, up to 2 items of any size; once a throw lashes out to snatch a small item up to 12 px from the tip | Reels 15% slower; rocks in the path get grabbed too | 3 |
+| Kraken Tentacle | Grabs everything in its path, up to 2 items of any size; once a throw lashes out to snatch a small item up to 12 px from the tip | Squirms while you aim; reels 15% slower; rocks in the path get grabbed too | 3 |
 | Midas Claw | Grabbed rocks turn to gold: they pay $24 per unit of weight (small $72, large $216, boulder $480) | Critical hits are disabled for the run (crit upgrades stop being offered) | 4 |
 | Phoenix | Burns straight through rocks and melts each one into a small nugget for a later throw | Reels 15% slower | 4 |
 
@@ -363,6 +363,8 @@ Passive uses `effects`. Active uses `action` (a name such as `add_time`), `param
 | `time_bonus` | Extra seconds per level | Yes |
 | `value_mult` | Item value, 0.1 = +10% | Yes |
 | `loot_eaten` | Share of each haul lost, 0.25 = 25% | Yes |
+| `swallow_chance` | Chance per throw that all of it is lost, 0.1 = 1 in 10 (never a boss's heart) | Yes |
+| `squirm` | The hook squirms while you aim: 0 = a steady swing, 1 = a wild one | Yes |
 | `rock_value_per_weight` | Rocks pay at least this much per unit of weight | Yes |
 | `no_crit` | 1 = critical hits disabled | Yes |
 
@@ -644,6 +646,17 @@ In this bigger, busier world misses are more common, which spreads the `speed` n
 **Sandworm, toned down after a playtest:** its homing makes up for a shaky hand, so it was worth more to a person than to this bot, which aims well (aim error 0.04 rad). With an error of 0.08 rad it earned 36% more than the same build without it (Bore Drill 22%). Now it reels 1.5× instead of 2× and turns half as fast: 19% (for the bot that aims well: 27% before, 15% now).
 
 **Kraken, toned down too:** it stayed the strongest single pick (about +45% money, 1.33–1.44×), because it brought two big items home at nearly full speed. Without its extra strength and reeling 15% slower it's worth 20–27% (1.10–1.22×), like the Black Hole and Bore Drill.
+
+**Living hooks squirm.** While you aim, the Sandworm and the Kraken swing a little faster, and the swing surges and slackens (0.8 to 1.5× the usual speed). They never leave the usual arc or turn back early, so everything can still be reached; the moment to fire is just harder to judge. The bot models it as a person would: it decides 0.2 s ahead, going by how fast the hook looks right now. Against a boss they squirm less than half as much, because aiming there is hard enough: at full squirm a Kraken won 61% of its boss fights instead of 81%; calmed down it wins 78%.
+
+**The Sandworm may swallow the lot.** 1 throw in 10 pays nothing: no money, no trinket from a chest, no streaks or bounties (a boss's heart always gets through). In return its share of the other hauls went from 22% to 12%, so it eats as much as before on average. With a typical set of enhancements and an aim error of 0.08 rad (levels 4–12, 16 maps each), money compared with the same set without a hook form:
+
+| | Before | Now |
+|---|---|---|
+| Sandworm | +23% | +14% |
+| Kraken Tentacle | +35% | +20% |
+
+A player who aims very well (0.04 rad) gets next to nothing out of either one now (−5% and +3%): they suit a shaky hand or a busy field.
 
 **Known gaps** (from the latest run):
 - Double Hook (0.96×) and Precision (1.06×) are below target and need a redesign rather than new numbers.

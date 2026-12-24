@@ -323,6 +323,57 @@ def test_sandworm_eats_after_crit_and_gold_rush():
     assert (result.value, result.eaten) == (200 - eaten, eaten)
 
 
+def _worm_throw(seed: int, items=None, **kwargs):
+    """One throw with the Sandworm that brings back everything on the field."""
+    run = make_run(items or [item(0, "gold_large", 300, 300), item(1, "gold_small", 500, 300)], upgrades={"sandworm": 1}, **kwargs)
+    run.seed = seed
+    paid = []
+    game_engine.collect_haul(run, [i.id for i in run.items], content, on_paid=lambda item_id, result: paid.append(result))
+    return run, paid
+
+
+def test_sandworm_sometimes_swallows_the_whole_throw():
+    throws = [_worm_throw(seed) for seed in range(600)]
+    swallowed = [(run, paid) for run, paid in throws if any(r.swallowed for r in paid)]
+    chance = fx("sandworm").swallow_chance
+    assert 0 < chance <= 0.15
+    assert len(swallowed) / len(throws) == pytest.approx(chance, abs=0.04)
+    for run, paid in swallowed:
+        assert all(r.swallowed for r in paid)  # all of it or none of it
+        assert run.items == [] and run.money == 0 and run.hauls == 0
+        assert [(r.value, r.eaten) for r in paid] == [(0, 400), (0, 50)]
+    fine = next(run for run, paid in throws if not paid[0].swallowed)
+    assert fine.money > 0 and fine.hauls == 2
+
+
+def test_a_swallowed_throw_is_the_same_every_time():
+    for seed in range(30):
+        assert [r.swallowed for r in _worm_throw(seed)[1]] == [r.swallowed for r in _worm_throw(seed)[1]]
+
+
+def test_a_swallowed_chest_drops_no_trinket():
+    chest = [item(0, "gold_chest", 300, 300)]
+    throws = [_worm_throw(seed, [i.model_copy() for i in chest]) for seed in range(300)]
+    swallowed = [(run, paid[0]) for run, paid in throws if paid[0].swallowed]
+    assert swallowed
+    for run, result in swallowed:
+        assert result.trinket is None and run.trinkets == [] and result.eaten > 0
+
+
+def test_only_the_sandworm_swallows():
+    for seed in range(200):
+        run = make_run([item(0, "gold_large", 300, 300)], upgrades={"kraken": 1})
+        run.seed = seed
+        game_engine.collect_haul(run, [0], content, on_paid=lambda item_id, result: None)
+        assert run.money == 400
+
+
+def test_sandworm_and_kraken_squirm_while_you_aim():
+    for form in ("sandworm", "kraken"):
+        assert 0 < make_run([], upgrades={form: 1}).hook.squirm <= 1
+    assert make_run([], upgrades={"bore_drill": 1}).hook.squirm == 0
+
+
 def test_normal_hook_has_no_form():
     run = make_run([], upgrades={"quick_reel": 1})
     assert run.hook_form is None and run.loot_eaten == 0

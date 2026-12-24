@@ -257,6 +257,8 @@ class CollectResponse(BaseModel):
     gold_rush_items: int
     #: Money lost to the hook form (Sandworm eats part of the loot).
     eaten: int = 0
+    #: The Sandworm swallowed this whole throw: nothing of it reached the miner, and `eaten` is all it was worth.
+    swallowed: bool = False
     #: Set when a golden chest (or the Mimic Pup) dropped a trinket.
     trinket: Trinket | None = None
     #: The trinkets in use now (a new one goes to the bag when every slot is taken).

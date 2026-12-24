@@ -32,6 +32,11 @@ const CHEST_GOLD_SHARE = 0.7;
 /** A level where the quota was never reached counts as this many seconds (60 s + 30 s penalty). */
 const MISS_SECONDS = 90;
 const SKILL = (process.argv[3] ?? "human") as "human" | "perfect";
+/**
+ * A person decides to fire this long before the hook gets there, going by how fast it's swinging right now.
+ * On a steady swing that works out; a squirming hook (Sandworm, Kraken) may surge or slacken in the meantime.
+ */
+const LOOK_AHEAD = 0.2;
 /** Human mode: aim error (std dev, radians) and thinking time per throw (seconds). */
 const AIM_ERROR = 0.04;
 const REACTION = 0.4;
@@ -56,6 +61,7 @@ interface RunEffects {
   value_mult: number;
   gem_value: number;
   loot_eaten: number;
+  swallow_chance: number;
   rock_value_per_weight: number;
   echo_chance: number;
   time_limit: number;
@@ -123,7 +129,7 @@ function money(item: SimItem, run: RunEffects): number {
   let base = m.category === "chest" ? item.value * CHEST_GOLD_SHARE : item.value;
   if (m.category === "rock" && run.rock_value_per_weight > 0) base = Math.max(base, run.rock_value_per_weight * item.weight);
   const gem = m.category === "gem" || m.holds_gem ? run.gem_value : 0;
-  return base * (1 + run.value_mult + gem) * (1 + run.crit_chance * (1 + run.crit_mult)) * (1 - run.loot_eaten);
+  return base * (1 + run.value_mult + gem) * (1 + run.crit_chance * (1 + run.crit_mult)) * (1 - run.loot_eaten) * (1 - run.swallow_chance);
 }
 
 /**
@@ -191,15 +197,30 @@ function aimAngle(item: SimItem, hook: Hook<SimItem>, p: HookParams, clock: numb
 
 /** Seconds until the swing passes `target` (from the hook's current swing phase). */
 function waitFor(hook: Hook<SimItem>, target: number, p: HookParams): number {
-  const phase = (hook as unknown as { swingTime: number }).swingTime;
-  const angleAt = (t: number) => p.maxAngle * Math.sin((phase + t) * p.swingSpeed);
-  let prev = angleAt(0) - target;
+  let prev = hook.angleIn(0) - target;
   for (let t = 1 / 240; t < (2 * Math.PI) / p.swingSpeed; t += 1 / 240) {
-    const diff = angleAt(t) - target;
+    const diff = hook.angleIn(t) - target;
     if (prev === 0 || prev * diff <= 0) return t;
     prev = diff;
   }
   return Infinity;
+}
+
+/** Where a person expects the swing to be `ahead` seconds from now: a swing like any other, as fast as it looks now. */
+function expected(hook: Hook<SimItem>, p: HookParams, ahead: number): number {
+  const phase = (seconds: number) => Math.asin(Math.max(-1, Math.min(1, hook.angleIn(seconds) / p.maxAngle)));
+  const step = 1 / 240;
+  const now = phase(0);
+  const rate = (now - phase(-step)) / step;
+  return p.maxAngle * Math.sin(now + rate * ahead);
+}
+
+/** How much faster than a steady swing the hook passes `angle`. */
+function hurry(hook: Hook<SimItem>, angle: number, p: HookParams): number {
+  const wait = waitFor(hook, angle, p);
+  if (wait === Infinity) return 1;
+  const speed = Math.abs(hook.angleIn(wait + 1 / 480) - hook.angleIn(wait - 1 / 480)) * 240;
+  return speed / Math.max(0.2, p.swingSpeed * Math.sqrt(Math.max(0, p.maxAngle ** 2 - angle ** 2)));
 }
 
 /** Test-fire at `angle` on a copy of the field: money and seconds until the hook is back. */
@@ -269,16 +290,24 @@ function playLevel(build: Build, level: Level): { money: number; throws: number;
     }
 
     // Wait for the swing to line up, then fire and play the throw out.
-    let prev = hook.angle - aimAt;
+    const squirming = SKILL === "human" && p.squirm > 0;
+    const seen = () => (squirming ? expected(hook, p, LOOK_AHEAD) : hook.angle);
+    if (squirming) aimAt += (aimAt - best.angle) * (hurry(hook, best.angle, p) - 1); // the same slip in time covers more of a faster swing
+    let prev = seen() - aimAt;
     let waited = 0;
     while (t < run.time_limit) {
       moveCreatures(field.items, t);
       hook.update(DT, field.items);
       t += DT;
       waited += DT;
-      const diff = hook.angle - aimAt;
+      const diff = seen() - aimAt;
       if (prev * diff <= 0 || waited > 6) break;
       prev = diff;
+    }
+    for (let ahead = 0; squirming && ahead < LOOK_AHEAD && t < run.time_limit; ahead += DT) {
+      moveCreatures(field.items, t);
+      hook.update(DT, field.items);
+      t += DT;
     }
     if (t >= run.time_limit) break;
     hook.fire();

@@ -83,6 +83,8 @@ class CollectResult:
     critical: bool
     trinket: Trinket | None = None
     eaten: int = 0
+    #: The Sandworm ate all of it: `eaten` is what it was worth.
+    swallowed: bool = False
     spawned: list[FieldItem] = field(default_factory=list)
     destroyed: list[int] = field(default_factory=list)
     refilled: str | None = None
@@ -387,18 +389,7 @@ def collect_item(
             _after_haul(run, item, content, result)
             return result
 
-    base = item.value
-    if category == "rock":
-        base *= 1 + e.rock_value
-    if category == "rock" and run.rock_value_per_weight > 0:
-        base = max(base, round(run.rock_value_per_weight * item.weight))
-    gem = mineral.category == "gem" or mineral.holds_gem or item.transmuted
-    extra = e.gem_value if gem else 0
-    if category == "creature":
-        extra += e.creature_value
-    if time_left is not None and time_left <= RUSH_SECONDS:
-        extra += e.rush_bonus
-    value = base * (1 + run.value_mult + extra)
+    value = _worth(run, item, mineral, time_left)
     sure = e.first_crit > 0 and not run.first_haul_done and not run.crits_disabled
     result.critical = sure or make_rng(run.seed, run.level, "crit", item.id).random() < run.crit_chance
     if e.lucky_seven > 0 and (run.hauls + 1) % LUCKY_EVERY == 0:
@@ -444,6 +435,40 @@ def collect_item(
     return result
 
 
+def _worth(run: RunState, item: FieldItem, mineral: Mineral, time_left: float | None) -> float:
+    """What an item pays before luck (critical hits, Lucky Seven) and before anyone takes a share."""
+    e = run.effects
+    category = _category(item, mineral)
+    base = item.value
+    if category == "rock":
+        base *= 1 + e.rock_value
+    if category == "rock" and run.rock_value_per_weight > 0:
+        base = max(base, round(run.rock_value_per_weight * item.weight))
+    gem = mineral.category == "gem" or mineral.holds_gem or item.transmuted
+    extra = e.gem_value if gem else 0
+    if category == "creature":
+        extra += e.creature_value
+    if time_left is not None and time_left <= RUSH_SECONDS:
+        extra += e.rush_bonus
+    return base * (1 + run.value_mult + extra)
+
+
+def _swallows(run: RunState, item_ids: list[int]) -> bool:
+    """Sandworm: now and then it eats all of a throw. Never one that holds a boss's heart: that fight is won."""
+    if run.effects.swallow_chance <= 0 or any(boss_engine.is_heart(run, item) for item in run.items if item.id in item_ids):
+        return False
+    return make_rng(run.seed, run.level, "swallow", item_ids[0]).random() < run.effects.swallow_chance
+
+
+def _swallow(run: RunState, item_id: int, content: GameContent, time_left: float | None) -> CollectResult:
+    """An item the Sandworm ate whole. It never reached the miner, so it pays nothing and sets nothing off."""
+    item, mineral = _find_collectable(run, item_id, content)
+    run.items.remove(item)
+    if item.id == run.bounty_id:
+        run.bounty_id = None
+    return CollectResult(value=0, critical=False, eaten=round(_worth(run, item, mineral, time_left)), swallowed=True)
+
+
 def collect_haul(
     run: RunState,
     item_ids: list[int],
@@ -460,6 +485,11 @@ def collect_haul(
         raise GameRuleError("The same item can't be in a haul twice")
     for item_id in item_ids:
         _find_collectable(run, item_id, content)
+    if item_ids and _swallows(run, item_ids):
+        boss_engine.move_to(run, boss_at)
+        for item_id in item_ids:
+            on_paid(item_id, _swallow(run, item_id, content, time_left))
+        return
     gone: set[int] = set()
     for item_id in item_ids:
         if item_id in gone:

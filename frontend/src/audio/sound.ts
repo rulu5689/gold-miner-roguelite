@@ -204,6 +204,14 @@ class Sound {
     this.noise(0.09, { type: "bandpass", freq: 1800, gain: 0.25, attack: 0.001, at: 0.09 });
   }
 
+  /** The Sandworm swallows a whole haul: down it goes, and a burp. */
+  gulp(): void {
+    this.tone(260, 0.2, { type: "sine", gain: 0.34, to: 70 });
+    this.tone(330, 0.16, { type: "sine", gain: 0.24, to: 85, at: 0.16 });
+    this.tone(96, 0.42, { type: "sawtooth", gain: 0.17, to: 62, at: 0.62, attack: 0.03, filter: 520 });
+    this.noise(0.36, { type: "bandpass", freq: 420, to: 210, q: 2.5, gain: 0.16, attack: 0.03, at: 0.64 });
+  }
+
   explosion(): void {
     this.noise(0.9, { type: "lowpass", freq: 1800, to: 120, gain: 0.55, attack: 0.002 });
     this.tone(90, 0.6, { type: "sine", gain: 0.5, to: 35 });

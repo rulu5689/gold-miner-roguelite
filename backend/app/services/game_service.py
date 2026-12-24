@@ -115,6 +115,7 @@ def _paid(run: RunState, result: game_engine.CollectResult) -> dict:
         crit_chance=run.crit_chance,
         gold_rush_items=run.gold_rush_items,
         eaten=result.eaten,
+        swallowed=result.swallowed,
         trinket=result.trinket,
         equipped=run.equipped,
         hook=run.hook,

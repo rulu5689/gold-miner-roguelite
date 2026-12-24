@@ -44,6 +44,7 @@ def describe(build: dict, content) -> dict:
             "value_mult": effects.value_mult,
             "gem_value": effects.gem_value,
             "loot_eaten": min(0.9, effects.loot_eaten),
+            "swallow_chance": effects.swallow_chance,
             "rock_value_per_weight": effects.rock_value_per_weight,
             "echo_chance": effects.echo_chance,
             "time_limit": LEVEL_DURATION_SECONDS + round(effects.time_bonus),

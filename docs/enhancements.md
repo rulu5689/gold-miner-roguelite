@@ -10,8 +10,8 @@ Ideas that change how the game plays, not just its numbers.
 
 | Name | Status | Kind | Max | Effect | Offer | Notes |
 |---|---|---|---|---|---|---|
-| Sandworm | live | hook form | 1 | Your hook becomes a giant sandworm: shoots 2.5x faster, reels 1.5x faster and bends toward treasure, but eats 22% of every haul | L3+, rare (0.4) | 钩子形态（每局只能有一种）。homing = 每秒最多转 0.25 弧度，只追前方 ±20° 内的金子/宝石/宝箱。Playtest: too strong at 2x reel and homing 0.5 (+36% money for a bot that aims like a person; Bore Drill +22%). Now +19%. The homing is nearly all of its worth: without it, +1% |
-| Kraken Tentacle | live | hook form | 1 | Your hook becomes a tentacle: grabs everything in its path, up to 2 items of any size (rocks too), and once a throw lashes out to snatch a small item up to 12 px away, but reels 15% slower | L3+, rare (0.4) | 钩子形态。抓到任何大小的物品都继续前进，直到抓满 2 个（有 Double Hook 时 3 个）。Was the strongest single pick (about +45% money with strength +1 and full reel speed); now +20% to +27%, like the Black Hole and Bore Drill |
+| Sandworm | live | hook form | 1 | Your hook becomes a giant sandworm: shoots 2.5x faster, reels 1.5x faster and bends toward treasure. But it squirms while you aim, eats 12% of every haul, and 1 throw in 10 it swallows the lot | L3+, rare (0.4) | 钩子形态（每局只能有一种）。homing = 每秒最多转 0.25 弧度，只追前方 ±20° 内的金子/宝石/宝箱。Playtest: too strong at 2x reel and homing 0.5 (+36% money for a bot that aims like a person; Bore Drill +22%). Now +19%. The homing is nearly all of its worth: without it, +1%. Later: squirm (harder to aim) and swallow_chance (a whole throw lost), with loot_eaten 0.22 -> 0.12 so it eats as much as before on average: +23% -> +14% |
+| Kraken Tentacle | live | hook form | 1 | Your hook becomes a tentacle: grabs everything in its path, up to 2 items of any size (rocks too), and once a throw lashes out to snatch a small item up to 12 px away. But it squirms while you aim and reels 15% slower | L3+, rare (0.4) | 钩子形态。抓到任何大小的物品都继续前进，直到抓满 2 个（有 Double Hook 时 3 个）。Was the strongest single pick (about +45% money with strength +1 and full reel speed); then +20% to +27%, like the Black Hole and Bore Drill. Later: squirm (harder to aim), +35% -> +20% in the same measurement |
 | Black Hole | live | hook form | 1 | Your hook becomes a tiny black hole: everything within 35 px is sucked in (rocks too, up to 2 items), but it shoots 45% slower and reels 20% slower | L4+, rare (0.3) | 钩子形态。吸力不挑：石头也会被吸进来（代价）。不吸炸药桶，太重的物品也吸不动。和 Double Hook 叠加容量 |
 | Bore Drill | live | hook form | 1 | Your hook becomes a drill: tears straight through rocks and keeps going (shredded rocks earn nothing) | L3+, rare (0.4) | 钩子形态。碰到石头（包括巨石）直接粉碎，不给钱，钩子继续前进；后端 /drill 接口验证 |
 | Midas Claw | live | hook form | 1 | Everything the claw touches turns to gold: rocks are worth as much as gold of the same weight, but critical hits are disabled | L4+, rare (0.3) | 钩子形态。Rocks pay $24 per unit of weight (small $72, large $216, boulder $480; boulders still need Heavy Duty). Tuned with the simulator ($50 at launch)。整局禁用暴击；持有时不再出现暴击类升级 |
@@ -366,20 +366,20 @@ What these do on that boss's level, on top of their normal effect. No boss needs
 | Loose Change | live | common | 10 | Start every level with $75 |  |
 | Rock Hammer | live | common | 10 | Rocks are worth three times as much |  |
 | Snake Boots | live | common | 8 | Snake bites don't cost you any time |  |
-| Miner's Watch | live | rare | 5 | Every level lasts 5 seconds longer |  |
-| Magnet Ring | live | rare | 5 | Small gold within 45 px of the hook is pulled in (1 item a throw) | 和 Magnetic Hook 叠加范围 |
-| Iron Winch | live | rare | 5 | Heavy loads slow you less |  |
-| Gem Pouch | live | rare | 5 | Gems are worth 25% more: diamonds, rubies, crystal shards, Diamond Moles | Alchemist's Touch 变出的宝石也算。模拟：普通局总收入约 +6%（Copper Coin 约 +4%） |
-| Old Camera | live | rare | 5 | Photo finish: when time runs out, the ground freezes, and the hook and your companions still bring home what they're after |  |
-| Four-Leaf Clover | live | rare | 5 | The first item you bring back every level is a critical hit |  |
-| Beast Whistle | live | rare | 5 | Creatures move 40% slower and are worth 50% more |  |
-| Blast Goggles | live | rare | 5 | Explosions are 25% bigger |  |
-| Golden Gloves | live | epic | 2 | Reel speed +10%, all items worth 10% more |  |
-| Ruby Amulet | live | epic | 2 | Critical hits pay x3 instead of x2 | 模拟：普通局约 +6%；3 层 Lucky Strike 时约 +23% |
-| Dynamite Belt | live | epic | 2 | +1 use per level for every active enhancement | 每个主动强化 +1 次，不按层数叠加 |
-| Smelling Salts | live | epic | 2 | Once a level, if time runs out before you've reached the goal, you get 8 more seconds |  |
-| Golden Goose | live | epic | 2 | A goose waddles along the surface and lays a golden egg worth $200 for every 10 items you bring back |  |
+| Miner's Watch | live | rare | 2 | Every level lasts 5 seconds longer |  |
+| Magnet Ring | live | rare | 2 | Small gold within 45 px of the hook is pulled in (1 item a throw) | 和 Magnetic Hook 叠加范围 |
+| Iron Winch | live | rare | 2 | Heavy loads slow you less |  |
+| Gem Pouch | live | rare | 2 | Gems are worth 25% more: diamonds, rubies, crystal shards, Diamond Moles | Alchemist's Touch 变出的宝石也算。模拟：普通局总收入约 +6%（Copper Coin 约 +4%） |
+| Old Camera | live | rare | 2 | Photo finish: when time runs out, the ground freezes, and the hook and your companions still bring home what they're after |  |
+| Four-Leaf Clover | live | rare | 2 | The first item you bring back every level is a critical hit |  |
+| Beast Whistle | live | rare | 2 | Creatures move 40% slower and are worth 50% more |  |
+| Blast Goggles | live | rare | 2 | Explosions are 25% bigger |  |
+| Golden Gloves | live | epic | 0.8 | Reel speed +10%, all items worth 10% more |  |
+| Ruby Amulet | live | epic | 0.8 | Critical hits pay x3 instead of x2 | 模拟：普通局约 +6%；3 层 Lucky Strike 时约 +23% |
+| Dynamite Belt | live | epic | 0.8 | +1 use per level for every active enhancement | 每个主动强化 +1 次，不按层数叠加 |
+| Smelling Salts | live | epic | 0.8 | Once a level, if time runs out before you've reached the goal, you get 8 more seconds |  |
+| Golden Goose | live | epic | 0.8 | A goose waddles along the surface and lays a golden egg worth $200 for every 10 items you bring back |  |
 | Midas Crown | live | legendary | 1 | All items are worth 30% more | King Rex wears it, and only he drops it (it was an ordinary chest trinket with +20% before) |
-| Titan Winch | live | legendary | 1 | Lift extra-heavy items, and heavy loads slow you much less | 和 Heavy Duty 同时拥有时效果叠加 |
-| Hourglass of Ages | live | legendary | 1 | Every level lasts 15 seconds longer |  |
-| Loaded Dice | live | legendary | 1 | Critical hit chance +10%, and critical hits pay x3 instead of x2 |  |
+| Titan Winch | live | legendary | 0.4 | Lift extra-heavy items, and heavy loads slow you much less | 和 Heavy Duty 同时拥有时效果叠加 |
+| Hourglass of Ages | live | legendary | 0.4 | Every level lasts 15 seconds longer |  |
+| Loaded Dice | live | legendary | 0.4 | Critical hit chance +10%, and critical hits pay x3 instead of x2 |  |

@@ -1320,6 +1320,7 @@ export class GameScene extends Phaser.Scene {
 
   /** Everything a throw brought back goes to the backend together, and pays out one item after the other. */
   private collect(items: HookItem[]): void {
+    const textures = items.flatMap((item) => this.sprites.get(item.id)?.texture.key ?? []);
     items.forEach((item) => this.swallow(item.id));
     const at = this.bossAt;
     const timeLeft = this.timeLeft;
@@ -1328,6 +1329,11 @@ export class GameScene extends Phaser.Scene {
       return ids.length > 0 ? (await this.api.haul(this.run.run_id, ids, items.length, at, timeLeft)).items : [];
     };
     void this.send(pay).then((paid) => {
+      if (paid.some((res) => res.swallowed)) {
+        items.forEach((item) => this.gone.add(item.id));
+        this.eatenWhole(textures, paid.reduce((sum, res) => sum + res.eaten, 0));
+        return;
+      }
       paid.forEach((res, i) => {
         const item = items.find((other) => other.id === res.item_id)!;
         this.trackHaul(item, res);
@@ -1338,6 +1344,30 @@ export class GameScene extends Phaser.Scene {
         if (res.boss_defeated) this.bossDefeated();
       });
     });
+  }
+
+  /** The Sandworm swallowed the whole throw: it goes from the winch straight down its throat, and nothing is paid. */
+  private eatenWhole(textures: readonly string[], worth: number): void {
+    this.hookView.swallow();
+    this.miner.flinch();
+    sound.gulp();
+    textures.forEach((texture, i) => {
+      const loot = this.add.image(HOOK_ORIGIN.x, HOOK_ORIGIN.y, texture).setDepth(HOOK_DEPTH + 0.5).setScale(0.8 / ART_SCALE);
+      this.tweens.addCounter({
+        from: 0,
+        to: 1,
+        delay: i * 70,
+        duration: 240,
+        ease: "Quad.in",
+        onUpdate: (tween) => {
+          const k = tween.getValue() ?? 1;
+          const { tipX, tipY } = this.hook; // its mouth keeps moving
+          loot.setPosition(HOOK_ORIGIN.x + (tipX - HOOK_ORIGIN.x) * k, HOOK_ORIGIN.y + (tipY - HOOK_ORIGIN.y) * k).setScale((0.8 - 0.55 * k) / ART_SCALE);
+        },
+        onComplete: () => loot.destroy(),
+      });
+    });
+    this.popup(`GULP! The worm ate it all  -$${worth}`, "#ff8a80", HOOK_ORIGIN.x, GROUND_Y + 100, 32);
   }
 
   /** What an item changed: the run, the hook, the field. */
@@ -2236,7 +2266,7 @@ export class GameScene extends Phaser.Scene {
     }
     this.hookView.draw(
       dt,
-      { tipX, tipY, angle: h.state === "swinging" ? h.angle : h.heading, path, grip: this.clawGrip },
+      { tipX, tipY, angle: h.state === "swinging" ? h.angle : h.heading, path, grip: this.clawGrip, aiming: h.state === "swinging" },
       { form: this.run.hook_form, magnet: level, pull: h.state === "shooting" ? params.vacuumRadius : 0, pebbles: h.pebbles },
       lashes,
     );

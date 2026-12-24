@@ -58,10 +58,12 @@ export interface Effects {
   orbiters: number;
   phase: number;
   aim_line: number;
+  squirm: number;
   crit_mult: number;
   gem_value: number;
   extra_charges: number;
   loot_eaten: number;
+  swallow_chance: number;
   rock_value_per_weight: number;
   no_crit: number;
   // Run-level payloads and triggers (see backend app/schemas/upgrade.py)
@@ -204,6 +206,7 @@ export interface HookModifiers {
   magnet_all: number;
   reach: number;
   aim_line: number;
+  squirm: number;
 }
 
 /** A transformation from register 3: own `needs` of its members and you transform. */
@@ -468,6 +471,8 @@ export interface CollectResult {
   crit_chance: number;
   gold_rush_items: number;
   eaten: number;
+  /** The Sandworm ate this whole throw: `eaten` is what it was worth. */
+  swallowed: boolean;
   trinket: Trinket | null;
   /** The trinkets in use now. */
   equipped: string[];

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { Hook, type Grabbable } from "../src/entities/Hook";
-import { applyModifiers, DEFAULT_HOOK_PARAMS, type HookParams } from "../src/game/hookParams";
+import { applyModifiers, DEFAULT_HOOK_PARAMS, levelHook, type HookParams } from "../src/game/hookParams";
+import type { HookModifiers } from "../src/game/types";
 
 type Item = Grabbable & { name: string };
 const bounds = { width: 960, height: 540 };
@@ -170,6 +171,7 @@ describe("Hook upgrades", () => {
       magnet_all: 1,
       reach: 28,
       aim_line: 1,
+      squirm: 0.5,
     });
     expect([params.lodestoneRadius, params.magnetAll, params.reach, params.aimLine]).toEqual([40, true, 28, true]);
     expect(params.reelSpeed).toBeCloseTo(DEFAULT_HOOK_PARAMS.reelSpeed * 1.2);
@@ -198,6 +200,57 @@ describe("Hook active support", () => {
     expect(hook.carried).toEqual([a, b]);
     hook.drop([a]);
     expect(hook.carried).toEqual([b]);
+  });
+});
+
+describe("Squirming hooks (Sandworm, Kraken)", () => {
+  const swing = (squirm: number, seconds = 30) => {
+    const hook = makeHook({ squirm });
+    return Array.from({ length: seconds * 60 }, () => {
+      hook.update(1 / 60, []);
+      return hook.angle;
+    });
+  };
+  const max = DEFAULT_HOOK_PARAMS.maxAngle;
+  /** How fast the swing goes through its cycle, frame by frame (1 = a steady swing), away from the turning points. */
+  const pace = (angles: number[]) =>
+    angles.slice(1).flatMap((angle, i) => {
+      const [from, to] = [Math.asin(angles[i] / max), Math.asin(angle / max)];
+      return Math.max(Math.abs(from), Math.abs(to)) < 1.2 ? [(Math.abs(to - from) * 60) / DEFAULT_HOOK_PARAMS.swingSpeed] : [];
+    });
+
+  it("a normal hook swings steadily", () => {
+    for (const p of pace(swing(0))) expect(p).toBeCloseTo(1, 5);
+  });
+
+  it("surges and slackens, a bit faster overall, but never stops or turns back early", () => {
+    const paces = pace(swing(0.55));
+    expect(Math.max(...paces)).toBeGreaterThan(1.35);
+    expect(Math.min(...paces)).toBeLessThan(0.9);
+    expect(Math.min(...paces)).toBeGreaterThan(0.6);
+    const average = paces.reduce((sum, p) => sum + p, 0) / paces.length;
+    expect(average).toBeGreaterThan(1.05);
+    expect(average).toBeLessThan(1.3);
+  });
+
+  it("keeps to the usual arc, so everything can still be reached", () => {
+    const angles = swing(0.55);
+    expect(Math.max(...angles)).toBeLessThanOrEqual(max + 1e-9);
+    expect(Math.max(...angles)).toBeGreaterThan(max * 0.99);
+    expect(Math.min(...angles)).toBeLessThan(-max * 0.99);
+  });
+
+  it("calms down in a boss fight", () => {
+    const mods = { squirm: 0.55, wave: 0 } as HookModifiers;
+    expect(levelHook(mods, false).squirm).toBe(0.55);
+    expect(levelHook(mods, true).squirm).toBeLessThan(0.3);
+  });
+
+  it("goes where angleIn says", () => {
+    const hook = makeHook({ squirm: 0.55 });
+    const soon = hook.angleIn(0.5);
+    for (let i = 0; i < 30; i++) hook.update(1 / 60, []);
+    expect(hook.angle).toBeCloseTo(soon, 6);
   });
 });
 
