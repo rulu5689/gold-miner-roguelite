@@ -7,7 +7,6 @@ from app.engine import game_engine
 from app.schemas.boss import BurglarState
 from app.schemas.run import (
     BossActionResponse,
-    ChargedItem,
     CollectedItem,
     CollectResponse,
     CompanionRequest,
@@ -59,9 +58,9 @@ def resume(run_id: str) -> RunState:
     return run
 
 
-def grab(run_id: str, item_id: int, boss_at: float | None = None) -> GrabResponse:
+def grab(run_id: str, item_id: int, boss_at: float | None = None, dynamo: bool = False) -> GrabResponse:
     run = store.get(run_id)
-    result = game_engine.grab(run, item_id, game_content(), boss_at)
+    result = game_engine.grab(run, item_id, game_content(), boss_at, dynamo)
     store.save(run)
     return GrabResponse(
         item_id=item_id,
@@ -70,6 +69,7 @@ def grab(run_id: str, item_id: int, boss_at: float | None = None) -> GrabRespons
         petrified=result.petrified,
         echoed=result.echoed,
         lightning=result.lightning,
+        dynamo=run.dynamo,
         static_charge=run.static_charge,
         time_bonus=result.time_bonus,
         destroyed_ids=result.destroyed,
@@ -126,7 +126,6 @@ def _paid(run: RunState, result: game_engine.CollectResult) -> dict:
         refilled=result.refilled,
         charges_added=result.charges_added,
         hot=result.hot,
-        charged=_charged(result.charged),
         dynamo=run.dynamo,
         bonus=result.bonus,
         bonus_reason=result.bonus_reason,
@@ -199,12 +198,8 @@ def companion(run_id: str, body: CompanionRequest) -> CompanionResponse:
     result = game_engine.companion(run, body.who, body.item_id, game_content())
     store.save(run)
     return CompanionResponse(
-        who=body.who, item_id=body.item_id, value=result.paid, money=run.money, spawned=result.spawned, charged=_charged(result.charged)
+        who=body.who, item_id=body.item_id, value=result.paid, money=run.money, spawned=result.spawned
     )
-
-
-def _charged(items: list[FieldItem]) -> list[ChargedItem]:
-    return [ChargedItem(item_id=item.id, value=item.value) for item in items]
 
 
 def use_active(run_id: str, body: UseActiveRequest) -> UseActiveResponse:
@@ -220,7 +215,6 @@ def use_active(run_id: str, body: UseActiveRequest) -> UseActiveResponse:
         spawned=result.spawned,
         gold_rush_items=run.gold_rush_items,
         revalued=result.revalued,
-        charged=_charged(result.charged),
         paid=result.paid,
         money=run.money,
         burglar=_burglar(run),

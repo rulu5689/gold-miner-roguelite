@@ -25,12 +25,14 @@ describe("GameApi", () => {
     const api = new GameApi("http://api.test", fakeFetch);
     await api.haul("abc", [7], 3);
     await api.grab("abc", 8);
+    await api.grab("abc", 9, undefined, true);
     await api.goldRain("abc");
     await api.haul("abc", [7], 1, undefined, 8.5);
     await api.companion("abc", "mole", 12);
     expect(calls).toEqual([
       { url: "http://api.test/game/runs/abc/haul", body: { item_ids: [7], haul_size: 3 } },
-      { url: "http://api.test/game/runs/abc/grab", body: { item_id: 8 } },
+      { url: "http://api.test/game/runs/abc/grab", body: { item_id: 8, dynamo: false } },
+      { url: "http://api.test/game/runs/abc/grab", body: { item_id: 9, dynamo: true } },
       { url: "http://api.test/game/runs/abc/gold-rain", body: undefined },
       { url: "http://api.test/game/runs/abc/haul", body: { item_ids: [7], haul_size: 1, time_left: 8.5 } },
       { url: "http://api.test/game/runs/abc/companion", body: { who: "mole", item_id: 12 } },

@@ -141,11 +141,11 @@ class Effects(BaseModel):
     static_charges: float = 0
     #: Chain Lightning: once a throw, grabbing a gem pulls the nearest other gem within this many px along.
     gem_lightning: float = 0
-    #: Dynamo: every this much weight brought back, lightning charges a treasure (see engine/lightning.py).
+    #: Dynamo: after this much weight brought back, the next grab sends a bolt down the rope that pulls in treasure.
     dynamo: float = 0
-    #: Storm in a Bottle: treasures charged at the start of every level.
+    #: Storm in a Bottle: gems that lightning pulls onto the hook on the first throw of every level.
     opening_bolts: float = 0
-    #: Superconductor: every bolt leaps on to this many more treasures (one that pulls: once a throw).
+    #: Superconductor: every bolt leaps on to one more treasure within this many px (once a throw).
     conduct: float = 0
     #: Prism Claw: grabbing a gem boosts the 3 nearest gold nuggets by this share.
     prism_boost: float = 0
@@ -230,7 +230,7 @@ class Effects(BaseModel):
     mole: float = 0
     #: Rock Golem companion: 1 = a little golem stomps a rock to pieces every few seconds.
     golem: float = 0
-    #: Storm Cloud: 1 = a little cloud strikes a treasure every few seconds and charges it.
+    #: Storm Cloud: every this many seconds a little cloud strikes the treasure below it and pulls it onto the hook.
     storm_cloud: float = 0
     #: Golden Goose: it lays a golden egg every this many items brought back.
     goose_every: float = 0
@@ -259,8 +259,8 @@ class Effects(BaseModel):
     @property
     def extra_items(self) -> float:
         """How many more items a throw can bring back at most (Chain Hook's leap is one, and so is a bolt that pulls)."""
-        leaps = sum(effect > 0 for effect in (self.chain_radius, self.static_charges, self.gem_lightning))
-        return self.capacity + self.stick_capacity + self.conduct + leaps
+        leaps = sum(effect > 0 for effect in (self.chain_radius, self.static_charges, self.gem_lightning, self.dynamo, self.storm_cloud, self.conduct))
+        return self.capacity + self.stick_capacity + self.opening_bolts + leaps
 
 
 class Enhancement(BaseModel):

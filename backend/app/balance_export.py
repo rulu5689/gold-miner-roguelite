@@ -21,8 +21,8 @@ from app.services.content import game_content, load_enhancements
 def builds(content) -> list[dict]:
     out: list[dict] = [{"name": "Plain hook", "group": "baseline", "upgrades": {}, "trinkets": []}]
     for u in content.upgrades:
-        if u.kind != "passive":
-            continue  # actives need their own bot logic; not simulated yet
+        if u.kind != "passive" and u.id != "thunderbolt":
+            continue  # actives need their own bot logic; the others are not simulated yet
         group = "hook form" if u.hook_form else ("planned (ready)" if u.status == "planned" else "passive")
         out.append({"name": u.name, "group": group, "upgrades": {u.id: 1}, "trinkets": []})
         if u.max_stacks > 1:
@@ -48,6 +48,7 @@ def describe(build: dict, content) -> dict:
             "rock_value_per_weight": effects.rock_value_per_weight,
             "echo_chance": effects.echo_chance,
             **{name: getattr(effects, name) for name in ("static_charges", "gem_lightning", "dynamo", "opening_bolts", "conduct", "storm_cloud")},
+            "thunderbolts": build["upgrades"].get("thunderbolt", 0) * (content.upgrades_by_id["thunderbolt"].charges or 0),
             "time_limit": LEVEL_DURATION_SECONDS + round(effects.time_bonus),
         },
     }

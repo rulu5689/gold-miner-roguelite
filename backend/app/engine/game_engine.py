@@ -11,7 +11,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 
 from app.core.rng import make_rng
-from app.engine import boss_engine, burglar, fossil, lightning, market
+from app.engine import boss_engine, burglar, fossil, market
 from app.engine.difficulty_engine import LEVEL_DURATION_SECONDS
 from app.engine.game_content import GameContent
 from app.engine.level_engine import FIELD_AREA, WORLD_WIDTH, LevelLayout, build_level, into_reach, pick_archetype, shatter_positions
@@ -96,7 +96,6 @@ class CollectResult:
     time_bonus: float = 0
     lucky: bool = False
     bounty: bool = False
-    charged: list[FieldItem] = field(default_factory=list)
 
     def add_bonus(self, amount: int, reason: str) -> None:
         self.bonus += amount
@@ -123,7 +122,6 @@ class BlastResult:
     destroyed: list[int]
     spawned: list[FieldItem]
     paid: int = 0
-    charged: list[FieldItem] = field(default_factory=list)
 
 
 @dataclass
@@ -133,7 +131,6 @@ class ActiveResult:
     spawned: list[FieldItem] = field(default_factory=list)
     revalued: dict[int, int] = field(default_factory=dict)
     paid: int = 0
-    charged: list[FieldItem] = field(default_factory=list)
 
 
 @dataclass
@@ -176,18 +173,17 @@ def can_continue(run: RunState, content: GameContent) -> bool:
     )
 
 
-def _forget_removed(run: RunState, content: GameContent) -> None:
-    """Enhancements and trinkets that left the game since the run was saved leave the run too."""
-    on_sale = [o.upgrade.id for o in run.market.offers] if run.market else []
-    if all(u in content.upgrades_by_id for u in [*run.upgrades, *(u.id for u in run.upgrade_choices), *on_sale]) and all(
-        t in content.trinkets_by_id for t in run.trinkets
-    ):
-        return
-    run.upgrades = {uid: n for uid, n in run.upgrades.items() if uid in content.upgrades_by_id}
-    run.active_charges = {uid: n for uid, n in run.active_charges.items() if uid in content.upgrades_by_id}
-    run.upgrade_choices = [u for u in run.upgrade_choices if u.id in content.upgrades_by_id]
+def _catch_up(run: RunState, content: GameContent) -> None:
+    """Saved runs outlive updates: enhancements and trinkets that left the game leave the run too, and the
+    others do (and say) what they do now."""
+    known = content.upgrades_by_id
+    run.upgrades = {uid: n for uid, n in run.upgrades.items() if uid in known}
+    run.active_charges = {uid: n for uid, n in run.active_charges.items() if uid in known}
+    run.upgrade_choices = [known[u.id] for u in run.upgrade_choices if u.id in known]
     if run.market:
-        run.market.offers = [o for o in run.market.offers if o.upgrade.id in content.upgrades_by_id]
+        run.market.offers = [o for o in run.market.offers if o.upgrade.id in known]
+        for offer in run.market.offers:
+            offer.upgrade = known[offer.upgrade.id]
     run.trinkets = [t for t in run.trinkets if t in content.trinkets_by_id]
     run.equipped = [t for t in run.equipped if t in content.trinkets_by_id]
     _recompute(run, content)
@@ -196,7 +192,7 @@ def _forget_removed(run: RunState, content: GameContent) -> None:
 def resume(run: RunState, content: GameContent) -> None:
     """The player left in the middle of something and is back: the hook starts empty, so what it held is
     on the field again, and a burglar is in his burrow."""
-    _forget_removed(run, content)
+    _catch_up(run, content)
     for item in run.items:
         item.hooked = False
     if run.boss and run.boss.burglar and not run.boss.defeated:
@@ -267,9 +263,10 @@ def new_practice_run(
 # --- Grabbing (payloads) -------------------------------------------------------------------------
 
 
-def grab(run: RunState, item_id: int, content: GameContent, boss_at: float | None = None) -> GrabResult:
+def grab(run: RunState, item_id: int, content: GameContent, boss_at: float | None = None, dynamo: bool = False) -> GrabResult:
     """The hook grabbed an item (treasure or rock). Applies on-grab effects; the item stays on the field
-    until it is collected. `boss_at`: how far a boss snake had slid (it moves, and blasts need to know)."""
+    until it is collected. `boss_at`: how far a boss snake had slid (it moves, and blasts need to know).
+    `dynamo`: the full Dynamo let go, and its bolt pulled something along."""
     item = _find_item(run, item_id)
     mineral = content.minerals_by_id[item.mineral_id]
     if mineral.category in ("explosive", "crystal") or (mineral.category == "hazard" and not run.effects.charm_snakes):
@@ -279,6 +276,10 @@ def grab(run: RunState, item_id: int, content: GameContent, boss_at: float | Non
     item.behind = item.bone = None  # off the snake or the skeleton, onto the hook
     item.hooked = True
     e = run.effects
+    if dynamo:
+        if e.dynamo <= 0 or run.dynamo < e.dynamo:
+            raise GameRuleError("The dynamo isn't full")
+        run.dynamo = 0
     if mineral.category == "hazard":
         item.value = int(e.charm_snakes)
     result = GrabResult(value=item.value)
@@ -300,14 +301,11 @@ def grab(run: RunState, item_id: int, content: GameContent, boss_at: float | Non
             result.transmuted = True
         elif roll < 2 * e.transmute_chance:
             item.value = stone_value(item.weight)
-            item.petrified, item.charged = True, False
+            item.petrified = True
             result.petrified = True
     if e.echo_chance > 0 and is_high_value(item, mineral) and make_rng(run.seed, run.level, "echo", item.id).random() < e.echo_chance:
         motion = item.motion.model_copy(update={"phase": item.motion.phase + math.pi}) if item.motion else None
-        copies = _spawn(run, content, item.mineral_id, [(item.x, item.y)], motion=motion, value=item.value)
-        for copy in copies:
-            copy.charged = item.charged  # (its value has it already)
-        result.spawned += copies
+        result.spawned += _spawn(run, content, item.mineral_id, [(item.x, item.y)], motion=motion, value=item.value)
         result.echoed = True
     if mineral.category == "gem" and e.prism_boost > 0:
         nuggets = sorted(
@@ -543,10 +541,7 @@ def _after_haul(run: RunState, item: FieldItem, content: GameContent, result: Co
     run.hauls += 1
     run.first_haul_done = True
     if e.dynamo > 0:
-        run.dynamo += item.weight
-        if run.dynamo >= e.dynamo:
-            result.charged = lightning.strike_best(run, content)
-            run.dynamo = min(run.dynamo - e.dynamo, e.dynamo) if result.charged else e.dynamo  # nothing to strike: it waits
+        run.dynamo = min(run.dynamo + item.weight, e.dynamo)  # full: it waits for a grab with treasure around
     if e.goose_every > 0 and run.hauls % _sooner(run, e.goose_every) == 0:
         run.money += GOOSE_EGG
         result.add_bonus(GOOSE_EGG, "Golden egg")
@@ -608,13 +603,12 @@ def drill_item(run: RunState, item_id: int, content: GameContent, boss_at: float
 
 def companion(run: RunState, who: str, item_id: int, content: GameContent) -> BlastResult:
     """A companion got to work on an item the hook doesn't have: the mole brings a small nugget home (it
-    pays what it's worth, and doesn't count as a haul), the golem stomps a rock and leaves a nugget, the
-    mimic pup runs off with a loose bone of King Rex's (to chew on: it pays nothing), and the storm cloud
-    strikes a treasure (it stays where it is, worth more)."""
+    pays what it's worth, and doesn't count as a haul), the golem stomps a rock and leaves a nugget, and
+    the mimic pup runs off with a loose bone of King Rex's (to chew on: it pays nothing)."""
     item = _find_item(run, item_id)
     mineral = content.minerals_by_id[item.mineral_id]
     e = run.effects
-    if {"mole": e.mole, "golem": e.golem, "pup": e.fetch_bones, "cloud": e.storm_cloud}[who] <= 0:
+    if {"mole": e.mole, "golem": e.golem, "pup": e.fetch_bones}[who] <= 0:
         raise GameRuleError(f"No {who} on this run")
     used = run.companion_uses.get(who, 0)
     if used >= COMPANION_USES * (1 + e.companion_speed):
@@ -627,11 +621,7 @@ def companion(run: RunState, who: str, item_id: int, content: GameContent) -> Bl
         raise GameRuleError("The golem only stomps loose rocks")
     if who == "pup" and not fossil.is_loose_bone(run, item):
         raise GameRuleError("The pup only wants loose bones")
-    if who == "cloud" and not lightning.can_charge(run, item, content):
-        return BlastResult(destroyed=[], spawned=[])  # another bolt was quicker
     run.companion_uses[who] = used + 1
-    if who == "cloud":
-        return BlastResult(destroyed=[], spawned=[], charged=lightning.strike(run, item, content))
     run.items.remove(item)
     if who == "golem":
         return BlastResult(destroyed=[item.id], spawned=_spawn(run, content, NUGGET, [(item.x, item.y)]))
@@ -721,6 +711,7 @@ def use_active(
             if content.minerals_by_id[rock.mineral_id].spawns:  # not off a boss
                 result.spawned = _spawn(run, content, NUGGET, [(rock.x, rock.y)] * int(params["nuggets"]))
         case "thunderbolt":
+            # The treasure it pulls up stays listed until it arrives: then it's a haul like any other
             hit = [_find_item(run, i) for i in item_ids or []]
             rocks = [i for i in hit if content.minerals_by_id[i.mineral_id].category == "rock"]
             treasure = [i for i in hit if i not in rocks]
@@ -728,13 +719,15 @@ def use_active(
                 raise GameRuleError("The bolt needs something to hit")
             if any(rock.hooked or not content.minerals_by_id[rock.mineral_id].spawns for rock in rocks):
                 raise GameRuleError("The bolt only bursts loose rocks")  # it runs off a boss's armour
-            if len(treasure) > 1:
-                raise GameRuleError("The bolt charges one treasure")
+            if len(treasure) > 1 + (run.effects.conduct > 0):
+                raise GameRuleError("The bolt pulls up one treasure")
+            if any(i.hooked or _find_collectable(run, i.id, content)[1].category not in TREASURE for i in treasure):
+                raise GameRuleError("The bolt only pulls up treasure")
             run.items = [i for i in run.items if i not in rocks]
             result.destroyed_ids = [rock.id for rock in rocks]
             result.paid = _pay_for_rubble(run, rocks)
-            fresh = [i for i in treasure if lightning.can_charge(run, i, content)]  # (another bolt may have been quicker)
-            result.charged = lightning.strike(run, fresh[0], content) if fresh else lightning.leap(run, hit[-1].x, hit[-1].y, content)
+            for item in treasure:
+                item.hooked = True
         case "add_time" | "boost_reel":
             pass  # Timer and reel speed live in the frontend; the backend only counts the use.
         case _:
@@ -919,8 +912,6 @@ def _start_level(run: RunState, content: GameContent) -> None:
         ]
         if wanted:
             run.bounty_id = make_rng(run.seed, run.level, "bounty").choice(wanted)
-    for _ in range(int(run.effects.opening_bolts)):
-        lightning.strike_best(run, content)
 
 
 def _deep_spot(run: RunState, radius: float) -> tuple[float, float]:

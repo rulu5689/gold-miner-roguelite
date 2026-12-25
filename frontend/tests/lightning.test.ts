@@ -1,50 +1,34 @@
 import { describe, expect, it } from "vitest";
-import { boltPath, boltsFor, canCharge, nearestFirst, underCloud } from "../src/game/lightning";
+import { bestAround, boltPath, DYNAMO_REACH, leapFrom, nearestFirst, underCloud } from "../src/game/lightning";
 
 const thing = (name: string, x: number, y: number, radius = 20) => ({ name, x, y, radius });
 type Thing = ReturnType<typeof thing>;
 
-describe("what lightning can charge", () => {
-  const gold = { value: 400, weight: 8 };
-
-  it("loose treasure worth $100 or more that the hook can lift", () => {
-    expect(canCharge(gold, "gold", 10)).toBe(true);
-    expect(canCharge({ value: 500, weight: 1 }, "gem", 10)).toBe(true);
-    expect(canCharge({ value: 50, weight: 1 }, "gold", 10)).toBe(false);
-    expect(canCharge({ value: 650, weight: 16 }, "gold", 10)).toBe(false);
-    for (const category of ["rock", "chest", "crystal", "pot", "explosive", "boss"] as const) expect(canCharge(gold, category, 10)).toBe(false);
-  });
-
-  it("once, and nothing that a boss wears", () => {
-    expect(canCharge({ ...gold, charged: true }, "gold", 10)).toBe(false);
-    expect(canCharge({ ...gold, petrified: true }, "gold", 10)).toBe(false);
-    expect(canCharge({ ...gold, bone: "belly" }, "gem", 10)).toBe(false);
-    expect(canCharge({ ...gold, behind: 0 }, "gem", 10)).toBe(false);
+describe("the storm cloud", () => {
+  it("strikes the first thing below it, or else the nearest to the side", () => {
+    const field = [{ x: 900, y: 700, name: "deep" }, { x: 1010, y: 400, name: "high" }, { x: 1400, y: 300, name: "aside" }];
+    expect(underCloud(920, field)?.name).toBe("high");
+    expect(underCloud(1700, field)?.name).toBe("aside");
+    expect(underCloud(600, field)?.name).toBe("deep");
+    expect(underCloud(600, [])).toBeNull();
   });
 });
 
-describe("the storm cloud", () => {
-  it("strikes the best thing below it, or else the nearest to the side", () => {
-    const field = [{ x: 900, value: 150 }, { x: 1010, value: 800 }, { x: 1400, value: 900 }];
-    expect(underCloud(920, field)?.value).toBe(800);
-    expect(underCloud(1700, field)?.value).toBe(900);
-    expect(underCloud(600, field)?.value).toBe(150);
-    expect(underCloud(600, [])).toBeNull();
-  });
+it("a full Dynamo pulls in the most valuable thing around the hook", () => {
+  const field = [{ x: 550, y: 500, value: 100 }, { x: 600, y: 600, value: 400 }, { x: 500 + DYNAMO_REACH + 1, y: 500, value: 800 }];
+  expect(bestAround({ x: 500, y: 500 }, field)?.value).toBe(400);
+  expect(bestAround({ x: 500, y: 100 }, field)).toBeNull();
+});
+
+it("a Superconductor's bolt leaps on to the nearest other thing, not too far", () => {
+  const field = [thing("struck", 500, 500), thing("far", 640, 500), thing("near", 500, 400)];
+  expect(leapFrom(field[0], field, 150)?.name).toBe("near");
+  expect(leapFrom(field[1], field, 139)).toBeNull();
 });
 
 it("a bolt jumps to the nearest first", () => {
   const field = [thing("far", 900, 0), thing("near", 100, 0), thing("no", 10, 0)];
   expect(nearestFirst({ x: 0, y: 0 }, field, (t) => t.name !== "no").map((t) => t.name)).toEqual(["near", "far"]);
-});
-
-it("tells which of a Superconductor's bolts hit what", () => {
-  const at = (name: string, x: number, value: number) => ({ name, x, y: 0, value });
-  const struck = [at("ruby", 500, 750), at("gold", 1300, 600), at("diamond", 460, 1200), at("ruby 2", 1200, 750)];
-  const names = (leaps: number) => boltsFor(struck, leaps).map((bolt) => bolt.map((t) => t.name));
-  expect(names(1)).toEqual([["diamond", "ruby"], ["ruby 2", "gold"]]);
-  expect(names(0)).toEqual([["diamond"], ["ruby"], ["ruby 2"], ["gold"]]);
-  expect(boltsFor([], 1)).toEqual([]);
 });
 
 describe("Thunderbolt", () => {

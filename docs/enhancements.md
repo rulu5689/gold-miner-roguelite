@@ -96,9 +96,9 @@ Ideas that change how the game plays, not just its numbers.
 | Echo Grab | live | passive | 1 | When you grab something precious (a gem, a chest, or a find worth $500 or more), there's a 25% chance it leaves a copy behind |  | Live. Used to be 12% of all grabs, rocks and small nuggets included, whose copies weren't worth a throw. Simulator: +6% money (12% would be +2%). |
 | Leech Line | live | passive | 2 | Every treasure you grab adds 0.6 seconds to the clock |  | Balance: ~+8 s per level for an active player; survival, not speed. Live (the simulator does not model it). |
 | Chain Lightning | live | passive | 1 | Grabbing a gem sends lightning to the nearest other gem within 250 px, and it comes along (1 a throw) | L3+, rare (0.8) | Counts toward Superconductor. Used to be planned as 'also grabs every other gem', which the +1 rule doesn't allow. The frontend picks the gem. |
-| Storm Cloud | live | passive | 1 | A little storm cloud hangs over the mine. Every 10 seconds lightning strikes a treasure below it, and struck treasure is worth 50% more | L2+, rare (0.8) | Counts toward Superconductor. It strikes what's worth at least $100 and isn't charged yet, the most valuable thing under it first. |
-| Dynamo | live | passive | 1 | Reeling in makes electricity, and heavy loads (rocks too) make more. When it's full, lightning strikes the most valuable treasure, and that's worth 50% more |  | Counts toward Superconductor. Full after 15 weight (a small nugget is 1, a large rock 9, a boulder 20). What is charged already doesn't count; with nothing to strike it stays full and waits. |
-| Thunderbolt | live | active, 2/level | 2 | Lightning shoots out where the hook points: rocks in its way burst, and the first treasure it reaches is worth 50% more |  | Counts toward Superconductor. The frontend finds what's in the way, the backend checks it. It passes over TNT and runs off a boss's armour. |
+| Storm Cloud | live | passive | 1 | A little storm cloud drifts over the mine. Every 20 seconds its lightning strikes the first treasure below it and pulls it onto your hook | L2+, rare (0.8) | Counts toward Superconductor. The highest treasure within 170 px to either side of it. Ready while the hook is home, it holds back until the next throw. The frontend picks the treasure. |
+| Dynamo | live | passive | 1 | Reeling in makes electricity, and heavy loads (rocks too) make more. When it's full, your next grab sends lightning down the rope that pulls in the most valuable treasure within 200 px |  | Counts toward Superconductor. Full after 40 weight (a small nugget is 1, a large rock 9, a boulder 20). With no treasure around the hook it stays full and waits for a better grab. |
+| Thunderbolt | live | active, 1/level | 2 | Lightning shoots out where the hook points: rocks in its way burst, and the first treasure it reaches flies straight up to you |  | Counts toward Superconductor. The frontend finds what's in the way, the backend checks it. It passes over TNT and whatever is too heavy, and runs off a boss's armour. The treasure is a haul of its own. |
 | Prism Claw | live | passive | 1 | Grabbing a gem makes the 3 nearest gold nuggets shimmer: they're worth +50% this level |  | Balance: rewards gem-first routes. Live (the simulator does not model it). |
 | Coin Fountain | live | passive | 1 | Every 5th haul sprays 5 small gold nuggets back into the field near the surface |  | Balance: ~+$250 per fountain, and they land in easy reach. Live (the simulator does not model it). |
 | Hot Streak | live | passive | 1 | Three treasure hauls in a row make your next throw reel at triple speed |  | Balance: rewards accurate players; resets on any rock or miss. Live (the simulator does not model it). |
@@ -280,7 +280,7 @@ Own enough different items of one family and you transform.
 | Tycoon | greed | 3 of 8 | Midas Touch, Greedy Gut, Tithe Shrine, Coin Fountain, Interest, Gold Rush, Jackpot Bell, Scrap Baron | Every $1,000 you earn in a level adds 2 seconds to the clock | Visual: top hat and monocle on the miner. Pure value, so balance with the simulator. |
 | Chronomancer | time | 3 of 9 | Overtime, Time Freeze, Leech Line, Clock Stopper, Hourglass Sand, Sand of Time, Old Camera, Miner's Watch, Hourglass of Ages | The timer pauses while the hook is reeling in treasure | Visual: the timer bar becomes a sand-glass. Strong: maybe only while reeling gems or big gold. |
 | Wanderer | path | 3 of 8 | Boomerang Line, Forked Line, Serpentine Line, Pinball Claw, Chain Hook, Phase Hook, Gravity Well, Ricochet Hook | Every trajectory you own already stacks on the same throw; Wanderer adds one free wall bounce on top | The Isaac 'everything stacks' fantasy: a forked, serpentine, ricocheting boomerang. Needs a trajectory pipeline that composes. |
-| Superconductor | storm | 3 of 6 | Static Charge, Chain Lightning, Storm Cloud, Dynamo, Thunderbolt, Storm in a Bottle | Every bolt of lightning leaps on to one more treasure | Visual: the miner's hair stands on end. A bolt that charges treasure charges a second one; one that pulls treasure onto the hook brings a second one, once a throw (the +1 rule). |
+| Superconductor | storm | 3 of 6 | Static Charge, Chain Lightning, Storm Cloud, Dynamo, Thunderbolt, Storm in a Bottle | Lightning leaps on to one more treasure nearby and pulls it in too (once a throw) | Visual: the miner's hair stands on end. The nearest treasure within 120 px of the one that was struck. All lightning together pulls in 3 items a throw at most. |
 
 ## Named synergies
 
@@ -378,12 +378,12 @@ What these do on that boss's level, on top of their normal effect. No boss needs
 | Four-Leaf Clover | live | rare | 2 | The first item you bring back every level is a critical hit |  |
 | Beast Whistle | live | rare | 2 | Creatures move 40% slower and are worth 50% more |  |
 | Blast Goggles | live | rare | 2 | Explosions are 25% bigger |  |
-| Storm in a Bottle | live | rare | 2 | Every level starts with a bang: lightning strikes the 2 most valuable treasures, and they're worth 50% more |  |
-| Golden Gloves | live | epic | 0.8 | Reel speed +10%, all items worth 10% more |  |
-| Ruby Amulet | live | epic | 0.8 | Critical hits pay x3 instead of x2 | 模拟：普通局约 +6%；3 层 Lucky Strike 时约 +23% |
-| Dynamite Belt | live | epic | 0.8 | +1 use per level for every active enhancement | 每个主动强化 +1 次，不按层数叠加 |
-| Smelling Salts | live | epic | 0.8 | Once a level, if time runs out before you've reached the goal, you get 8 more seconds |  |
-| Golden Goose | live | epic | 0.8 | A goose waddles along the surface and lays a golden egg worth $200 for every 10 items you bring back |  |
+| Golden Gloves | live | epic | 0.67 | Reel speed +10%, all items worth 10% more |  |
+| Ruby Amulet | live | epic | 0.67 | Critical hits pay x3 instead of x2 | 模拟：普通局约 +6%；3 层 Lucky Strike 时约 +23% |
+| Dynamite Belt | live | epic | 0.67 | +1 use per level for every active enhancement | 每个主动强化 +1 次，不按层数叠加 |
+| Smelling Salts | live | epic | 0.67 | Once a level, if time runs out before you've reached the goal, you get 8 more seconds |  |
+| Golden Goose | live | epic | 0.67 | A goose waddles along the surface and lays a golden egg worth $200 for every 10 items you bring back |  |
+| Storm in a Bottle | live | epic | 0.67 | Uncorked on the first throw of every level: lightning strikes the nearest gem and pulls it onto your hook | Counts toward Superconductor. Without a gem that the hook can lift: the nearest treasure. |
 | Midas Crown | live | legendary | 1 | All items are worth 30% more | King Rex wears it, and only he drops it (it was an ordinary chest trinket with +20% before) |
 | Titan Winch | live | legendary | 0.4 | Lift extra-heavy items, and heavy loads slow you much less | 和 Heavy Duty 同时拥有时效果叠加 |
 | Hourglass of Ages | live | legendary | 0.4 | Every level lasts 15 seconds longer |  |

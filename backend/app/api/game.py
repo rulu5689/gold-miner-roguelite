@@ -16,6 +16,7 @@ from app.schemas.run import (
     EquipTrinketsRequest,
     ExplodeResponse,
     GrabResponse,
+    GrabRequest,
     HaulRequest,
     HaulResponse,
     ItemRequest,
@@ -62,9 +63,9 @@ def resume(run_id: str) -> RunState:
 
 
 @router.post("/runs/{run_id}/grab", response_model=GrabResponse)
-def grab(run_id: str, body: ItemRequest) -> GrabResponse:
+def grab(run_id: str, body: GrabRequest) -> GrabResponse:
     """The hook grabbed item `item_id` (on-grab enhancements fire here)."""
-    return _handle(game_service.grab, run_id, body.item_id, body.boss_at)
+    return _handle(game_service.grab, run_id, body.item_id, body.boss_at, body.dynamo)
 
 
 @router.post("/runs/{run_id}/collect", response_model=CollectResponse)

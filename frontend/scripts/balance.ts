@@ -9,8 +9,8 @@
  * rules, using expected values: crit = x(1 + chance * extra), chests = 70% of their gold (about 30% are trinkets on average; fewer as a run collects them).
  * Creatures move on their real paths and the bot aims where they are (it doesn't lead them). Snakes
  * bite (time lost); crystals shatter into shards around them (positions approximated; the backend
- * picks the real ones). Lightning strikes as in the game, but the bot doesn't plan with it (except that
- * charged treasure is worth more). Active enhancements are not simulated.
+ * picks the real ones). Lightning strikes as in the game, but the bot doesn't plan with it (only with Chain
+ * Lightning). Of the active enhancements only Thunderbolt is simulated: used up as soon as the level starts.
  *
  * Skill (3rd argument): "human" (default) aims with a small random error and takes time to decide;
  * "perfect" aims exactly and instantly. The random draws are the same for every build.
@@ -20,7 +20,7 @@ import { Hook, type Grabbable } from "../src/entities/Hook";
 import { applyModifiers, DEFAULT_HOOK_PARAMS, type HookParams } from "../src/game/hookParams";
 import { GAME_HEIGHT, GAME_WIDTH } from "../src/config";
 import { HOOK_ORIGIN } from "../src/game/layout";
-import { canCharge, nearestFirst, underCloud } from "../src/game/lightning";
+import { bestAround, boltPath, leapFrom, MAX_PULLS, nearestFirst, underCloud } from "../src/game/lightning";
 import { motionAt } from "../src/game/motion";
 import type { FieldItem, HookModifiers, Mineral } from "../src/game/types";
 
@@ -72,10 +72,13 @@ interface RunEffects {
   opening_bolts: number;
   conduct: number;
   storm_cloud: number;
+  /** Uses per level. */
+  thunderbolts: number;
   time_limit: number;
 }
 /** Lightning that jumped during this throw. */
 interface Throw {
+  pulled: number;
   gemJumped: boolean;
   conducted: boolean;
 }
@@ -104,11 +107,11 @@ type SimItem = FieldItem & Grabbable & { mineral: Mineral; home?: { x: number; y
 /** A crystal is worth hitting for what its shards will pay later; the bot counts this share of it. */
 const CRYSTAL_TARGET_SHARE = 0.6;
 const TREASURE = new Set(["gold", "gem", "chest", "creature", "crystal", "pot"]);
-/** Lightning: what it can pull onto the hook, how much more charged treasure is worth, and when the storm cloud strikes. */
+/** Lightning: what it can pull onto the hook, and when the storm cloud strikes first, seconds. */
 const PULLABLE = new Set(["gold", "gem", "chest", "creature", "pot"]);
-const CHARGE_BOOST = 0.5;
 const FIRST_BOLT = 5;
-const BOLT_EVERY = 11;
+/** A Thunderbolt takes this long to aim, seconds. */
+const BOLT_SECONDS = 1.5;
 
 const input = JSON.parse(readFileSync(process.argv[2] ?? "balance-input.json", "utf-8")) as Input;
 const minerals = new Map(input.minerals.map((m) => [m.id, m]));
@@ -150,27 +153,20 @@ function money(item: SimItem, run: RunEffects): number {
   return base * (1 + run.value_mult + gem) * (1 + run.crit_chance * (1 + run.crit_mult)) * (1 - run.loot_eaten) * (1 - run.swallow_chance);
 }
 
-/** A bolt pulls `first` onto the hook, and with Superconductor one more treasure (once per throw). */
-function pullIn(first: SimItem, hook: Hook<SimItem>, field: { items: SimItem[] }, run: RunEffects, now: Throw): void {
-  const next = run.conduct > 0 && !now.conducted ? pullable(first, hook, field).find((i) => i !== first) : undefined;
-  now.conducted ||= next !== undefined;
+/** A bolt pulls `first` onto the hook, and with Superconductor one more treasure (once per throw). Only so many a throw. */
+function pullIn(first: SimItem | null | undefined, hook: Hook<SimItem>, field: { items: SimItem[] }, run: RunEffects, now: Throw): boolean {
+  if (!first || now.pulled >= MAX_PULLS) return false;
+  const next = now.conducted || now.pulled + 1 >= MAX_PULLS ? null : leapFrom(first, pullable(first, hook, field), run.conduct);
+  now.conducted ||= next !== null;
   const pulled = next ? [first, next] : [first];
+  now.pulled += pulled.length;
   hook.attach(pulled);
   field.items = field.items.filter((i) => !pulled.includes(i));
+  return true;
 }
 
 function pullable(from: { x: number; y: number }, hook: Hook<SimItem>, field: { items: SimItem[] }): SimItem[] {
   return nearestFirst(from, field.items, (i) => PULLABLE.has(i.mineral.category) && i.weight <= hook.params.maxLiftWeight);
-}
-
-/** A bolt charges `target`, and with Superconductor the treasure nearest to it. */
-function charge(target: SimItem | null, field: { items: SimItem[] }, run: RunEffects, maxLift: number): void {
-  let last = target;
-  for (let k = 0; last && k <= run.conduct; k++) {
-    last.charged = true;
-    last.value *= 1 + CHARGE_BOOST;
-    last = nearestFirst(last, field.items, (i) => canCharge(i, i.mineral.category, maxLift))[0] ?? null;
-  }
 }
 
 /**
@@ -218,10 +214,7 @@ function frame(
   const gem = ev.grabbed.find((i) => i.mineral.category === "gem");
   if (gem && run.gem_lightning > 0 && !now.gemJumped) {
     const [next] = pullable(gem, hook, field).filter((i) => i.mineral.category === "gem");
-    if (next && Math.hypot(next.x - gem.x, next.y - gem.y) <= run.gem_lightning) {
-      now.gemJumped = true;
-      pullIn(next, hook, field, run, now);
-    }
+    if (next && Math.hypot(next.x - gem.x, next.y - gem.y) <= run.gem_lightning) now.gemJumped = pullIn(next, hook, field, run, now);
   }
   return { money: ev.delivered.reduce((sum, i) => sum + money(i, run), 0), weight: ev.delivered.reduce((sum, i) => sum + i.weight, 0), penalty, shattered, grabbed: ev.grabbed };
 }
@@ -281,7 +274,7 @@ function trial(angle: number, field: SimItem[], p: HookParams, run: RunEffects, 
   hook.fire();
   let gained = 0;
   let t = 0;
-  const now: Throw = { gemJumped: false, conducted: false };
+  const now: Throw = { pulled: 0, gemJumped: false, conducted: false };
   while (hook.state !== "swinging" && t < 15) {
     const r = frame(hook, copy, run, clock + t, now);
     gained += r.money + r.shattered * CRYSTAL_TARGET_SHARE;
@@ -308,22 +301,27 @@ function playLevel(build: Build, level: Level): { money: number; throws: number;
   const rand = seededRandom(level.seed * 1000 + level.level);
   // The storm cloud has its own luck, so that aiming stays the same for every build
   const luck = seededRandom(level.seed * 1000 + level.level + 7);
-  const chargeable = () => field.items.filter((i) => canCharge(i, i.mineral.category, p.maxLiftWeight));
-  const strikeBest = () => {
-    const target = chargeable().reduce<SimItem | null>((best, i) => (best && best.value >= i.value ? best : i), null);
-    charge(target, field, run, p.maxLiftWeight);
-    return target !== null;
-  };
   let nextBolt = run.storm_cloud > 0 ? FIRST_BOLT : Infinity;
   let filled = 0;
   let hauls = 0;
   let pending = false;
-  for (let k = 0; k < run.opening_bolts; k++) strikeBest();
+  let cloudX = 1130;
+  let thunderbolts = run.thunderbolts;
 
   while (t < run.time_limit) {
-    if (t >= nextBolt) {
-      nextBolt = t + BOLT_EVERY;
-      charge(underCloud(600 + luck() * 690, chargeable()), field, run, p.maxLiftWeight);
+    if (thunderbolts > 0) {
+      // The best treasure that's first in some line
+      thunderbolts--;
+      const kind = (i: SimItem) => (i.mineral.category === "rock" ? "rock" : PULLABLE.has(i.mineral.category) && i.weight <= p.maxLiftWeight ? "treasure" : null);
+      const worth = (i: SimItem | null) => (i ? money(i, run) : 0);
+      const shots = Array.from({ length: 81 }, (_, k) => boltPath(ORIGIN, p.maxAngle * (k / 40 - 1), field.items, kind, { width: WIDTH, height: HEIGHT }));
+      const { rocks, treasure } = shots.reduce((top, shot) => (worth(shot.treasure) > worth(top.treasure) ? shot : top));
+      if (treasure) {
+        const next = leapFrom(treasure, pullable(treasure, hook, field), run.conduct);
+        earned += worth(treasure) + worth(next);
+        field.items = field.items.filter((i) => i !== treasure && i !== next && !rocks.includes(i));
+        t += BOLT_SECONDS;
+      }
     }
     // Shortlist by a rough value-per-distance score, then test-fire the shortlist.
     const shortlist = field.items
@@ -380,17 +378,29 @@ function playLevel(build: Build, level: Level): { money: number; throws: number;
     if (t >= run.time_limit) break;
     hook.fire();
     throws++;
-    const now: Throw = { gemJumped: false, conducted: false };
+    const now: Throw = { pulled: 0, gemJumped: false, conducted: false };
+    if (throws === 1 && run.opening_bolts > 0) {
+      const near = pullable(ORIGIN, hook, field);
+      pullIn(near.find((i) => i.mineral.category === "gem") ?? near[0], hook, field, run, now);
+    }
     if (pending) {
       const [first] = pullable(ORIGIN, hook, field);
-      if (first) pullIn(first, hook, field, run, now);
+      pullIn(first, hook, field, run, now);
       pending = false;
     }
     while (hook.state !== "swinging" && t < run.time_limit) {
       const r = frame(hook, field, run, t, now);
       earned += r.money;
       if (r.money > 0 && run.static_charges > 0 && ++hauls % run.static_charges === 0) pending = true;
-      if (run.dynamo > 0 && (filled += r.weight) >= run.dynamo && strikeBest()) filled = 0;
+      filled = Math.min(filled + r.weight, run.dynamo);
+      if (run.dynamo > 0 && filled >= run.dynamo && r.grabbed.length > 0 && hook.state !== "swinging") {
+        const tip = { x: hook.tipX, y: hook.tipY };
+        if (pullIn(bestAround(tip, pullable(tip, hook, field)), hook, field, run, now)) filled = 0;
+      }
+      if (t >= nextBolt && hook.state !== "swinging" && pullIn(underCloud(cloudX, pullable({ x: cloudX, y: 0 }, hook, field)), hook, field, run, now)) {
+        nextBolt = t + run.storm_cloud;
+        cloudX = 600 + luck() * 690; // it drifts on
+      }
       t += DT + r.penalty;
       // Echo Grab: something precious may leave a copy behind (the bot doesn't count on it)
       for (const { mineral, id, mineral_id, x, y, radius, weight, value } of r.grabbed) {

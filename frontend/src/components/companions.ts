@@ -53,8 +53,9 @@ export interface CompanionWork<T extends Target> {
   /** The pup has it (as with the mole). It's home with it: it chews it up. */
   snatch(item: T): Phaser.GameObjects.Image | undefined;
   stomp(item: T): void;
-  /** What the storm cloud would strike from up there at `x`. */
+  /** What the storm cloud would strike from up there at `x`, and whether there's a hook out to pull it onto. */
   below(x: number): T | null;
+  hookIsOut(): boolean;
   /** It's gathering itself, and then: a bolt from `from` hits it. */
   rumble(): void;
   strike(item: T, from: { x: number; y: number }): void;
@@ -65,7 +66,8 @@ export interface CompanionCrew {
   golem: boolean;
   goose: boolean;
   pup: boolean;
-  cloud: boolean;
+  /** The storm cloud strikes this often, seconds (0: there's none). */
+  cloud: number;
   /** The pup runs off with a loose bone every this many seconds (0: it stays home). */
   boneEvery: number;
   /** 1 = normal, 2 = Beastmaster. */
@@ -101,7 +103,7 @@ class Shift {
 
 /**
  * The animals (and one stone golem, and some weather) that help out: a mole that fetches nuggets, a little golem
- * that stomps rocks, a goose that lays golden eggs, a chest pup that eats rocks and a storm cloud that charges
+ * that stomps rocks, a goose that lays golden eggs, a chest pup that eats rocks and a storm cloud that strikes
  * treasure. They live on the surface, or just above it.
  */
 export class Companions<T extends Target> {
@@ -135,7 +137,7 @@ export class Companions<T extends Target> {
     if (crew.golem) (this.golem ??= new LittleGolem(scene, ground, depths.surface, effects, work)).update(quick, this.time, pace);
     if (crew.goose) (this.goose ??= new Goose(scene, ground, depths.surface)).update(dt, this.time);
     if (crew.pup) (this.pup ??= new ChestPup(scene, ground, depths, effects, work, crew.boneEvery)).update(dt, this.time, crew.boneEvery > 0 ? pace : 0);
-    if (crew.cloud) (this.cloud ??= new StormCloud(scene, depths.surface - 0.4, work)).update(dt, this.time, pace);
+    if (crew.cloud > 0) (this.cloud ??= new StormCloud(scene, depths.surface - 0.4, work, crew.cloud)).update(dt, this.time, pace);
   }
 
   /** The goose laid an egg: it pops out and flies to `to`. */
@@ -367,12 +369,12 @@ class LittleGolem<T extends Target> {
   }
 }
 
-/** It drifts about, looking sleepy, until it has seen something: then it turns dark, swells up and lets go. */
+/** It drifts about, looking sleepy, until it has seen something: then it turns dark, swells up and lets go once there's a hook to pull it onto. */
 class StormCloud<T extends Target> {
   private readonly calm: Phaser.GameObjects.Image;
   private readonly stormy: Phaser.GameObjects.Image;
   private readonly light: Phaser.GameObjects.Image;
-  private readonly shift = new Shift(JOB_EVERY, FIRST_BOLT);
+  private readonly shift: Shift;
   private x = HOME.cloud;
   private goal = HOME.cloud;
   /** Seconds since it saw something (below 0: it hasn't). */
@@ -385,7 +387,9 @@ class StormCloud<T extends Target> {
     scene: Phaser.Scene,
     depth: number,
     private readonly work: CompanionWork<T>,
+    every: number,
   ) {
+    this.shift = new Shift(every, FIRST_BOLT);
     this.calm = companionPart(scene, "cloudCalm").setDepth(depth);
     this.light = scene.add.image(0, 0, "fx:glow").setDepth(depth + 0.02).setBlendMode("ADD").setTint(0x7cc4ff);
     this.stormy = companionPart(scene, "cloudStormy").setDepth(depth + 0.01);
@@ -402,7 +406,7 @@ class StormCloud<T extends Target> {
     if (target && this.gathering >= 0) {
       this.gathering += dt;
       this.goal = Math.max(DRIFT[0], Math.min(DRIFT[1], target.x));
-      if (this.gathering >= GATHERING) {
+      if (this.gathering >= GATHERING && this.work.hookIsOut()) {
         this.gathering = -1;
         this.relief = 0;
         this.shift.start();
@@ -417,7 +421,7 @@ class StormCloud<T extends Target> {
   private pose(dt: number, time: number): void {
     const angry = this.gathering >= 0;
     this.dark += ((angry || this.relief < 0.3 ? 1 : 0) - this.dark) * Math.min(1, dt * (angry ? 7 : 3));
-    const k = angry ? this.gathering / GATHERING : 0;
+    const k = angry ? Math.min(1, this.gathering / GATHERING) : 0;
     // It swells and trembles, and a bolt squeezes it flat
     const kick = this.relief < 0.5 ? Math.sin((this.relief / 0.5) * Math.PI * 3) * (1 - this.relief / 0.5) : 0;
     const wide = 1 + 0.16 * k + 0.2 * kick + 0.015 * Math.sin(time * 2.1);

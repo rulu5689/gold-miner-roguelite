@@ -57,7 +57,7 @@ After each level you pick 1 of 3 from all **live** enhancements in register 1, p
 | Gold Rush | The next 3 items you bring back are worth double | 1 | 1 | Any time |
 | Smelter | The rocks on your hook turn into gold of the same weight | 2 | 2 | With a rock on the hook |
 | Pickaxe Throw | Throws your pickaxe where the hook points: it smashes the first rock it hits and knocks a small nugget loose | 2 | 2 | While the hook swings |
-| Thunderbolt | Lightning shoots out where the hook points: loose rocks in its way burst, and the first treasure it reaches is charged (see [Lightning](#lightning)) | 2 | 2 | While the hook swings |
+| Thunderbolt | Lightning shoots out where the hook points: loose rocks in its way burst, and the first treasure it reaches flies straight up to you (see [Lightning](#lightning)) | 1 | 2 | While the hook swings |
 | Detonator | Explosion at the hook tip destroys rocks within 100 px (including a rock on the hook) | 1 | 2 | While the hook is out |
 
 **Hook forms** (legendary passives that transform the hook; one per run, rarer in offers)
@@ -121,7 +121,7 @@ After any bounce the hook snaps toward the nearest treasure ahead, so bank shots
 | Bounty Board | Every level a poster hangs over one treasure: bring it back for $300 extra (twice as much with 2) |
 | Lucky Seven | Every 7th item you bring back is worth triple |
 | Treasure Map | Every level hides a heavy Golden Idol near the bottom, worth a quarter of that level's quota |
-| Dynamo | Reeling in 15 weight (a small nugget is 1, a large rock 9) fills it; then lightning charges the most valuable treasure in the field |
+| Dynamo | Reeling in 40 weight (a small nugget is 1, a large rock 9) fills it; then your next grab sends lightning down the rope that pulls in the most valuable treasure within 200 px (none there: it waits) |
 | Hourglass Sand | Every rock you bring back adds 1.5 s to the clock (3 s with 2) |
 
 **Companions** (they work on their own, one job every 10 s; `frontend/src/components/companions.ts` plays them, `POST /game/runs/{id}/companion` settles what a job is worth)
@@ -132,12 +132,12 @@ After any bounce the hook snaps toward the nearest treasure ahead, so bank shots
 | Pebble the Golem | Walks the surface and stomps the rock nearest to it to pieces, leaving a small nugget |
 | Golden Goose (epic trinket) | Lays a golden egg worth $200 for every 10 items you bring back |
 | Mimic Pup | Snaps up the rocks you bring back (see above) |
-| Storm Cloud | Drifts over the mine; every 10 s it turns dark and lightning charges the most valuable treasure under it |
+| Storm Cloud | Drifts over the mine; every 20 s it turns dark, waits until the hook is out, and its lightning pulls the first treasure below it onto the hook |
 
 <a id="lightning"></a>
-**Lightning** comes in two kinds. Static Charge and Chain Lightning *pull* a treasure onto the hook. Storm Cloud, Dynamo, Thunderbolt and Storm in a Bottle *charge* a treasure where it lies: it crackles and is worth 50% more, once. Only gold, gems and creatures worth $100 or more that your hook can lift get charged (`backend/app/engine/lightning.py`; the bolts are drawn by `frontend/src/components/storm.ts`).
+**Lightning** always *pulls*: whatever it strikes flies onto the hook, crackling, and is paid with the rest of the throw (Thunderbolt's catch goes straight up to the winch). It takes gold, gems, chests, pots and creatures that your hook can lift, never rocks. All lightning together pulls in at most 3 items a throw, so a whole storm brings back 4, like a full Magnetron; a cloud or a Static Charge with no room left waits for the next throw. The frontend picks what gets struck (`frontend/src/game/lightning.ts`; the bolts are drawn by `components/storm.ts`), the backend counts what the Dynamo has stored and checks Thunderbolts.
 
-**One more item per pick:** whatever an enhancement, trinket or transformation does, each pick adds **at most 1 item to a throw**. A plain hook brings back 1; the Kraken, the Black Hole, Double Hook, Chain Hook, each level of Magnetic Hook, Orbiting Pebbles, Lodestone Core, Magnet Ring, Static Charge, Chain Lightning and Superconductor each make it 1 more. So big hauls come from building toward them, and no single pick takes over the game. The register check rejects entries that break this (`Effects.extra_items`).
+**One more item per pick:** whatever an enhancement, trinket or transformation does, each pick adds **at most 1 item to a throw**. A plain hook brings back 1; the Kraken, the Black Hole, Double Hook, Chain Hook, each level of Magnetic Hook, Orbiting Pebbles, Lodestone Core, Magnet Ring, every kind of lightning and Superconductor each make it 1 more. So big hauls come from building toward them, and no single pick takes over the game. The register check rejects entries that break this (`Effects.extra_items`).
 
 **Magnet limits:** however many magnet sources you stack, the pull reaches at most 80 px, and magnets, pebbles and the lodestone together stick at most 3 items to the hook per throw, so a full Magnetron build brings back 4 (one more with another pick, such as Double Hook). (Before these limits, a late Magnetron build swept a 430 px band and took a quarter of the field in one throw.)
 
@@ -150,7 +150,7 @@ After any bounce the hook snaps toward the nearest treasure ahead, so bank shots
 | Beastmaster | Mole Companion, Pebble the Golem, Snake Charmer, Mimic Pup, Beast Whistle (trinket), Golden Goose (trinket), ... | Creatures move 50% slower and are worth double, and companions work twice as fast |
 | Tycoon | Midas Touch, Greedy Gut, Tithe Shrine, Coin Fountain, Gold Rush, Jackpot Bell, Scrap Baron, ... | Every $1,000 earned in a level adds 2 s to the clock |
 | Chronomancer | Overtime, Time Freeze, Leech Line, Hourglass Sand, Old Camera, Miner's Watch, Hourglass of Ages, ... | The timer stops while the hook is reeling in treasure |
-| Superconductor | Static Charge, Chain Lightning, Storm Cloud, Dynamo, Thunderbolt, Storm in a Bottle (trinket) | Every bolt of lightning leaps on to one more treasure and does the same to it (a bolt that pulls onto the hook: once a throw) |
+| Superconductor | Static Charge, Chain Lightning, Storm Cloud, Dynamo, Thunderbolt, Storm in a Bottle (trinket) | Lightning leaps on to the nearest other treasure within 120 px and pulls it in too, once a throw |
 | Wanderer | Any 3 trajectories | One free wall bounce on every throw (trajectories already stack) |
 
 Family lists are in register 3 (`backend/app/data/transformations.json`); members that are still planned count once they go live.
@@ -164,8 +164,8 @@ Live trinkets in register 2. About 4 in 5 you find are common, 1 in 6 is rare, 1
 | Rarity | Trinkets |
 |---|---|
 | Common | Lucky Charm (crit +5%), Leather Gloves (reel +5%), Miner's Lamp (grab +4 px), Copper Coin (value +5%), Rubber Band (shoots 12% faster), Loose Change ($75 at the start of every level), Rock Hammer (rocks ×3), Snake Boots (bites cost no time) |
-| Rare | Miner's Watch (+5 s per level), Magnet Ring (magnet 45 px, 1 item a throw), Iron Winch (strength +1), Gem Pouch (gems +25%: diamonds, rubies, crystal shards, Diamond Moles, and gold turned into gems by Alchemist's Touch), Old Camera (when time runs out, the ground freezes, and the hook and your companions still bring home what they're after), Four-Leaf Clover (the first item of every level is a critical hit), Beast Whistle (creatures 40% slower, worth 50% more), Blast Goggles (explosions 25% bigger), Storm in a Bottle (every level starts with lightning charging the 2 most valuable treasures) |
-| Epic | Golden Gloves (reel +10%, value +10%), Ruby Amulet (critical hits pay ×3), Dynamite Belt (+1 use per level for every active), Smelling Salts (8 more seconds, once a level, if time runs out before you reach the goal), Golden Goose (see Companions) |
+| Rare | Miner's Watch (+5 s per level), Magnet Ring (magnet 45 px, 1 item a throw), Iron Winch (strength +1), Gem Pouch (gems +25%: diamonds, rubies, crystal shards, Diamond Moles, and gold turned into gems by Alchemist's Touch), Old Camera (when time runs out, the ground freezes, and the hook and your companions still bring home what they're after), Four-Leaf Clover (the first item of every level is a critical hit), Beast Whistle (creatures 40% slower, worth 50% more), Blast Goggles (explosions 25% bigger) |
+| Epic | Golden Gloves (reel +10%, value +10%), Ruby Amulet (critical hits pay ×3), Dynamite Belt (+1 use per level for every active), Smelling Salts (8 more seconds, once a level, if time runs out before you reach the goal), Golden Goose (see Companions), Storm in a Bottle (on the first throw of every level, lightning pulls in the nearest gem) |
 | Legendary | Midas Crown (value +30%; only King Rex drops it), Titan Winch (lift extra-heavy items, strength +2), Hourglass of Ages (+15 s per level), Loaded Dice (crit +10%, critical hits pay ×3) |
 
 **Slots:** you keep every trinket you find, but only **3 take effect** (`TRINKET_SLOTS` in `backend/app/schemas/run.py`). A new trinket goes into a free slot and works at once, or into your bag when all three are taken. Between levels, the upgrade screen shows the slots and the bag: click a trinket in the bag, then the one it should replace (or use ← → and Enter). Only trinkets in use count toward transformations, and the upgrade cards update as you swap. The bag still counts for the Hoarder achievement, for drop chances and for never finding the same one twice.
@@ -560,7 +560,7 @@ Endpoints (full list at `/docs`):
 | `GET /config/themes` | Level themes |
 | `POST /game/runs` | Start a run (optional `{"seed": 123, "achievements": [...]}`; unlocked achievements add trinkets to the drop pool); returns the run with level 1 generated. Add `"practice": {"level": 6, "archetype": "rockfall", "build": "typical" or "none"}` to play one chosen level |
 | `GET /game/runs/{id}` | Current run state |
-| `POST /game/runs/{id}/grab` | Hook grabbed item `{"item_id", "boss_at"?}` (`boss_at` = how far a boss snake has slid, also for `explode`, `boss` and `actives`); on-grab payloads answer (transmuted, echo copies, blasted rocks, time bonus, lightning) |
+| `POST /game/runs/{id}/grab` | Hook grabbed item `{"item_id", "boss_at"?, "dynamo"?}` (`boss_at` = how far a boss snake has slid, also for `explode`, `boss` and `actives`; `dynamo`: the full Dynamo let go); on-grab payloads answer (transmuted, echo copies, blasted rocks, time bonus, lightning) |
 | `POST /game/runs/{id}/collect` | Hook brought item `{"item_id", "haul_size"?}` back (`haul_size` = items in the same throw); returns money earned, crit, and what triggers did (spawned/destroyed items, refills, bonuses, transformations) |
 | `POST /game/runs/{id}/haul` | Everything one throw brought back, `{"item_ids", "haul_size"?, "boss_at"?}`, all or nothing: the same answer as `collect` for each item. The game uses this one |
 | `POST /game/runs/{id}/gold-rain` | Gold Rain Totem: returns the nuggets that fell |
@@ -576,7 +576,7 @@ Endpoints (full list at `/docs`):
 | `POST /game/runs/{id}/drill` | Bore Drill shredded rock `{"item_id"}` |
 | `POST /game/runs/{id}/shatter` | Hook hit crystal `{"item_id"}`; returns the shards it broke into |
 | `POST /game/runs/{id}/actives` | Use an active `{"enhancement_id", "item_ids"?, "x"?, "y"?, "arm"?}` (`arm` = the shoulder of the Rock Golem a pickaxe hit); returns uses left and destroyed items |
-| `POST /game/runs/{id}/resume` | Continue a saved run: what was on the hook is back in the field |
+| `POST /game/runs/{id}/resume` | Continue a saved run: what was on the hook is back in the field, and items do what they do in the current version |
 | `GET /player/saves` | Whether this server keeps save codes |
 | `POST /player/saves` | Save progress under a new code |
 | `GET`, `PUT /player/saves/{code}` | Load or update the progress under a code |
@@ -675,15 +675,17 @@ A player who aims very well (0.04 rad) gets next to nothing out of either one no
 
 | | Money |
 |---|---|
+| Storm in a Bottle (epic) | +15% |
 | Chain Lightning | +13% |
 | Storm Cloud | +11% |
-| Dynamo | +6% |
-| Storm in a Bottle | +6% |
+| Thunderbolt (1 level, used at the start of every level) | +10% |
+| Dynamo | +9% |
 | Static Charge | +5% |
-| Static Charge, Storm Cloud and Dynamo | +19%, and +38% with Superconductor |
-| All five with Superconductor | +71% (another five good picks, Black Hole among them: +66%) |
+| Static Charge, Storm Cloud and Dynamo | +31%, and +46% with Superconductor |
+| All five passive ones with Superconductor | +69% (another five good picks, Black Hole among them: +66%) |
+| The same and Thunderbolt | +86% |
 
-At first the Dynamo and the bottle struck any treasure at random, which was worth nothing (+0% and +3%), and Chain Lightning reached 350 px (+16%).
+The first version of Storm Cloud, Dynamo, Thunderbolt and the bottle made treasure worth 50% more where it lay; pulling it in is easier to see and more fun. A pull is worth much more, though, so they had to come less often: a cloud that takes the best treasure under it every 11 s makes +59%, a Dynamo that is full after 15 weight and reaches 300 px +44%, and two Thunderbolts a level +29%.
 
 **Known gaps** (from the latest run):
 - Double Hook (0.96×) and Precision (1.06×) are below target and need a redesign rather than new numbers.

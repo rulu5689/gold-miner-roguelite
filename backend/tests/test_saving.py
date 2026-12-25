@@ -1,5 +1,6 @@
 """Saved runs and save codes. Runs on SQLite; set TEST_DATABASE_URL to try another (empty!) database too."""
 
+import json
 import os
 from concurrent.futures import ThreadPoolExecutor
 
@@ -9,6 +10,7 @@ from sqlalchemy import create_engine, text
 
 from app.engine import boss_engine, burglar, game_engine
 from app.main import app
+from app.schemas.run import RunState
 from app.services import database as db
 from app.services import game_service, player_service
 from app.services.content import game_content
@@ -270,6 +272,17 @@ def test_a_run_saved_with_an_effect_that_left_the_game_still_loads():
     data["effects"]["a_typo"] = 1
     with pytest.raises(ValueError):
         RunState.model_validate(data)
+
+
+def test_a_saved_run_plays_by_todays_rules():
+    run = new_run(level=6)
+    run.upgrades = {"storm_cloud": 1}
+    run.effects.storm_cloud = 1  # what it was when the run was saved
+    saved = json.loads(run.model_dump_json())
+    saved["items"][0]["charged"] = True  # lightning used to do that
+    run = RunState.model_validate_json(json.dumps(saved))
+    game_engine.resume(run, game_content())
+    assert run.effects.storm_cloud == game_content().upgrades_by_id["storm_cloud"].effects.storm_cloud > 1
 
 
 def test_a_removed_card_is_not_offered_any_more():

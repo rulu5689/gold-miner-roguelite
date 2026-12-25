@@ -21,8 +21,9 @@ describe("companions in a photo finish", () => {
   let treasure: Thing[];
   let struck: number[];
   let from: number[];
+  let out: boolean;
   let companions: InstanceType<typeof Companions<Thing>>;
-  const crew = (lastJob: boolean) => ({ mole: true, golem: true, goose: false, pup: false, cloud: false, boneEvery: 0, pace: 1, lastJob });
+  const crew = (lastJob: boolean) => ({ mole: true, golem: true, goose: false, pup: false, cloud: 0, boneEvery: 0, pace: 1, lastJob });
   const run = (seconds: number, lastJob: boolean) => {
     for (let t = 0; t < seconds; t += DT) companions.update(DT, crew(lastJob));
   };
@@ -37,6 +38,7 @@ describe("companions in a photo finish", () => {
     treasure = [{ id: 31, x: 1000, y: 600 }, { id: 32, x: 700, y: 900 }];
     struck = [];
     from = [];
+    out = true;
     const take = (list: Thing[], item: Thing) => void list.splice(list.indexOf(item), 1);
     companions = new Companions<Thing>({ tweens: stub, time: stub, add: stub } as never, GROUND, { surface: 9.5, underground: 7.6 }, stub as never, {
       nugget: () => nuggets[0] ?? null,
@@ -48,6 +50,7 @@ describe("companions in a photo finish", () => {
       bone: () => bones[0] ?? null,
       snatch: (item) => (take(bones, item), snatched.push(item.id), stub as never),
       below: () => treasure[0] ?? null,
+      hookIsOut: () => out,
       rumble: () => undefined,
       strike: (item, spot) => (take(treasure, item), struck.push(item.id), from.push(spot.x)),
     });
@@ -100,7 +103,7 @@ describe("companions in a photo finish", () => {
   });
 
   const withCloud = (seconds: number, lastJob = false) => {
-    for (let t = 0; t < seconds; t += DT) companions.update(DT, { ...crew(lastJob), mole: false, golem: false, cloud: true });
+    for (let t = 0; t < seconds; t += DT) companions.update(DT, { ...crew(lastJob), mole: false, golem: false, cloud: 10 });
   };
 
   it("the storm cloud drifts over to something, gathers itself and strikes, every ten seconds", () => {
@@ -115,6 +118,15 @@ describe("companions in a photo finish", () => {
     expect(struck).toEqual([31, 32]);
     withCloud(30); // nothing left
     expect(struck).toEqual([31, 32]);
+  });
+
+  it("the storm cloud holds back until there's a hook to pull things onto", () => {
+    out = false;
+    withCloud(12);
+    expect(struck).toEqual([]);
+    out = true;
+    withCloud(0.1);
+    expect(struck).toEqual([31]);
   });
 
   it("the storm cloud calms down when its treasure is gone, or time is up", () => {

@@ -248,8 +248,6 @@ export interface FieldItem {
   bone?: string | null;
   /** Rock Hammer cracked this golem plate: it crumbles when the hook touches it. */
   cracked?: boolean;
-  /** Struck by lightning: it crackles, and it's worth more. */
-  charged?: boolean;
 }
 
 /** One ring of a boss's armour plates, or one stretch of stones along a snake. */
@@ -443,7 +441,7 @@ export interface RunState {
   /** Active transformations (register 3 ids). */
   transformations: string[];
   static_charge: number;
-  /** Dynamo: the weight brought back since its last bolt. */
+  /** Dynamo: the weight brought back since its last bolt (it stops when it's full). */
   dynamo: number;
   shrine: number;
   /** Items brought back in the whole run (Lucky Seven, Golden Goose). */
@@ -491,8 +489,7 @@ export interface CollectResult {
   charges_added: number;
   refilled: string | null;
   hot: boolean;
-  /** Dynamo: what its bolt struck, and how full it is now. */
-  charged: ChargedItem[];
+  /** Dynamo: how full it is now. */
   dynamo: number;
   bonus: number;
   bonus_reason: string;
@@ -524,6 +521,8 @@ export interface GrabResult {
   echoed: boolean;
   lightning: boolean;
   static_charge: number;
+  /** Dynamo: how full it is now (empty, if it let go). */
+  dynamo: number;
   time_bonus: number;
   destroyed_ids: number[];
   spawned: FieldItem[];
@@ -546,27 +545,18 @@ export interface UseActiveResult {
   gold_rush_items: number;
   /** Smelter: item id -> new value. */
   revalued: Record<string, number>;
-  /** Thunderbolt: the treasure it struck. */
-  charged: ChargedItem[];
   paid: number;
   money: number;
   burglar: BurglarState | null;
 }
 
-/** Lightning struck this item, and it's worth `value` now. */
-export interface ChargedItem {
-  item_id: number;
-  value: number;
-}
-
-/** What a companion did: the mole's nugget paid `value`, the golem left `spawned` behind, the pup has a bone to chew on, the storm cloud `charged` some treasure (in the order the bolt got there). */
+/** What a companion did: the mole's nugget paid `value`, the golem left `spawned` behind, the pup has a bone to chew on. */
 export interface CompanionResult {
-  who: "mole" | "golem" | "pup" | "cloud";
+  who: "mole" | "golem" | "pup";
   item_id: number;
   value: number;
   money: number;
   spawned: FieldItem[];
-  charged: ChargedItem[];
 }
 
 export interface LevelResult {

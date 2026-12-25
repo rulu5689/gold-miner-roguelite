@@ -34,8 +34,9 @@ export class GameApi {
   }
 
   /** The hook grabbed an item: on-grab enhancements fire. `bossAt`: how far a boss snake had slid by then. */
-  grab(runId: string, itemId: number, bossAt?: number): Promise<GrabResult> {
-    return requestJson(this.baseUrl, `/game/runs/${runId}/grab`, post({ item_id: itemId, boss_at: bossAt }), this.fetchFn);
+  /** `dynamo`: the full Dynamo let go on this grab. */
+  grab(runId: string, itemId: number, bossAt?: number, dynamo = false): Promise<GrabResult> {
+    return requestJson(this.baseUrl, `/game/runs/${runId}/grab`, post({ item_id: itemId, boss_at: bossAt, dynamo }), this.fetchFn);
   }
 
   /** Everything one throw brought back is paid out together. `haulSize`: how many items it had caught (a blast may have taken some). */
@@ -85,7 +86,7 @@ export class GameApi {
     return requestJson(this.baseUrl, `/game/runs/${runId}/drill`, post({ item_id: itemId, boss_at: bossAt }), this.fetchFn);
   }
 
-  /** The mole fetched a nugget, the golem stomped a rock, the pup ran off with a bone, or the cloud struck a treasure. */
+  /** The mole fetched a nugget, the golem stomped a rock, or the pup ran off with a bone. */
   companion(runId: string, who: CompanionResult["who"], itemId: number): Promise<CompanionResult> {
     return requestJson(this.baseUrl, `/game/runs/${runId}/companion`, post({ who, item_id: itemId }), this.fetchFn);
   }

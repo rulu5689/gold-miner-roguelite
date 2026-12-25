@@ -41,24 +41,28 @@ interface Arc {
   width: number;
 }
 
-/** What's crackling right now, and the hook of a Superconductor (null: there's none). */
+/** What lightning has caught (it crackles), what it's still pulling in, and the hook of a Superconductor (null: there's none). */
 export interface StormScene {
-  charged: readonly (Point & { id: number; radius: number })[];
+  caught: readonly (Point & { id: number; radius: number })[];
+  pulling: readonly { from: Point; to: Point }[];
   conductor: { tip: Point; state: HookState } | null;
 }
 
-/** Lightning: bolts that jump, treasure that crackles, and the sparks off a Superconductor's hook. */
+/** Lightning: bolts that jump, the treasure they pull in, and the sparks off a Superconductor's hook. */
 export class Storm {
   private readonly glow: SpritePool;
   private readonly g: Phaser.GameObjects.Graphics;
   private bolts: Bolt[] = [];
   private arcs: Arc[] = [];
-  /** Seconds until each charged thing crackles again. */
+  /** Seconds until each caught thing crackles again. */
   private readonly next = new Map<number, number>();
   private nextSpark = 0;
+  /** The arcs to what's being pulled in: seconds until they change shape, and their shape now. */
+  private wriggle = 0;
+  private shapes: Point[][] = [];
   private time = 0;
 
-  /** `under`: the depth just below the items, for the glow around charged ones. */
+  /** `under`: the depth just below the items, for the glow around caught ones. */
   constructor(
     scene: Phaser.Scene,
     depth: number,
@@ -78,7 +82,8 @@ export class Storm {
   update(dt: number, scene: StormScene): void {
     this.time += dt;
     this.g.clear();
-    this.crackle(dt, scene.charged);
+    this.crackle(dt, scene.caught);
+    this.pull(dt, scene.pulling);
     if (scene.conductor) this.sparks(dt, scene.conductor);
     for (const bolt of this.bolts) this.draw(bolt, dt);
     this.bolts = this.bolts.filter((bolt) => bolt.t < this.life(bolt));
@@ -139,8 +144,23 @@ export class Storm {
     this.stroke(bolt.path, bolt.size, FLASHES[flash]);
   }
 
-  /** Charged treasure glows, and small arcs run around it. */
-  private crackle(dt: number, items: StormScene["charged"]): void {
+  /** A live arc between the hook and whatever is on its way to it. */
+  private pull(dt: number, lines: StormScene["pulling"]): void {
+    this.wriggle -= dt;
+    if (this.wriggle <= 0 || this.shapes.length !== lines.length) {
+      this.wriggle = 0.045;
+      this.shapes = lines.map(({ from, to }) => jagged({ x: 0, y: 0 }, { x: Math.hypot(to.x - from.x, to.y - from.y), y: 0 }));
+    }
+    lines.forEach(({ from, to }, i) => {
+      // The shape of the last wriggle, turned and stretched to where both ends are now
+      const long = this.shapes[i][this.shapes[i].length - 1].x || 1;
+      const [ux, uy] = [(to.x - from.x) / long, (to.y - from.y) / long];
+      this.stroke(this.shapes[i].map(({ x, y }) => ({ x: from.x + ux * x - uy * y, y: from.y + uy * x + ux * y })), 0.75, 0.85);
+    });
+  }
+
+  /** What lightning has caught glows, and small arcs run around it. */
+  private crackle(dt: number, items: StormScene["caught"]): void {
     this.glow.begin();
     for (const item of items) {
       const beat = 0.5 + 0.5 * Math.sin(this.time * 5 + item.id * 1.7);
