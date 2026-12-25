@@ -172,8 +172,10 @@ describe("Hook upgrades", () => {
       reach: 28,
       aim_line: 1,
       squirm: 0.5,
+      empty_reel: 2,
     });
     expect([params.lodestoneRadius, params.magnetAll, params.reach, params.aimLine]).toEqual([40, true, 28, true]);
+    expect(params.emptyReel).toBe(2);
     expect(params.reelSpeed).toBeCloseTo(DEFAULT_HOOK_PARAMS.reelSpeed * 1.2);
     expect(params.shootSpeed).toBeCloseTo(DEFAULT_HOOK_PARAMS.shootSpeed * 0.85);
     expect(params.grabRadius).toBe(DEFAULT_HOOK_PARAMS.grabRadius + 12);
@@ -200,6 +202,42 @@ describe("Hook active support", () => {
     expect(hook.carried).toEqual([a, b]);
     hook.drop([a]);
     expect(hook.carried).toEqual([b]);
+  });
+});
+
+describe("Hooks with help", () => {
+  /** Seconds from the farthest point back to the winch. */
+  const wayBack = (hook: Hook<Item>, items: Item[], onTurn = () => {}) => {
+    hook.fire();
+    while (hook.state === "shooting") hook.update(1 / 60, items);
+    onTurn();
+    let seconds = 0;
+    for (; hook.state === "reeling" && seconds < 30; seconds += 1 / 60) hook.update(1 / 60, items);
+    return seconds;
+  };
+
+  it("Safety Net: an empty hook is three times as fast, a full one isn't", () => {
+    const gold = () => [item("gold", 480, 400, 3, 22)];
+    expect(wayBack(makeHook({ emptyReel: 2 }), [])).toBeCloseTo(wayBack(makeHook(), []) / 3, 1);
+    expect(wayBack(makeHook({ emptyReel: 2 }), gold())).toBe(wayBack(makeHook(), gold()));
+  });
+
+  it("Pack Mule: a load that's hauled weighs nothing, on this throw only", () => {
+    const hook = makeHook();
+    const heavy = () => [item("large", 480, 400, 8, 40)];
+    const alone = wayBack(makeHook(), heavy());
+    const helped = wayBack(hook, heavy(), () => (hook.hauled = true));
+    expect(helped).toBeLessThan(alone * 0.6);
+    expect(wayBack(hook, heavy())).toBeCloseTo(alone, 1);
+  });
+
+  it("Handbrake: the swing crawls, and goes on from where it is", () => {
+    const [free, braked] = [makeHook(), makeHook()];
+    for (const hook of [free, braked]) hook.update(0.2, []);
+    const from = braked.angle;
+    braked.swingPace = 0.25;
+    for (const hook of [free, braked]) hook.update(0.1, []);
+    expect((braked.angle - from) / (free.angle - from)).toBeCloseTo(0.25, 1);
   });
 });
 

@@ -40,6 +40,8 @@ export interface UpgradeCardOptions {
   below?: number;
   /** Show a question mark instead, until `reveal()`. What kind of enhancement it is stays visible. */
   mystery?: boolean;
+  /** Taking it costs you this active (a run holds one at a time). On a mystery card: unless it's the same one. */
+  replaces?: { name: string; levels: number } | null;
   /** A card was picked already: stop reacting to the pointer. */
   locked: () => boolean;
   onPick: () => void;
@@ -58,16 +60,20 @@ export class UpgradeCard {
   private readonly face: Phaser.GameObjects.Container;
   /** What a mystery card shows instead. */
   private cover: { box: Phaser.GameObjects.Container; mark: Phaser.GameObjects.Container } | null = null;
+  /** What it would cost you: a red ribbon over the bottom edge. */
+  private ribbon: Phaser.GameObjects.Container | null = null;
+  private readonly loses: string;
 
   constructor(
     private readonly scene: Phaser.Scene,
     readonly x: number,
     readonly y: number,
     readonly upgrade: Upgrade,
-    { index, owned, bosses, nextBoss, below = 0, mystery = false, locked, onPick }: UpgradeCardOptions,
+    { index, owned, bosses, nextBoss, below = 0, mystery = false, replaces = null, locked, onPick }: UpgradeCardOptions,
   ) {
     const theme = cardTheme(upgrade);
     const mid = CARD_W / 2;
+    this.loses = replaces ? `${replaces.name}${replaces.levels > 1 ? ` (level ${replaces.levels})` : ""}` : "";
     const card = (this.card = scene.add.container(x, y + 46).setAlpha(0));
     scene.tweens.add({ targets: card, y, alpha: 1, delay: 60 + index * 110, duration: 380, ease: "Back.out" });
 
@@ -100,13 +106,19 @@ export class UpgradeCard {
     face.add([name, about, match, usesLine, familyLines, gradeBadge(scene, upgrade.grade, TOUCH ? 22 : 64, 38, 32)]);
     this.levelMark(mid, CARD_H - 34, owned, upgrade.max_stacks);
     if (mystery) {
-      const mark = medal(scene, "mystery", mid, MYSTERY_Y, MYSTERY_R, theme.color);
-      const words = scene.add.text(mid, CARD_H - 38, "Buy it to find out", textStyle(19, "#d7c7a6")).setOrigin(0.5);
+      const markY = MYSTERY_Y - (replaces ? 12 : 0);
+      const mark = medal(scene, "mystery", mid, markY, MYSTERY_R, theme.color);
+      const words = replaces
+        ? scene.add.text(mid, CARD_H - 36, `It replaces your ${this.loses},\nunless it's another ${replaces.name}.`, textStyle(17, "#ffab91", { align: "center", fontStyle: "bold" })).setOrigin(0.5)
+        : scene.add.text(mid, CARD_H - 38, "Buy it to find out", textStyle(19, "#d7c7a6")).setOrigin(0.5);
+      words.setScale(Math.min(1, (CARD_W - 28) / words.width));
       this.cover = { mark, box: scene.add.container(0, 0, [mark, words]) };
       card.add(this.cover.box);
-      halo.setY(MYSTERY_Y);
+      halo.setY(markY);
       scene.tweens.add({ targets: mark, angle: { from: -4, to: 4 }, delay: index * 300, duration: 1500, yoyo: true, repeat: -1, ease: "Sine.inOut" });
     }
+
+    if (replaces && !mystery) this.warn(false);
 
     const zone = scene.add.zone(x, y, CARD_W, CARD_H + below).setOrigin(0).setInteractive({ useHandCursor: true });
     zone.on("pointerover", () => !locked() && this.light(true));
@@ -135,6 +147,23 @@ export class UpgradeCard {
         familyLines.add(scene.add.text(mid, bottom + 12 + k * 24, `★ ${line}`, style).setOrigin(0.5));
       });
     };
+  }
+
+  /** Say what picking it costs. `asking`: it was picked once; once more and it's done. */
+  warn(asking: boolean): void {
+    const { scene } = this;
+    this.ribbon?.destroy();
+    const label = scene.add.text(0, 0, asking ? `Pick it again to give up ${this.loses}` : `Replaces your ${this.loses}`, textStyle(17, asking ? "#ffffff" : "#ffe3d8", { fontStyle: "bold", strokeThickness: 4 })).setOrigin(0.5);
+    label.setScale(Math.min(1, (CARD_W - 70) / label.width));
+    const w = Math.max(250, label.displayWidth + 40);
+    const h = 32;
+    const band = scene.add.graphics();
+    band.fillStyle(0x5c0f0f).fillTriangle(-w / 2 - 14, -h / 2 + 5, -w / 2 + 8, -h / 2 + 5, -w / 2 + 8, h / 2 + 5).fillTriangle(-w / 2 - 14, h / 2 + 5, -w / 2 + 8, -h / 2 + 5, -w / 2 + 8, h / 2 + 5);
+    band.fillTriangle(w / 2 + 14, -h / 2 + 5, w / 2 - 8, -h / 2 + 5, w / 2 - 8, h / 2 + 5).fillTriangle(w / 2 + 14, h / 2 + 5, w / 2 - 8, -h / 2 + 5, w / 2 - 8, h / 2 + 5);
+    band.fillStyle(0x2a0a08, 0.9).fillRoundedRect(-w / 2 - 2, -h / 2 - 2, w + 4, h + 4, 7).fillStyle(asking ? 0xe0442f : 0xb0281f).fillRoundedRect(-w / 2, -h / 2, w, h, 6).fillStyle(0xffffff, 0.16).fillRoundedRect(-w / 2 + 3, -h / 2 + 2, w - 6, h * 0.36, 4);
+    this.ribbon = scene.add.container(CARD_W / 2, CARD_H - 1, [band, label]);
+    this.card.add(this.ribbon);
+    if (asking) scene.tweens.add({ targets: this.ribbon, scale: { from: 1.18, to: 1 }, duration: 260, ease: "Back.out" });
   }
 
   /** The pointer is on it (or it's selected): it rises and glows. */

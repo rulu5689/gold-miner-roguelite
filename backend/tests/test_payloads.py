@@ -255,8 +255,8 @@ def test_family_heirloom_rewards_levels_without_actives():
     run.money = run.target
     assert game_engine.finish_level(run, content).heirloom == bonus
     assert run.value_mult == pytest.approx(bonus)
-    if run.status == "choosing_upgrade":
-        game_engine.choose_upgrade(run, run.upgrade_choices[0].id, content)
+    if run.status == "choosing_upgrade":  # anything but another active, which would take its place
+        game_engine.choose_upgrade(run, next(u.id for u in run.upgrade_choices if u.kind != "active"), content)
     game_engine.use_active(run, "time_freeze", content)
     run.money = run.target
     assert game_engine.finish_level(run, content).heirloom == 0
@@ -418,10 +418,10 @@ def test_ruby_amulet_makes_crits_pay_triple():
         assert result.critical and result.value == 400 * times
 
 
-def test_dynamite_belt_adds_one_use_to_every_active():
-    upgrades = {"dynamite": 2, "turbo_reel": 1, "quick_reel": 1}
-    assert make_run([], upgrades).active_charges == {"dynamite": 2, "turbo_reel": 2}
-    assert make_run([], upgrades, ["dynamite_belt"]).active_charges == {"dynamite": 3, "turbo_reel": 3}
+def test_dynamite_belt_adds_one_use_whatever_the_level():
+    upgrades = {"dynamite": 2, "quick_reel": 1}
+    assert make_run([], upgrades).active_charges == {"dynamite": 2}
+    assert make_run([], upgrades, ["dynamite_belt"]).active_charges == {"dynamite": 3}
 
 
 @pytest.mark.parametrize("held, gained", [([], 1), (["lucky_charm", "copper_coin", "iron_winch"], 0)])

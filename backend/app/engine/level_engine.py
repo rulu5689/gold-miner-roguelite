@@ -28,6 +28,8 @@ class FieldArea:
 
 #: Underground area where items may be placed (below the miner).
 FIELD_AREA = FieldArea(left=50, top=280, right=WORLD_WIDTH - 50, bottom=WORLD_HEIGHT - 24)
+#: The lowest third of the field starts here (Deep Diver; frontend game/layout.ts has it too).
+DEEP_Y = 779
 
 #: The winch and the widest swing (frontend game/layout.ts HOOK_ORIGIN and game/hookParams.ts
 #: maxAngle; a test keeps them in sync). Items outside the swing could never be hit by a straight throw.

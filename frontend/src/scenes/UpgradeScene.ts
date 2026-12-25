@@ -2,6 +2,7 @@ import Phaser from "phaser";
 import type { GameApi } from "../api/game";
 import { paintAhead } from "../art/preload";
 import { sound } from "../audio/sound";
+import { replacedActive } from "../game/actives";
 import { matchesFor, matchNote, theBoss } from "../game/against";
 import { familyProgress } from "../game/transformations";
 import type { BossInfo, RunState, Transformation, Trinket, Upgrade } from "../game/types";
@@ -11,12 +12,16 @@ import { TRINKET_BAR_W, TrinketBar } from "../ui/trinketBar";
 import { noteNewUpgrade } from "./flow";
 import { CARD_GAP, CARD_H, CARD_W, cardsWidth, MEDAL_Y, UpgradeCard } from "../ui/upgradeCard";
 
+/** A card that costs you your active asks once more; a double click is too quick to be an answer, ms. */
+const THINK_MS = 300;
 /** The chosen card gets this long before the screen goes dark. */
 const CELEBRATE_MS = 420;
 
 /** After passing a level: swap trinkets, then pick 1 of the upgrades the backend offered. */
 export class UpgradeScene extends Phaser.Scene {
   private choosing = false;
+  /** The card that asked "are you sure?", and when. */
+  private asked: { index: number; at: number } | null = null;
   /** The run as the backend last confirmed it. */
   private run!: RunState;
   /** Trinket changes still on their way to the backend (picking an upgrade waits for them). */
@@ -32,6 +37,7 @@ export class UpgradeScene extends Phaser.Scene {
 
   create(run: RunState): void {
     this.choosing = false;
+    this.asked = null;
     this.run = run;
     this.saving = Promise.resolve();
     this.error = null;
@@ -48,8 +54,10 @@ export class UpgradeScene extends Phaser.Scene {
     this.add.text(width / 2, hasTrinkets ? 116 : 169, `Next: Level ${run.level}   ·   ${run.boss ? `BOSS: ${run.boss.name}` : `Target $${run.target}`}   ·   You have $${run.money}`, textStyle(24, "#f3e5c0")).setOrigin(0.5);
 
     const choices = run.upgrade_choices;
+    const upgrades = (this.registry.get("upgrades") as Upgrade[] | undefined) ?? [];
+    const loses = choices.map((upgrade) => replacedActive(upgrade, run.upgrades, upgrades));
     const choose = async (upgrade: Upgrade) => {
-      if (this.choosing) return;
+      if (this.choosing || (loses[choices.indexOf(upgrade)] && !this.sure(choices.indexOf(upgrade)))) return;
       this.choosing = true;
       sound.fanfare([72, 79]);
       this.celebrate(choices.indexOf(upgrade));
@@ -77,7 +85,8 @@ export class UpgradeScene extends Phaser.Scene {
           owned: run.upgrades[upgrade.id] ?? 0,
           bosses: this.bosses,
           nextBoss: run.boss?.id,
-          locked: () => this.choosing,
+          replaces: loses[i],
+          locked: () => this.choosing || this.asked?.index === i,
           onPick: () => void choose(upgrade),
         }),
     );
@@ -87,12 +96,28 @@ export class UpgradeScene extends Phaser.Scene {
     if (hasTrinkets) this.addTrinketBar((width - TRINKET_BAR_W) / 2, cardY + CARD_H + forTouch(16, 22), transformations, paintCards);
 
     const keys = ["ONE", "TWO", "THREE"];
-    choices.forEach((upgrade, i) => this.input.keyboard?.once(`keydown-${keys[i]}`, () => void choose(upgrade)));
+    choices.forEach((upgrade, i) => this.input.keyboard?.on(`keydown-${keys[i]}`, (event: KeyboardEvent) => !event.repeat && void choose(upgrade)));
     const hint = hasTrinkets
       ? forTouch("Tap a card to pick it     ·     Tap trinkets to swap them", "Pick a card: click or 1 / 2 / 3     ·     Swap trinkets: click, or ← → and Enter")
       : forTouch("Tap a card to pick it", "Click a card or press 1 / 2 / 3");
     if (this.failed) this.showError();
     this.add.text(width / 2, hasTrinkets ? height - 36 : height - 60, hint, textStyle(hasTrinkets ? 19 : 22, "#d7ccc8")).setOrigin(0.5);
+  }
+
+  /** This card takes the place of your active. The first pick only asks; true once it's picked again. */
+  private sure(index: number): boolean {
+    const now = this.time.now;
+    const before = this.asked;
+    if (before?.index === index) return now - before.at >= THINK_MS;
+    if (before) {
+      this.cards[before.index].light(false);
+      this.cards[before.index].warn(false);
+    }
+    this.asked = { index, at: now };
+    this.cards[index].light(true);
+    this.cards[index].warn(true);
+    sound.nope();
+    return false;
   }
 
   private get bosses(): BossInfo[] {

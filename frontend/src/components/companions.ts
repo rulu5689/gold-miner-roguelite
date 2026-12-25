@@ -1,6 +1,6 @@
 import type Phaser from "phaser";
 import { ART_SCALE } from "../art/canvas";
-import { companionPart, companionTexture } from "../art/companionArt";
+import { COMPANION_PARTS, companionPart, companionTexture, type CompanionPart } from "../art/companionArt";
 import type { Effects } from "../art/effects";
 
 const K = 1 / ART_SCALE;
@@ -11,7 +11,7 @@ const HEAD_START = 6;
 /** The backend's limit per level (twice that for a Beastmaster). */
 const JOBS_PER_LEVEL = 10;
 /** Where each one hangs out on the surface, x. */
-const HOME = { mole: 735, golem: 640, goose: 1230, pup: 1112, cloud: 1130 };
+const HOME = { mole: 735, golem: 640, goose: 1230, pup: 1112, cloud: 1130, mule: 600 };
 const WANDER = { golem: [540, 760], goose: [1165, 1390] } as const;
 const DIG_SPEED = 520;
 /** The pup is after a bone, so it's quicker. */
@@ -28,6 +28,16 @@ const GUST = 260;
 const GATHERING = 0.95;
 /** Its first bolt is on its way this soon after the level starts, seconds. */
 const FIRST_BOLT = 4;
+/** The mule: how far it walks to pull something up, its pace on the way back, px per second, and how high its harness is. */
+const MULE_PULL = 62;
+const MULE_STROLL = 46;
+const HARNESS = 30;
+/** The mule grazes for this long now and then, seconds. */
+const GRAZING = 2.6;
+/** The magpie: where it sits (on the crate of dynamite), how fast it flies, how fast with a nugget, px per second. */
+const PERCH = { x: 1022, up: 49 };
+const FLIGHT = 780;
+const LADEN = 620;
 /** With everyone waiting for them they hurry. */
 const HURRY = 1.6;
 
@@ -44,6 +54,11 @@ export interface CompanionWork<T extends Target> {
   rock(): T | null;
   /** A loose bone for the pup. */
   bone(): T | null;
+  /** The nugget nearest to a missed throw, for the magpie. */
+  nuggetNear(spot: { x: number; y: number }): T | null;
+  /** The magpie has it (as with the mole). It's back at the winch with it. */
+  pluck(item: T): Phaser.GameObjects.Image | undefined;
+  dropped(item: T): void;
   /** Still lying there? */
   isThere(item: T): boolean;
   /** The mole has it: off the field with it. Returns its picture, which the mole carries home. */
@@ -66,6 +81,9 @@ export interface CompanionCrew {
   golem: boolean;
   goose: boolean;
   pup: boolean;
+  magpie: boolean;
+  /** The mule: heavy loads it still pulls up on this level (null: there's no mule), and whether it's pulling now. */
+  mule: { left: number; pulling: boolean } | null;
   /** The storm cloud strikes this often, seconds (0: there's none). */
   cloud: number;
   /** The pup runs off with a loose bone every this many seconds (0: it stays home). */
@@ -103,8 +121,9 @@ class Shift {
 
 /**
  * The animals (and one stone golem, and some weather) that help out: a mole that fetches nuggets, a little golem
- * that stomps rocks, a goose that lays golden eggs, a chest pup that eats rocks and a storm cloud that strikes
- * treasure. They live on the surface, or just above it.
+ * that stomps rocks, a goose that lays golden eggs, a chest pup that eats rocks, a storm cloud that strikes
+ * treasure, a mule that pulls at the rope and a magpie that turns a miss into a nugget. They live on the
+ * surface, or just above it.
  */
 export class Companions<T extends Target> {
   private time = 0;
@@ -113,6 +132,8 @@ export class Companions<T extends Target> {
   private goose: Goose | null = null;
   private pup: ChestPup<T> | null = null;
   private cloud: StormCloud<T> | null = null;
+  private mule: PackMule | null = null;
+  private magpie: Magpie<T> | null = null;
 
   constructor(
     private readonly scene: Phaser.Scene,
@@ -122,9 +143,9 @@ export class Companions<T extends Target> {
     private readonly work: CompanionWork<T>,
   ) {}
 
-  /** Someone is in the middle of a job: the mole is underground, the golem has a rock in mind, an egg is on its way. */
+  /** Someone is in the middle of a job: the mole is underground, the golem has a rock in mind, an egg is on its way, the magpie is out. */
   get busy(): boolean {
-    return !!(this.mole?.busy || this.golem?.busy || this.goose?.busy);
+    return !!(this.mole?.busy || this.golem?.busy || this.goose?.busy || this.magpie?.busy);
   }
 
   update(dt: number, crew: CompanionCrew): void {
@@ -137,6 +158,8 @@ export class Companions<T extends Target> {
     if (crew.golem) (this.golem ??= new LittleGolem(scene, ground, depths.surface, effects, work)).update(quick, this.time, pace);
     if (crew.goose) (this.goose ??= new Goose(scene, ground, depths.surface)).update(dt, this.time);
     if (crew.pup) (this.pup ??= new ChestPup(scene, ground, depths, effects, work, crew.boneEvery)).update(dt, this.time, crew.boneEvery > 0 ? pace : 0);
+    if (crew.mule) (this.mule ??= new PackMule(scene, ground, depths.surface - 0.2, effects)).update(dt, this.time, crew.mule);
+    if (crew.magpie) (this.magpie ??= new Magpie(scene, ground, depths, effects, work)).update(quick, this.time);
     if (crew.cloud > 0) (this.cloud ??= new StormCloud(scene, depths.surface - 0.4, work, crew.cloud)).update(dt, this.time, pace);
   }
 
@@ -144,6 +167,11 @@ export class Companions<T extends Target> {
   layEgg(to: { x: number; y: number }, onArrive: () => void): void {
     if (this.goose) this.goose.lay(this.effects, to, onArrive);
     else onArrive();
+  }
+
+  /** A throw came back with nothing: the magpie takes off, once (or twice, for a Beastmaster). False: there's nothing for it to fetch. */
+  missed(spot: { x: number; y: number }, trips: number): boolean {
+    return this.magpie?.send(spot, trips) ?? false;
   }
 
   /** A rock came home: the pup snaps it up (and coughs up treasure when `full`). */
@@ -558,3 +586,259 @@ class ChestPup<T extends Target> {
     for (let k = 0; k < 4; k++) this.scene.time.delayedCall(k * 270, chips);
   }
 }
+
+/** It grazes by the winch until something heavy is on the hook: then it takes the rope and walks off with it. */
+class PackMule {
+  private readonly rope: Phaser.GameObjects.Graphics;
+  private readonly parts: Record<"body" | "head" | "earL" | "earR" | "tail", Phaser.GameObjects.Image>;
+  private readonly legs: Phaser.GameObjects.Image[];
+  private x = HOME.mule;
+  /** 0 at ease, 1 leaning into the harness. */
+  private strain = 0;
+  private stride = 0;
+  private graze = 3;
+  private hoof = 0;
+  private flick = 0;
+
+  constructor(
+    scene: Phaser.Scene,
+    private readonly ground: number,
+    depth: number,
+    private readonly effects: Effects,
+  ) {
+    this.rope = scene.add.graphics().setDepth(depth - 0.9); // behind the miner
+    const add = (part: "muleBody" | "muleHead" | "muleEar" | "muleTail" | "muleLeg", at: number) => companionPart(scene, part).setDepth(depth + at);
+    this.legs = [-19, 13, -13, 19].map((_, i) => add("muleLeg", i < 2 ? 0.01 : 0.03)); // the far ones first
+    this.legs.slice(0, 2).forEach((leg) => leg.setTint(0xb8a79a));
+    this.parts = { tail: add("muleTail", 0), earL: add("muleEar", 0.015), body: add("muleBody", 0.02), earR: add("muleEar", 0.05), head: add("muleHead", 0.04) };
+  }
+
+  update(dt: number, time: number, { left, pulling }: { left: number; pulling: boolean }): void {
+    this.strain += ((pulling ? 1 : 0) - this.strain) * Math.min(1, dt * 9);
+    // It walks off to the left with the rope, and strolls back afterwards
+    const goal = pulling ? HOME.mule - MULE_PULL : HOME.mule;
+    const speed = pulling ? (MULE_PULL + this.x - HOME.mule) * 1.5 + 6 : MULE_STROLL;
+    const dx = goal - this.x;
+    const step = Math.sign(dx) * Math.min(Math.abs(dx), speed * dt);
+    this.x += step;
+    const walking = pulling || Math.abs(dx) > 1;
+    this.stride += dt * (pulling ? 15 : walking ? 9 : 0);
+    if (pulling && (this.hoof += dt) > 0.13) {
+      this.hoof = 0;
+      this.effects.dust(this.x + 14, this.ground, 0xb99470, 3);
+    }
+    this.graze -= dt;
+    if (this.graze < -GRAZING || walking) this.graze = 3 + Math.random() * 5;
+    this.flick -= dt;
+    if (this.flick < -0.25) this.flick = 1 + Math.random() * 3;
+
+    const s = pulling || this.strain > 0.5 ? -1 : 1; // it turns its back on the winch to pull
+    const tired = left === 0 && !pulling;
+    const bob = walking ? Math.abs(Math.sin(this.stride)) * 1.8 : Math.sin(time * 2.2) * 0.5;
+    const y = this.ground - 25 - bob + this.strain * 3;
+    const lean = this.strain * 0.13;
+    const at = (part: Phaser.GameObjects.Image, px: number, py: number, turn: number) => {
+      // Everything hangs on the leaning body
+      const [rx, ry] = [px * Math.cos(lean) - py * Math.sin(lean), px * Math.sin(lean) + py * Math.cos(lean)];
+      part.setPosition(this.x + s * rx, y + ry).setRotation(s * turn).setFlipX(s < 0);
+      return part;
+    };
+    const { body, head, earL, earR, tail } = this.parts;
+    flipPivot(at(body, 0, 0, lean), "muleBody", s < 0);
+    flipPivot(at(tail, -26, -11, lean + 0.35 * Math.sin(time * (tired ? 1.4 : 3.1)) * (1 - this.strain * 0.6) + 0.1), "muleTail", s < 0);
+    this.legs.forEach((leg, i) => {
+      const hip = [-19, 13, -13, 19][i];
+      const swing = walking ? Math.sin(this.stride + [0, Math.PI, Math.PI, 0][i]) * (0.42 + 0.14 * this.strain) : 0;
+      flipPivot(at(leg, hip, 4, swing + this.strain * 0.24), "muleLeg", s < 0);
+    });
+    // Head: down in the grass now and then, low and forward when it pulls, hanging when its work is done
+    const down = this.graze < 0 && !walking ? Math.min(1, -this.graze * 4, (GRAZING + this.graze) * 4) : 0;
+    const nod = down * (1.05 + 0.05 * Math.sin(time * 9)) + this.strain * (0.62 + 0.1 * Math.sin(this.stride)) + (tired && !down ? 0.3 : 0) + 0.03 * Math.sin(time * 1.7);
+    flipPivot(at(head, 19, -9, nod), "muleHead", s < 0);
+    const twitch = this.flick < 0 ? Math.sin(-this.flick * 40) * 0.35 : 0;
+    const back = this.strain * -0.9 + (tired ? -0.5 : 0);
+    for (const [ear, ex, rest] of [[earL, 8, 0.22], [earR, 3.5, -0.16]] as const) {
+      const [cx, cy] = [ex, -33];
+      flipPivot(at(ear, 19 + cx * Math.cos(nod) - cy * Math.sin(nod), -9 + cx * Math.sin(nod) + cy * Math.cos(nod), nod + rest + back + twitch), "muleEar", s < 0);
+    }
+    this.drawRope(time);
+  }
+
+  /** From the harness over the ground to the winch: it trembles while there's a load on it. */
+  private drawRope(time: number): void {
+    const g = this.rope.clear();
+    if (this.strain < 0.04) return;
+    const from = { x: this.x + 24, y: this.ground - HARNESS + 5 };
+    const to = { x: ROPE_END.x, y: this.ground - ROPE_END.up };
+    const slack = (1 - this.strain) * 30 + Math.sin(time * 60) * 0.7;
+    const points = Array.from({ length: 13 }, (_, i) => {
+      const k = i / 12;
+      return { x: from.x + (to.x - from.x) * k, y: Math.min(this.ground - 1, from.y + (to.y - from.y) * k + slack * 4 * k * (1 - k)) };
+    });
+    for (const [width, color] of [[6, 0x2a1408], [3.2, 0xd8b079]] as const) g.lineStyle(width, color, Math.min(1, this.strain * 2)).strokePoints(points as Phaser.Math.Vector2[]);
+  }
+}
+
+/** Where the mule's rope goes round the winch. */
+const ROPE_END = { x: 912, up: 30 };
+
+/** A part that looks the other way turns around the same spot. */
+function flipPivot(image: Phaser.GameObjects.Image, part: CompanionPart, flipped: boolean): void {
+  const { w, h, px, py } = COMPANION_PARTS[part];
+  image.setOrigin(flipped ? 1 - px / w : px / w, py / h);
+}
+
+/** It sits on the crate, watching. A throw that comes back empty is its moment: off it goes, and it's back with something shiny. */
+class Magpie<T extends Target> {
+  private readonly body: Phaser.GameObjects.Image;
+  private readonly wing: Phaser.GameObjects.Image;
+  private readonly far: Phaser.GameObjects.Image;
+  private readonly legs: Phaser.GameObjects.Image;
+  private x = PERCH.x;
+  private y: number;
+  private left = true;
+  private state: "perched" | "out" | "back" | "landing" = "perched";
+  private target: T | null = null;
+  private loot: Phaser.GameObjects.Image | undefined;
+  /** Where this leg of the flight started, which way it bends, and how much of it is done, 0 to 1. */
+  private from = { x: 0, y: 0 };
+  private bend = 0;
+  private k = 0;
+  /** Trips still to make, and where they start looking. */
+  private trips = 0;
+  private spot = { x: 0, y: 0 };
+  private done = 0;
+  private look = 1;
+  private proud = 0;
+
+  constructor(
+    scene: Phaser.Scene,
+    private readonly ground: number,
+    private readonly depths: { surface: number; underground: number },
+    private readonly effects: Effects,
+    private readonly work: CompanionWork<T>,
+  ) {
+    this.y = ground - PERCH.up;
+    this.far = companionPart(scene, "magpieWing").setTint(0x8a93b8);
+    this.legs = companionPart(scene, "magpieLegs");
+    this.body = companionPart(scene, "magpieBody");
+    this.wing = companionPart(scene, "magpieWing");
+  }
+
+  get busy(): boolean {
+    return this.state !== "perched";
+  }
+
+  send(spot: { x: number; y: number }, trips: number): boolean {
+    if (this.state === "out" || this.state === "back") return false;
+    const limit = JOBS_PER_LEVEL * trips - this.done;
+    this.target = limit > 0 ? this.work.nuggetNear(spot) : null;
+    if (!this.target) return false;
+    this.spot = spot;
+    this.trips = Math.min(trips, limit);
+    this.takeOff();
+    return true;
+  }
+
+  private takeOff(): void {
+    this.done++;
+    this.trips--;
+    this.effects.dust(this.x, this.y + 6, 0x27304f, 5); // a few feathers
+    this.fly("out");
+  }
+
+  private fly(state: "out" | "back" | "landing"): void {
+    this.state = state;
+    this.from = { x: this.x, y: this.y };
+    this.k = 0;
+    this.bend = state === "landing" ? -46 : (Math.random() < 0.5 ? -1 : 1) * (50 + Math.random() * 70);
+  }
+
+  update(dt: number, time: number): void {
+    if (this.state === "perched") return this.sit(dt, time);
+    if (this.state === "out" && this.target && !this.work.isThere(this.target)) {
+      this.target = this.work.nuggetNear(this.spot); // someone was quicker
+      if (this.target) this.fly("out");
+    }
+    const goal = this.state === "out" && this.target ? this.target : this.state === "landing" ? { x: PERCH.x, y: this.ground - PERCH.up } : { x: DROP.x, y: this.ground - DROP.up };
+    const far = Math.max(30, Math.hypot(goal.x - this.from.x, goal.y - this.from.y));
+    this.k = Math.min(1, this.k + ((this.loot ? LADEN : FLIGHT) * dt) / far);
+    const e = this.k < 0.5 ? 2 * this.k * this.k * 0.6 + this.k * 0.4 : 1 - (2 * (1 - this.k) ** 2 * 0.6 + (1 - this.k) * 0.4);
+    const side = Math.sin(e * Math.PI) * this.bend;
+    const [nx, ny] = [-(goal.y - this.from.y) / far, (goal.x - this.from.x) / far];
+    const x = this.from.x + (goal.x - this.from.x) * e + nx * side;
+    const y = this.from.y + (goal.y - this.from.y) * e + ny * side;
+    const [vx, vy] = [x - this.x, y - this.y];
+    this.x = x;
+    this.y = y;
+    if (Math.abs(vx) > 0.2) this.left = vx < 0;
+    this.pose(Math.max(-0.9, Math.min(0.9, Math.atan2(vy, Math.abs(vx) + 0.01) * 0.75)), time, dt);
+    if (this.k >= 1) this.arrive();
+  }
+
+  private arrive(): void {
+    if (this.state === "landing") {
+      this.state = "perched";
+      this.look = 0.6;
+      return;
+    }
+    if (this.state === "out") {
+      if (this.target) {
+        this.loot = this.work.pluck(this.target);
+        this.effects.burst(this.x, this.y, 0xffe082, 7);
+      }
+      return this.fly("back");
+    }
+    if (this.target) this.work.dropped(this.target);
+    if (this.target) this.proud = 1.1;
+    this.loot = undefined;
+    this.target = this.trips > 0 ? this.work.nuggetNear(this.spot) : null;
+    if (this.target) this.takeOff();
+    else this.fly("landing");
+  }
+
+  /** In the air: the wings beat, less when it dives. */
+  private pose(tilt: number, time: number, dt: number): void {
+    const s = this.left ? -1 : 1;
+    const depth = this.y > this.ground - 20 ? this.depths.underground + 0.2 : this.depths.surface + 0.3;
+    const diving = tilt > 0.35 && !this.loot;
+    const beat = diving ? 0.5 + 0.14 * Math.sin(time * 40) : 0.15 + Math.sin(time * (this.loot ? 34 : 27)) * 0.95;
+    this.place(this.x, this.y - Math.sin(time * 27) * 1.5, s, tilt, beat, depth);
+    this.legs.setVisible(false);
+    this.loot?.setPosition(this.x + s * 24 * Math.cos(tilt), this.y + 24 * Math.sin(tilt) + 4).setRotation(0.2 * Math.sin(time * 12)).setDepth(depth + 0.05);
+    this.proud = Math.max(0, this.proud - dt);
+  }
+
+  /** On the crate: it looks about, hops now and then, and struts when it brought something home. */
+  private sit(dt: number, time: number): void {
+    this.look -= dt;
+    if (this.look <= 0) {
+      this.look = 0.7 + Math.random() * 2.2;
+      this.left = !this.left;
+    }
+    this.proud = Math.max(0, this.proud - dt);
+    const hop = this.proud > 0 ? Math.abs(Math.sin(this.proud * 12)) * 7 : 0;
+    const s = this.left ? -1 : 1;
+    const y = this.ground - PERCH.up - hop;
+    const tip = -0.28 + 0.06 * Math.sin(time * 2.4) + (this.look < 0.25 ? 0.3 : 0); // a bow before it turns
+    this.x = PERCH.x;
+    this.y = this.ground - PERCH.up;
+    this.place(this.x, y, s, tip, -0.18 + (this.proud > 0 ? 0.5 * Math.sin(this.proud * 24) : 0), this.depths.surface + 0.3);
+    this.far.setVisible(this.proud > 0);
+    this.legs.setVisible(true).setPosition(this.x + s * 2, y + 6).setDepth(this.depths.surface + 0.29);
+  }
+
+  private place(x: number, y: number, s: number, tilt: number, beat: number, depth: number): void {
+    const flipped = s < 0;
+    this.body.setPosition(x, y).setRotation(s * tilt).setFlipX(flipped).setDepth(depth + 0.02);
+    flipPivot(this.body, "magpieBody", flipped);
+    const [wx, wy] = [4 * Math.cos(tilt) + 6 * Math.sin(tilt), 4 * Math.sin(tilt) - 6 * Math.cos(tilt)];
+    for (const [wing, turn, at] of [[this.far, beat + 0.25, 0.01], [this.wing, beat, 0.03]] as const) {
+      wing.setVisible(true).setPosition(x + s * wx, y + wy).setRotation(s * (tilt + turn)).setFlipX(flipped).setDepth(depth + at);
+      flipPivot(wing, "magpieWing", flipped);
+    }
+  }
+}
+
+/** The magpie lets go of its nugget over the winch. */
+const DROP = { x: 950, up: 64 };

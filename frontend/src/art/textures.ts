@@ -7,7 +7,7 @@
  */
 import type Phaser from "phaser";
 import type { Mineral } from "../game/types";
-import { ART_SCALE, fillPoly, glow, hashString, oval, paint, polygon, ramp, rounded, seeded, shade, solid, sparkle, withShadow, type Ctx } from "./canvas";
+import { ART_SCALE, fillPoly, glow, hashString, LINE, oval, paint, polygon, ramp, rounded, seeded, shade, solid, sparkle, withShadow, type Ctx } from "./canvas";
 import { drawCoins, drawIdol } from "./companionArt";
 import { drawBarrel, drawChest, drawCrystal, drawCrystalCluster, drawMole, drawPot, drawScarab, drawSnake } from "./itemArt";
 import { rexTexture, type RexPart } from "./rexArt";
@@ -289,10 +289,41 @@ const TRANSMUTED_GEM = "#4dd0e1";
 /** Alchemist's Touch: what a nugget turned to stone looks like. */
 const STONE = "#8a8580";
 
+/** What an item is painted as instead of itself. */
+export type MineralLook = "gold" | "gem" | "rock" | "cracked" | "sand";
+
 /**
  * Texture key for a mineral. `shape` picks one of SHAPE_VARIANTS outlines for nuggets and rocks;
- * variant "gold" paints it as gold (Midas Claw), "gem" as a cut gem and "rock" as stone (Alchemist's Touch).
+ * variant "gold" paints it as gold (Midas Claw), "gem" as a cut gem, "rock" as stone (Alchemist's Touch) and
+ * "sand" as sandstone.
  */
+/** Sandstone, from the smallest rocks to the boulders: the heavier, the darker. */
+const SAND = ["#cbb497", "#b49878", "#94795e"] as const;
+
+/** A rock in pale, crumbly layers. */
+export function drawSandstone(ctx: Ctx, cx: number, cy: number, r: number, base: string, rand: () => number): void {
+  drawRock(ctx, cx, cy, r, base, rand);
+  ctx.save();
+  ctx.clip(oval(cx, cy, r * 0.84, r * 0.8));
+  const tilt = (rand() - 0.5) * 0.5;
+  ctx.translate(cx, cy);
+  ctx.rotate(tilt);
+  for (let y = -r * 0.78; y < r * 0.9; y += r * (0.2 + rand() * 0.12)) {
+    const [a, b] = [rand() * 6, r * 0.05];
+    const line = new Path2D();
+    for (let x = -r; x <= r; x += r / 6) line.lineTo(x, y + Math.sin(a + (x / r) * 3) * b);
+    ctx.strokeStyle = "rgba(112,74,44,0.42)";
+    ctx.lineWidth = Math.max(1, r * (0.035 + rand() * 0.04));
+    ctx.stroke(line);
+    ctx.translate(0, r * 0.06);
+    ctx.strokeStyle = "rgba(255,244,222,0.32)";
+    ctx.lineWidth = Math.max(0.8, r * 0.03);
+    ctx.stroke(line);
+    ctx.translate(0, -r * 0.06);
+  }
+  ctx.restore();
+}
+
 // --- Boss: the Rock Golem --------------------------------------------------------------------
 
 /** An armour plate: a chunky bevelled slab with a faint gold rune. */
@@ -841,7 +872,7 @@ export function golemTextures(scene: Phaser.Scene): { torso: string; head: strin
   return { torso: "golem:torso", head: "golem:head", arm: "golem:arm" };
 }
 
-export function mineralTexture(scene: Phaser.Scene, mineral: Mineral, shape = 0, variant?: "gold" | "gem" | "rock" | "cracked"): string {
+export function mineralTexture(scene: Phaser.Scene, mineral: Mineral, shape = 0, variant?: MineralLook): string {
   if (mineral.shape.startsWith("rex_") && !variant) return rexTexture(scene, mineral.shape.slice("rex_".length) as RexPart, shape);
   const irregular = mineral.shape === "circle" || mineral.shape === "stone_scale";
   const v = irregular ? shape % SHAPE_VARIANTS : 0;
@@ -854,6 +885,7 @@ export function mineralTexture(scene: Phaser.Scene, mineral: Mineral, shape = 0,
     if (variant === "gold") return drawNugget(ctx, c, c, r, GOLD, seeded(hashString(`${mineral.id}:${v}`)));
     if (variant === "gem") return drawGem(ctx, c, c, r * 1.15, TRANSMUTED_GEM, 8);
     if (variant === "rock") return drawRock(ctx, c, c, r, STONE, rand);
+    if (variant === "sand") return drawSandstone(ctx, c, c, r, SAND[mineral.weight > 12 ? 2 : mineral.weight > 5 ? 1 : 0], rand);
     switch (mineral.shape) {
       case "diamond":
         return drawDiamond(ctx, c, c, r * 1.2, mineral.color);
@@ -929,6 +961,75 @@ export function drawPickaxe(ctx: Ctx): void {
   ctx.rotate(Math.PI / 4);
   solid(ctx, rounded(-2.6, -18, 5.2, 42, 2), ramp(ctx, -3, 0, 3, 0, "#c98f52", "#8a5a2c", "#5a3816"), 2);
   solid(ctx, new Path2D("M-24 -8 Q-14 -22 0 -22 Q14 -22 24 -8 Q12 -14 5 -13.5 L-5 -13.5 Q-12 -14 -24 -8 Z"), ramp(ctx, 0, -22, 0, -9, "#f4f8fa", "#a9b6be", "#4f5c64"), 2.2);
+  ctx.restore();
+}
+
+const COIN_SIZE = 96;
+
+/** Gambler's Coin: a lucky miner on heads, crossed pickaxes on tails. */
+export function drawFlipCoin(ctx: Ctx, side: "heads" | "tails"): void {
+  const c = COIN_SIZE / 2;
+  const heads = side === "heads";
+  const metal = heads ? ["#fff6bd", "#ffd343", "#c98a0c", "#7a4a00"] : ["#f4f8fa", "#b9c5cc", "#6f7d86", "#333f47"];
+  solid(ctx, oval(c, c, 44, 44), ramp(ctx, 12, 8, 84, 88, metal[0], metal[1], metal[2]), 4);
+  ctx.strokeStyle = metal[3];
+  ctx.lineWidth = 2;
+  ctx.setLineDash([1, 4.4]); // a milled edge
+  ctx.stroke(oval(c, c, 38, 38));
+  ctx.setLineDash([]);
+  solid(ctx, oval(c, c, 33, 33), ramp(ctx, 20, 16, 76, 82, metal[1], metal[0], metal[2]), 1.6);
+  ctx.save();
+  ctx.translate(c, c);
+  const relief = ramp(ctx, 0, -24, 0, 26, metal[2], metal[3]);
+  if (heads) {
+    // A bearded head with a helmet on, winking
+    solid(ctx, new Path2D("M-15 -3 Q-17 12 -8 22 Q0 28 8 22 Q17 12 15 -3 Z"), relief, 1.6);
+    solid(ctx, oval(0, 0, 12, 10), metal[1], 1.4);
+    solid(ctx, new Path2D("M-17 -7 Q-17 -26 0 -26 Q17 -26 17 -7 Z"), relief, 1.6);
+    solid(ctx, rounded(-20, -9, 40, 5, 2.5), metal[0], 1.4);
+    solid(ctx, oval(0, -18, 5, 5), "#fffbe0", 1.4);
+    ctx.fillStyle = metal[3];
+    ctx.fill(oval(-5, -0.5, 2, 2.4));
+    ctx.strokeStyle = metal[3];
+    ctx.lineWidth = 2;
+    ctx.lineCap = "round";
+    ctx.stroke(new Path2D("M2.6 0 Q5 -2.4 8 0 M-6 9 Q0 14 7 8"));
+    solid(ctx, oval(0.6, 4, 3.4, 2.8), metal[0], 1);
+  } else {
+    for (const s of [-1, 1]) {
+      ctx.save();
+      ctx.rotate(s * 0.72);
+      solid(ctx, rounded(-2.4, -16, 4.8, 40, 2), relief, 1.4);
+      solid(ctx, new Path2D("M-19 -10 Q0 -27 19 -10 Q0 -18 -19 -10 Z"), relief, 1.6);
+      ctx.restore();
+    }
+  }
+  ctx.restore();
+  ctx.fillStyle = "rgba(255,255,255,0.6)";
+  ctx.fill(oval(c - 20, c - 28, 11, 4, -0.7));
+}
+
+/** Deep Diver: a little signpost at the edge of the deep. */
+function drawDeepSign(ctx: Ctx): void {
+  ctx.scale(ART_SCALE, ART_SCALE);
+  solid(ctx, rounded(43, 22, 6, 27, 2), ramp(ctx, 43, 0, 49, 0, "#a56f38", "#6d431c"), 1.8);
+  solid(ctx, new Path2D("M6 7 L84 4 L87 27 L8 30 Z"), ramp(ctx, 0, 4, 0, 30, "#c98d50", "#9a6532", "#6d431c"), 2.2);
+  ctx.strokeStyle = "rgba(60,30,10,0.45)";
+  ctx.lineWidth = 1;
+  ctx.stroke(new Path2D("M10 14 L82 11 M12 23 L80 20.6"));
+  for (const [x, y] of [[13, 12], [81, 9.4]]) solid(ctx, oval(x, y, 1.7, 1.7), "#c9d3d9", 0.8);
+  ctx.save();
+  ctx.translate(47, 17.4);
+  ctx.rotate(-0.04);
+  ctx.font = '900 14px "Trebuchet MS", Verdana, sans-serif';
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.lineJoin = "round";
+  ctx.strokeStyle = LINE;
+  ctx.lineWidth = 3.4;
+  ctx.strokeText("DEEP  ▼", 0, 0);
+  ctx.fillStyle = "#ffe9b8";
+  ctx.fillText("DEEP  ▼", 0, 0);
   ctx.restore();
 }
 
@@ -1089,6 +1190,8 @@ export function effectTextures(scene: Phaser.Scene): void {
     fillPoly(ctx, [[61.5, 70], [62.5, 24], [64, 18], [65.5, 24], [66.5, 70]], "#ffffff");
     glow(ctx, 64, 64, 6, "rgba(255,255,255,1)", 0.5);
   });
+  for (const side of ["heads", "tails"] as const) paint(scene, `fx:coin:${side}`, COIN_SIZE, COIN_SIZE, (ctx) => drawFlipCoin(ctx, side));
+  paint(scene, "fx:deepSign", 92 * ART_SCALE, 50 * ART_SCALE, drawDeepSign);
   paint(scene, "fx:coin", 60, 60, (ctx) => {
     const disc = (r: number, style: string | CanvasGradient) => {
       ctx.fillStyle = style;

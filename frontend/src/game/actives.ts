@@ -1,11 +1,11 @@
 import type { HookState } from "../entities/Hook";
-import type { ActiveAction } from "./types";
+import type { ActiveAction, Upgrade } from "./types";
 
-/** Keys for active enhancement slots, in the order they were picked. */
-export const ACTIVE_KEYS = ["Q", "W", "E", "R", "T"] as const;
+/** The key for the active enhancement. A run holds one at a time. */
+export const ACTIVE_KEY = "Q";
 
 /** What makes no sense once an Old Camera has taken its picture: time is up, and nothing in the ground can be reached. */
-const NOT_IN_A_PHOTO: readonly ActiveAction[] = ["add_time", "destroy_carried", "explode_at_hook", "smash_rock", "thunderbolt"];
+const NOT_IN_A_PHOTO: readonly ActiveAction[] = ["add_time", "slow_swing", "destroy_carried", "explode_at_hook", "smash_rock", "thunderbolt"];
 
 /**
  * Whether an active can be used right now, given what the hook is doing (`rocks`: how many of the carried
@@ -20,10 +20,18 @@ export function canUseActive(action: ActiveAction, hookState: HookState, carried
       return hookState !== "swinging";
     case "smelt_carried":
       return rocks > 0;
+    case "slow_swing":
     case "smash_rock":
     case "thunderbolt":
       return hookState === "swinging";
     default:
       return true;
   }
+}
+
+/** The active that would have to go if you took `upgrade`, and how many levels of it you have. Null: nothing would. */
+export function replacedActive(upgrade: Pick<Upgrade, "id" | "kind">, owned: Readonly<Record<string, number>>, upgrades: Iterable<Pick<Upgrade, "id" | "kind" | "name">>): { name: string; levels: number } | null {
+  if (upgrade.kind !== "active") return null;
+  for (const { id, kind, name } of upgrades) if (kind === "active" && id !== upgrade.id && (owned[id] ?? 0) > 0) return { name, levels: owned[id] };
+  return null;
 }

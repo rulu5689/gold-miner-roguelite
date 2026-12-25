@@ -307,6 +307,45 @@ class Sound {
     this.noise(0.05, { type: "bandpass", freq: 2600, q: 1.2, gain: 0.3, attack: 0.001 });
   }
 
+  /** The mule takes the rope: hee-haw! */
+  heehaw(): void {
+    this.tone(430, 0.24, { type: "sawtooth", gain: 0.11, to: 760, attack: 0.03, filter: 1700 });
+    this.noise(0.2, { type: "bandpass", freq: 1500, q: 2, gain: 0.05, attack: 0.03 });
+    this.tone(330, 0.36, { type: "sawtooth", gain: 0.15, to: 170, at: 0.25, attack: 0.03, filter: 1100 });
+  }
+
+  /** The magpie has seen something: chak-chak-chak. */
+  chatter(): void {
+    for (let i = 0; i < 4; i++) this.noise(0.045, { type: "bandpass", freq: 2500 - i * 130, q: 5, gain: 0.5, attack: 0.004, at: i * 0.075 });
+    for (let i = 0; i < 4; i++) this.tone(1250 - i * 60, 0.04, { type: "square", gain: 0.035, to: 900, at: i * 0.075, filter: 3000 });
+  }
+
+  /** Gambler's Coin: off the thumb it goes... */
+  flip(): void {
+    this.tone(2950, 0.35, { gain: 0.07, to: 3300, attack: 0.002 });
+    this.tone(4420, 0.22, { gain: 0.03, attack: 0.002 });
+  }
+
+  /** ...and comes down on heads or tails. */
+  landed(heads: boolean): void {
+    if (heads) [1568, 2093].forEach((f, i) => this.tone(f, 0.2, { type: "triangle", gain: 0.1, at: i * 0.08 }));
+    else [523, 392].forEach((f, i) => this.tone(f, 0.18, { type: "triangle", gain: 0.12, at: i * 0.1 }));
+  }
+
+  /** Handbrake: iron on iron, and the drum slows down. */
+  brake(): void {
+    this.tone(1650, 0.42, { type: "sawtooth", gain: 0.05, to: 640, attack: 0.02, filter: 3800 });
+    this.tone(1720, 0.4, { type: "square", gain: 0.025, to: 700, attack: 0.02, filter: 3200 });
+    this.noise(0.4, { type: "bandpass", freq: 3600, to: 1400, q: 3, gain: 0.12, attack: 0.02 });
+    this.tone(120, 0.12, { type: "square", gain: 0.12, to: 70, at: 0.38, filter: 700 });
+  }
+
+  /** Safety Net: nothing on it, so it springs back. */
+  boing(): void {
+    this.tone(210, 0.32, { type: "triangle", gain: 0.13, to: 620, attack: 0.004 });
+    this.tone(420, 0.2, { type: "sine", gain: 0.06, to: 980, at: 0.05 });
+  }
+
   /** A crystal shatters: a shower of glassy pings. */
   shatter(): void {
     for (let i = 0; i < 6; i++) this.tone(2200 + Math.random() * 2600, 0.25, { gain: 0.05, at: i * 0.035 });

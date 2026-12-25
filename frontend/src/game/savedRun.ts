@@ -24,6 +24,8 @@ export interface SavedRun {
   rain_clock: number;
   /** Smelling Salts were used on this level. */
   salted: boolean;
+  /** Heavy loads the Pack Mule has pulled up on this level. */
+  mule_loads: number;
   level_tally: TallyData;
   run_tally: TallyData;
   /** ms since epoch. */
@@ -48,6 +50,7 @@ export function parseSavedRun(raw: unknown): SavedRun | null {
     boss_clock: number("boss_clock"),
     rain_clock: number("rain_clock"),
     salted: raw.salted === true,
+    mule_loads: number("mule_loads"),
     level_tally: tally(raw.level_tally),
     run_tally: tally(raw.run_tally),
     saved_at: number("saved_at"),

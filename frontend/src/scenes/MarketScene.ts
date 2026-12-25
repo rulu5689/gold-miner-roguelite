@@ -3,9 +3,10 @@ import type { GameApi } from "../api/game";
 import { marketPart, marketTexture, stall } from "../art/marketArt";
 import { paintAhead } from "../art/preload";
 import { sound } from "../audio/sound";
+import { replacedActive } from "../game/actives";
 import { afterBuying, canAfford, priceFeel, remark, toGo, type Remark } from "../game/market";
 import { familyProgress } from "../game/transformations";
-import type { BossInfo, RunState, Transformation } from "../game/types";
+import type { BossInfo, RunState, Transformation, Upgrade } from "../game/types";
 import { MenuButton } from "../ui/menu";
 import { backdrop, fadeAway, panel, textStyle, titleStyle, UI_FONT, uiCamera } from "../ui/style";
 import { forTouch } from "../ui/touch";
@@ -78,6 +79,7 @@ export class MarketScene extends Phaser.Scene {
         nextBoss: run.boss?.id,
         below: TAG_Y + TAG_H - CARD_H,
         mystery: !offer.sold,
+        replaces: offer.sold ? null : this.held(offer.upgrade),
         locked: () => this.busy || this.picked === i || Boolean(this.run.market?.offers[i].sold),
         onPick: () => this.pick(i),
       });
@@ -115,7 +117,11 @@ export class MarketScene extends Phaser.Scene {
   }
 
   private say(kind: Remark): void {
-    this.words.setText(remark(kind, this.said++));
+    this.speak(remark(kind, this.said++));
+  }
+
+  private speak(words: string): void {
+    this.words.setText(words);
     this.tweens.killTweensOf(this.bubble);
     this.tweens.add({ targets: this.bubble, scale: { from: 0.86, to: 1 }, duration: 220, ease: "Back.out" });
   }
@@ -156,7 +162,15 @@ export class MarketScene extends Phaser.Scene {
     if (this.picked === i) return void this.buy(i);
     sound.click();
     this.select(i);
-    this.say(`look_${priceFeel(offer.price, this.run.market?.quota ?? 0)}`);
+    const held = this.held(offer.upgrade);
+    if (held) this.speak(`That's an active, and you can only carry one. Your ${held.name} would have to go!`);
+    else this.say(`look_${priceFeel(offer.price, this.run.market?.quota ?? 0)}`);
+  }
+
+  /** The active you hold, if the offer is an active too. Even if it's more of the same: that's for you to find out. */
+  private held(offer: Upgrade): { name: string; levels: number } | null {
+    const upgrades = (this.registry.get("upgrades") as Upgrade[] | undefined) ?? [];
+    return replacedActive({ id: "", kind: offer.kind }, this.run.upgrades, upgrades);
   }
 
   private select(i: number | null): void {

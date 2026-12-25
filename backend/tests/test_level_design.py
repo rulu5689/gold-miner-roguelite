@@ -7,6 +7,8 @@ from pathlib import Path
 
 from app.engine import game_engine
 from app.engine.level_engine import (
+    DEEP_Y,
+    FIELD_AREA,
     HOOK_MAX_ANGLE,
     HOOK_X,
     HOOK_Y,
@@ -73,6 +75,11 @@ def test_swing_matches_the_frontend():
     deg = float(re.search(r"maxAngle: \((\d+(?:\.\d+)?) \* Math\.PI\) / 180", hook).group(1))
     assert math.isclose(math.radians(deg), HOOK_MAX_ANGLE)
     assert f"y: {HOOK_Y} " in layout_ts or f"y: {HOOK_Y}}}" in layout_ts
+
+
+def test_the_deep_starts_at_the_same_depth_in_the_frontend():
+    assert DEEP_Y == round(FIELD_AREA.top + (FIELD_AREA.bottom - FIELD_AREA.top) * 2 / 3)
+    assert f"DEEP_Y = {DEEP_Y};" in (FRONTEND / "game" / "layout.ts").read_text()
 
 
 # --- Set pieces and themes ------------------------------------------------------------------------

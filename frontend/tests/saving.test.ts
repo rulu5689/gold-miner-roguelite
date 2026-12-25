@@ -12,7 +12,7 @@ const memory = (): KeyValueStore & { data: Map<string, string> } => {
   return { data, getItem: (k) => data.get(k) ?? null, setItem: (k, v) => void data.set(k, v), removeItem: (k) => void data.delete(k) };
 };
 const none = { values: {}, sets: {} };
-const saved = (over: Partial<SavedRun> = {}): SavedRun => ({ run_id: "a", level: 4, time_left: 21.5, start_money: 5000, boss_clock: 2, rain_clock: 1, salted: false, level_tally: none, run_tally: none, saved_at: 100, ...over });
+const saved = (over: Partial<SavedRun> = {}): SavedRun => ({ run_id: "a", level: 4, time_left: 21.5, start_money: 5000, boss_clock: 2, rain_clock: 1, salted: false, mule_loads: 1, level_tally: none, run_tally: none, saved_at: 100, ...over });
 
 describe("the saved run", () => {
   it("comes back from storage as it went in", () => {
@@ -32,7 +32,7 @@ describe("the saved run", () => {
       expect(loadSavedRun(store)).toBeNull();
     }
     store.setItem(RUN_KEY, '{"run_id":"a","time_left":-5,"level_tally":7}');
-    expect(loadSavedRun(store)).toMatchObject({ time_left: 0, level_tally: none });
+    expect(loadSavedRun(store)).toMatchObject({ time_left: 0, mule_loads: 0, level_tally: none });
     const blocked = { getItem: () => { throw new Error("no"); }, setItem: () => { throw new Error("no"); }, removeItem: () => {} };
     expect(loadSavedRun(blocked)).toBeNull();
     expect(() => storeSavedRun(saved(), blocked)).not.toThrow();

@@ -54,7 +54,7 @@ class Against(BaseModel):
 
     #: Boss id (app/data/bosses.json).
     boss: str
-    #: One line, shown in game after the boss's name.
+    #: A hint, shown in game after the boss's name: that something is up, not what (the README has the rules).
     effect: str
 
 
@@ -113,6 +113,8 @@ class Effects(BaseModel):
     aim_line: float = 0
     #: Sandworm, Kraken: the hook squirms while you aim (0 = a steady swing, 1 = a wild one).
     squirm: float = 0
+    #: Safety Net: a hook with nothing on it comes back this much faster (2 = three times as fast).
+    empty_reel: float = 0
     # Run effects
     crit_chance: float = 0
     #: Ruby Amulet: critical hits pay x(2 + this).
@@ -121,7 +123,7 @@ class Effects(BaseModel):
     value_mult: float = 0
     #: Gem Pouch: extra value for gems and anything holding one (added to value_mult).
     gem_value: float = 0
-    #: Dynamite Belt: extra uses per level for every active enhancement.
+    #: Dynamite Belt: extra uses per level for the active enhancement.
     extra_charges: float = 0
     #: Fraction of each haul's money that is lost (Sandworm eats it).
     loot_eaten: float = 0
@@ -161,7 +163,7 @@ class Effects(BaseModel):
     hot_streak: float = 0
     #: Tithe Shrine: share of each haul set aside; $500 in the shrine buys a trinket at level end.
     tithe: float = 0
-    #: Crit Cascade: 1 = a critical hit refills one use of a random active.
+    #: Crit Cascade: 1 = a critical hit gives the active enhancement one more use.
     crit_refill: float = 0
     #: Knockout Coin: 1 = hauls worth $300+ knock the rock nearest the winch out of the field.
     knockout: float = 0
@@ -212,6 +214,23 @@ class Effects(BaseModel):
     blast_pay: float = 0
     #: Four-Leaf Clover: 1 = the first item of every level is a critical hit.
     first_crit: float = 0
+    #: Deep Diver: extra value for what lies in the lowest third of the ground.
+    deep_value: float = 0
+    #: Mixed Bag: three different kinds of things in a row pay this much.
+    mixed_bag: float = 0
+    #: Gambler's Coin: a coin is flipped for every item brought back. Heads adds this share of its value...
+    flip_win: float = 0
+    #: ...and tails takes this share away.
+    flip_loss: float = 0
+    #: Skeleton Key: golden chests hold this much more gold, and pay it even when there's a trinket inside.
+    chest_gold: float = 0
+    #: Insurance Policy: a level that ends at most this share of its quota short of the target is paid up, once.
+    insurance: float = 0
+    # The ground
+    #: Sandstone: rocks are this much smaller (0.25 = a quarter)...
+    rock_shrink: float = 0
+    #: ...and this much lighter.
+    rock_lighten: float = 0
     # Time
     #: Hourglass Sand: seconds added per rock brought back.
     time_per_rock: float = 0
@@ -236,6 +255,10 @@ class Effects(BaseModel):
     storm_cloud: float = 0
     #: Golden Goose: it lays a golden egg every this many items brought back.
     goose_every: float = 0
+    #: Magpie: 1 = after an empty throw, a magpie fetches the small nugget nearest to where the hook turned back.
+    magpie: float = 0
+    #: Pack Mule: this many heavy loads a level come up at full speed.
+    mule_loads: float = 0
     #: Beastmaster: companions work this much faster (1 = twice as often).
     companion_speed: float = 0
     # Against one boss (see Against)
@@ -269,7 +292,8 @@ class Enhancement(BaseModel):
     """Register 1 entry.
 
     passive: always-on once picked (e.g. Quick Reel). Uses `effects`.
-    active:  the player triggers it during a level, `charges` times per level. Uses `action` + `params`.
+    active:  the player triggers it during a level, `charges` times per level. Uses `action` + `params`. A run holds
+             one at a time.
     charm:   a one-shot consumable found in chests and pots, used once whenever you like. Uses `action`.
     """
 
@@ -381,3 +405,5 @@ class HookModifiers(BaseModel):
     aim_line: float = 0
     #: Sandworm, Kraken: the hook squirms while you aim (0 = a steady swing, 1 = a wild one).
     squirm: float = 0
+    #: Safety Net: a hook with nothing on it comes back this much faster (2 = three times as fast).
+    empty_reel: float = 0

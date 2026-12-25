@@ -160,7 +160,8 @@ def test_chests_drop_trinkets_or_gold_deterministically():
     found = [r.trinket.id for r in results if r.trinket]
     assert found and any(r.value == 300 for r in results)  # some trinkets, some gold
     assert len(found) == len(set(found)) == len(run.trinkets)  # no duplicates, all kept
-    assert all(r.value == 0 for r in results if r.trinket)
+    key = found.index("skeleton_key") + 1 if "skeleton_key" in found else None  # from then on they hold both
+    assert all(r.value == 0 for r in [r for r in results if r.trinket][:key])
     assert [r.trinket.id if r.trinket else r.value for r in open_chests()[1]] == [
         r.trinket.id if r.trinket else r.value for r in results
     ]
@@ -238,8 +239,10 @@ def test_only_trinkets_in_use_count_toward_transformations():
 
 
 def test_actives_refill_each_level_with_stacks():
-    run = make_run([], upgrades={"dynamite": 2, "turbo_reel": 1, "quick_reel": 1})
-    assert run.active_charges == {"dynamite": 2, "turbo_reel": 2}
+    run = make_run([], upgrades={"dynamite": 2, "quick_reel": 1})
+    assert run.active_charges == {"dynamite": 2}
+    run = make_run([], upgrades={"turbo_reel": 1, "quick_reel": 1})
+    assert run.active_charges == {"turbo_reel": 2}
     game_engine.use_active(run, "turbo_reel", content)
     assert run.active_charges["turbo_reel"] == 1
     game_engine.use_active(run, "turbo_reel", content)
@@ -248,7 +251,7 @@ def test_actives_refill_each_level_with_stacks():
 
     run.money = 10_000
     game_engine.finish_level(run, content)
-    other = next(u.id for u in run.upgrade_choices if u.id != "turbo_reel")
+    other = next(u.id for u in run.upgrade_choices if u.kind != "active")
     game_engine.choose_upgrade(run, other, content)
     assert run.active_charges["turbo_reel"] == 2
 

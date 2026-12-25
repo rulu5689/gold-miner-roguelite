@@ -26,13 +26,13 @@ export interface PauseData {
 const CONTROLS: [string, string][] = forTouch<[string, string][]>(
   [
     ["Tap anywhere", "Throw the hook"],
-    ["Buttons at the bottom right", "Use your active enhancements"],
+    ["Button at the bottom right", "Use your active enhancement"],
     ["The ❚❚ button", "Pause menu"],
     ["Tap a card", "Pick that upgrade"],
   ],
   [
     ["Space / Down / Click", "Throw the hook"],
-    ["Q  W  E  R", "Use your active enhancements"],
+    ["Q", "Use your active enhancement"],
     ["Esc", "Pause menu (Esc again to go back)"],
     ["1  2  3", "Pick an upgrade card"],
   ],

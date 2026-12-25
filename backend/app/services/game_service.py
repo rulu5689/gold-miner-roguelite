@@ -133,6 +133,8 @@ def _paid(run: RunState, result: game_engine.CollectResult) -> dict:
         lucky=result.lucky,
         hauls=run.hauls,
         bounty=result.bounty,
+        coin=result.coin,
+        kinds=run.kinds,
         boss_defeated=result.boss_defeated,
         shrine=run.shrine,
         transformations=run.transformations,
@@ -234,6 +236,7 @@ def finish_level(run_id: str) -> LevelResult:
         shrine_trinket=end.shrine_trinket,
         heirloom=end.heirloom,
         interest=end.interest,
+        insured=end.insured,
         boss_name=end.boss_name,
         boss_defeated=end.boss_defeated,
     )

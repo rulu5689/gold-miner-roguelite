@@ -1,6 +1,6 @@
 /** A picture for every enhancement, trinket and transformation, by id. Shown on cards, in the HUD and on the Items screen. */
 import type Phaser from "phaser";
-import { ART_SCALE, glow, LINE, oval, paint, ramp, rounded, solid, sparkle, type Ctx } from "./canvas";
+import { ART_SCALE, glow, LINE, oval, paint, ramp, rounded, seeded, solid, sparkle, type Ctx } from "./canvas";
 import { COMPANION_ART } from "./companionArt";
 import { HEAD_ART } from "./hookArt";
 import {
@@ -9,7 +9,7 @@ import {
 } from "./iconParts";
 import { drawHat, GEAR_ART, OVER_HAT, type Gear } from "./minerArt";
 import { drawBarrel, drawChest, drawCrystalCluster } from "./itemArt";
-import { drawDiamond, drawGem, drawPickaxe, drawPoster } from "./textures";
+import { drawDiamond, drawFlipCoin, drawGem, drawPickaxe, drawPoster, drawSandstone } from "./textures";
 
 type Draw = (ctx: Ctx) => void;
 
@@ -317,6 +317,74 @@ const ENHANCEMENTS: Record<string, Draw> = {
     glint(ctx, -13, 3, 2, 5, 0.6, 0.85);
     sparkle(ctx, 14, -17, 9);
   },
+  safety_net: (ctx) => {
+    // An empty claw, sprung back up out of a net
+    stroke(ctx, "M-27 6 Q-22 24 0 26 Q22 24 27 6 M-27 6 Q0 19 27 6", "#e9d3a4", 2.8, 2);
+    ctx.save();
+    ctx.clip(new Path2D("M-27 6 Q0 19 27 6 Q22 24 0 26 Q-22 24 -27 6 Z"));
+    ctx.strokeStyle = "#e9d3a4";
+    ctx.lineWidth = 1.7;
+    for (let x = -34; x < 40; x += 8) ctx.stroke(new Path2D(`M${x} 2 l22 28 M${x} 2 l-22 28`));
+    ctx.restore();
+    for (const s of [-1, 1]) solid(ctx, oval(s * 27, 6, 3.4, 3.4), slant(ctx, s * 27, 6, 3.4, STEEL), 1.8);
+    rope(ctx, "M0 -31 V-20");
+    claw(ctx, 0, -19, 1.05, 0.62);
+    for (const s of [-1, 1]) arrow(ctx, s * 21, -11, 0.62, 0);
+  },
+  magpie: (ctx) => at(ctx, -2, 8, 0.86, -0.12, () => {
+    at(ctx, 4, -6, 1, 0.95, () => COMPANION_ART.magpieWing(ctx));
+    COMPANION_ART.magpieBody(ctx);
+    at(ctx, 4, -6, 1, 0.55, () => COMPANION_ART.magpieWing(ctx));
+    nugget(ctx, 31, -2, 8, 6);
+  }),
+  pack_mule: (ctx) => at(ctx, -7, 21, 0.94, 0, () => {
+    at(ctx, 5, -36, 1.05, 0.12, () => COMPANION_ART.muleEar(ctx));
+    COMPANION_ART.muleHead(ctx);
+    at(ctx, 0, -35, 1.05, -0.3, () => COMPANION_ART.muleEar(ctx));
+    stroke(ctx, "M-13 6 Q0 12 14 5", "#d8b079", 4.4, 2);
+  }),
+  sandstone: (ctx) => {
+    drawSandstone(ctx, -3, -3, 21, "#cbb497", seeded(9));
+    for (const [x, y, r] of [[17, 17, 5], [8, 23, 3.4], [23, 9, 2.8], [24, 23, 2.4], [-9, 24, 2.6]]) solid(ctx, oval(x, y, r, r * 0.85), "#c6ab8a", 1.6);
+  },
+  mixed_bag: (ctx) => {
+    drawDiamond(ctx, -10, -15, 10, "#9ff3ff");
+    nugget(ctx, 9, -14, 9.5, 5);
+    rock(ctx, 0, -20, 8, 7);
+    shape(ctx, "M-13 -9 Q0 -5 13 -9 Q27 8 21 19 Q16 27 0 27 Q-16 27 -21 19 Q-27 8 -13 -9 Z", ramp(ctx, -18, -8, 18, 26, "#e0bd86", "#b98a50", "#7b552a"), 2.6);
+    stroke(ctx, "M-13 -7 Q0 -2 13 -7", RED[1], 3.4, 2);
+    letters(ctx, "3", 0, 12, 22, "#ffe27a", LINE, 5);
+  },
+  deep_diver: (ctx) => {
+    // A brass diving helmet, bubbles rising
+    for (const [x, y, r] of [[22, -14, 4], [26, -24, 2.8], [17, -25, 2.2]]) {
+      solid(ctx, oval(x, y, r, r), "#c9f1ff", 1.6);
+      glint(ctx, x - r * 0.3, y - r * 0.35, r * 0.3, r * 0.2);
+    }
+    shape(ctx, "M-24 26 Q-23 13 -12 12 H12 Q23 13 24 26 Z", ramp(ctx, -22, 0, 22, 0, ...COPPER), 2.6);
+    solid(ctx, oval(-1, -3, 19.5, 19), slant(ctx, -1, -3, 20, COPPER), 2.6);
+    for (const x of [-15, -5, 5, 15]) solid(ctx, oval(x, 18.5, 1.9, 1.9), "#ffe2bf", 1);
+    solid(ctx, oval(-1, -2, 12.6, 12.2), slant(ctx, -1, -2, 13, GOLD), 2);
+    solid(ctx, oval(-1, -2, 8.8, 8.4), slant(ctx, -1, -2, 9, ["#bdf1ff", "#2f8fc4", "#0d3a63"]), 1.6);
+    glint(ctx, -4.4, -5.4, 2.6, 1.7, -0.7, 0.9);
+    solid(ctx, rounded(-6, -27, 10, 7, 2), ramp(ctx, -6, 0, 4, 0, ...GOLD), 2);
+  },
+  gamblers_coin: (ctx) => {
+    at(ctx, 9, 9, 1, 0.24, () => at(ctx, -48 * 0.4, -48 * 0.4, 0.4, 0, () => drawFlipCoin(ctx, "tails")));
+    at(ctx, -5, -5, 1, -0.12, () => at(ctx, -48 * 0.5, -48 * 0.5, 0.5, 0, () => drawFlipCoin(ctx, "heads")));
+  },
+  handbrake: (ctx) => {
+    // A brake lever, pulled, and a shoe that bites the wheel
+    solid(ctx, oval(9, 9, 17, 17), slant(ctx, 9, 9, 17, STEEL), 2.6);
+    solid(ctx, oval(9, 9, 10.6, 10.6), slant(ctx, 9, 9, 11, WOOD), 1.8);
+    solid(ctx, oval(9, 9, 3.4, 3.4), STEEL[0], 1.6);
+    stroke(ctx, "M-13 24 Q-12 5 1 -9", "#c9332b", 6, 2.4);
+    stroke(ctx, "M-13 22 L-21 -14", STEEL[1], 5, 2.4);
+    solid(ctx, oval(-21.5, -18, 6.4, 6.4), slant(ctx, -21.5, -18, 6.4, RED), 2.4);
+    glint(ctx, -23.5, -20.4, 2, 1.3, -0.7, 0.8);
+    solid(ctx, oval(-13, 23, 4, 4), slant(ctx, -13, 23, 4, GOLD), 2);
+    for (const [x, y] of [[4, -16], [13, -19], [21, -14]]) star(ctx, x, y, 4.4);
+  },
   echo_grab: (ctx) => {
     for (const [i, alpha] of [[2, 0.3], [1, 0.55], [0, 1]]) {
       ctx.globalAlpha = alpha;
@@ -474,6 +542,35 @@ const ENHANCEMENTS: Record<string, Draw> = {
 };
 
 const TRINKETS: Record<string, Draw> = {
+  insurance_policy: (ctx) => {
+    // A signed paper with a wax seal, and an umbrella over it
+    at(ctx, 1, 9, 1, -0.1, () => {
+      solid(ctx, rounded(-17, -14, 34, 31, 2.5), ramp(ctx, 0, -14, 0, 17, "#fffbe8", "#f0dfb4"), 2.4);
+      ctx.strokeStyle = "rgba(96,66,34,0.7)";
+      ctx.lineWidth = 1.8;
+      ctx.lineCap = "round";
+      ctx.stroke(new Path2D("M-11 1 H11 M-11 5.6 H7 M-11 10.2 H2"));
+      star(ctx, 11, 12, 7.4, RED);
+    });
+    stroke(ctx, "M0 -12 V7", STEEL[1], 2.6, 1.8);
+    shape(ctx, "M-26 -7 Q-24 -29 0 -30 Q24 -29 26 -7 Q21 -12 15.5 -7.4 Q11 -12.4 5.4 -7.8 Q0 -13 -5.4 -7.8 Q-11 -12.4 -15.5 -7.4 Q-21 -12 -26 -7 Z", ramp(ctx, -22, -28, 22, -6, "#8fd98a", "#3f9b52", "#1e5a34"), 2.5);
+    ctx.strokeStyle = "rgba(10,50,20,0.55)";
+    ctx.lineWidth = 1.6;
+    ctx.stroke(new Path2D("M0 -29 Q-9 -19 -5.4 -9 M0 -29 Q9 -19 5.4 -9"));
+    glint(ctx, -14, -21, 5, 2, -0.7, 0.45);
+  },
+  skeleton_key: (ctx) => at(ctx, 0, 0, 1.06, 0.72, () => {
+    // Its handle is a skull
+    solid(ctx, rounded(-2.8, -4, 5.6, 31, 2), ramp(ctx, -3, 0, 3, 0, ...GOLD.slice(0, 3)), 2.4);
+    shape(ctx, "M2 15 H12 V19 H9 V21.6 H12 V26 H2 Z", ramp(ctx, 2, 0, 12, 0, ...GOLD.slice(1)), 2.2);
+    solid(ctx, rounded(-6, -7, 12, 5.6, 2), GOLD[2], 2);
+    shape(ctx, "M-13 -17 Q-13 -30 0 -30 Q13 -30 13 -17 Q12.6 -12 8 -11 L7.4 -6 H-7.4 L-8 -11 Q-12.6 -12 -13 -17 Z", ramp(ctx, -10, -30, 10, -6, "#fffdf0", "#efe0b8", "#bfa36a"), 2.5);
+    ctx.fillStyle = LINE;
+    for (const s of [-1, 1]) ctx.fill(oval(s * 5.4, -18, 3.6, 4));
+    ctx.fill(new Path2D("M0 -14.6 L2 -11 H-2 Z"));
+    ctx.fillStyle = "#ff5a48";
+    for (const s of [-1, 1]) ctx.fill(oval(s * 5.4 + 0.6, -18, 1.3, 1.5));
+  }),
   lucky_charm: (ctx) => {
     // A horseshoe
     stroke(ctx, "M-12 21 Q-23 -21 0 -21 Q23 -21 12 21", ramp(ctx, -18, -20, 18, 20, ...STEEL), 10, 2.6);

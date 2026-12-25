@@ -59,6 +59,7 @@ export interface Effects {
   phase: number;
   aim_line: number;
   squirm: number;
+  empty_reel: number;
   crit_mult: number;
   gem_value: number;
   extra_charges: number;
@@ -107,6 +108,14 @@ export interface Effects {
   rock_value: number;
   blast_pay: number;
   first_crit: number;
+  deep_value: number;
+  mixed_bag: number;
+  flip_win: number;
+  flip_loss: number;
+  chest_gold: number;
+  insurance: number;
+  rock_shrink: number;
+  rock_lighten: number;
   time_per_rock: number;
   photo_finish: number;
   second_wind: number;
@@ -118,6 +127,8 @@ export interface Effects {
   golem: number;
   storm_cloud: number;
   goose_every: number;
+  magpie: number;
+  mule_loads: number;
   companion_speed: number;
   // Against one boss
   crack_plates: number;
@@ -133,10 +144,11 @@ export interface Effects {
 export interface Against {
   /** Boss id. */
   boss: string;
+  /** A hint that something is up, not what. */
   effect: string;
 }
 
-export type ActiveAction = "destroy_carried" | "add_time" | "boost_reel" | "value_boost" | "explode_at_hook" | "smelt_carried" | "smash_rock" | "thunderbolt";
+export type ActiveAction = "destroy_carried" | "add_time" | "boost_reel" | "slow_swing" | "value_boost" | "explode_at_hook" | "smelt_carried" | "smash_rock" | "thunderbolt";
 
 /** How strong an item is, from B to SS: the stronger, the rarer. */
 export type Grade = "B" | "A" | "S" | "SS";
@@ -216,6 +228,7 @@ export interface HookModifiers {
   reach: number;
   aim_line: number;
   squirm: number;
+  empty_reel: number;
 }
 
 /** A transformation from register 3: own `needs` of its members and you transform. */
@@ -429,7 +442,10 @@ export interface RunState {
   /** The ones that take effect (at most `trinket_slots`); the rest are in the bag. */
   equipped: string[];
   trinket_slots: number;
+  /** The active enhancement (a run holds one at most) and its uses left this level. */
   active_charges: Record<string, number>;
+  /** Mixed Bag: the different kinds of things brought back in a row so far. */
+  kinds: string[];
   gold_rush_items: number;
   gold_rush_mult: number;
   crit_from_items: number;
@@ -488,7 +504,7 @@ export interface CollectResult {
   hook: HookModifiers;
   spawned: FieldItem[];
   destroyed_ids: number[];
-  /** Dynamite Belt found mid-level: every active gained this many uses. */
+  /** Dynamite Belt found mid-level: your active gained this many uses. */
   charges_added: number;
   refilled: string | null;
   hot: boolean;
@@ -503,6 +519,10 @@ export interface CollectResult {
   hauls: number;
   /** The treasure on the Bounty Board. */
   bounty: boolean;
+  /** Gambler's Coin: how it fell for this item ("": there's no coin). */
+  coin: "" | "heads" | "tails";
+  /** Mixed Bag: the different kinds in a row so far. */
+  kinds: string[];
   shrine: number;
   /** This was the boss's heart: the boss is defeated and the level is won. */
   boss_defeated: boolean;
@@ -553,9 +573,9 @@ export interface UseActiveResult {
   burglar: BurglarState | null;
 }
 
-/** What a companion did: the mole's nugget paid `value`, the golem left `spawned` behind, the pup has a bone to chew on. */
+/** What a companion did: the mole's or magpie's nugget paid `value`, the golem left `spawned` behind, the pup has a bone to chew on. */
 export interface CompanionResult {
-  who: "mole" | "golem" | "pup";
+  who: "mole" | "magpie" | "golem" | "pup";
   item_id: number;
   value: number;
   money: number;
@@ -571,6 +591,8 @@ export interface LevelResult {
   heirloom: number;
   /** Interest: earned on your money at the end of the level. */
   interest: number;
+  /** The Insurance Policy paid this much to reach the target (`money` is what you had without it). */
+  insured: number;
   /** A boss level: the boss's name and whether it was beaten. */
   boss_name: string;
   boss_defeated: boolean;

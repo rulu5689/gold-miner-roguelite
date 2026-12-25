@@ -78,7 +78,7 @@ class RunState(BaseModel):
     time_limit: int
     status: Literal["playing", "choosing_upgrade", "game_over"]
     items: list[FieldItem]
-    #: Enhancement id -> number of stacks owned (passive and active).
+    #: Enhancement id -> number of stacks owned (passive ones, and one active at most).
     upgrades: dict[str, int] = Field(default_factory=dict)
     #: Trinket ids owned, in the order found. Owning one isn't enough: only `equipped` ones work.
     trinkets: list[str] = Field(default_factory=list)
@@ -86,7 +86,7 @@ class RunState(BaseModel):
     #: in the bag.
     equipped: list[str] = Field(default_factory=list)
     trinket_slots: int = TRINKET_SLOTS
-    #: Active enhancement id -> uses left this level.
+    #: Active enhancement id -> uses left this level (one entry, or none).
     active_charges: dict[str, int] = Field(default_factory=dict)
     #: Gold Rush: how many more collected items get `gold_rush_mult`.
     gold_rush_items: int = 0
@@ -123,6 +123,8 @@ class RunState(BaseModel):
     dynamo: float = 0
     hauls: int = 0
     streak: int = 0
+    #: Mixed Bag: the different kinds of things brought back in a row so far.
+    kinds: list[str] = Field(default_factory=list)
     shrine: int = 0
     scrap: int = 0
     rocks_fed: int = 0
@@ -173,16 +175,17 @@ TimeLeft = Annotated[float, Field(ge=0, allow_inf_nan=False)]
 
 
 class CompanionRequest(BaseModel):
-    """A companion got to work: the mole on a small nugget, the golem on a rock, the pup on a boss's loose bone."""
+    """A companion got to work: the mole or the magpie on a small nugget, the golem on a rock, the pup on a boss's loose
+    bone."""
 
-    who: Literal["mole", "golem", "pup"]
+    who: Literal["mole", "magpie", "golem", "pup"]
     item_id: int
 
 
 class CompanionResponse(BaseModel):
     who: str
     item_id: int
-    #: What the mole's nugget paid.
+    #: What the mole's or the magpie's nugget paid.
     value: int = 0
     money: int
     #: What the golem left behind.
@@ -274,7 +277,7 @@ class CollectResponse(BaseModel):
     #: Items that appeared (Coin Fountain, Crystal Garden) and items removed (Knockout Coin).
     spawned: list[FieldItem] = Field(default_factory=list)
     destroyed_ids: list[int] = Field(default_factory=list)
-    #: Dynamite Belt, found mid-level: every active gained this many uses.
+    #: Dynamite Belt, found mid-level: your active gained this many uses.
     charges_added: int = 0
     #: Crit Cascade refilled this active.
     refilled: str | None = None
@@ -292,6 +295,10 @@ class CollectResponse(BaseModel):
     hauls: int = 0
     #: This was the treasure on the Bounty Board.
     bounty: bool = False
+    #: Gambler's Coin: how it fell for this item ("": nobody flipped one).
+    coin: Literal["", "heads", "tails"] = ""
+    #: Mixed Bag: the different kinds in a row so far.
+    kinds: list[str] = Field(default_factory=list)
     #: Money saved in the Tithe Shrine this level.
     shrine: int = 0
     #: This was the boss's heart: the boss is defeated and the level is won.
@@ -388,6 +395,8 @@ class LevelResult(BaseModel):
     heirloom: float = 0
     #: Interest earned on your money (already in the run's money).
     interest: int = 0
+    #: What the Insurance Policy paid to reach the target (already in the run's money). `money` is what you had without it.
+    insured: int = 0
     #: A boss level: the boss's name, and whether it was defeated (that's what passes the level).
     boss_name: str = ""
     boss_defeated: bool = False

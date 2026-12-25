@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canUseActive } from "../src/game/actives";
+import { canUseActive, replacedActive } from "../src/game/actives";
 import { firstRockInLine } from "../src/game/pickaxe";
 
 describe("canUseActive", () => {
@@ -20,7 +20,7 @@ describe("canUseActive", () => {
     expect(canUseActive("smelt_carried", "reeling", 2, 0)).toBe(false);
   });
 
-  it.each(["smash_rock", "thunderbolt"] as const)("%s is aimed with the swinging hook", (action) => {
+  it.each(["smash_rock", "thunderbolt", "slow_swing"] as const)("%s is aimed with the swinging hook", (action) => {
     expect(canUseActive(action, "swinging", 0)).toBe(true);
     expect(canUseActive(action, "shooting", 0)).toBe(false);
   });
@@ -28,13 +28,32 @@ describe("canUseActive", () => {
   it("in a photo finish only what helps the hook home still works", () => {
     const usable = (["add_time", "boost_reel", "value_boost", "smelt_carried", "destroy_carried", "explode_at_hook"] as const).filter((a) => canUseActive(a, "reeling", 2, 1, true));
     expect(usable).toEqual(["boost_reel", "value_boost", "smelt_carried"]);
-    for (const action of ["smash_rock", "thunderbolt"] as const) expect(canUseActive(action, "swinging", 0, 0, true)).toBe(false);
+    for (const action of ["smash_rock", "thunderbolt", "slow_swing"] as const) expect(canUseActive(action, "swinging", 0, 0, true)).toBe(false);
   });
 
   it("the others work any time", () => {
     for (const action of ["add_time", "boost_reel", "value_boost"] as const) {
       expect(canUseActive(action, "swinging", 0)).toBe(true);
     }
+  });
+});
+
+describe("one active at a time", () => {
+  const upgrades = [
+    { id: "quick_reel", kind: "passive", name: "Quick Reel" },
+    { id: "dynamite", kind: "active", name: "Dynamite" },
+    { id: "detonator", kind: "active", name: "Detonator" },
+  ] as const;
+  const [quickReel, dynamite, detonator] = upgrades;
+
+  it("another active takes the place of the one you have", () => {
+    expect(replacedActive(detonator, { quick_reel: 3, dynamite: 2 }, upgrades)).toEqual({ name: "Dynamite", levels: 2 });
+  });
+
+  it("nothing is lost with your first active, more of the same, or a passive", () => {
+    expect(replacedActive(detonator, { quick_reel: 3 }, upgrades)).toBeNull();
+    expect(replacedActive(dynamite, { dynamite: 2 }, upgrades)).toBeNull();
+    expect(replacedActive(quickReel, { dynamite: 2 }, upgrades)).toBeNull();
   });
 });
 

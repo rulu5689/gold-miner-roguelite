@@ -16,7 +16,7 @@ export class LevelEndScene extends Phaser.Scene {
     super("LevelEndScene");
   }
 
-  create({ run, passed, money, target, shrine_trinket, heirloom, interest, boss_name, boss_defeated }: LevelResult): void {
+  create({ run, passed, money, target, shrine_trinket, heirloom, interest, insured, boss_name, boss_defeated }: LevelResult): void {
     const { width, height } = uiCamera(this);
     backdrop(this, 0.6);
     this.cameras.main.fadeIn(250, 0, 0, 0);
@@ -61,17 +61,32 @@ export class LevelEndScene extends Phaser.Scene {
     const total = this.add.text(width / 2, top + 178, "", textStyle(36, "#fff3d6", { fontStyle: "bold" })).setOrigin(0.5);
 
     // The money counts up while the bar fills: past the target, or short of it. A beaten boss counts as reaching it.
-    const share = boss_defeated ? 1 : Math.min(1, Math.max(0, shown.have) / Math.max(1, shown.need));
+    let share = boss_defeated ? 1 : Math.min(1, Math.max(0, shown.have) / Math.max(1, shown.need));
     const bar = this.add.graphics();
     const count = { k: 0 };
     let ticks = 0;
     const paint = () => {
       total.setText(`${fmt(Math.max(0, shown.have) * count.k)}  of  ${fmt(shown.need)}${quota ? "  this level" : ""}`);
-      fillBar(bar.clear(), width / 2 - 260, top + 210, 520, 20, share * count.k, passed ? 0x66bb6a : 0xef5350);
+      fillBar(bar.clear(), width / 2 - 260, top + 210, 520, 20, share * count.k, passed && shown.have >= shown.need || boss_defeated ? 0x66bb6a : 0xef5350);
       if (count.k < 1 && Math.floor(count.k * 9) > ticks) {
         ticks++;
         sound.coin(60 + ticks * 20);
       }
+    };
+    // A little short, but there was an Insurance Policy: PAID, and the rest of the bar fills up
+    const payUp = () => {
+      const stamp = medal(this, "insurance_policy", width / 2 + 300, top + 196, 40, 0x66bb6a).setScale(2.2).setAlpha(0);
+      this.tweens.add({ targets: stamp, scale: 1, alpha: 1, angle: { from: 30, to: -10 }, delay: 180, duration: 240, ease: "Quad.in", onComplete: () => {
+        sound.stomp();
+        shown.have = shown.need;
+        share = 1;
+        count.k = (shown.need - insured) / shown.need;
+        this.tweens.add({ targets: count, k: 1, duration: 420, ease: "Cubic.out", onUpdate: paint, onComplete: () => {
+          paint();
+          sound.fanfare([72, 79]);
+          this.coinShower(width / 2, top);
+        } });
+      } });
     };
     paint();
     this.tweens.add({
@@ -83,6 +98,7 @@ export class LevelEndScene extends Phaser.Scene {
       onUpdate: paint,
       onComplete: () => {
         paint();
+        if (insured > 0 && shown.have < shown.need) return payUp();
         if (!passed) return;
         this.tweens.add({ targets: total, scale: { from: 1.18, to: 1 }, duration: 260, ease: "Back.out" });
         this.coinShower(width / 2, top);
@@ -93,6 +109,7 @@ export class LevelEndScene extends Phaser.Scene {
     if (passed && money > target) extras.push({ text: `+${fmt(money - target)} carried over`, color: "#a5d6a7" });
     if (boss_defeated && money < target) extras.push({ text: "Beating the boss covers the target", color: "#a5d6a7" });
     if (boss_name && !boss_defeated) extras.push({ text: "Only beating the boss wins a boss level", color: "#ffab91" });
+    if (insured > 0) extras.push({ text: `Insurance Policy: it paid the missing ${fmt(insured)}`, color: "#a5d6a7", icon: "insurance_policy" });
     if (interest > 0) extras.push({ text: `Interest: +${fmt(interest)}`, color: "#ffe082", icon: "interest" });
     if (shrine_trinket) extras.push({ text: `Tithe Shrine gave you ${shrine_trinket.name}!${run.equipped.includes(shrine_trinket.id) ? "" : " It's in your bag."}`, color: "#e1bee7", icon: shrine_trinket.id });
     if (heirloom > 0) extras.push({ text: `Family Heirloom: +${Math.round(heirloom * 100)}% to all values`, color: "#ffe082", icon: "family_heirloom" });

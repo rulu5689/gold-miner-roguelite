@@ -1,4 +1,4 @@
-/** The companions as textures, in parts so they can walk: mole, little golem, goose and the chest pup. All face right. */
+/** The companions as textures, in parts so they can walk: mole, little golem, goose, chest pup, mule and magpie. All face right. */
 import type Phaser from "phaser";
 import { ART_SCALE, fillPoly, LINE, oval, paint, ramp, rounded, seeded, shade, solid, sparkle, type Ctx } from "./canvas";
 
@@ -17,6 +17,14 @@ export const COMPANION_PARTS = {
   pupOpen: { w: 48, h: 44, px: 24, py: 38 },
   cloudCalm: { w: 108, h: 68, px: 54, py: 36 },
   cloudStormy: { w: 108, h: 68, px: 54, py: 36 },
+  muleBody: { w: 78, h: 56, px: 38, py: 38 }, // pivot: the middle of its belly
+  muleHead: { w: 56, h: 62, px: 14, py: 50 }, // pivot: where the neck starts
+  muleEar: { w: 14, h: 26, px: 7, py: 22 },
+  muleLeg: { w: 16, h: 32, px: 8, py: 4 },
+  muleTail: { w: 18, h: 34, px: 12, py: 4 },
+  magpieBody: { w: 66, h: 40, px: 34, py: 26 },
+  magpieWing: { w: 42, h: 28, px: 32, py: 10 },
+  magpieLegs: { w: 16, h: 14, px: 8, py: 3 },
 } as const;
 export type CompanionPart = keyof typeof COMPANION_PARTS;
 
@@ -257,6 +265,139 @@ function cloud(ctx: Ctx, stormy: boolean): void {
   }
 }
 
+const HIDE = ["#c2a68c", "#927560", "#5c4536"] as const;
+
+/** The mule's barrel of a body, with a blanket and a miner's bedroll on its back. */
+function muleBody(ctx: Ctx): void {
+  const body = new Path2D("M-27 -6 Q-28 -17 -15 -18 Q-2 -14 12 -18 Q25 -20 27 -8 Q28 5 17 9 Q2 14 -14 10 Q-26 7 -27 -6 Z");
+  solid(ctx, body, ramp(ctx, 0, -20, 0, 14, ...HIDE), 2.2);
+  ctx.save();
+  ctx.clip(body);
+  ctx.fillStyle = "rgba(255,238,214,0.42)"; // pale belly
+  ctx.fill(oval(0, 13, 21, 7));
+  ctx.fillStyle = "rgba(255,255,255,0.16)";
+  ctx.fill(oval(-17, -13, 9, 4, -0.2));
+  ctx.restore();
+  // Blanket with a gold edge
+  solid(ctx, new Path2D("M-13 -17.5 Q-1 -13.5 11 -17.5 L13 2 Q0 6 -14 2 Z"), ramp(ctx, 0, -18, 0, 5, "#e8564a", "#b92f2c", "#7d1a1d"), 1.8);
+  ctx.strokeStyle = "#ffd257";
+  ctx.lineWidth = 2;
+  ctx.stroke(new Path2D("M-13.4 -1.4 Q0 2.6 12.6 -1.4"));
+  // Bedroll, strapped down, and a lantern dangling
+  solid(ctx, rounded(-13, -27, 25, 11, 5), ramp(ctx, 0, -27, 0, -16, "#b9d08c", "#7f9c4f", "#4d6628"), 1.9);
+  solid(ctx, oval(12, -21.5, 3.8, 5.4), "#d9e6b4", 1.5);
+  ctx.strokeStyle = "#4d6628";
+  ctx.lineWidth = 1.1;
+  ctx.stroke(oval(12, -21.5, 1.8, 2.8));
+  for (const x of [-8, 3]) solid(ctx, rounded(x, -28, 3.6, 13, 1), "#7a4a1e", 1.2);
+  // Harness: what the rope pulls on
+  ctx.strokeStyle = LINE;
+  ctx.lineWidth = 5;
+  ctx.lineCap = "round";
+  const strap = new Path2D("M20 -17 Q28 -4 19 8 M-24 -4 Q-2 6 23 -3");
+  ctx.stroke(strap);
+  ctx.strokeStyle = "#9a5f2a";
+  ctx.lineWidth = 2.6;
+  ctx.stroke(strap);
+  solid(ctx, oval(-24.5, -4, 3, 3), "#ffd257", 1.5);
+}
+
+/** Its neck and long face, a straw hat on top (the ears are separate, they twitch). */
+function muleHead(ctx: Ctx): void {
+  solid(ctx, new Path2D("M-8 7 Q-9 -12 2 -27 L16 -25 Q8 -8 11 9 Q1 14 -8 7 Z"), ramp(ctx, -8, 0, 12, 0, "#a98c74", "#927560", "#745a48"), 2.2);
+  // A bristly mane down the back of the neck
+  solid(ctx, new Path2D("M-8.5 4 L-12.5 0 L-9.6 -3 L-13 -8 L-8.6 -10.5 L-10.5 -16 L-5.4 -17.5 L-6 -23 L0 -23.5 L3 -27 L4 -23 Q-4 -12 -5 5 Z"), "#4a3428", 1.6);
+  const face = new Path2D("M1 -29 Q6 -37 15 -34 Q24 -30 34 -21 Q39 -15 34 -11 Q27 -7 20 -12 Q15 -15 9 -16 Q-1 -19 1 -29 Z");
+  solid(ctx, face, ramp(ctx, 6, -36, 22, -8, "#d3b89d", "#a08069", "#765a47"), 2.1);
+  ctx.save();
+  ctx.clip(face);
+  ctx.fillStyle = "#efdcc2"; // pale muzzle
+  ctx.fill(oval(33, -13, 11, 9, 0.6));
+  ctx.restore();
+  ctx.strokeStyle = LINE;
+  ctx.lineWidth = 1.5;
+  ctx.lineCap = "round";
+  ctx.stroke(new Path2D("M35 -11.6 Q30 -11 26.5 -13.4")); // half a smile
+  ctx.fillStyle = "#3a2419";
+  ctx.fill(oval(34, -17.6, 1.5, 1.9, 0.6));
+  // Bridle
+  ctx.strokeStyle = "#b92f2c";
+  ctx.lineWidth = 2.3;
+  ctx.stroke(new Path2D("M22.5 -29.6 Q22 -20 17 -14 M20 -21 L7 -18"));
+  solid(ctx, oval(20.4, -21, 2, 2), "#ffd257", 1.1);
+  // An eye that has seen it all: the lid is half down
+  eye(ctx, 14.6, -27, 2.9);
+  solid(ctx, new Path2D("M11 -27.6 Q14.4 -32 18.4 -27.6 Z"), "#8a6c57", 1.2);
+}
+
+function muleEar(ctx: Ctx): void {
+  solid(ctx, new Path2D("M-3.4 1 Q-6 -10 -0.6 -19 Q5.6 -11 3.4 1 Z"), ramp(ctx, -4, 0, 4, 0, "#b3967e", "#80634f"), 1.8);
+  ctx.fillStyle = "#f0b9a8";
+  ctx.fill(new Path2D("M-1.2 -1 Q-2.6 -9 -0.2 -14.6 Q3 -9 1.6 -1 Z"));
+}
+
+function muleLeg(ctx: Ctx): void {
+  solid(ctx, new Path2D("M-5.4 -1 Q0 -4 5.4 -1 L3.4 9 L3.8 18 L-3.2 18 L-3 9 Z"), ramp(ctx, -5, 0, 5, 0, "#a68970", "#6f5443"), 1.8);
+  solid(ctx, new Path2D("M-3.8 17 H4 L5.6 24 H-4.8 Z"), "#3a2a22", 1.6);
+}
+
+function muleTail(ctx: Ctx): void {
+  ctx.strokeStyle = LINE;
+  ctx.lineCap = "round";
+  ctx.lineWidth = 5;
+  const tail = new Path2D("M0 0 Q-6 4 -5 13");
+  ctx.stroke(tail);
+  ctx.strokeStyle = "#927560";
+  ctx.lineWidth = 2.6;
+  ctx.stroke(tail);
+  solid(ctx, new Path2D("M-7.6 12 Q-3 9.6 -1.6 13 Q1 20 -4 27 Q-5 23 -7 26 Q-10.5 19 -7.6 12 Z"), "#4a3428", 1.6);
+}
+
+const INK = ["#5c6a94", "#27304f", "#0f1326"] as const;
+
+/** The magpie: long tail, white belly, and a pair of flying goggles pushed up on its brow. */
+function magpieBody(ctx: Ctx): void {
+  // The tail shines green and blue
+  solid(ctx, new Path2D("M-7 -5 L-31 0 L-29 3 L-32 5.4 L-28 7.4 L-6 4 Z"), ramp(ctx, -32, 0, -6, 0, "#1c6b62", "#2b5fae", "#1a2140"), 1.7);
+  ctx.strokeStyle = "rgba(150,230,255,0.5)";
+  ctx.lineWidth = 1;
+  ctx.stroke(new Path2D("M-26 2.4 L-9 -0.6"));
+  const body = new Path2D("M-10 -3 Q-6 -12 5 -13 Q8 -20 15 -19 Q23 -17 22 -10 Q20 1 10 7 Q-2 11 -9 5 Q-13 1 -10 -3 Z");
+  solid(ctx, body, ramp(ctx, 0, -20, 0, 10, ...INK), 2);
+  ctx.save();
+  ctx.clip(body);
+  ctx.fillStyle = "#fffaf0";
+  ctx.fill(new Path2D("M-9 3 Q0 -2 8 -5 Q17 -5 16 2 Q8 12 -4 11 Z"));
+  ctx.fillStyle = "rgba(140,160,215,0.45)";
+  ctx.fill(oval(12, -16.6, 6, 2.6, -0.1));
+  ctx.restore();
+  solid(ctx, new Path2D("M21 -14.6 L32 -10.4 Q26 -8 20.6 -9 Z"), ramp(ctx, 0, -15, 0, -8, "#69718c", "#232838"), 1.5);
+  eye(ctx, 17.4, -12.4, 2.1);
+  // Goggles
+  ctx.strokeStyle = LINE;
+  ctx.lineWidth = 4;
+  ctx.lineCap = "round";
+  const band = new Path2D("M5.6 -14 Q8 -17 12.4 -17.6");
+  ctx.stroke(band);
+  ctx.strokeStyle = "#a5642c";
+  ctx.lineWidth = 2.2;
+  ctx.stroke(band);
+  solid(ctx, oval(15.4, -18, 4, 3.2, 0.2), "#d99a4e", 1.5);
+  solid(ctx, oval(15.6, -18, 2.4, 1.9, 0.2), "#a5e8ff", 0.9);
+}
+
+function magpieWing(ctx: Ctx): void {
+  solid(ctx, new Path2D("M5 -3 Q-6 -10 -28 -6 L-24 -2 L-29 1 L-22 3.4 L-24 8 L-13 8 Q2 10 6 3 Z"), ramp(ctx, -28, 0, 6, 0, "#1c6b62", "#2b5fae", "#1a2140"), 1.8);
+  solid(ctx, new Path2D("M4 -2 Q-4 -6 -13 -3.6 Q-6 2 3 3 Z"), "#fffaf0", 1.2);
+}
+
+function magpieLegs(ctx: Ctx): void {
+  ctx.strokeStyle = LINE;
+  ctx.lineCap = "round";
+  ctx.lineWidth = 2.4;
+  ctx.stroke(new Path2D("M-3 -1 L-2 7 M3 -1 L3.6 7 M-4.6 8 H1 M1.4 8 H7"));
+}
+
 export const companionTexture = (part: CompanionPart): string => `companion:${part}`;
 
 /** How each part is drawn, pivot at 0, 0; the icons use these too. */
@@ -274,6 +415,14 @@ export const COMPANION_ART: Record<CompanionPart, (ctx: Ctx) => void> = {
   pupOpen: (ctx) => pup(ctx, true),
   cloudCalm: (ctx) => cloud(ctx, false),
   cloudStormy: (ctx) => cloud(ctx, true),
+  muleBody,
+  muleHead,
+  muleEar,
+  muleLeg,
+  muleTail,
+  magpieBody,
+  magpieWing,
+  magpieLegs,
 };
 
 /** Paint all parts (does nothing the second time). */

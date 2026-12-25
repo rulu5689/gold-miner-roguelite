@@ -14,7 +14,7 @@ from app.core.rng import make_rng
 from app.engine import boss_engine, burglar, fossil, grades, market
 from app.engine.difficulty_engine import LEVEL_DURATION_SECONDS
 from app.engine.game_content import GameContent
-from app.engine.level_engine import FIELD_AREA, WORLD_WIDTH, LevelLayout, build_level, into_reach, pick_archetype, shatter_positions
+from app.engine.level_engine import DEEP_Y, FIELD_AREA, WORLD_WIDTH, LevelLayout, build_level, into_reach, pick_archetype, shatter_positions
 from app.engine.typical import typical_upgrades
 from app.engine.upgrade_engine import (
     CHOICES_PER_LEVEL,
@@ -66,6 +66,8 @@ INTEREST_ON = 8000
 RUSH_SECONDS = 10
 GOOSE_EGG = 200
 IDOL = "golden_idol"
+#: Mixed Bag pays for this many different kinds in a row.
+MIXED_KINDS = 3
 #: How often each companion may help in one level (twice that for a Beastmaster).
 COMPANION_USES = 10
 #: Run-long value bonuses stop growing here, so they can't snowball forever.
@@ -96,6 +98,7 @@ class CollectResult:
     time_bonus: float = 0
     lucky: bool = False
     bounty: bool = False
+    coin: str = ""
 
     def add_bonus(self, amount: int, reason: str) -> None:
         self.bonus += amount
@@ -139,6 +142,7 @@ class LevelEnd:
     shrine_trinket: Trinket | None = None
     heirloom: float = 0
     interest: int = 0
+    insured: int = 0
     boss_name: str = ""
     boss_defeated: bool = False
 
@@ -175,10 +179,12 @@ def can_continue(run: RunState, content: GameContent) -> bool:
 
 def _catch_up(run: RunState, content: GameContent) -> None:
     """Saved runs outlive updates: enhancements and trinkets that left the game leave the run too, and the
-    others do (and say) what they do now."""
+    others do (and say) what they do now. One that still has several actives keeps the last one picked."""
     known = content.upgrades_by_id
     run.upgrades = {uid: n for uid, n in run.upgrades.items() if uid in known}
-    run.active_charges = {uid: n for uid, n in run.active_charges.items() if uid in known}
+    if held := owned_actives(run, content):
+        _put_away(run, held[:-1])
+    run.active_charges = {uid: n for uid, n in run.active_charges.items() if uid in run.upgrades}
     run.upgrade_choices = [known[u.id] for u in run.upgrade_choices if u.id in known]
     if run.market:
         run.market.offers = [o for o in run.market.offers if o.upgrade.id in known]
@@ -383,6 +389,8 @@ def collect_item(
         run.money += int(e.bounty)
         result.bounty = True
         result.add_bonus(int(e.bounty), "Bounty")
+    if e.mixed_bag > 0 and category != "boss":
+        _mix(run, category, result)
 
     if mineral.category == "chest":
         trinket = _roll_chest_trinket(run, item, content)
@@ -390,10 +398,14 @@ def collect_item(
             result.charges_added = _gain_trinket(run, trinket)
             _recompute(run, content)
             result.trinket = trinket
-            _after_haul(run, item, content, result)
-            return result
+            if e.chest_gold <= 0:  # a Skeleton Key gets at the gold as well
+                _after_haul(run, item, content, result)
+                return result
 
     value = _worth(run, item, mineral, time_left)
+    if e.flip_win > 0:
+        result.coin = make_rng(run.seed, run.level, "flip", item.id).choice(("heads", "tails"))
+        value *= 1 + e.flip_win if result.coin == "heads" else 1 - e.flip_loss
     sure = e.first_crit > 0 and not run.first_haul_done and not run.crits_disabled
     result.critical = sure or make_rng(run.seed, run.level, "crit", item.id).random() < run.crit_chance
     if e.lucky_seven > 0 and (run.hauls + 1) % LUCKY_EVERY == 0:
@@ -447,11 +459,15 @@ def _worth(run: RunState, item: FieldItem, mineral: Mineral, time_left: float | 
     if category == "rock":
         base *= 1 + e.rock_value
     if category == "rock" and run.rock_value_per_weight > 0:
-        base = max(base, round(run.rock_value_per_weight * item.weight))
+        base = max(base, round(run.rock_value_per_weight * mineral.weight))  # Sandstone is lighter, but pays the same
     gem = mineral.category == "gem" or mineral.holds_gem or item.transmuted
     extra = e.gem_value if gem else 0
     if category == "creature":
         extra += e.creature_value
+    if category == "chest":
+        extra += e.chest_gold
+    if run.boss is None and item.y >= DEEP_Y:
+        extra += e.deep_value
     if time_left is not None and time_left <= RUSH_SECONDS:
         extra += e.rush_bonus
     return base * (1 + run.value_mult + extra)
@@ -530,6 +546,16 @@ def _feed_rock(run: RunState, rock: FieldItem, content: GameContent, result: Col
                 result.add_bonus(gold, "Mimic Pup")
 
 
+def _mix(run: RunState, category: str, result: CollectResult) -> None:
+    """Mixed Bag: one more thing in the bag. A kind that's in there already starts it over, from the first thing after it."""
+    kinds = run.kinds[run.kinds.index(category) + 1 :] if category in run.kinds else run.kinds
+    run.kinds = [*kinds, category]
+    if len(run.kinds) == MIXED_KINDS:
+        run.kinds = []
+        run.money += int(run.effects.mixed_bag)
+        result.add_bonus(int(run.effects.mixed_bag), "Mixed Bag")
+
+
 def _sooner(run: RunState, every: float) -> int:
     """A companion that acts every so many items: a Beastmaster's needs fewer."""
     return math.ceil(every / (1 + run.effects.companion_speed))
@@ -602,21 +628,21 @@ def drill_item(run: RunState, item_id: int, content: GameContent, boss_at: float
 
 
 def companion(run: RunState, who: str, item_id: int, content: GameContent) -> BlastResult:
-    """A companion got to work on an item the hook doesn't have: the mole brings a small nugget home (it
-    pays what it's worth, and doesn't count as a haul), the golem stomps a rock and leaves a nugget, and
-    the mimic pup runs off with a loose bone of King Rex's (to chew on: it pays nothing)."""
+    """A companion got to work on an item the hook doesn't have: the mole and the magpie bring a small nugget
+    home (it pays what it's worth, and doesn't count as a haul), the golem stomps a rock and leaves a nugget,
+    and the mimic pup runs off with a loose bone of King Rex's (to chew on: it pays nothing)."""
     item = _find_item(run, item_id)
     mineral = content.minerals_by_id[item.mineral_id]
     e = run.effects
-    if {"mole": e.mole, "golem": e.golem, "pup": e.fetch_bones}[who] <= 0:
+    if {"mole": e.mole, "magpie": e.magpie, "golem": e.golem, "pup": e.fetch_bones}[who] <= 0:
         raise GameRuleError(f"No {who} on this run")
     used = run.companion_uses.get(who, 0)
     if used >= COMPANION_USES * (1 + e.companion_speed):
         raise GameRuleError(f"The {who} is done for this level")
     if item.hooked:
         raise GameRuleError("The hook has it")
-    if who == "mole" and item.mineral_id != NUGGET:
-        raise GameRuleError("The mole only carries small nuggets")
+    if who in ("mole", "magpie") and item.mineral_id != NUGGET:
+        raise GameRuleError(f"The {who} only carries small nuggets")
     if who == "golem" and not (mineral.category == "rock" and mineral.spawns):
         raise GameRuleError("The golem only stomps loose rocks")
     if who == "pup" and not fossil.is_loose_bone(run, item):
@@ -696,7 +722,7 @@ def use_active(
                 raise GameRuleError("There is no rock on the hook")
             for rock in rocks:
                 rock.smelted, rock.petrified = True, False
-                rock.value = round(rock.weight * params["per_weight"])
+                rock.value = round(content.minerals_by_id[rock.mineral_id].weight * params["per_weight"])
                 result.revalued[rock.id] = rock.value
         case "smash_rock" if arm is not None:
             boss_engine.disarm(run, arm, int(params["disarm"]))
@@ -728,8 +754,8 @@ def use_active(
             result.paid = _pay_for_rubble(run, rocks)
             for item in treasure:
                 item.hooked = True
-        case "add_time" | "boost_reel":
-            pass  # Timer and reel speed live in the frontend; the backend only counts the use.
+        case "add_time" | "boost_reel" | "slow_swing":
+            pass  # The clock, the reel and the swing live in the frontend; the backend only counts the use.
         case _:
             raise GameRuleError(f"Action {enhancement.action} is not implemented")
 
@@ -746,8 +772,9 @@ def finish_level(run: RunState, content: GameContent) -> LevelEnd:
     upgrades; else end the run."""
     _require_playing(run)
     boss = run.boss
-    end = LevelEnd(passed=boss.defeated if boss else run.money >= run.target)
     loot = run.money - run.start_money if run.start_money is not None else 0
+    insured = 0 if boss else _claim_insurance(run, content)
+    end = LevelEnd(passed=boss.defeated if boss else run.money >= run.target, insured=insured)
     if boss:
         end.boss_name, end.boss_defeated = boss.name, boss.defeated
         if boss.defeated:
@@ -795,15 +822,43 @@ def finish_level(run: RunState, content: GameContent) -> LevelEnd:
     return end
 
 
+def _claim_insurance(run: RunState, content: GameContent) -> int:
+    """Insurance Policy: a level that ended a little short of the target is paid up, and the policy is gone."""
+    short = run.target - run.money
+    if run.practice or not 0 < short <= _plan(content).quota(run.level) * run.effects.insurance:
+        return 0
+    run.money = run.target
+    used = {t.id for t in content.trinkets if t.effects.insurance > 0}
+    run.trinkets = [t for t in run.trinkets if t not in used]
+    run.equipped = [t for t in run.equipped if t not in used]
+    _recompute(run, content)
+    return short
+
+
+def owned_actives(run: RunState, content: GameContent) -> list[str]:
+    return [uid for uid in run.upgrades if content.upgrades_by_id[uid].kind == "active"]
+
+
+def _put_away(run: RunState, upgrade_ids: list[str]) -> None:
+    run.upgrades = {uid: n for uid, n in run.upgrades.items() if uid not in upgrade_ids}
+
+
+def _gain_upgrade(run: RunState, upgrade_id: str, content: GameContent) -> None:
+    """One more level of an enhancement. There's room for one active: another one takes its place."""
+    if content.upgrades_by_id[upgrade_id].kind == "active":
+        _put_away(run, [uid for uid in owned_actives(run, content) if uid != upgrade_id])
+    run.upgrades[upgrade_id] = run.upgrades.get(upgrade_id, 0) + 1
+    _recompute(run, content)
+
+
 def choose_upgrade(run: RunState, upgrade_id: str, content: GameContent) -> None:
     if run.status != "choosing_upgrade":
         raise GameRuleError("No upgrade to choose right now")
     if upgrade_id not in {u.id for u in run.upgrade_choices}:
         raise GameRuleError(f"Upgrade {upgrade_id} was not offered")
-    run.upgrades[upgrade_id] = run.upgrades.get(upgrade_id, 0) + 1
+    _gain_upgrade(run, upgrade_id, content)
     run.upgrade_choices = []
     run.market = None
-    _recompute(run, content)
     _start_level(run, content)
 
 
@@ -829,8 +884,7 @@ def buy(run: RunState, upgrade_id: str, content: GameContent) -> None:
     run.market.purse -= offer.price
     run.money -= offer.price
     run.target = min(run.target, run.money + _plan(content).quota(run.level))
-    run.upgrades[upgrade_id] = run.upgrades.get(upgrade_id, 0) + 1
-    _recompute(run, content)
+    _gain_upgrade(run, upgrade_id, content)
     _drop_useless_choices(run, content)
     if not run.upgrade_choices:  # you own everything there is
         run.market = None
@@ -870,7 +924,7 @@ def equip_trinkets(run: RunState, trinket_ids: list[str], content: GameContent) 
 
 def _gain_trinket(run: RunState, trinket: Trinket) -> int:
     """A new trinket fills a free slot, or goes in the bag (call _recompute after). Returns how many
-    uses every active gained (Dynamite Belt counts from this level on)."""
+    uses your active gained (Dynamite Belt counts from this level on)."""
     run.trinkets.append(trinket.id)
     if len(run.equipped) >= run.trinket_slots:
         return 0
@@ -901,6 +955,8 @@ def _start_level(run: RunState, content: GameContent) -> None:
     run.bounty_id = None
     if run.boss:
         return  # a boss level is about the boss
+    if run.effects.rock_shrink > 0:
+        _soften(run, content)
     if run.effects.idol > 0:
         value = round(_plan(content).quota(run.level) * run.effects.idol / 10) * 10
         _spawn(run, content, IDOL, [_deep_spot(run, content.minerals_by_id[IDOL].radius)], value=value)
@@ -912,6 +968,14 @@ def _start_level(run: RunState, content: GameContent) -> None:
         ]
         if wanted:
             run.bounty_id = make_rng(run.seed, run.level, "bounty").choice(wanted)
+
+
+def _soften(run: RunState, content: GameContent) -> None:
+    """Sandstone: every rock of this level is smaller and lighter."""
+    for item in run.items:
+        if content.minerals_by_id[item.mineral_id].category == "rock":
+            item.radius *= 1 - run.effects.rock_shrink
+            item.weight *= 1 - run.effects.rock_lighten
 
 
 def _deep_spot(run: RunState, radius: float) -> tuple[float, float]:

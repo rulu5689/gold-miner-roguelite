@@ -71,7 +71,7 @@ export class Hud {
   private hinted: BuildItem | null = null;
   /** Where the icons are, for the mouse. */
   private spots: { x: number; item: BuildItem }[] = [];
-  private buttonSpots: { x: number; item: BuildItem }[] = [];
+  private buttonSpot: { x: number; item: BuildItem } | null = null;
   private coin: Phaser.GameObjects.Image;
   private last = "";
   /** The money shown, rolling toward the real amount. */
@@ -102,13 +102,12 @@ export class Hud {
     this.hint = add(scene.add.container(0, 0).setVisible(false));
   }
 
-  /** What the player owns: trinkets in use first, then enhancements. The `actives` have buttons of their own. `bagged`: trinkets not in use. */
-  setBuild(trinkets: readonly BuildItem[], upgrades: readonly BuildItem[], actives: readonly BuildItem[] = [], bagged = 0): void {
+  /** What the player owns: trinkets in use first, then enhancements. The `active` one has a button of its own. `bagged`: trinkets not in use. */
+  setBuild(trinkets: readonly BuildItem[], upgrades: readonly BuildItem[], active: BuildItem | null = null, bagged = 0): void {
     const { scene } = this;
     const all = [...trinkets, ...upgrades];
     const gap = trinkets.length > 0 && upgrades.length > 0 ? 16 : 0;
-    const buttons = actives.map((item, i) => ({ item, x: UI_WIDTH - 16 - (actives.length - i) * (ACTIVE_SIZE + ACTIVE_GAP) + ACTIVE_GAP + ACTIVE_SIZE / 2 }));
-    const room = UI_WIDTH - 16 - actives.length * (ACTIVE_SIZE + ACTIVE_GAP) - BUILD_X - gap - 20;
+    const room = UI_WIDTH - 16 - (active ? ACTIVE_SIZE + ACTIVE_GAP : 0) - BUILD_X - gap - 20;
     const step = Math.min(BUILD_STEP, room / Math.max(1, all.length));
     this.build.removeAll(true);
     this.spots = all.map((item, i) => ({ item, x: BUILD_X + i * step + (i >= trinkets.length ? gap : 0) }));
@@ -118,7 +117,7 @@ export class Hud {
       if (item.count > 1) this.build.add(scene.add.text(x + 9, BUILD_Y + 9, String(item.count), textStyle(16, "#ffe082", { fontStyle: "bold", strokeThickness: 5 })).setOrigin(0.5));
     }
     const end = this.spots.length > 0 ? this.spots[this.spots.length - 1].x + BUILD_R + 10 : BUILD_X - BUILD_R;
-    this.buttonSpots = buttons;
+    this.buttonSpot = active && { item: active, x: UI_WIDTH - 16 - ACTIVE_SIZE / 2 };
     if (bagged > 0) this.build.add(scene.add.text(end, BUILD_Y, `+${bagged} in your bag`, textStyle(15, "#bcaaa4")).setOrigin(0, 0.5));
   }
 
@@ -201,11 +200,11 @@ export class Hud {
     const pointer = this.scene.input.activePointer;
     const x = pointer.worldX / UI_SCALE;
     const y = pointer.worldY / UI_SCALE;
-    const near = (spots: typeof this.spots, reach: number) => spots.find((s) => Math.abs(s.x - x) < reach);
-    const over = Math.abs(y - BUILD_Y) < BUILD_R + 5 ? (near(this.spots, BUILD_R + 2) ?? near(this.buttonSpots, ACTIVE_SIZE / 2)) : y > UI_HEIGHT - 14 - ACTIVE_SIZE ? near(this.buttonSpots, ACTIVE_SIZE / 2) : undefined;
+    const button = this.buttonSpot && y > UI_HEIGHT - 14 - ACTIVE_SIZE && Math.abs(this.buttonSpot.x - x) < ACTIVE_SIZE / 2 ? this.buttonSpot : null;
+    const over = button ?? (Math.abs(y - BUILD_Y) < BUILD_R + 5 ? this.spots.find((s) => Math.abs(s.x - x) < BUILD_R + 2) : null) ?? null;
     if ((over?.item ?? null) === this.hinted) return;
     this.hinted = over?.item ?? null;
-    this.hint.removeAll(true).setVisible(over !== undefined);
+    this.hint.removeAll(true).setVisible(over !== null);
     if (over) this.showHint(over.item, over.x);
   }
 
@@ -239,11 +238,11 @@ export function pauseButton(scene: Phaser.Scene, parent: Phaser.GameObjects.Cont
   parent.add([new BoardImage(scene, x, y, size, size, "panel", undefined, 0.92).image, bars, zone]);
 }
 
-/** Active enhancement buttons: square, in a row at the bottom right. */
+/** The active enhancement's button: square, at the bottom right. */
 export const ACTIVE_SIZE = forTouch(88, 62);
 const ACTIVE_GAP = forTouch(14, 10);
 
-/** A button for an active enhancement: its picture, uses left and key. Lives in the HUD container. */
+/** The button for the active enhancement: its picture, uses left and key. Lives in the HUD container. */
 export class ActiveButton {
   private readonly board: BoardImage;
   private readonly picture: Phaser.GameObjects.Image;
@@ -252,18 +251,15 @@ export class ActiveButton {
   private charges = -1;
   readonly zone: Phaser.GameObjects.Zone;
 
-  /** The `index`th of `count` buttons. */
   constructor(
     private readonly scene: Phaser.Scene,
     parent: Phaser.GameObjects.Container,
-    index: number,
-    count: number,
     id: string,
     key: string,
     onPress: () => void,
   ) {
     const s = ACTIVE_SIZE;
-    const x = UI_WIDTH - 16 - (count - index) * (s + ACTIVE_GAP) + ACTIVE_GAP;
+    const x = UI_WIDTH - 16 - s;
     const y = UI_HEIGHT - 14 - s;
     this.board = new BoardImage(scene, x, y, s, s, "button");
     this.picture = icon(scene, id, x + s / 2, y + s / 2 - 1, s * 0.76);

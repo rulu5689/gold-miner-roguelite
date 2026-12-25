@@ -21,14 +21,14 @@ import type { AchievementTracker } from "../game/achievements";
 import type { SaveCodes } from "../game/saveCode";
 import { continueWith, storeSavedRun, type LevelStart, type SavedRun } from "../game/savedRun";
 import { matchesFor, matchNote } from "../game/against";
-import { ACTIVE_KEYS, canUseActive } from "../game/actives";
+import { ACTIVE_KEY, canUseActive } from "../game/actives";
 import { meetingSpot } from "../game/lead";
 import { bestAround, boltPath, leapFrom, MAX_PULLS, nearestFirst, underCloud, type BoltPath } from "../game/lightning";
 import { ARMS, firstRockInLine, golemArms, type Arm } from "../game/pickaxe";
 import { inBag } from "../game/trinkets";
 import { RequestLine } from "../game/requestLine";
 import { levelHook } from "../game/hookParams";
-import { GROUND_Y, HOOK_ORIGIN } from "../game/layout";
+import { DEEP_Y, GROUND_Y, HOOK_ORIGIN } from "../game/layout";
 import { saveProfile } from "../game/profile";
 import { motionAt } from "../game/motion";
 import type { BurglarState, CollectResult, CompanionResult, FieldItem, GrabResult, Mineral, RunState, Transformation, Trinket, Upgrade } from "../game/types";
@@ -68,6 +68,14 @@ const PAYOUT_GAP_MS = 110;
 /** Out of step with the backend again this soon after catching up: something is really wrong. */
 const CATCH_UP_EVERY_MS = 10_000;
 const ITEM_DEPTH = 5;
+/** Pack Mule: what weighs more than this altogether is a heavy load. */
+const HEAVY_LOAD = 5;
+/** Handbrake: how fast the swing slows down and picks up again, per second. */
+const BRAKING = 9;
+/** Mixed Bag pays for this many different kinds in a row (as in the backend). */
+const MIXED_KINDS = 3;
+/** Gambler's Coin: it's in the air for this long, ms. */
+const FLIP_MS = 420;
 const CREATURE_DEPTH = 6;
 const TREASURE = new Set(["gold", "gem", "chest", "creature", "crystal", "pot"]);
 /** Color of the stars when a treasure is caught, by category. */
@@ -172,10 +180,17 @@ export class GameScene extends Phaser.Scene {
   private upgradeDefs = new Map<string, Upgrade>();
   private trinketDefs = new Map<string, Trinket>();
   private transformationDefs = new Map<string, Transformation>();
-  /** Active enhancements owned, in slot order (Q, W, E, ...). */
-  private actives: Upgrade[] = [];
-  private activeButtons: ActiveButton[] = [];
+  /** The active enhancement: a run holds one at a time. */
+  private active: Upgrade | null = null;
+  private activeButton: ActiveButton | null = null;
   private reelBoostLeft = 0;
+  /** Handbrake: seconds left, and how slow it makes the swing. */
+  private brakeLeft = 0;
+  private brakeMult = 1;
+  /** Pack Mule: heavy loads pulled up on this level. */
+  private muleLoads = 0;
+  /** Where the hook turned around on this throw. */
+  private turned = { x: 0, y: 0 };
   /** Turbo Reel multiplier while it lasts. */
   private turboMult = 1;
   /** Hot Streak: the next throw is hot / this throw is hot. */
@@ -193,7 +208,7 @@ export class GameScene extends Phaser.Scene {
   /** What lightning has pulled in crackles; a Thunderbolt's catch is in the air on its way up. */
   private readonly caught = new Set<number>();
   private readonly airborne = new Set<HookItem>();
-  /** Nuggets the mole is carrying home, with what the backend says they pay. */
+  /** Nuggets the mole or the magpie is carrying home, with what the backend says they pay. */
   private readonly molePay = new Map<number, { sprite: Phaser.GameObjects.Image | undefined; paid: Promise<CompanionResult> }>();
   private rainClock = 0;
   private rains = 0;
@@ -267,6 +282,9 @@ export class GameScene extends Phaser.Scene {
     this.timeLeft = saved ? Math.max(0.05, saved.time_left) : run.time_limit;
     this.ended = false;
     this.reelBoostLeft = 0;
+    this.brakeLeft = 0;
+    this.brakeMult = 1;
+    this.muleLoads = saved?.mule_loads ?? 0;
     this.turboMult = 1;
     this.hotNext = false;
     this.hotThrow = false;
@@ -286,7 +304,7 @@ export class GameScene extends Phaser.Scene {
     this.comboSeen = 0;
     this.lastHookState = "swinging";
     this.targetReached = false;
-    this.activeButtons = [];
+    this.activeButton = null;
     this.line = new RequestLine({
       onWaiting: (waiting) => this.hold(waiting),
       onStopped: (why) => (why === "out-of-step" ? void this.catchUp() : this.showError()),
@@ -318,10 +336,7 @@ export class GameScene extends Phaser.Scene {
     this.upgradeDefs = new Map(((this.registry.get("upgrades") as Upgrade[] | undefined) ?? []).map((u) => [u.id, u]));
     this.trinketDefs = new Map(((this.registry.get("trinkets") as Trinket[] | undefined) ?? []).map((t) => [t.id, t]));
     this.transformationDefs = new Map(((this.registry.get("transformations") as Transformation[] | undefined) ?? []).map((t) => [t.id, t]));
-    this.actives = Object.keys(this.run.active_charges)
-      .map((id) => this.upgradeDefs.get(id))
-      .filter((u): u is Upgrade => u !== undefined)
-      .slice(0, ACTIVE_KEYS.length);
+    this.active = Object.keys(this.run.active_charges).flatMap((id) => this.upgradeDefs.get(id) ?? [])[0] ?? null;
     this.field = this.run.items.map((item) => this.toHookItem(item));
 
     effectTextures(this);
@@ -357,11 +372,14 @@ export class GameScene extends Phaser.Scene {
       nugget: () => this.nearest((i) => i.mineral_id === "gold_small" && !i.petrified, (i) => Math.hypot(i.x - HOOK_ORIGIN.x, i.y - HOOK_ORIGIN.y)),
       rock: () => this.nearest((i) => this.isLooseRock(i), (i) => i.y),
       isThere: (item) => this.field.includes(item),
-      take: (item) => this.moleTakes(item),
+      take: (item) => this.carriedOff(item, "mole"),
       delivered: (item) => this.moleDelivers(item),
       stomp: (item) => this.golemStomps(item),
       bone: () => this.nearest((i) => this.isStray(i), (i) => Math.hypot(i.x - HOOK_ORIGIN.x, i.y - HOOK_ORIGIN.y)),
       snatch: (item) => this.pupSnatches(item),
+      nuggetNear: (spot) => this.nearest((i) => i.mineral_id === "gold_small" && !i.petrified, (i) => Math.hypot(i.x - spot.x, i.y - spot.y)),
+      pluck: (item) => this.carriedOff(item, "magpie"),
+      dropped: (item) => this.moleDelivers(item),
       below: (x) => underCloud(x, this.pullable({ x, y: 0 })),
       hookIsOut: () => this.hook.state !== "swinging" && this.pulled < MAX_PULLS,
       rumble: () => sound.rumble(),
@@ -374,7 +392,8 @@ export class GameScene extends Phaser.Scene {
     this.showBuild();
     this.hud.setTransformations(this.transformationBadges());
     this.hud.setTheme(this.run.practice ? `${this.run.archetype_name} · Practice` : this.run.archetype_name);
-    this.createActiveButtons();
+    if (this.active) this.activeButton = new ActiveButton(this, this.hud.root, this.active.id, ACTIVE_KEY, () => this.useActive());
+    this.markTheDeep();
     pauseButton(this, this.hud.root, () => {
       sound.click();
       this.pause();
@@ -397,7 +416,7 @@ export class GameScene extends Phaser.Scene {
     this.input.on("pointerdown", (_p: Phaser.Input.Pointer, over: Phaser.GameObjects.GameObject[]) => {
       if (over.length === 0) fire();
     });
-    this.actives.forEach((_, i) => this.input.keyboard?.on(`keydown-${ACTIVE_KEYS[i]}`, () => this.useActive(i)));
+    this.input.keyboard?.on(`keydown-${ACTIVE_KEY}`, () => this.useActive());
 
     const line = this.line;
     this.events.once("shutdown", () => line.mute());
@@ -434,6 +453,7 @@ export class GameScene extends Phaser.Scene {
 
     if (this.reelBoostLeft > 0) this.reelBoostLeft -= dt;
     if (this.hotThrow && this.hook.state === "swinging") this.hotThrow = false;
+    this.brake(dt);
     this.hook.reelBoost = (this.reelBoostLeft > 0 ? this.turboMult : 1) * (this.hotThrow ? HOT_REEL : 1);
     if (this.photo) this.photo.keepUp(this.sprites.size);
     else {
@@ -459,6 +479,8 @@ export class GameScene extends Phaser.Scene {
     const { grabbed, delivered, tooHeavy, drilled, bounced, bumped, reached, stuck } = this.hook.update(still ? 0 : dt, this.withinReach);
     // Input can fire the hook between frames, so compare with where last frame ended.
     if (this.lastHookState === "swinging" && this.hook.state !== "swinging") this.onThrow();
+    if (this.lastHookState === "shooting" && this.hook.state !== "shooting") this.turnedAround();
+    if (this.lastHookState !== "swinging" && this.hook.state === "swinging" && delivered.length === 0) this.cameBackEmpty();
     this.lastHookState = this.hook.state;
     for (const item of stuck) this.magnetCaught(item);
     this.startPulls(grabbed, reached);
@@ -505,6 +527,7 @@ export class GameScene extends Phaser.Scene {
           this.effects.dust(item.x, item.y, m.category === "rock" ? 0x9e9e9e : 0xc8a27a, 8);
           if (m.category === "rock" && this.run.hook_form === "midas_claw") this.goldify(item);
           if (TREASURE.has(m.category)) this.effects.burst(item.x, item.y, TREASURE_GLOW[m.category] ?? 0xffe082, 5);
+          this.fromTheDeep(item);
           this.hookView.caught(item.weight);
           this.miner.jolt();
           sound.grab(m.category === "rock" ? "rock" : item.motion ? "creature" : "treasure");
@@ -517,6 +540,7 @@ export class GameScene extends Phaser.Scene {
       if (along) this.bringAlong(along);
     }
     this.moveCarried(dt);
+    this.callTheMule();
     if (!this.photo) this.updateBoss();
     // (what lightning is still pulling in counts once it's there)
     const there = this.hook.carried.filter((item) => !this.caught.has(item.id) || !this.pulls.has(item.id));
@@ -615,10 +639,73 @@ export class GameScene extends Phaser.Scene {
     this.throwBounces = 0;
     this.cameAlong = false;
     this.snappedBack = false;
+    this.brakeLeft = 0; // that's what it was for
     if (this.hotNext) {
       this.hotNext = false;
       this.hotThrow = true;
     }
+  }
+
+  // --- Mule, magpie, brake and the deep -----------------------------------------------------------
+
+  /** Handbrake: the swing slows to a crawl, sparks flying off the drum, and picks up again when it's over. */
+  private brake(dt: number): void {
+    if (this.brakeLeft > 0) {
+      this.brakeLeft -= dt;
+      if (Math.random() < dt * 9) this.effects.sparkle(HOOK_ORIGIN.x + (Math.random() - 0.5) * 30, HOOK_ORIGIN.y - 6 + Math.random() * 10);
+      if (this.brakeLeft <= 0) sound.reelTick(0.6);
+    }
+    this.hook.swingPace += ((this.brakeLeft > 0 ? this.brakeMult : 1) - this.hook.swingPace) * Math.min(1, dt * BRAKING);
+  }
+
+  /** The hook has reached the end of this throw. */
+  private turnedAround(): void {
+    this.turned = { x: this.hook.tipX, y: this.hook.tipY };
+    if (this.hook.params.emptyReel > 0 && this.hook.carried.length === 0 && this.hook.state === "reeling") {
+      sound.boing();
+      this.effects.dust(this.turned.x, this.turned.y, 0xd7ccc8, 5);
+    }
+  }
+
+  /** Nothing on it: the magpie takes that personally. */
+  private cameBackEmpty(): void {
+    const { magpie, companion_speed } = this.run.effects;
+    if (magpie <= 0 || this.photo || !this.companions.missed(this.turned, 1 + companion_speed)) return;
+    sound.chatter();
+  }
+
+  private get mulesLeft(): number {
+    const { mule_loads, companion_speed } = this.run.effects;
+    return Math.max(0, mule_loads * (1 + companion_speed) - this.muleLoads);
+  }
+
+  /** Something heavy is on the hook: the mule takes the rope, as long as it has the strength. */
+  private callTheMule(): void {
+    if (this.hook.hauled || this.hook.state !== "reeling" || this.hook.load <= HEAVY_LOAD || this.mulesLeft === 0) return;
+    this.muleLoads++;
+    this.hook.hauled = true;
+    sound.heehaw();
+    const left = this.mulesLeft;
+    this.popup(left > 0 ? `Hee-haw!  (${left} more)` : "Hee-haw!  (last one)", "#ffe082", HOOK_ORIGIN.x - 268, GROUND_Y - 146, 24);
+  }
+
+  /** Deep Diver: whatever lies below this line is worth more. */
+  private get deepValue(): number {
+    return this.run.boss ? 0 : this.run.effects.deep_value;
+  }
+
+  private markTheDeep(): void {
+    if (this.deepValue <= 0) return;
+    const g = this.add.graphics().setDepth(ITEM_DEPTH - 3.2);
+    g.fillGradientStyle(0x0a1c3a, 0x0a1c3a, 0x0a1c3a, 0x0a1c3a, 0, 0, 0.34, 0.34).fillRect(0, DEEP_Y, GAME_WIDTH, GAME_HEIGHT - DEEP_Y);
+    for (let x = 118; x < GAME_WIDTH - 110; x += 34) g.fillStyle(0xffe9b8, 0.3).fillRoundedRect(x, DEEP_Y - 1.5, 18, 3, 1.5);
+    for (const x of [62, GAME_WIDTH - 62]) this.add.image(x, DEEP_Y + 6, "fx:deepSign").setScale(1 / ART_SCALE).setOrigin(0.5, 0.94).setDepth(ITEM_DEPTH - 3.1);
+  }
+
+  private fromTheDeep(item: HookItem): void {
+    if (this.deepValue <= 0 || (this.homes.get(item.id)?.y ?? item.y) < DEEP_Y) return;
+    this.popup(`Deep!  +${Math.round(this.deepValue * 100)}%`, "#9be4ff", item.x, item.y - item.radius - 26, 22);
+    this.effects.ring(item.x, item.y, item.radius * 0.7, item.radius * 2.1, 0x9be4ff, 380, 0.7);
   }
 
   /** Something jumped onto the hook by itself: with a magnet, a bolt shows what pulled it. */
@@ -718,8 +805,10 @@ export class GameScene extends Phaser.Scene {
   }
 
   private makeSprite(item: FieldItem, variant?: "gold"): Phaser.GameObjects.Image {
-    const key = mineralTexture(this, this.mineral(item), item.id, variant ?? (item.cracked ? "cracked" : undefined));
-    const sprite = this.add.image(item.x, item.y, key).setScale(1 / ART_SCALE).setDepth(item.motion ? CREATURE_DEPTH : ITEM_DEPTH);
+    const m = this.mineral(item);
+    const soft = m.category === "rock" && item.radius < m.radius; // Sandstone
+    const key = mineralTexture(this, m, item.id, variant ?? (soft ? "sand" : item.cracked ? "cracked" : undefined));
+    const sprite = this.add.image(item.x, item.y, key).setScale(soft ? item.radius / m.radius / ART_SCALE : 1 / ART_SCALE).setDepth(item.motion ? CREATURE_DEPTH : ITEM_DEPTH);
     const boss = this.run.boss;
     if (boss?.burglar && this.isHeart(item)) sprite.setDepth(CREATURE_DEPTH + 0.5).setVisible(false);
     if (boss?.fossil) return sprite.setDepth(ITEM_DEPTH + IN_FRONT); // what he wears he puts in its place himself
@@ -1470,8 +1559,10 @@ export class GameScene extends Phaser.Scene {
         this.trackHaul(item, res);
         this.applyCollect(res);
         if (this.run.effects.mimic_rocks > 0 && this.countsAs(item) === "rock") this.companions.feedPup(res.bonus_reason.includes("Mimic Pup") || res.trinket !== null);
-        if (i === 0) this.showPayout(res, items.length);
-        else this.time.delayedCall(i * PAYOUT_GAP_MS, () => this.showPayout(res, items.length));
+        const wait = i * PAYOUT_GAP_MS + (res.coin ? FLIP_MS : 0);
+        if (res.coin) this.time.delayedCall(i * PAYOUT_GAP_MS, () => this.flipCoin(res.coin === "heads", i));
+        if (wait === 0) this.showPayout(res, items.length);
+        else this.time.delayedCall(wait, () => this.showPayout(res, items.length));
         if (res.boss_defeated) this.bossDefeated();
       });
     });
@@ -1509,6 +1600,7 @@ export class GameScene extends Phaser.Scene {
     this.run.shrine = res.shrine;
     this.run.dynamo = res.dynamo;
     this.run.hauls = res.hauls;
+    this.run.kinds = res.kinds;
     this.run.first_haul_done = true;
     if (res.time_bonus > 0) this.addTime(res.time_bonus, `+${res.time_bonus}s`, "#80d8ff", HOOK_ORIGIN.x - 90, GROUND_Y - 20, 22);
     if (res.bounty) this.bountyPaid();
@@ -1579,7 +1671,7 @@ export class GameScene extends Phaser.Scene {
       y -= 32;
     }
     if (res.charges_added > 0) {
-      this.popup(`+${res.charges_added} use of every active!`, "#ffab91", HOOK_ORIGIN.x, y, 22);
+      if (this.active) this.popup(`+${res.charges_added} ${this.active.name}!`, "#ffab91", HOOK_ORIGIN.x, y, 22);
       y -= 30;
     }
     if (res.refilled) {
@@ -1598,6 +1690,36 @@ export class GameScene extends Phaser.Scene {
     } else {
       arrive();
     }
+  }
+
+  /** Gambler's Coin: it goes up spinning, comes down, and shows which side it fell on. */
+  private flipCoin(heads: boolean, nth: number): void {
+    const x = HOOK_ORIGIN.x - 232 - (nth % 4) * 58;
+    const floor = GROUND_Y - 34;
+    const { flip_win, flip_loss } = this.run.effects;
+    const size = 0.62;
+    const coin = this.add.image(x, floor, "fx:coin:heads").setDepth(34).setScale(size);
+    sound.flip();
+    this.tweens.addCounter({
+      from: 0,
+      to: 1,
+      duration: FLIP_MS,
+      onUpdate: (tween) => {
+        const k = tween.getValue() ?? 1;
+        const turn = Math.cos(k * Math.PI * 8);
+        coin.setTexture(k < 1 && turn < 0 ? "fx:coin:tails" : "fx:coin:heads").setScale(size, size * Math.max(0.08, Math.abs(turn))).setY(floor - Math.sin(k * Math.PI) * 88);
+      },
+      onComplete: () => {
+        coin.setTexture(heads ? "fx:coin:heads" : "fx:coin:tails").setY(floor);
+        sound.landed(heads);
+        if (heads) {
+          this.effects.burst(x, floor, 0xffe082, 9);
+          this.tweens.add({ targets: coin, scale: { from: size * 1.45, to: size }, duration: 260, ease: "Back.out" });
+        } else this.tweens.add({ targets: coin, angle: { from: -16, to: 0 }, scale: { from: size * 0.85, to: size }, duration: 320, ease: "Elastic.out" });
+        this.popup(heads ? `Heads!  +${Math.round(flip_win * 100)}%` : `Tails...  -${Math.round(flip_loss * 100)}%`, heads ? "#ffe082" : "#b0bec5", x, floor - 46, 20);
+        this.tweens.add({ targets: coin, alpha: 0, y: floor - 14, delay: 620, duration: 260, onComplete: () => coin.destroy() });
+      },
+    });
   }
 
   /** Knockout Coin: a coin flies from the winch and knocks a rock out of the field. */
@@ -1652,7 +1774,8 @@ export class GameScene extends Phaser.Scene {
 
   private get crew() {
     const e = this.run.effects;
-    return { mole: e.mole > 0, golem: e.golem > 0, goose: e.goose_every > 0, pup: e.mimic_rocks > 0, cloud: e.storm_cloud, boneEvery: this.rex && !this.bossWon ? e.fetch_bones : 0, pace: 1 + e.companion_speed, lastJob: this.photo !== null && this.hook.state === "swinging" };
+    const mule = e.mule_loads > 0 ? { left: this.mulesLeft, pulling: this.hook.hauled && this.hook.state === "reeling" } : null;
+    return { mule, magpie: e.magpie > 0, mole: e.mole > 0, golem: e.golem > 0, goose: e.goose_every > 0, pup: e.mimic_rocks > 0, cloud: e.storm_cloud, boneEvery: this.rex && !this.bossWon ? e.fetch_bones : 0, pace: 1 + e.companion_speed, lastJob: this.photo !== null && this.hook.state === "swinging" };
   }
 
   private nearest(which: (item: HookItem) => boolean, distance: (item: HookItem) => number): HookItem | null {
@@ -1672,17 +1795,18 @@ export class GameScene extends Phaser.Scene {
     return m.category === "rock" && m.spawns;
   }
 
-  /** The mole reached a nugget: it's the mole's now. */
-  private moleTakes(item: HookItem): Phaser.GameObjects.Image | undefined {
+  /** The mole (or the magpie) reached a nugget: it's theirs now. */
+  private carriedOff(item: HookItem, who: "mole" | "magpie"): Phaser.GameObjects.Image | undefined {
     this.field = this.field.filter((other) => other !== item);
     this.gone.add(item.id);
     const sprite = this.sprites.get(item.id);
     this.sprites.delete(item.id);
     sprite?.setDepth(LIVE_DEPTH + 0.1);
-    this.molePay.set(item.id, { sprite, paid: this.send(() => this.api.companion(this.run.run_id, "mole", item.id)) });
+    this.molePay.set(item.id, { sprite, paid: this.send(() => this.api.companion(this.run.run_id, who, item.id)) });
     return sprite;
   }
 
+  /** ...and it's home with it. */
   private moleDelivers(item: HookItem): void {
     const job = this.molePay.get(item.id);
     this.molePay.delete(item.id);
@@ -1755,7 +1879,7 @@ export class GameScene extends Phaser.Scene {
       const sprite = this.makeSprite(item);
       if (this.photo) sprite.setDepth(LIVE_DEPTH - 0.05); // it wasn't there when the picture was taken
       this.sprites.set(item.id, sprite);
-      const scale = 1 / ART_SCALE;
+      const { scale } = sprite;
       if (style === "pop") {
         sprite.setScale(0);
         this.tweens.add({ targets: sprite, scale, duration: 300, ease: "Back.out" });
@@ -1992,7 +2116,7 @@ export class GameScene extends Phaser.Scene {
     matches.forEach(({ id }, i) =>
       this.time.delayedCall(700 + i * 350, () => {
         this.hud.hop(id);
-        this.activeButtons[this.actives.findIndex((a) => a.id === id)]?.nudge(true);
+        if (this.active?.id === id) this.activeButton?.nudge(true);
         sound.sparkle();
       }),
     );
@@ -2010,7 +2134,7 @@ export class GameScene extends Phaser.Scene {
   private welcomeNewItems(): void {
     takeNewUpgrades(this).forEach((picked, i) => this.time.delayedCall(700 + i * 260, () => {
       this.hud.hop(picked);
-      this.activeButtons[this.actives.findIndex((a) => a.id === picked)]?.nudge(true);
+      if (this.active?.id === picked) this.activeButton?.nudge(true);
     }));
     const known = this.registry.get("formsSeen") as { run: string; ids: string[] } | undefined;
     const { run_id, transformations } = this.run;
@@ -2068,25 +2192,19 @@ export class GameScene extends Phaser.Scene {
     ids.forEach((id) => this.removeSprite(id));
   }
 
-  // --- Active enhancements ----------------------------------------------------
+  // --- The active enhancement --------------------------------------------------
 
-  private createActiveButtons(): void {
-    this.activeButtons = this.actives.map((active, i) => new ActiveButton(this, this.hud.root, i, this.actives.length, active.id, ACTIVE_KEYS[i], () => this.useActive(i)));
+  /** Whether it can be used right now, and how many uses are left. */
+  private get readiness(): { charges: number; usable: boolean } {
+    const { active } = this;
+    const charges = (active && this.run.active_charges[active.id]) ?? 0;
+    return { charges, usable: charges > 0 && !!active?.action && canUseActive(active.action, this.hook.state, this.hook.carried.length, this.carriedRocks().length, this.photo !== null) };
   }
 
-  private updateActiveButtons(): void {
-    this.actives.forEach((active, i) => {
-      const charges = this.run.active_charges[active.id] ?? 0;
-      const usable = charges > 0 && active.action !== null && canUseActive(active.action, this.hook.state, this.hook.carried.length, this.carriedRocks().length, this.photo !== null);
-      this.activeButtons[i].set(charges, usable);
-    });
-  }
-
-  private useActive(index: number): void {
-    const active = this.actives[index];
-    if (!active || !active.action || this.ended) return;
-    const charges = this.run.active_charges[active.id] ?? 0;
-    if (charges <= 0 || !canUseActive(active.action, this.hook.state, this.hook.carried.length, this.carriedRocks().length, this.photo !== null)) return;
+  private useActive(): void {
+    const { active } = this;
+    const { charges, usable } = this.readiness;
+    if (!active || !usable || this.ended) return;
     const target = active.action === "smash_rock" ? this.pickaxeTarget() : null;
     if (active.action === "smash_rock" && !target) {
       this.popup("No rock that way", "#ffcc80", HOOK_ORIGIN.x, GROUND_Y - 55, 24);
@@ -2125,6 +2243,13 @@ export class GameScene extends Phaser.Scene {
         this.turboMult = p.mult;
         this.reelBoostLeft = p.seconds;
         this.popup("Turbo!", "#80d8ff", HOOK_ORIGIN.x, GROUND_Y - 55, 30);
+        break;
+      case "slow_swing":
+        this.brakeMult = p.mult;
+        this.brakeLeft = p.seconds;
+        sound.brake();
+        for (let i = 0; i < 9; i++) this.time.delayedCall(i * 40, () => this.effects.chips(HOOK_ORIGIN.x + (i % 2 ? 14 : -14), HOOK_ORIGIN.y - 8, 0xffd27a, 2));
+        this.popup("Handbrake!", "#ffcc80", HOOK_ORIGIN.x, GROUND_Y - 55, 30);
         break;
       case "value_boost":
         this.popup(`Gold Rush! Next ${p.items} items x${p.mult}`, "#ffcc80", HOOK_ORIGIN.x, GROUND_Y - 55, 30);
@@ -2261,6 +2386,7 @@ export class GameScene extends Phaser.Scene {
       start_money: this.levelStartMoney,
       boss_clock: this.bossClock,
       salted: this.salted,
+      mule_loads: this.muleLoads,
       rain_clock: this.rainClock,
       ...this.tracker.tallies(),
       saved_at: Date.now(),
@@ -2344,6 +2470,7 @@ export class GameScene extends Phaser.Scene {
   private updateHud(): void {
     const status: string[] = [];
     if (this.reelBoostLeft > 0) status.push(`Turbo ${Math.ceil(this.reelBoostLeft)}s`);
+    if (this.brakeLeft > 0) status.push(`Handbrake ${Math.ceil(this.brakeLeft)}s`);
     if (this.run.gold_rush_items > 0) status.push(`Gold Rush x${this.run.gold_rush_mult} (${this.run.gold_rush_items})`);
     const e = this.run.effects;
     if (this.hotThrow || this.hotNext) status.push("Hot!");
@@ -2353,6 +2480,7 @@ export class GameScene extends Phaser.Scene {
     if (e.lucky_seven > 0) status.push(LUCKY_EVERY - 1 - (this.run.hauls % LUCKY_EVERY) === 0 ? "Next haul x3!" : `Lucky Seven ${this.run.hauls % LUCKY_EVERY}/${LUCKY_EVERY}`);
     if (e.static_charges > 0) status.push(`Charge ${this.run.static_charge}/${e.static_charges}`);
     if (e.dynamo > 0) status.push(this.run.dynamo >= e.dynamo ? "Dynamo full!" : `Dynamo ${Math.floor(this.run.dynamo)}/${e.dynamo}`);
+    if (e.mixed_bag > 0) status.push(this.run.kinds.length > 0 ? `Mixed Bag ${this.run.kinds.length}/${MIXED_KINDS}: ${this.run.kinds.join(" + ")}` : `Mixed Bag 0/${MIXED_KINDS}`);
     if (e.tithe > 0) status.push(`Shrine $${this.run.shrine}/${SHRINE_PRICE}`);
     let critLine = "";
     if (this.run.crits_disabled) critLine = "No crits";
@@ -2368,7 +2496,8 @@ export class GameScene extends Phaser.Scene {
       status: status.join("   "),
       goal: this.bossGoal(),
     });
-    this.updateActiveButtons();
+    const { charges, usable } = this.readiness;
+    this.activeButton?.set(charges, usable);
   }
 
   /** Boss level: "Strip the inner plates 1/4" until the heart is exposed, then "grab it!" (a snake has its own words). */
@@ -2401,7 +2530,7 @@ export class GameScene extends Phaser.Scene {
     });
     const item = (u: Upgrade) => ({ id: u.id, name: u.name, description: this.about(u), count: this.run.upgrades[u.id] ?? 0, color: kindColor(u) });
     const passives = Object.keys(this.run.upgrades).flatMap((id) => this.upgradeDefs.get(id) ?? []).filter((u) => u.kind !== "active");
-    this.hud.setBuild(trinkets, passives.map(item), this.actives.map(item), inBag(this.run).length);
+    this.hud.setBuild(trinkets, passives.map(item), this.active && item(this.active), inBag(this.run).length);
   }
 
   /** The hook, its rope and everything that glows around it. */
@@ -2467,7 +2596,7 @@ export class GameScene extends Phaser.Scene {
 
   /** Pickaxe Throw against the golem: sights on his shoulder while a pickaxe would hit it. */
   private showShoulder(g: Phaser.GameObjects.Graphics): void {
-    const axe = this.golem && this.actives.find((active) => active.action === "smash_rock");
+    const axe = this.golem && this.active?.action === "smash_rock" ? this.active : null;
     if (!axe || (this.run.active_charges[axe.id] ?? 0) <= 0) return;
     const target = this.pickaxeTarget();
     if (!target || !("arm" in target)) return;

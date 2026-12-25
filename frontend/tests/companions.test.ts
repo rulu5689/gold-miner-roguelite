@@ -3,7 +3,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 /** Stands in for a picture: every call returns itself. */
 const picture = (): unknown => new Proxy({}, { get: (_t, key) => (key === "then" ? undefined : () => stub) });
 const stub = picture();
-vi.mock("../src/art/companionArt", () => ({ companionPart: () => stub, companionTexture: () => "" }));
+const size = { w: 10, h: 10, px: 5, py: 5 };
+vi.mock("../src/art/companionArt", () => ({ companionPart: () => stub, companionTexture: () => "", COMPANION_PARTS: new Proxy({}, { get: () => size }) }));
 
 const { Companions } = await import("../src/components/companions");
 
@@ -23,7 +24,7 @@ describe("companions in a photo finish", () => {
   let from: number[];
   let out: boolean;
   let companions: InstanceType<typeof Companions<Thing>>;
-  const crew = (lastJob: boolean) => ({ mole: true, golem: true, goose: false, pup: false, cloud: 0, boneEvery: 0, pace: 1, lastJob });
+  const crew = (lastJob: boolean) => ({ mole: true, golem: true, goose: false, pup: false, magpie: false, mule: null, cloud: 0, boneEvery: 0, pace: 1, lastJob });
   const run = (seconds: number, lastJob: boolean) => {
     for (let t = 0; t < seconds; t += DT) companions.update(DT, crew(lastJob));
   };
@@ -46,6 +47,9 @@ describe("companions in a photo finish", () => {
       isThere: (item) => [nuggets, rocks, bones].some((list) => list.includes(item)),
       take: (item) => (take(nuggets, item), stub as never),
       delivered: (item) => home.push(item.id),
+      nuggetNear: (spot) => [...nuggets].sort((a, b) => Math.hypot(a.x - spot.x, a.y - spot.y) - Math.hypot(b.x - spot.x, b.y - spot.y))[0] ?? null,
+      pluck: (item) => (take(nuggets, item), stub as never),
+      dropped: (item) => home.push(item.id),
       stomp: (item) => (take(rocks, item), stomped.push(item.id)),
       bone: () => bones[0] ?? null,
       snatch: (item) => (take(bones, item), snatched.push(item.id), stub as never),
@@ -80,6 +84,49 @@ describe("companions in a photo finish", () => {
     };
     run(6.3, false);
     expect(until(true)).toBeLessThan(3);
+  });
+
+  const withMagpie = (seconds: number, lastJob = false) => {
+    for (let t = 0; t < seconds; t += DT) companions.update(DT, { ...crew(lastJob), mole: false, golem: false, magpie: true });
+  };
+
+  it("the magpie fetches the nugget nearest to a miss, one per miss", () => {
+    withMagpie(5);
+    expect(companions.busy).toBe(false); // it waits to be needed
+    expect(companions.missed({ x: 720, y: 1000 }, 1)).toBe(true);
+    withMagpie(0.5);
+    expect(companions.busy).toBe(true);
+    expect(companions.missed({ x: 720, y: 1000 }, 1)).toBe(false); // it's out already
+    withMagpie(4);
+    expect(companions.busy).toBe(false);
+    expect(home).toEqual([2]);
+    companions.missed({ x: 720, y: 1000 }, 1);
+    withMagpie(4);
+    expect(home).toEqual([2, 1]);
+    expect(companions.missed({ x: 720, y: 1000 }, 1)).toBe(false); // nothing left
+  });
+
+  it("a Beastmaster's magpie goes twice, and finishes when time is up", () => {
+    withMagpie(0.1);
+    companions.missed({ x: 400, y: 900 }, 2);
+    withMagpie(1);
+    withMagpie(6, true);
+    expect(home).toEqual([1, 2]);
+    expect(companions.busy).toBe(false);
+  });
+
+  it("the magpie takes the next one when somebody else was quicker", () => {
+    withMagpie(0.1);
+    companions.missed({ x: 400, y: 800 }, 1);
+    withMagpie(0.2);
+    nuggets.shift();
+    withMagpie(4);
+    expect(home).toEqual([2]);
+  });
+
+  it("the mule is never in the way of a photo finish", () => {
+    for (let t = 0; t < 3; t += DT) companions.update(DT, { ...crew(false), mole: false, golem: false, mule: { left: 1, pulling: t < 2 } });
+    expect(companions.busy).toBe(false);
   });
 
   const withPup = (seconds: number, boneEvery: number) => {

@@ -61,6 +61,8 @@ export interface HookParams {
   aimLine: boolean;
   /** Sandworm, Kraken: how much the hook squirms while you aim (0 = a steady swing, 1 = a wild one). */
   squirm: number;
+  /** Safety Net: with nothing on it, the hook comes back this much faster (2 = three times as fast). */
+  emptyReel: number;
 }
 
 export const DEFAULT_HOOK_PARAMS: Readonly<HookParams> = {
@@ -93,6 +95,7 @@ export const DEFAULT_HOOK_PARAMS: Readonly<HookParams> = {
   reach: 0,
   aimLine: false,
   squirm: 0,
+  emptyReel: 0,
 };
 
 /**
@@ -141,5 +144,6 @@ export function applyModifiers(base: Readonly<HookParams>, mods: HookModifiers):
     reach: mods.reach ?? 0,
     aimLine: (mods.aim_line ?? 0) > 0,
     squirm: mods.squirm ?? 0,
+    emptyReel: mods.empty_reel ?? 0,
   };
 }

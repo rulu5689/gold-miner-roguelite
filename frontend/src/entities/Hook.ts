@@ -113,6 +113,10 @@ export class Hook<T extends Grabbable> {
   carried: T[] = [];
   /** Temporary reel-speed multiplier (Turbo Reel). */
   reelBoost = 1;
+  /** How fast the swing goes, 1 = as usual (Handbrake). */
+  swingPace = 1;
+  /** Someone else is doing the lifting on this throw: what's on the hook weighs nothing (Pack Mule). */
+  hauled = false;
   /** Items the magnet stuck to the hook: they ride along and don't use up capacity. */
   private magnetized = new Set<T>();
   private swingTime = 0;
@@ -179,11 +183,17 @@ export class Hook<T extends Grabbable> {
     });
   }
 
-  /** Current reel-in speed; heavier loads are slower. */
+  /** What's on the hook altogether. */
+  get load(): number {
+    return this.carried.reduce((sum, item) => sum + item.weight, 0);
+  }
+
+  /** Current reel-in speed; heavier loads are slower, and an empty hook may be extra fast (Safety Net). */
   get currentReelSpeed(): number {
-    const load = this.carried.reduce((sum, item) => sum + item.weight, 0);
-    const { reelSpeed, strength } = this.params;
-    return (reelSpeed * this.reelBoost * strength) / (strength + load);
+    const { reelSpeed, strength, emptyReel } = this.params;
+    const speed = reelSpeed * this.reelBoost;
+    if (this.carried.length === 0) return speed * (1 + emptyReel);
+    return this.hauled ? speed : (speed * strength) / (strength + this.load);
   }
 
   /** Black Hole: carries any size and keeps going until full. */
@@ -223,6 +233,7 @@ export class Hook<T extends Grabbable> {
     this.lashesLeft = LASHES_PER_THROW;
     this.stuck = 0;
     this.lodestoneLeft = LODESTONE_PER_THROW;
+    this.hauled = false;
     return true;
   }
 
@@ -298,7 +309,7 @@ export class Hook<T extends Grabbable> {
     this.clock += dt;
     switch (this.state) {
       case "swinging":
-        this.swingTime += dt;
+        this.swingTime += dt * this.swingPace;
         this.angle = this.angleIn(0);
         break;
       case "shooting":

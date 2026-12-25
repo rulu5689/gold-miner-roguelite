@@ -7,7 +7,7 @@ up gold and gems, dodge rocks and TNT, and build a run out of upgrades and trink
 the backend app name); check a name's availability before publishing. The repository and folder
 keep their original name.*
 
-**Status: playable.** Four bosses (levels 5, 10, 15 and 20), 62 enhancements, 26 trinkets, 7 transformations, 30 achievements.
+**Status: playable.** Four bosses (levels 5, 10, 15 and 20), 70 enhancements, 28 trinkets, 7 transformations, 30 achievements.
 
 ## How to play
 
@@ -20,7 +20,7 @@ keep their original name.*
 - After each level you pass, **choose 1 of 3 upgrades** (click a card or press 1/2/3). Upgrades stack.
 - After beating a **boss**, a market opens first: one mystery enhancement at a random price, take it or leave it ([details](#the-market-after-a-boss)).
 - **Critical hits**: each item you bring back has a chance to be worth double. Every **ruby** you collect adds +5% crit chance for the rest of the run.
-- **Active enhancements** appear as buttons in the bottom-right corner. Press **Q / W / E / R / T** (in the order you picked them) or click the button. Uses refill every level.
+- **Active enhancements** are the ones you use yourself: press **Q** or click the button in the bottom-right corner. Uses refill every level. **You can only have one:** another active takes its place, levels and all. The card warns you ("Replaces your Dynamite (level 2)") and you have to pick it twice.
 - **Golden chests** have a 35% chance to hold a **trinket** instead of gold, less for every trinket you already own (×0.8 each), so a run collects about 6 by level 13. Trinkets last for the rest of the run and never repeat. **Three work at once**; the rest wait in your bag, and you swap them on the upgrade screen.
 
 Money from an item = value × (1 + value bonus), then ×2 on a critical hit (×3 with Ruby Amulet), then ×2 again during Gold Rush, then minus whatever a hook form eats.
@@ -46,8 +46,11 @@ After each level you pick 1 of 3 from all **live** enhancements in register 1, p
 | Rush Hour | In the last 10 seconds of a level, everything you bring back is worth 50% more | 1 |
 | Interest | At the end of every level you pass, 5% interest on your money (on up to $8,000) | 2 |
 | Snake Charmer | Snakes don't bite: hook them and sell them for $80 | 1 |
+| Safety Net | With nothing on it, the hook springs back three times as fast (misses, snake bites, barrels, rocks too heavy to lift) | 1 |
+| Deep Diver | Everything from the bottom third of the ground (below the dashed line) is worth 30% more | 1 |
+| Sandstone | Rocks are 25% smaller and half as heavy, and still worth the same; a boss's stones stay as they are | 1 |
 
-**Active** (uses per level = uses × levels owned)
+**Active** (uses per level = uses × levels owned; one at a time)
 
 | Active | Effect | Uses | Max | When |
 |---|---|---|---|---|
@@ -59,6 +62,7 @@ After each level you pick 1 of 3 from all **live** enhancements in register 1, p
 | Pickaxe Throw | Throws your pickaxe where the hook points: it smashes the first rock it hits and knocks a small nugget loose | 2 | 2 | While the hook swings |
 | Thunderbolt | Lightning shoots out where the hook points: loose rocks in its way burst, and the first treasure it reaches flies straight up to you (see [Lightning](#lightning)) | 1 | 2 | While the hook swings |
 | Detonator | Explosion at the hook tip destroys rocks within 100 px (including a rock on the hook) | 1 | 2 | While the hook is out |
+| Handbrake | The swing slows to a crawl (a quarter of its speed) for 4 seconds, or until you throw | 2 | 2 | While the hook swings |
 
 **Hook forms** (passives that transform the hook; one per run, and most of them graded SS or S, so they are rare; see [Grades](#grades))
 
@@ -110,9 +114,11 @@ After any bounce the hook snaps toward the nearest treasure ahead, so bank shots
 | Greedy Gut | Every haul worth $400+ adds +1% to all values for the rest of the run (up to +25%) |
 | Hot Streak | 3 treasure hauls in a row: the next throw reels 3× faster (a rock resets the streak) |
 | Tithe Shrine | 10% of every haul goes to a shrine; at the end of a level with $500+ saved, it buys you a random trinket |
-| Crit Cascade | A critical hit refills one use of a random active |
+| Crit Cascade | A critical hit gives your active one more use |
 | Knockout Coin | Hauls worth $300+ knock the rock nearest the winch out of the field |
 | Jackpot Bell | A throw that brings back 3+ items pays 50% more for every item in it |
+| Mixed Bag | Three different kinds of things in a row (gold, gems, rocks, chests, pots, creatures) pay an extra $150. A kind that's in the bag already starts it over, from the first thing after it |
+| Gambler's Coin | A coin is flipped for everything you bring back: heads pays 50% more, tails 30% less |
 | Scrap Baron | Every 5 rocks you bring back pay $250 and add +1% to all values |
 | Family Heirloom | Every level you finish without using an active adds +5% to all values (up to +30%) |
 | Gold Rain Totem | Every 20 s, 2 nuggets fall into the field (3 showers per level) |
@@ -124,7 +130,7 @@ After any bounce the hook snaps toward the nearest treasure ahead, so bank shots
 | Dynamo | Reeling in 40 weight (a small nugget is 1, a large rock 9) fills it; then your next grab sends lightning down the rope that pulls in the most valuable treasure within 200 px (none there: it waits) |
 | Hourglass Sand | Every rock you bring back adds 1.5 s to the clock (3 s with 2) |
 
-**Companions** (they work on their own, one job every 10 s; `frontend/src/components/companions.ts` plays them, `POST /game/runs/{id}/companion` settles what a job is worth)
+**Companions** (they work on their own, most of them one job every 10 s; `frontend/src/components/companions.ts` plays them, `POST /game/runs/{id}/companion` settles what a job is worth)
 
 | Companion | What it does |
 |---|---|
@@ -132,6 +138,8 @@ After any bounce the hook snaps toward the nearest treasure ahead, so bank shots
 | Pebble the Golem | Walks the surface and stomps the rock nearest to it to pieces, leaving a small nugget |
 | Golden Goose (trinket) | Lays a golden egg worth $200 for every 10 items you bring back |
 | Mimic Pup | Snaps up the rocks you bring back (see above) |
+| Magpie | When the hook comes back with nothing, it fetches the small nugget nearest to where you missed |
+| Pack Mule | Pulls along at the winch: the first 3 heavy loads (over 5 weight) of every level come up at full speed |
 | Storm Cloud | Drifts over the mine; every 20 s it turns dark, waits until the hook is out, and its lightning pulls the first treasure below it onto the hook |
 
 <a id="lightning"></a>
@@ -147,7 +155,7 @@ After any bounce the hook snaps toward the nearest treasure ahead, so bank shots
 |---|---|---|
 | Magnetron | Magnetic Hook, Lodestone Core, Orbiting Pebbles, Magnet Ring (trinket), ... | The magnet pulls medium gold too, not just small (never gems, chests, pots, creatures or rocks) and reaches further (up to 80 px) |
 | Demolitionist | Dynamite, Detonator, Blasting Cap, ... | Explosions are 30% bigger; every blast that destroys a rock leaves 2 nuggets behind |
-| Beastmaster | Mole Companion, Pebble the Golem, Snake Charmer, Mimic Pup, Beast Whistle (trinket), Golden Goose (trinket), ... | Creatures move 50% slower and are worth double, and companions work twice as fast |
+| Beastmaster | Mole Companion, Pebble the Golem, Snake Charmer, Mimic Pup, Magpie, Pack Mule, Beast Whistle (trinket), Golden Goose (trinket), ... | Creatures move 50% slower and are worth double, and companions work twice as fast (the magpie fetches two nuggets, the mule pulls twice as many loads) |
 | Tycoon | Midas Touch, Greedy Gut, Tithe Shrine, Coin Fountain, Gold Rush, Jackpot Bell, Scrap Baron, ... | Every $1,000 earned in a level adds 2 s to the clock |
 | Chronomancer | Overtime, Time Freeze, Leech Line, Hourglass Sand, Old Camera, Miner's Watch, Hourglass of Ages, ... | The timer stops while the hook is reeling in treasure |
 | Superconductor | Static Charge, Gem Spark, Storm Cloud, Dynamo, Thunderbolt, Storm in a Bottle (trinket) | Lightning leaps on to the nearest other treasure within 120 px and pulls it in too, once a throw |
@@ -164,16 +172,16 @@ Every enhancement and trinket has a grade for how much it helps a run: **SS**, *
 | Grade | Enhancements, strongest first | Chance per card | One or more among 3 cards |
 |---|---|---|---|
 | **SS** | Bore Drill, Black Hole, Phase Hook, Midas Claw, Gravity Well, Lucky Seven, Thunderbolt, Lead Line, Orbiting Pebbles | 7% | 20% |
-| **S** | Sandworm, Storm Cloud, Phoenix, Dynamo, Gem Spark, Precision, Time Freeze, Smelter, Mimic Pup, Ricochet Hook, Family Heirloom, Hourglass Sand, Leech Line, Mole Companion | 16% | 41% |
-| **A** | Static Charge, Kraken Tentacle, Greedy Gut, Heavy Duty, Gold Rush, Magnetic Hook, Chain Hook, Serpentine Line, Interest, Double Hook, Lucky Strike, Midas Touch, Quick Reel, Overtime, Scrap Baron, Alchemist's Touch | 27% | 61% |
-| **B** | Rush Hour, Hot Streak, Snake Charmer, Coin Fountain, Prism Claw, Treasure Map, Lodestone Core, Tithe Shrine, Blasting Cap, Pickaxe Throw, Pebble the Golem, Turbo Reel, Echo Grab, Bounty Board, Knockout Coin, Pinball Claw, Detonator, Demolition Expert, Crystal Garden, Gold Rain Totem, Crit Cascade, Jackpot Bell, Dynamite | 50% | 88% |
+| **S** | Sandworm, Storm Cloud, Phoenix, Dynamo, Gem Spark, Precision, Time Freeze, Smelter, Mimic Pup, Ricochet Hook, Family Heirloom, Hourglass Sand, Leech Line, Mole Companion | 15% | 39% |
+| **A** | Static Charge, Kraken Tentacle, Gambler's Coin, Greedy Gut, Sandstone, Heavy Duty, Gold Rush, Magnetic Hook, Chain Hook, Serpentine Line, Interest, Mixed Bag, Deep Diver, Double Hook, Lucky Strike, Midas Touch, Quick Reel, Overtime, Scrap Baron, Pack Mule, Alchemist's Touch | 28% | 63% |
+| **B** | Rush Hour, Hot Streak, Safety Net, Snake Charmer, Coin Fountain, Prism Claw, Treasure Map, Lodestone Core, Tithe Shrine, Handbrake, Blasting Cap, Pickaxe Throw, Pebble the Golem, Turbo Reel, Magpie, Echo Grab, Bounty Board, Knockout Coin, Pinball Claw, Detonator, Demolition Expert, Crystal Garden, Gold Rain Totem, Crit Cascade, Jackpot Bell, Dynamite | 50% | 88% |
 
 | Grade | Trinkets, strongest first | Chance per trinket |
 |---|---|---|
 | **SS** | Loaded Dice, Rock Hammer, Hourglass of Ages, Midas Crown, Storm in a Bottle | 1% |
 | **S** | Titan Winch, Ruby Amulet, Golden Gloves | 4% |
-| **A** | Magnet Ring, Smelling Salts, Iron Winch, Miner's Watch, Golden Goose, Miner's Lamp, Dynamite Belt, Beast Whistle, Rubber Band | 21% |
-| **B** | Snake Boots, Gem Pouch, Loose Change, Leather Gloves, Lucky Charm, Copper Coin, Four-Leaf Clover, Old Camera, Blast Goggles | 74% |
+| **A** | Magnet Ring, Smelling Salts, Skeleton Key, Insurance Policy, Iron Winch, Miner's Watch, Golden Goose, Miner's Lamp, Beast Whistle, Rubber Band | 21% |
+| **B** | Snake Boots, Gem Pouch, Loose Change, Leather Gloves, Lucky Charm, Copper Coin, Dynamite Belt, Four-Leaf Clover, Old Camera, Blast Goggles | 74% |
 
 **How an item is drawn** (`backend/app/engine/grades.py`): first the grade, with the odds above, then any item of that grade. The cards after a level and the shop after a boss use the same odds; trinkets have their own, because a good trinket should be a find. Which items you already own doesn't change the odds: buying up the weak ones doesn't make the strong ones likelier. When there is nothing left of a grade (or nothing offered yet on this level), it's one from the grade below. The odds are in `backend/app/data/grades.json`, the grades in the two registers.
 
@@ -181,8 +189,9 @@ Every enhancement and trinket has a grade for how much it helps a run: **SS**, *
 
 - **Money** is measured with the balance simulator: one more level of the item on top of a typical set of enhancements, levels 4-13, 60 maps with a fairly steady hand (aim error 0.08 rad) and 60 with a shaky one (0.13); the grade uses the average, typically ±2 points. The 18 items that were close calls or needed a fairer comparison were measured on another 120 maps. Midas Claw is measured mostly in a build without critical hits, because few runs have any when it turns up (+35% without, +9% with).
 - **The shaky hand shows what easier aiming is worth:** Black Hole +16% → +32%, Gravity Well +13% → +27%, Precision +5% → +18%, while pure money items stay where they are (Lucky Seven +28% both times).
-- **Judged by hand**, because the bot can't play them properly: Tithe Shrine, Dynamite Belt, Smelling Salts, Loose Change. Family Heirloom, Greedy Gut, Scrap Baron and Lead Line rest on an assumed average effect. Transformations have no grade: you can't be offered one.
+- **Judged by hand**, because the bot can't play them properly: Tithe Shrine, Dynamite Belt, Smelling Salts, Loose Change, Insurance Policy, and what the Handbrake is worth beyond two well-aimed throws. Family Heirloom, Greedy Gut, Scrap Baron and Lead Line rest on an assumed average effect. Transformations have no grade: you can't be offered one.
 - **B doesn't mean bad:** Jackpot Bell, Crit Cascade and Demolition Expert earn next to nothing on their own and a lot in the right build, and Blasting Cap, Pickaxe Throw, Snake Boots and Loose Change are what you want against a certain boss.
+- **The ten newest** (Safety Net, Mixed Bag, Gambler's Coin, Sandstone, Pack Mule, Handbrake, Magpie, Deep Diver, Skeleton Key, Insurance Policy) were measured on 240 maps, Sandstone and Pack Mule on 480. The Dynamite Belt went from A to B when only one active could be carried: it used to fill up all of them.
 - **What changed:** before, almost everything was equally likely (an SS item came up on 11% of cards from level 4 on, and Rock Hammer was a common trinket). Taking the strongest of three cards every time, the upgrades of a whole run now add up to about 8% less.
 
 After changing an item, measure it again (see [Balancing](#balancing)) and move its grade if it crosses a line.
@@ -203,11 +212,12 @@ Live trinkets in register 2. Where they come from: golden chests, bosses, the Ti
 | Golden Gloves | S | Reel speed +10%, all items worth 10% more |
 | Magnet Ring | A | Small gold within 45 px of the hook is pulled in (1 item a throw) |
 | Smelling Salts | A | Once a level, if time runs out before you've reached the goal, you get 8 more seconds |
+| Skeleton Key | A | Golden chests hold 50% more gold, and you get it even when there's a trinket inside |
+| Insurance Policy | A | If a level ends with you up to 25% of its quota short, it pays the difference and is used up (not on boss levels) |
 | Iron Winch | A | Heavy loads slow you less |
 | Miner's Watch | A | Every level lasts 5 seconds longer |
 | Golden Goose | A | A goose waddles along the surface and lays a golden egg worth $200 for every 10 items you bring back |
 | Miner's Lamp | A | Grab range +4 px |
-| Dynamite Belt | A | +1 use per level for every active enhancement |
 | Beast Whistle | A | Creatures move 40% slower and are worth 50% more |
 | Rubber Band | A | The hook shoots 12% faster |
 | Snake Boots | B | Snake bites don't cost you any time |
@@ -216,6 +226,7 @@ Live trinkets in register 2. Where they come from: golden chests, bosses, the Ti
 | Leather Gloves | B | Reel speed +5% |
 | Lucky Charm | B | Critical hit chance +5% |
 | Copper Coin | B | All items are worth 5% more |
+| Dynamite Belt | B | Your active enhancement has 1 more use per level |
 | Four-Leaf Clover | B | The first item you bring back every level is a critical hit |
 | Old Camera | B | Photo finish: when time runs out, the ground freezes, and the hook and your companions still bring home what they're after |
 | Blast Goggles | B | Explosions are 25% bigger |
@@ -309,7 +320,7 @@ It agrees with the playtests so far (40 fights each, typical build, unless noted
 
 ### Items made for one boss
 
-Some items that earn little are exactly right against one boss. None of them adds damage, and no boss needs one: they change what the boss does, and it's up to you to use the moment. The upgrade screen before a boss names it and marks what you have for it, the level intro says what you came prepared with, and Practice can hand you both (*Typical + the items against this boss*).
+Some items that earn little are exactly right against one boss. None of them adds damage, and no boss needs one: they change what the boss does, and it's up to you to use the moment. In the game, the items only hint at it (Rock Hammer: "one good pull may start something"), so this table is a spoiler. The upgrade screen before a boss names it and marks what you have for it, the level intro says what you came prepared with, and Practice can hand you both (*Typical + the items against this boss*).
 
 | Boss | Item | What happens | Fights won without → with |
 |---|---|---|---|
@@ -322,7 +333,7 @@ Some items that earn little are exactly right against one boss. None of them add
 | King Rex | Rubber Band (trinket) | He'd rather bite your rope than swat it, and from further away; it snaps back, and while he's dazed (3 s) a bone you pull off takes the next one with it | 51% → 75% |
 | King Rex | Mimic Pup | Digs up the bones that TNT shook off him and runs away with them before he can call them back | 57% → 70% |
 
-Measured with the bot of [How hard is a boss?](#how-hard-is-a-boss), 48-200 fights each and each pair with the same build and the same aim (for the Burglar, Snake Charmer and the Rubber Band, a bot that misjudges moving targets badly, as most people do). For Lead Line, the bot with the item aims where the ghost shows. Expect ±7 points of luck. Snake Charmer's 4 seconds are what one good shot takes: a full swing is 2.6 seconds, plus a moment to react and the flight. The rules are in the `against` field of the item (`trinkets.json`, `enhancements.json`) and the effects `crack_plates`, `pin_tail`, `confuse_every`, `confuse_seconds`, `bait_every`, `rope_snap`, `fetch_bones`, and `disarm` in Pickaxe Throw's `params`.
+Measured with the bot of [How hard is a boss?](#how-hard-is-a-boss), 48-200 fights each and each pair with the same build and the same aim (for the Burglar, Snake Charmer and the Rubber Band, a bot that misjudges moving targets badly, as most people do). For Lead Line, the bot with the item aims where the ghost shows. Expect ±7 points of luck. Snake Charmer's 4 seconds are what one good shot takes: a full swing is 2.6 seconds, plus a moment to react and the flight. The hints are in the `against` field of the item (`trinkets.json`, `enhancements.json`), the rules in the effects `crack_plates`, `pin_tail`, `confuse_every`, `confuse_seconds`, `bait_every`, `rope_snap`, `fetch_bones`, and `disarm` in Pickaxe Throw's `params`.
 
 ### The market after a boss
 
@@ -331,6 +342,7 @@ Beat a boss and Squint the mole opens his stall before you choose your free upgr
 - **The price** is drawn from a deck of 7: 2 bargains ($50-200), 3 fair ones (20-60% of the next level's quota: $570-1,710 on level 6) and 2 steep ones (80-160%: $2,280-4,560).
 - **What you can spend** is what you have beyond the target so far. If you were behind when you beat the boss, it's what you earned on the boss's level.
 - **What it costs you** is the cushion for the levels ahead. The next level never asks for more than its own quota, whatever you spend; selecting the card shows both numbers before you pay. Select once to look, once more to buy.
+- If you carry an active and the mystery is another one, it takes the place of yours. The card and Squint say so before you pay.
 - What's on sale is never among the three free upgrades that follow. If a purchase makes one of those useless (another hook form, or crits after Midas Claw), a different one takes its place.
 
 Is it worth it? In the balance simulator (typical run, levels 6-9, 24 seeds, passive enhancements only) one extra random enhancement earns about $385 more per level. An average price is about $1,500, so a purchase pays for itself after some 4 levels: a bargain at once, a steep one after 6 to 12.
@@ -428,6 +440,17 @@ Passive uses `effects`. Active uses `action` (a name such as `add_time`), `param
 | `squirm` | The hook squirms while you aim: 0 = a steady swing, 1 = a wild one | Yes |
 | `rock_value_per_weight` | Rocks pay at least this much per unit of weight | Yes |
 | `no_crit` | 1 = critical hits disabled | Yes |
+| `empty_reel` | An empty hook reels faster, 2 = three times as fast | Yes |
+| `deep_value` | Value of what lies in the bottom third, 0.3 = +30% | Yes |
+| `rock_shrink`, `rock_lighten` | Rocks are this much smaller and lighter (their value stays) | Yes |
+| `mixed_bag` | $ for three different kinds in a row | Yes |
+| `flip_win`, `flip_loss` | A coin for every item: +50% on heads, -30% on tails (0.5 and 0.3) | Yes |
+| `mule_loads` | Heavy loads per level that come up at full speed | Yes |
+| `magpie` | 1 = a miss sends the magpie for the nearest small nugget | Yes |
+| `chest_gold` | Extra gold in chests, 0.5 = +50%, also next to a trinket | Yes |
+| `insurance` | Pays what's missing at the end of a level, up to this share of its quota, once | Yes |
+
+The other keys, with what they do, are in `Effects` (`backend/app/schemas/upgrade.py`).
 
 **Hook forms** in game: `sandworm`, `black_hole`, `bore_drill`, `kraken`, `midas_claw`. Any other form name can be logged as `planned`.
 
@@ -440,6 +463,10 @@ Passive uses `effects`. Active uses `action` (a name such as `add_time`), `param
 | `boost_reel` | `mult`, `seconds` | Yes |
 | `value_boost` | `mult`, `items` | Yes |
 | `explode_at_hook` | `radius` | Yes |
+| `smelt_carried` | `per_weight` | Yes |
+| `smash_rock` | `nuggets`, `disarm` | Yes |
+| `thunderbolt` | – | Yes |
+| `slow_swing` | `mult`, `seconds` | Yes |
 
 Any other action name (e.g. `magnet_pulse`, `reveal_values`) can be logged as `planned`.
 
@@ -613,7 +640,7 @@ Endpoints (full list at `/docs`):
 | `POST /game/runs` | Start a run (optional `{"seed": 123, "achievements": [...]}`; unlocked achievements add trinkets to the drop pool); returns the run with level 1 generated. Add `"practice": {"level": 6, "archetype": "rockfall", "build": "typical" or "none"}` to play one chosen level |
 | `GET /game/runs/{id}` | Current run state |
 | `POST /game/runs/{id}/grab` | Hook grabbed item `{"item_id", "boss_at"?, "dynamo"?}` (`boss_at` = how far a boss snake has slid, also for `explode`, `boss` and `actives`; `dynamo`: the full Dynamo let go); on-grab payloads answer (transmuted, echo copies, blasted rocks, time bonus, lightning) |
-| `POST /game/runs/{id}/collect` | Hook brought item `{"item_id", "haul_size"?}` back (`haul_size` = items in the same throw); returns money earned, crit, and what triggers did (spawned/destroyed items, refills, bonuses, transformations) |
+| `POST /game/runs/{id}/collect` | Hook brought item `{"item_id", "haul_size"?}` back (`haul_size` = items in the same throw); returns money earned, crit, the coin (`heads`/`tails`), what's in the Mixed Bag (`kinds`), and what triggers did (spawned/destroyed items, refills, bonuses, transformations) |
 | `POST /game/runs/{id}/haul` | Everything one throw brought back, `{"item_ids", "haul_size"?, "boss_at"?}`, all or nothing: the same answer as `collect` for each item. The game uses this one |
 | `POST /game/runs/{id}/gold-rain` | Gold Rain Totem: returns the nuggets that fell |
 | `POST /game/runs/{id}/explode` | Hook touched barrel `{"item_id"}`; returns destroyed rock ids (and Demolitionist nuggets) |
@@ -621,7 +648,7 @@ Endpoints (full list at `/docs`):
 | `POST /game/runs/{id}/eat` | A boss snake reached a rock on its path, or King Rex calls a loose bone back `{"item_id", "boss_at"}`; returns the rock or bone that's gone and the stone or bone he has now, if any |
 | `POST /game/runs/{id}/steal` | A burglar boss stuffed a nugget into his sack `{"item_id", "boss_at"}`; returns the nugget if he got it, and what's in his sack |
 | `POST /game/runs/{id}/hit` | The hook hit a burglar boss `{"boss_at"}`; returns the nuggets that fell out of his sack |
-| `POST /game/runs/{id}/finish-level` | Time is up; returns pass/fail, the next level and 3 upgrade choices, and after a boss the market (`run.market`: offers, prices, what can be spent) |
+| `POST /game/runs/{id}/finish-level` | Time is up; returns pass/fail, what the Insurance Policy paid (`insured`), the next level and 3 upgrade choices, and after a boss the market (`run.market`: offers, prices, what can be spent) |
 | `POST /game/runs/{id}/market` | After a boss: buy one of the enhancements on sale `{"upgrade_id"}`; returns the run |
 | `POST /game/runs/{id}/upgrades` | Pick one of the offered upgrades `{"upgrade_id"}` |
 | `POST /game/runs/{id}/trinkets` | Between levels: the trinkets to use, `{"trinket_ids": [...]}` (owned ones, at most `trinket_slots`); returns the run with its effects updated |
