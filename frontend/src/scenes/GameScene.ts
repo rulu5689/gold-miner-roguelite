@@ -183,7 +183,7 @@ export class GameScene extends Phaser.Scene {
   private hotThrow = false;
   /** Static Charge fired: strike as soon as the hook is out. */
   private pendingLightning = false;
-  /** This throw: how much lightning has pulled in, and what it does only once (Chain Lightning, Superconductor's leap, the Dynamo). */
+  /** This throw: how much lightning has pulled in, and what it does only once (Gem Spark, Superconductor's leap, the Dynamo). */
   private pulled = 0;
   private gemJumped = false;
   private conducted = false;
@@ -1315,7 +1315,7 @@ export class GameScene extends Phaser.Scene {
     this.tracker.add("lightning");
   }
 
-  /** Chain Lightning: once a throw, a gem on the hook sends a bolt to the nearest other gem. */
+  /** Gem Spark: once a throw, a gem on the hook sends a bolt to the nearest other gem. */
   private jumpToGem(gem: HookItem): void {
     const reach = this.run.effects.gem_lightning;
     if (reach <= 0 || this.gemJumped || this.photo || this.mineral(gem).category !== "gem") return;
@@ -1323,7 +1323,7 @@ export class GameScene extends Phaser.Scene {
     if (!next || Math.hypot(next.x - gem.x, next.y - gem.y) > reach || !this.pullIn(next, () => gem)) return;
     this.gemJumped = true;
     sound.zap();
-    this.popup("Chain lightning!", "#b3e5fc", next.x, next.y + 58, 24); // (the haul's count goes above)
+    this.popup("Gem spark!", "#b3e5fc", next.x, next.y + 58, 24); // (the haul's count goes above)
   }
 
   /** Dynamo: what it pulls in if it lets go now (it's full, and there's treasure around the hook). */

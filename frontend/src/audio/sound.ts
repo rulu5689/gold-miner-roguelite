@@ -322,7 +322,7 @@ class Sound {
     this.tone(300, 0.18, { type: "sine", gain: 0.14, to: 620 });
   }
 
-  /** Chain lightning: a crackling zap. */
+  /** Lightning: a crackling zap. */
   zap(): void {
     this.tone(1800, 0.22, { type: "sawtooth", gain: 0.07, to: 200, filter: 5000 });
     this.noise(0.25, { type: "bandpass", freq: 3000, q: 0.7, gain: 0.14 });

@@ -98,7 +98,7 @@ After any bounce the hook snaps toward the nearest treasure ahead, so bank shots
 | Echo Grab | Grabbing something precious (a gem, a chest, or a find worth $500 or more) has a 25% chance to leave a copy in the same spot |
 | Leech Line | Every treasure grabbed adds 0.6 s to the clock (max 2) |
 | Static Charge | Every 5th grab fires lightning that pulls the nearest treasure onto the hook |
-| Chain Lightning | Grabbing a gem sends lightning to the nearest other gem within 250 px, and it comes along (1 a throw) |
+| Gem Spark | Grabbing a gem sends lightning to the nearest other gem within 250 px, and it comes along (1 a throw) |
 | Prism Claw | Grabbing a gem makes the 3 nearest gold nuggets worth +50% |
 | Lodestone Core | On the way back, the carried item pulls one small nugget within 30 px onto itself |
 
@@ -150,7 +150,7 @@ After any bounce the hook snaps toward the nearest treasure ahead, so bank shots
 | Beastmaster | Mole Companion, Pebble the Golem, Snake Charmer, Mimic Pup, Beast Whistle (trinket), Golden Goose (trinket), ... | Creatures move 50% slower and are worth double, and companions work twice as fast |
 | Tycoon | Midas Touch, Greedy Gut, Tithe Shrine, Coin Fountain, Gold Rush, Jackpot Bell, Scrap Baron, ... | Every $1,000 earned in a level adds 2 s to the clock |
 | Chronomancer | Overtime, Time Freeze, Leech Line, Hourglass Sand, Old Camera, Miner's Watch, Hourglass of Ages, ... | The timer stops while the hook is reeling in treasure |
-| Superconductor | Static Charge, Chain Lightning, Storm Cloud, Dynamo, Thunderbolt, Storm in a Bottle (trinket) | Lightning leaps on to the nearest other treasure within 120 px and pulls it in too, once a throw |
+| Superconductor | Static Charge, Gem Spark, Storm Cloud, Dynamo, Thunderbolt, Storm in a Bottle (trinket) | Lightning leaps on to the nearest other treasure within 120 px and pulls it in too, once a throw |
 | Wanderer | Any 3 trajectories | One free wall bounce on every throw (trajectories already stack) |
 
 Family lists are in register 3 (`backend/app/data/transformations.json`); members that are still planned count once they go live.
@@ -676,7 +676,7 @@ A player who aims very well (0.04 rad) gets next to nothing out of either one no
 | | Money |
 |---|---|
 | Storm in a Bottle (epic) | +15% |
-| Chain Lightning | +13% |
+| Gem Spark | +13% |
 | Storm Cloud | +11% |
 | Thunderbolt (1 level, used at the start of every level) | +10% |
 | Dynamo | +9% |

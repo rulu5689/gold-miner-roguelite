@@ -139,7 +139,7 @@ class Effects(BaseModel):
     time_per_grab: float = 0
     #: Static Charge: grabs needed to unleash lightning (it pulls the nearest treasure onto the hook).
     static_charges: float = 0
-    #: Chain Lightning: once a throw, grabbing a gem pulls the nearest other gem within this many px along.
+    #: Gem Spark: once a throw, grabbing a gem pulls the nearest other gem within this many px along.
     gem_lightning: float = 0
     #: Dynamo: after this much weight brought back, the next grab sends a bolt down the rope that pulls in treasure.
     dynamo: float = 0
