@@ -36,21 +36,22 @@ def beat_the_golem(seed: int = 1, spare: int = 5000, loot: int = 1900, upgrades:
     return run
 
 
-def test_it_opens_after_a_boss_only():
+def test_it_opens_after_a_boss_only_and_takes_the_place_of_the_free_cards():
     run = beat_the_golem()
     assert run.status == "choosing_upgrade" and len(run.market.offers) == RULES.offers == 1
+    assert run.upgrade_choices == []
     run = game_engine.new_run("m", 1, content)
     run.money = run.target + 5000
     game_engine.finish_level(run, content)
-    assert run.status == "choosing_upgrade" and run.market is None
+    assert run.status == "choosing_upgrade" and run.market is None and len(run.upgrade_choices) == 3
 
 
-def test_the_goods_are_different_from_the_free_ones_and_from_each_other(monkeypatch):
+def test_the_goods_are_different_from_each_other(monkeypatch):
     monkeypatch.setattr(content, "market", THREE)
     for seed in range(60):
         run = beat_the_golem(seed)
         on_sale = [o.upgrade.id for o in run.market.offers]
-        assert len({*on_sale, *(u.id for u in run.upgrade_choices)}) == len(on_sale) + len(run.upgrade_choices)
+        assert len(set(on_sale)) == len(on_sale) == 3
         assert sum(o.upgrade.hook_form is not None for o in run.market.offers) <= 1
 
 
@@ -96,8 +97,8 @@ def test_buying_takes_the_money_and_works_at_once():
     assert run.target == target  # paid from what you had to spare
     with pytest.raises(GameRuleError):
         game_engine.buy(run, offer.upgrade.id, content)  # there was only one
-    game_engine.choose_upgrade(run, run.upgrade_choices[0].id, content)
-    assert run.status == "playing" and run.market is None and sum(run.upgrades.values()) == 2
+    game_engine.leave_market(run, content)
+    assert run.status == "playing" and run.market is None and run.upgrades == {offer.upgrade.id: 1}
 
 
 def test_you_can_only_spend_what_you_have_beyond_the_target():
@@ -130,19 +131,6 @@ def test_the_next_level_never_asks_more_than_its_quota(monkeypatch):
         assert 0 <= run.target - run.money <= QUOTA_6 and run.money >= 0
 
 
-def test_a_purchase_replaces_cards_it_makes_useless():
-    form = next(u for u in content.upgrades if u.hook_form == "midas_claw")
-    crits = next(u for u in content.upgrades if u.id == "lucky_strike")
-    other = next(u for u in content.upgrades if u.hook_form == "kraken")
-    plain = next(u for u in content.upgrades if u.id == "quick_reel")
-    run = beat_the_golem()
-    run.upgrade_choices = [crits, other, plain]
-    run.market.offers[0].upgrade, run.market.offers[0].price = form, 50
-    game_engine.buy(run, form.id, content)
-    ids = [u.id for u in run.upgrade_choices]
-    assert len(set(ids)) == 3 and "quick_reel" in ids and not {"lucky_strike", other.id, form.id} & set(ids)
-
-
 def test_goods_never_spoil_each_other():
     seen = Counter()
     for seed in range(400):
@@ -154,15 +142,37 @@ def test_goods_never_spoil_each_other():
     assert len(seen) > 40
 
 
-def test_owning_everything_else_the_game_goes_on():
+def test_owning_everything_the_game_goes_on():
+    everything = {u.id: u.max_stacks for u in content.upgrades}
+    run = beat_the_golem(upgrades=everything)
+    assert run.status == "playing" and run.market is None and run.level == 6
+
+
+def test_you_can_leave_without_buying():
     run = beat_the_golem()
-    offer = run.market.offers[0]
-    run.market.offers = [offer]
-    offer.price = 50
-    run.upgrades = {u.id: u.max_stacks for u in content.upgrades if u.id != offer.upgrade.id}
-    run.upgrades[offer.upgrade.id] = offer.upgrade.max_stacks - 1
-    game_engine.buy(run, offer.upgrade.id, content)
-    assert run.status == "playing" and run.market is None
+    money = run.money
+    game_engine.leave_market(run, content)
+    assert run.status == "playing" and run.market is None and run.upgrades == {} and run.money == money == run.start_money
+    before = run.model_copy(deep=True)
+    game_engine.leave_market(run, content)  # once more, because the answer got lost
+    assert run == before
+
+
+def test_there_is_no_market_to_leave_after_other_levels():
+    run = game_engine.new_run("m", 1, content)
+    run.money = run.target
+    game_engine.finish_level(run, content)
+    with pytest.raises(GameRuleError, match="isn't open"):
+        game_engine.leave_market(run, content)
+
+
+def test_trinkets_can_be_swapped_at_the_market():
+    run = beat_the_golem()
+    run.trinkets = ["copper_coin", "lucky_charm"]
+    game_engine.equip_trinkets(run, ["lucky_charm"], content)
+    assert run.equipped == ["lucky_charm"] and run.market is not None
+    game_engine.leave_market(run, content)
+    assert run.equipped == ["lucky_charm"]
 
 
 def test_the_endpoint():
@@ -176,6 +186,9 @@ def test_the_endpoint():
     assert [o["sold"] for o in res.json()["market"]["offers"]].count(True) == 1
     assert client.post(f"/game/runs/{run.run_id}/market", json={"upgrade_id": offer.upgrade.id}).status_code == 400
     assert client.post(f"/game/runs/{run.run_id}/market", json={"upgrade_id": "nope"}).status_code == 400
+    left = client.post(f"/game/runs/{run.run_id}/market/leave")
+    assert left.status_code == 200 and left.json()["status"] == "playing" and left.json()["market"] is None
+    assert client.post("/game/runs/nobody/market/leave").status_code == 404
 
 
 def test_practice_has_no_market():
@@ -195,12 +208,21 @@ def test_a_saved_run_comes_back_to_the_same_market():
     again.market.offers[0].upgrade = again.market.offers[0].upgrade.model_copy(update={"id": "an_upgrade_we_removed"})
     game_engine.resume(again, content)
     assert len(again.market.offers) == RULES.offers - 1
+    assert game_engine.can_continue(again, content)  # nothing on sale, but the way out is there
+
+
+def test_a_run_saved_when_free_cards_followed_the_market_has_none_now():
+    run = beat_the_golem()
+    run.upgrade_choices = content.upgrades[:3]
+    game_engine.resume(run, content)
+    assert run.upgrade_choices == [] and run.market is not None
 
 
 def test_a_run_saved_before_there_were_markets_goes_on():
     run = beat_the_golem()
     old = run.model_dump(mode="json")
     del old["market"], old["start_money"]
+    old["upgrade_choices"] = [u.model_dump(mode="json") for u in content.upgrades[:3]]
     again = type(run).model_validate(old)
     game_engine.choose_upgrade(again, again.upgrade_choices[0].id, content)
     assert again.status == "playing" and again.start_money == again.money

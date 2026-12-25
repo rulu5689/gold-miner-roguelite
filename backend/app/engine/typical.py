@@ -1,9 +1,9 @@
-"""A plausible build: what a typical run owns on each level (one upgrade per level cleared).
+"""A plausible build: what a typical run owns on each level (one upgrade per level cleared; after a boss, the one it bought).
 
 The balance simulator measures difficulty with it, and practice runs can start with it.
 """
 
-#: Pick order for a run that takes one upgrade after every level it clears.
+#: Pick order for a run that gains one upgrade after every level it clears.
 TYPICAL_PICKS = [
     "quick_reel", "midas_touch", "magnetic_hook", "lucky_strike", "quick_reel",
     "heavy_duty", "midas_touch", "overtime", "quick_reel", "lucky_strike",

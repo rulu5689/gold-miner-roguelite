@@ -2,10 +2,10 @@
 import type Phaser from "phaser";
 import type { RunState } from "../game/types";
 
-/** The screen a run continues on: the market after a boss, choosing an upgrade, or the mine. */
+/** The screen a run continues on: the market after a boss, choosing an upgrade after any other level, or the mine. */
 export function nextScene(run: Pick<RunState, "status" | "market">): "MarketScene" | "UpgradeScene" | "GameScene" {
   if (run.status !== "choosing_upgrade") return "GameScene";
-  return run.market?.offers.length ? "MarketScene" : "UpgradeScene";
+  return run.market ? "MarketScene" : "UpgradeScene";
 }
 
 const NEW = "newUpgrades";

@@ -268,6 +268,13 @@ def buy(run_id: str, upgrade_id: str) -> RunState:
     return run
 
 
+def leave_market(run_id: str) -> RunState:
+    run = store.get(run_id)
+    game_engine.leave_market(run, game_content())
+    store.save(run)
+    return run
+
+
 def choose_upgrade(run_id: str, upgrade_id: str) -> RunState:
     run = store.get(run_id)
     game_engine.choose_upgrade(run, upgrade_id, game_content())

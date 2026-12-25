@@ -4,22 +4,27 @@ import { marketPart, marketTexture, stall } from "../art/marketArt";
 import { paintAhead } from "../art/preload";
 import { sound } from "../audio/sound";
 import { replacedActive } from "../game/actives";
-import { afterBuying, canAfford, priceFeel, remark, toGo, type Remark } from "../game/market";
+import { afterBuying, canAfford, onEnter, priceFeel, remark, toGo, type Remark } from "../game/market";
 import { familyProgress } from "../game/transformations";
 import type { BossInfo, RunState, Transformation, Upgrade } from "../game/types";
 import { MenuButton } from "../ui/menu";
 import { backdrop, fadeAway, panel, textStyle, titleStyle, UI_FONT, uiCamera } from "../ui/style";
-import { forTouch } from "../ui/touch";
+import { forTouch, TOUCH } from "../ui/touch";
+import { TRINKET_SHELVES_W } from "../ui/trinketBar";
 import { CARD_GAP, CARD_H, CARD_W, cardsWidth, MEDAL_Y, UpgradeCard } from "../ui/upgradeCard";
-import { nextScene, noteNewUpgrade } from "./flow";
+import { noteNewUpgrade } from "./flow";
+import { trinketSwaps, type TrinketSwaps } from "./trinketSwaps";
 
 const AWNING = 74;
 const COUNTER = 284;
 const SHOP_BOTTOM = 730;
 const CARD_Y = 326;
+const SHELVES_Y = 346;
 /** The price tag hangs over the card's bottom edge. */
 const TAG_Y = CARD_H - 10;
 const TAG_H = 62;
+
+const LOST = "Hm? Lost the connection there. Try again!";
 
 const fmt = (n: number): string => `$${Math.round(n).toLocaleString("en-US")}`;
 
@@ -29,12 +34,16 @@ interface Stand {
   price: Phaser.GameObjects.Text;
 }
 
-/** After beating a boss: Squint sells a mystery enhancement at a random price. Then on to the free upgrade. */
+/** After beating a boss, in place of the free upgrade: Squint sells a mystery enhancement at a random price. Trinkets can be swapped here too. */
 export class MarketScene extends Phaser.Scene {
   private run!: RunState;
   private stands: Stand[] = [];
   /** The offer that's selected: picking it once more buys it. */
   private picked: number | null = null;
+  private swaps: TrinketSwaps | null = null;
+  private way!: MenuButton;
+  /** Leaving didn't work: say so. */
+  private lost = false;
   /** Waiting for the backend, or leaving. */
   private busy = false;
   private purse!: Phaser.GameObjects.Text;
@@ -89,13 +98,37 @@ export class MarketScene extends Phaser.Scene {
       this.stands.push({ card, tag, price });
       if (offer.sold) this.stamp(i, false);
     });
-    const leave = new MenuButton(this, this.add.container(0, 0), width / 2 - 170, height - 72, 340, forTouch(62, 52), forTouch("Leave the market", "Leave the market  (Enter)"), () => void this.leave(), 22);
-    leave.setFocus(false);
+    this.way = new MenuButton(this, this.add.container(0, 0), width / 2 - 190, height - 72, 380, forTouch(62, 52), "", () => void this.leave(), 22);
+    // One card leaves room for the shelves with your trinkets on either side of it
+    this.swaps = null;
+    if (run.trinkets.length > 0 && offers.length <= 1) {
+      this.swaps = trinketSwaps(this, (width - TRINKET_SHELVES_W) / 2, SHELVES_Y, run, {
+        shape: "shelves",
+        locked: () => this.busy,
+        onRun: (now) => (this.run = now),
+        onSaved: () => this.refresh(),
+        onError: () => this.speak(LOST),
+        onKeys: () => this.refresh(),
+      });
+    }
     this.refresh();
-    this.say("hello");
+    if (this.lost) this.speak(LOST);
+    else this.say("hello");
+    this.lost = false;
 
     ["ONE", "TWO", "THREE"].slice(0, offers.length).forEach((key, i) => this.input.keyboard?.on(`keydown-${key}`, () => this.pick(i)));
-    this.input.keyboard?.on("keydown-ENTER", (event: KeyboardEvent) => !event.repeat && void this.leave());
+    this.input.keyboard?.on("keydown-ENTER", (event: KeyboardEvent) => !event.repeat && this.enter());
+  }
+
+  private enter(): void {
+    const { enters } = this;
+    if (enters === "swap") this.swaps?.bar.confirm();
+    else if (enters === "buy") this.pick(this.picked!);
+    else void this.leave();
+  }
+
+  private get enters(): ReturnType<typeof onEnter> {
+    return onEnter(this.swaps?.bar.keyed ?? false, this.picked !== null);
   }
 
   /** Behind the counter: Squint, breathing and peering about. */
@@ -135,6 +168,8 @@ export class MarketScene extends Phaser.Scene {
     const arrow = (now: string, then: string | null) => (then === null || then === now ? now : `${now}  →  ${then}`);
     this.purse.setText(arrow(fmt(market.purse), left && fmt(left.purse)));
     this.goal.setText(arrow(fmt(toGo(this.run)), left && fmt(left.toGo)));
+    const bought = market.offers.some((o) => o.sold);
+    this.way.setText(`${bought || !offer ? `On to level ${this.run.level}` : "Leave without it"}${TOUCH || this.enters !== "leave" ? "" : "  (Enter)"}`);
     this.goal.setColor((left?.toGo ?? toGo(this.run)) > toGo(this.run) ? "#ffab91" : "#fff3d6");
     this.stands.forEach(({ card, tag, price }, i) => {
       const o = market.offers[i];
@@ -151,6 +186,7 @@ export class MarketScene extends Phaser.Scene {
   private pick(i: number): void {
     const offer = this.run.market?.offers[i];
     if (this.busy || !offer || offer.sold) return;
+    this.swaps?.bar.letGo();
     if (!canAfford(this.run, offer)) {
       sound.nope();
       this.select(null);
@@ -185,12 +221,13 @@ export class MarketScene extends Phaser.Scene {
     const api = this.registry.get("api") as GameApi;
     this.busy = true;
     try {
+      await this.swaps?.saved();
       this.run = await api.buy(this.run.run_id, offer.upgrade.id);
     } catch {
       if (!this.scene.isActive()) return;
       this.busy = false;
       this.select(null);
-      this.words.setText("Hm? Lost the connection there. Try again!");
+      this.speak(LOST);
       return;
     }
     noteNewUpgrade(this, offer.upgrade.id);
@@ -202,7 +239,7 @@ export class MarketScene extends Phaser.Scene {
     this.stands[i].card.reveal(() => this.burst(i));
     this.say(`sold_${priceFeel(offer.price, this.run.market?.quota ?? 0)}`);
     this.cheer();
-    if (this.run.status !== "choosing_upgrade") this.time.delayedCall(2200, () => void this.leave()); // nothing left to choose from
+    this.swaps?.bar.update(this.run); // it may have completed a transformation
   }
 
   private cheer(): void {
@@ -242,7 +279,15 @@ export class MarketScene extends Phaser.Scene {
   private async leave(): Promise<void> {
     if (this.busy) return;
     this.busy = true;
+    const api = this.registry.get("api") as GameApi;
+    const next = Promise.resolve(this.swaps?.saved()).then(() => api.leaveMarket(this.run.run_id)); // while it gets dark
+    next.catch(() => undefined); // dealt with below
     await fadeAway(this);
-    this.scene.start(nextScene({ ...this.run, market: null }), this.run);
+    try {
+      this.scene.start("GameScene", await next);
+    } catch {
+      this.lost = true;
+      this.scene.restart(this.run);
+    }
   }
 }

@@ -376,7 +376,9 @@ def test_greedy_gut_and_heirloom_stop_growing():
         if run.boss:  # boss levels pass by beating the boss
             run.boss.defeated = True
         game_engine.finish_level(run, content)
-        if run.status == "choosing_upgrade":
+        if run.market:
+            game_engine.leave_market(run, content)
+        elif run.status == "choosing_upgrade":
             game_engine.choose_upgrade(run, run.upgrade_choices[0].id, content)
     assert run.heirloom_total == pytest.approx(game_engine.HEIRLOOM_MAX)
 

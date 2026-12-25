@@ -108,6 +108,11 @@ export class GameApi {
     return requestJson(this.baseUrl, `/game/runs/${runId}/market`, post({ upgrade_id: upgradeId }), this.fetchFn);
   }
 
+  /** Done at the market: the next level starts. */
+  leaveMarket(runId: string): Promise<RunState> {
+    return requestJson(this.baseUrl, `/game/runs/${runId}/market/leave`, post(), this.fetchFn);
+  }
+
   chooseUpgrade(runId: string, upgradeId: string): Promise<RunState> {
     return requestJson(this.baseUrl, `/game/runs/${runId}/upgrades`, post({ upgrade_id: upgradeId }), this.fetchFn);
   }

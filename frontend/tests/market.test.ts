@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { GameApi } from "../src/api/game";
-import { afterBuying, canAfford, priceFeel, remark, REMARKS, toGo } from "../src/game/market";
+import { afterBuying, canAfford, onEnter, priceFeel, remark, REMARKS, toGo } from "../src/game/market";
 import type { MarketOffer, RunState } from "../src/game/types";
 import { nextScene } from "../src/scenes/flow";
 
@@ -40,21 +40,30 @@ describe("after a level", () => {
   const market = { offers: [offer(50)], purse: 100, quota: 2850 };
   const next = (run: Partial<RunState>) => nextScene(run as RunState);
 
-  it("goes to the market if there is one, else to the upgrades, else on", () => {
+  it("goes to the market if there is one (after a boss), else to the upgrades, else on", () => {
     expect(next({ status: "choosing_upgrade", market })).toBe("MarketScene");
     expect(next({ status: "choosing_upgrade", market: null })).toBe("UpgradeScene");
-    expect(next({ status: "choosing_upgrade", market: { ...market, offers: [] } })).toBe("UpgradeScene");
+    expect(next({ status: "choosing_upgrade", market: { ...market, offers: [] } })).toBe("MarketScene"); // the only way on leads through it
     expect(next({ status: "playing", market: null })).toBe("GameScene");
     expect(next({ status: "choosing_upgrade" })).toBe("UpgradeScene"); // an older backend knows no markets
   });
 });
 
-it("buys through the backend", async () => {
+it("Enter never leaves while you're about to swap or buy", () => {
+  expect([onEnter(true, false), onEnter(true, true), onEnter(false, true), onEnter(false, false)]).toEqual(["swap", "swap", "buy", "leave"]);
+});
+
+it("buys and leaves through the backend", async () => {
   const calls: { url: string; body: unknown }[] = [];
   const fakeFetch = (async (url: string, init?: RequestInit) => {
-    calls.push({ url, body: JSON.parse(init?.body as string) });
+    calls.push({ url, body: init?.body ? JSON.parse(init.body as string) : null });
     return { ok: true, json: async () => ({}) } as Response;
   }) as typeof fetch;
-  await new GameApi("http://api.test", fakeFetch).buy("abc", "quick_reel");
-  expect(calls).toEqual([{ url: "http://api.test/game/runs/abc/market", body: { upgrade_id: "quick_reel" } }]);
+  const api = new GameApi("http://api.test", fakeFetch);
+  await api.buy("abc", "quick_reel");
+  await api.leaveMarket("abc");
+  expect(calls).toEqual([
+    { url: "http://api.test/game/runs/abc/market", body: { upgrade_id: "quick_reel" } },
+    { url: "http://api.test/game/runs/abc/market/leave", body: null },
+  ]);
 });

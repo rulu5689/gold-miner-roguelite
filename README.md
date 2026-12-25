@@ -18,16 +18,16 @@ keep their original name.*
 - Hooking a **crystal cluster** shatters it into 3 crystal shards that scatter nearby; collect them one by one (or all at once with the Black Hole, Kraken or Double Hook).
 - **Giant gold** and **boulders** are too heavy to lift until you have **Heavy Duty**.
 - After each level you pass, **choose 1 of 3 upgrades** (click a card or press 1/2/3). Upgrades stack.
-- After beating a **boss**, a market opens first: one mystery enhancement at a random price, take it or leave it ([details](#the-market-after-a-boss)).
+- After beating a **boss** there are no free cards: a market opens instead, with one mystery enhancement at a random price, take it or leave it ([details](#the-market-after-a-boss)).
 - **Critical hits**: each item you bring back has a chance to be worth double. Every **ruby** you collect adds +5% crit chance for the rest of the run.
 - **Active enhancements** are the ones you use yourself: press **Q** or click the button in the bottom-right corner. Uses refill every level. **You can only have one:** another active takes its place, levels and all. The card warns you ("Replaces your Dynamite (level 2)") and you have to pick it twice.
-- **Golden chests** have a 35% chance to hold a **trinket** instead of gold, less for every trinket you already own (×0.8 each), so a run collects about 6 by level 13. Trinkets last for the rest of the run and never repeat. **Three work at once**; the rest wait in your bag, and you swap them on the upgrade screen.
+- **Golden chests** have a 35% chance to hold a **trinket** instead of gold, less for every trinket you already own (×0.8 each), so a run collects about 6 by level 13. Trinkets last for the rest of the run and never repeat. **Three work at once**; the rest wait in your bag, and you swap them between levels.
 
 Money from an item = value × (1 + value bonus), then ×2 on a critical hit (×3 with Ruby Amulet), then ×2 again during Gold Rush, then minus whatever a hook form eats.
 
 ## Upgrades
 
-After each level you pick 1 of 3 from all **live** enhancements in register 1, passive and active.
+After each level you pick 1 of 3 from all **live** enhancements in register 1, passive and active. Only after a boss you don't: there you can buy one at the [market](#the-market-after-a-boss).
 
 **Passive**
 
@@ -231,7 +231,7 @@ Live trinkets in register 2. Where they come from: golden chests, bosses, the Ti
 | Old Camera | B | Photo finish: when time runs out, the ground freezes, and the hook and your companions still bring home what they're after |
 | Blast Goggles | B | Explosions are 25% bigger |
 
-**Slots:** you keep every trinket you find, but only **3 take effect** (`TRINKET_SLOTS` in `backend/app/schemas/run.py`). A new trinket goes into a free slot and works at once, or into your bag when all three are taken. Between levels, the upgrade screen shows the slots and the bag: click a trinket in the bag, then the one it should replace (or use ← → and Enter). Only trinkets in use count toward transformations, and the upgrade cards update as you swap. The bag still counts for the Hoarder achievement, for drop chances and for never finding the same one twice.
+**Slots:** you keep every trinket you find, but only **3 take effect** (`TRINKET_SLOTS` in `backend/app/schemas/run.py`). A new trinket goes into a free slot and works at once, or into your bag when all three are taken. Between levels, the upgrade screen (after a boss, the front of the market stall) shows the slots and the bag: click a trinket in the bag, then the one it should replace (or use ← → and Enter). Only trinkets in use count toward transformations, and the upgrade cards update as you swap. The bag still counts for the Hoarder achievement, for drop chances and for never finding the same one twice.
 
 Trinket and upgrade effects add up. Time bonuses apply from the next level; everything else applies as soon as the trinket is in a slot.
 
@@ -337,17 +337,18 @@ Measured with the bot of [How hard is a boss?](#how-hard-is-a-boss), 48-200 figh
 
 ### The market after a boss
 
-Beat a boss and Squint the mole opens his stall before you choose your free upgrade. He sells one random enhancement (drawn with the same [odds](#grades) as the cards after a level), shown as a question mark until you've paid for it: all you know is whether it's passive, active or a hook form. He can't read his own price tags either: the price has nothing to do with what it hangs on, so the best thing in the game may cost $50 and a dud $4,000. Take it or leave it.
+Beat a boss and Squint the mole opens his stall. It takes the place of the three free cards: what you buy here is all you get before the next level. He sells one random enhancement (drawn with the same [odds](#grades) as the cards after a level), shown as a question mark until you've paid for it: all you know is whether it's passive, active or a hook form. He can't read his own price tags either: the price has nothing to do with what it hangs on, so the best thing in the game may cost $50 and a dud $4,000. Take it or leave it. Your trinket slots and your bag are on the front of the stall, so you can put a trinket the boss dropped to use.
 
 - **The price** is drawn from a deck of 7: 2 bargains ($50-200), 3 fair ones (20-60% of the next level's quota: $570-1,710 on level 6) and 2 steep ones (80-160%: $2,280-4,560).
 - **What you can spend** is what you have beyond the target so far. If you were behind when you beat the boss, it's what you earned on the boss's level.
 - **What it costs you** is the cushion for the levels ahead. The next level never asks for more than its own quota, whatever you spend; selecting the card shows both numbers before you pay. Select once to look, once more to buy.
 - If you carry an active and the mystery is another one, it takes the place of yours. The card and Squint say so before you pay.
-- What's on sale is never among the three free upgrades that follow. If a purchase makes one of those useless (another hook form, or crits after Midas Claw), a different one takes its place.
+- **Can you afford it?** After the Rock Golem, with $2,000 to spend you can pay about 70% of all prices, with $3,000 about 80%. After the Rock Snake it's about 55% and 70%.
+- **Without buying** you are one enhancement behind: the bot of the [balance simulator](#balancing) then earns about 7% less per level on levels 6-9 and takes about 6 seconds longer to reach the quota.
 
 Is it worth it? In the balance simulator (typical run, levels 6-9, 24 seeds, passive enhancements only) one extra random enhancement earns about $385 more per level. An average price is about $1,500, so a purchase pays for itself after some 4 levels: a bargain at once, a steep one after 6 to 12.
 
-The deck and the number of offers (1 to 3) are in `backend/app/data/market.json`; the rules are in `backend/app/engine/market.py` and `game_engine.buy`, the stall in `frontend/src/scenes/MarketScene.ts`. Practice has no market.
+The deck and the number of offers (1 to 3; the trinkets only fit on the stall with 1) are in `backend/app/data/market.json`; the rules are in `backend/app/engine/market.py` and `game_engine.buy`, the stall in `frontend/src/scenes/MarketScene.ts`. Practice has no market.
 
 ## Practice
 
@@ -648,8 +649,9 @@ Endpoints (full list at `/docs`):
 | `POST /game/runs/{id}/eat` | A boss snake reached a rock on its path, or King Rex calls a loose bone back `{"item_id", "boss_at"}`; returns the rock or bone that's gone and the stone or bone he has now, if any |
 | `POST /game/runs/{id}/steal` | A burglar boss stuffed a nugget into his sack `{"item_id", "boss_at"}`; returns the nugget if he got it, and what's in his sack |
 | `POST /game/runs/{id}/hit` | The hook hit a burglar boss `{"boss_at"}`; returns the nuggets that fell out of his sack |
-| `POST /game/runs/{id}/finish-level` | Time is up; returns pass/fail, what the Insurance Policy paid (`insured`), the next level and 3 upgrade choices, and after a boss the market (`run.market`: offers, prices, what can be spent) |
+| `POST /game/runs/{id}/finish-level` | Time is up; returns pass/fail, what the Insurance Policy paid (`insured`), the next level and 3 upgrade choices, or after a boss the market (`run.market`: offers, prices, what can be spent) |
 | `POST /game/runs/{id}/market` | After a boss: buy one of the enhancements on sale `{"upgrade_id"}`; returns the run |
+| `POST /game/runs/{id}/market/leave` | Done at the market, with or without buying: the next level starts |
 | `POST /game/runs/{id}/upgrades` | Pick one of the offered upgrades `{"upgrade_id"}` |
 | `POST /game/runs/{id}/trinkets` | Between levels: the trinkets to use, `{"trinket_ids": [...]}` (owned ones, at most `trinket_slots`); returns the run with its effects updated |
 | `POST /game/runs/{id}/drill` | Bore Drill shredded rock `{"item_id"}` |
@@ -715,7 +717,7 @@ cd frontend && npm run balance -- balance-input.json human
 ```
 
 - `human` (default) aims with a small random error and 0.4 s thinking time per throw; `perfect` aims exactly.
-- Builds come from the registers automatically: every live passive (1 stack and max stacks), hook form and trinket, plus a **typical run** that takes one upgrade per level cleared.
+- Builds come from the registers automatically: every live passive (1 stack and max stacks), hook form and trinket, plus a **typical run** that takes one upgrade per level cleared (after a boss, that's the one it buys).
 - The report ends with a **difficulty table**: seconds to reach the quota on each level for the plain hook and the typical run. Add `--difficulty-only` to the export to run just those two (fast), and `--levels 1-8 --seeds 16` for a wider sample.
 - A missed level counts as 90 s, so `speed` mixes "how fast" with "how often you fail". Check the `missed` column for survival upgrades: time bonuses barely change the speed but halve failed levels (Overtime x3, Hourglass).
 - Creatures move on their real paths and the bot leads them; snakes cost time; crystal shards are placed approximately.

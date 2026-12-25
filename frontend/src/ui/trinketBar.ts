@@ -6,26 +6,71 @@ import { panel, textStyle, UI_FONT } from "./style";
 import { forTouch, TOUCH } from "./touch";
 
 export const TRINKET_BAR_W = 1160;
-export const TRINKET_BAR_H = forTouch(180, 150);
+const BAR_H = forTouch(180, 150);
 const PAD = 20;
 const SLOT_W = 190;
 const SLOT_H = forTouch(56, 50);
 const SLOT_GAP = 10;
 const CHIP_GAP = 8;
-/** Bag chips shrink when there are too many to fit. */
-const CHIP_SIZES = [
-  ...forTouch(
-    [
-      { height: 42, rowGap: 6, font: 17, maxRows: 3 },
-      { height: 32, rowGap: 4, font: 15, maxRows: 4 },
-    ],
-    [{ height: 32, rowGap: 5, font: 15, maxRows: 3 }],
-  ),
-  { height: 20, rowGap: 5, font: 12, maxRows: 4 },
-];
+const SHELF_H = 372;
+/** From the left edge of the slots' shelf to the left edge of the bag's. */
+const SHELF_STEP = 872;
+const SHELF_W = 400;
+export const TRINKET_SHELVES_W = SHELF_STEP + SHELF_W;
+
+interface Area {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+/** Where everything goes. */
+interface Layout {
+  panels: readonly Area[];
+  /** The first slot, and the step to the next one. */
+  slot: Area & { dx: number; dy: number };
+  /** The bag's chips; its title is above them. */
+  bag: Area;
+  message: Area;
+  /** A line between the slots and the bag. */
+  divided: boolean;
+}
+
+/** One wide bar (under the upgrade cards), or two shelves with room for something in between (the market). */
+function layout(shape: "bar" | "shelves", slots: number): Layout {
+  if (shape === "shelves") {
+    const w = SHELF_W - 2 * PAD;
+    const under = ROWS_Y + slots * (SLOT_H + SLOT_GAP) + 6;
+    return {
+      panels: [
+        { x: 0, y: 0, w: SHELF_W, h: SHELF_H },
+        { x: SHELF_STEP, y: 0, w: SHELF_W, h: SHELF_H },
+      ],
+      slot: { x: PAD, y: ROWS_Y + 4, w, h: SLOT_H, dx: 0, dy: SLOT_H + SLOT_GAP },
+      bag: { x: SHELF_STEP + PAD, y: ROWS_Y + 4, w, h: SHELF_H - ROWS_Y - 14 },
+      message: { x: PAD, y: under, w, h: SHELF_H - under - 8 },
+      divided: false,
+    };
+  }
+  const slotsW = slots * (SLOT_W + SLOT_GAP) - SLOT_GAP;
+  const bagX = PAD + slotsW + SLOT_GAP + 24;
+  const under = ROWS_Y + SLOT_H + 10;
+  return {
+    panels: [{ x: 0, y: 0, w: TRINKET_BAR_W, h: BAR_H }],
+    slot: { x: PAD, y: ROWS_Y, w: SLOT_W, h: SLOT_H, dx: SLOT_W + SLOT_GAP, dy: 0 },
+    bag: { x: bagX, y: ROWS_Y, w: TRINKET_BAR_W - PAD - bagX, h: BAR_H - ROWS_Y },
+    message: { x: PAD, y: under, w: slotsW, h: BAR_H - under - 6 },
+    divided: true,
+  };
+}
+/** Bag chips shrink when there are too many to fit (the bar only has room for the large ones on a touch screen). */
+const LARGE = { height: 42, rowGap: 6, font: 17 };
+const CHIP_SIZES = [LARGE, { height: 32, rowGap: forTouch(4, 5), font: 15 }, { height: 20, rowGap: 5, font: 12 }];
 const ROWS_Y = 32;
 
 export interface TrinketBarOptions {
+  shape?: "bar" | "shelves";
   defs: ReadonlyMap<string, Trinket>;
   /** What a trinket does to one boss in particular ("" for most). */
   note: (id: string) => string;
@@ -37,18 +82,23 @@ export interface TrinketBarOptions {
   fresh: ReadonlySet<string>;
   /** No swaps right now (an upgrade was just picked). */
   locked: () => boolean;
+  /** The arrow keys moved onto a trinket, or off again. */
+  onKeys?: () => void;
   /** The player changed what's in use. */
   onChange: (equipped: string[]) => void;
 }
 
-/** The trinkets on the upgrade screen: the slots in use on the left, the bag on the right. Click to swap. */
+/** Your trinkets between levels: the slots in use on the left, the bag on the right. Click to swap. */
 export class TrinketBar {
+  private readonly at: Layout;
   private readonly root: Phaser.GameObjects.Container;
   private readonly content: Phaser.GameObjects.Container;
   private readonly message: Phaser.GameObjects.Text;
   private picked: string | null = null;
   /** The trinket under the mouse or chosen with the arrow keys. */
   private focus: string | null = null;
+  /** ...and it was the arrow keys. */
+  private byKeys = false;
   private borders = new Map<string, (focused: boolean) => void>();
 
   constructor(
@@ -59,10 +109,11 @@ export class TrinketBar {
     private readonly options: TrinketBarOptions,
   ) {
     this.root = scene.add.container(x, y);
-    this.root.add(panel(scene, 0, 0, TRINKET_BAR_W, TRINKET_BAR_H, 0.88));
+    this.at = layout(options.shape ?? "bar", run.trinket_slots);
+    this.root.add(this.at.panels.map((p) => panel(scene, p.x, p.y, p.w, p.h, 0.88)));
     this.content = scene.add.container(0, 0);
-    const slotsW = run.trinket_slots * (SLOT_W + SLOT_GAP) - SLOT_GAP;
-    this.message = scene.add.text(PAD, ROWS_Y + SLOT_H + 10, "", textStyle(forTouch(19, 16), "#f3e5c0", { wordWrap: { width: slotsW } }));
+    const { message } = this.at;
+    this.message = scene.add.text(message.x, message.y, "", textStyle(forTouch(19, 16), "#f3e5c0", { wordWrap: { width: message.w } }));
     this.root.add([this.content, this.message]);
     this.draw();
   }
@@ -73,11 +124,19 @@ export class TrinketBar {
     this.draw();
   }
 
-  /** Arrow keys: step through the trinkets, slots first. */
+  /** Arrow keys: step through the trinkets, slots first; past either end they let go. */
   move(step: -1 | 1): void {
-    const ids = [...this.run.equipped, ...inBag(this.run)];
-    const at = this.focus ? ids.indexOf(this.focus) : -1;
-    this.setFocus(ids[at < 0 ? (step > 0 ? 0 : ids.length - 1) : (at + step + ids.length) % ids.length]);
+    const ids = [null, ...this.run.equipped, ...inBag(this.run)];
+    this.setFocus(ids[(ids.indexOf(this.focus) + step + ids.length) % ids.length], true);
+  }
+
+  letGo(): void {
+    this.setFocus(null);
+  }
+
+  /** The arrow keys are on a trinket: Enter is for that one. */
+  get keyed(): boolean {
+    return this.byKeys && this.focus !== null;
   }
 
   /** Enter: click the trinket the arrow keys are on. */
@@ -97,9 +156,12 @@ export class TrinketBar {
     if (equipped !== before) this.options.onChange(equipped);
   }
 
-  private setFocus(id: string | null): void {
+  private setFocus(id: string | null, byKeys = false): void {
     const last = this.focus;
+    const wasKeyed = this.keyed;
     this.focus = id;
+    this.byKeys = byKeys;
+    if (this.keyed !== wasKeyed) this.options.onKeys?.();
     if (last) this.borders.get(last)?.(false);
     if (id) this.borders.get(id)?.(true);
     this.say(this.describe());
@@ -109,7 +171,7 @@ export class TrinketBar {
   private say(text: string): void {
     let size = forTouch(19, 16);
     this.message.setText(text);
-    while (this.message.setFontSize(size).height > TRINKET_BAR_H - this.message.y - 6 && size > 11) size--;
+    while (this.message.setFontSize(size).height > this.at.message.h && size > 11) size--;
   }
 
   private name(id: string): string {
@@ -130,45 +192,49 @@ export class TrinketBar {
 
   private draw(): void {
     const { scene, run } = this;
+    const { slot, bag: sack, divided } = this.at;
     this.content.removeAll(true);
     this.borders.clear();
     const forms = this.options.transformationNames(run);
     const inUse = this.picked ? `Now ${forTouch("tap", "click")} the trinket ${this.name(this.picked)} should replace` : `Trinkets in use  ${run.equipped.length}/${run.trinket_slots}${forms.length ? `     ★ ${forms.join(" · ")}` : ""}`;
-    this.content.add(scene.add.text(PAD, 7, inUse, textStyle(17, this.picked ? "#ffb74d" : "#ffd54f", { fontStyle: "bold" })));
+    const title = scene.add.text(slot.x, 7, inUse, textStyle(17, this.picked ? "#ffb74d" : "#ffd54f", { fontStyle: "bold" }));
+    if (title.width > this.at.message.w) title.setScale(this.at.message.w / title.width);
+    this.content.add(title);
     for (let i = 0; i < run.trinket_slots; i++) {
-      const x = PAD + i * (SLOT_W + SLOT_GAP);
+      const x = slot.x + i * slot.dx;
+      const y = slot.y + i * slot.dy;
       const id = run.equipped[i];
-      if (id) this.chip(id, x, ROWS_Y, SLOT_W, SLOT_H, 17);
+      if (id) this.chip(id, x, y, slot.w, slot.h, 17);
       else {
-        this.content.add(scene.add.graphics().fillStyle(0x000000, 0.3).fillRoundedRect(x, ROWS_Y, SLOT_W, SLOT_H, 10).lineStyle(1.5, 0x8d6e63, 0.6).strokeRoundedRect(x, ROWS_Y, SLOT_W, SLOT_H, 10));
-        this.content.add(scene.add.text(x + SLOT_W / 2, ROWS_Y + SLOT_H / 2, "Empty slot", textStyle(15, "#8d7f74")).setOrigin(0.5));
+        this.content.add(scene.add.graphics().fillStyle(0x000000, 0.3).fillRoundedRect(x, y, slot.w, slot.h, 10).lineStyle(1.5, 0x8d6e63, 0.6).strokeRoundedRect(x, y, slot.w, slot.h, 10));
+        this.content.add(scene.add.text(x + slot.w / 2, y + slot.h / 2, "Empty slot", textStyle(15, "#8d7f74")).setOrigin(0.5));
       }
     }
 
-    const left = PAD + run.trinket_slots * (SLOT_W + SLOT_GAP) + 24;
-    this.content.add(scene.add.graphics().lineStyle(1.5, 0xd4a017, 0.35).lineBetween(left - 18, 14, left - 18, TRINKET_BAR_H - 14));
+    if (divided) this.content.add(scene.add.graphics().lineStyle(1.5, 0xd4a017, 0.35).lineBetween(sack.x - 18, 14, sack.x - 18, BAR_H - 14));
     const bag = inBag(run);
-    this.content.add(scene.add.text(left, 7, bag.length ? `In your bag  (${bag.length}, no effect)` : "Your bag is empty", textStyle(17, "#bcaaa4", { fontStyle: "bold" })));
-    this.drawBag(bag, left);
+    this.content.add(scene.add.text(sack.x, 7, bag.length ? `In your bag  (${bag.length}, no effect)` : "Your bag is empty", textStyle(17, "#bcaaa4", { fontStyle: "bold" })));
+    this.drawBag(bag, sack);
     this.say(this.describe());
   }
 
-  private drawBag(bag: string[], left: number): void {
-    for (const size of CHIP_SIZES) {
+  private drawBag(bag: string[], { x: left, y: top, w: width, h: height }: Area): void {
+    for (const size of this.at.divided && !TOUCH ? CHIP_SIZES.slice(1) : CHIP_SIZES) {
+      const rows = Math.floor((height + size.rowGap) / (size.height + size.rowGap));
       const spots: { id: string; x: number; w: number; row: number }[] = [];
       let x = left;
       let row = 0;
       for (const id of bag) {
         const w = this.chipWidth(id, size.font);
-        if (x + w > TRINKET_BAR_W - PAD && x > left) {
+        if (x + w > left + width && x > left) {
           x = left;
           row++;
         }
         spots.push({ id, x, w, row });
         x += w + CHIP_GAP;
       }
-      if (row >= size.maxRows && size !== CHIP_SIZES[CHIP_SIZES.length - 1]) continue;
-      for (const s of spots) this.chip(s.id, s.x, ROWS_Y + s.row * (size.height + size.rowGap), s.w, size.height, size.font);
+      if (row >= rows && size !== CHIP_SIZES[CHIP_SIZES.length - 1]) continue;
+      for (const s of spots) this.chip(s.id, s.x, top + s.row * (size.height + size.rowGap), s.w, size.height, size.font);
       return;
     }
   }

@@ -76,7 +76,9 @@ def test_only_boss_levels_have_a_boss():
         if run.boss:
             run.boss.defeated = True
         game_engine.finish_level(run, content)
-        if run.status == "choosing_upgrade":
+        if run.market:
+            game_engine.leave_market(run, content)
+        elif run.status == "choosing_upgrade":
             game_engine.choose_upgrade(run, run.upgrade_choices[0].id, content)
 
 

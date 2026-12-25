@@ -39,6 +39,12 @@ const LINES: Record<Remark, readonly string[]> = {
   sold_steep: ["You're my favourite customer. Whoever you are.", "I'm retiring! ...Same time after the next one?"],
 };
 
+/** What the Enter key does at the market: the arrow keys are on a trinket, a card is selected, or neither. */
+export function onEnter(atTrinket: boolean, selected: boolean): "swap" | "buy" | "leave" {
+  if (atTrinket) return "swap";
+  return selected ? "buy" : "leave";
+}
+
 /** One of the lines for the occasion; `n` picks which (the same `n`, the same line). */
 export function remark(kind: Remark, n: number): string {
   const lines = LINES[kind];

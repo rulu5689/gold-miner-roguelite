@@ -452,8 +452,11 @@ def test_midas_claw_stops_offering_crit_upgrades():
         if run.boss:  # boss levels pass by beating the boss
             run.boss.defeated = True
         game_engine.finish_level(run, content)
-        assert not any("crit_chance" in u.effects.used_fields() for u in run.upgrade_choices)
-        if run.upgrade_choices:
+        on_offer = [*run.upgrade_choices, *(o.upgrade for o in run.market.offers)] if run.market else run.upgrade_choices
+        assert not any("crit_chance" in u.effects.used_fields() for u in on_offer)
+        if run.market:
+            game_engine.leave_market(run, content)
+        elif run.upgrade_choices:
             game_engine.choose_upgrade(run, run.upgrade_choices[0].id, content)
 
 

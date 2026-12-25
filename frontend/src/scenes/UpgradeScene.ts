@@ -3,13 +3,13 @@ import type { GameApi } from "../api/game";
 import { paintAhead } from "../art/preload";
 import { sound } from "../audio/sound";
 import { replacedActive } from "../game/actives";
-import { matchesFor, matchNote, theBoss } from "../game/against";
 import { familyProgress } from "../game/transformations";
-import type { BossInfo, RunState, Transformation, Trinket, Upgrade } from "../game/types";
+import type { BossInfo, RunState, Transformation, Upgrade } from "../game/types";
 import { backdrop, fadeAway, uiCamera, textStyle, titleStyle } from "../ui/style";
 import { forTouch } from "../ui/touch";
-import { TRINKET_BAR_W, TrinketBar } from "../ui/trinketBar";
+import { TRINKET_BAR_W } from "../ui/trinketBar";
 import { noteNewUpgrade } from "./flow";
+import { trinketSwaps } from "./trinketSwaps";
 import { CARD_GAP, CARD_H, CARD_W, cardsWidth, MEDAL_Y, UpgradeCard } from "../ui/upgradeCard";
 
 /** A card that costs you your active asks once more; a double click is too quick to be an answer, ms. */
@@ -17,15 +17,13 @@ const THINK_MS = 300;
 /** The chosen card gets this long before the screen goes dark. */
 const CELEBRATE_MS = 420;
 
-/** After passing a level: swap trinkets, then pick 1 of the upgrades the backend offered. */
+/** After passing a level (a boss opens the market instead): swap trinkets, then pick 1 of the upgrades the backend offered. */
 export class UpgradeScene extends Phaser.Scene {
   private choosing = false;
   /** The card that asked "are you sure?", and when. */
   private asked: { index: number; at: number } | null = null;
   /** The run as the backend last confirmed it. */
   private run!: RunState;
-  /** Trinket changes still on their way to the backend (picking an upgrade waits for them). */
-  private saving: Promise<void> = Promise.resolve();
   private error: Phaser.GameObjects.Text | null = null;
   private cards: UpgradeCard[] = [];
   /** The last pick didn't get through: say so. */
@@ -39,7 +37,7 @@ export class UpgradeScene extends Phaser.Scene {
     this.choosing = false;
     this.asked = null;
     this.run = run;
-    this.saving = Promise.resolve();
+    let saved = () => Promise.resolve(); // trinket changes on their way to the backend: picking an upgrade waits for them
     this.error = null;
     this.cards = [];
     const { width, height } = uiCamera(this);
@@ -62,7 +60,7 @@ export class UpgradeScene extends Phaser.Scene {
       sound.fanfare([72, 79]);
       this.celebrate(choices.indexOf(upgrade));
       const seen = new Promise<void>((done) => this.time.delayedCall(CELEBRATE_MS, done));
-      const chosen = this.saving.then(() => api.chooseUpgrade(run.run_id, upgrade.id)); // meanwhile
+      const chosen = saved().then(() => api.chooseUpgrade(run.run_id, upgrade.id)); // meanwhile
       chosen.catch(() => undefined); // dealt with below
       await seen;
       await fadeAway(this);
@@ -93,7 +91,19 @@ export class UpgradeScene extends Phaser.Scene {
     // Transformation progress and uses per level depend on which trinkets are in use.
     const paintCards = () => this.cards.forEach((card) => card.update(familyProgress(card.upgrade, this.run, transformations), this.run.effects.extra_charges));
     paintCards();
-    if (hasTrinkets) this.addTrinketBar((width - TRINKET_BAR_W) / 2, cardY + CARD_H + forTouch(16, 22), transformations, paintCards);
+    if (hasTrinkets) {
+      const swaps = trinketSwaps(this, (width - TRINKET_BAR_W) / 2, cardY + CARD_H + forTouch(16, 22), run, {
+        locked: () => this.choosing,
+        onRun: (now) => {
+          this.run = now;
+          this.error?.destroy();
+        },
+        onSaved: paintCards,
+        onError: () => this.showError(),
+      });
+      saved = swaps.saved;
+      this.input.keyboard?.on("keydown-ENTER", () => swaps.bar.confirm());
+    }
 
     const keys = ["ONE", "TWO", "THREE"];
     choices.forEach((upgrade, i) => this.input.keyboard?.on(`keydown-${keys[i]}`, (event: KeyboardEvent) => !event.repeat && void choose(upgrade)));
@@ -128,45 +138,6 @@ export class UpgradeScene extends Phaser.Scene {
     this.failed = false;
     this.error?.destroy();
     this.error = this.add.text(this.cameras.main.midPoint.x, this.run.trinkets.length > 0 ? forTouch(146, 146) : 206, "Could not reach the game server. Try again.", textStyle(22, "#ff8a80")).setOrigin(0.5);
-  }
-
-  /** The trinket slots and bag; every change goes to the backend, one at a time. */
-  private addTrinketBar(x: number, y: number, transformations: Transformation[], onSaved: () => void): void {
-    const api = this.registry.get("api") as GameApi;
-    const { run_id, trinkets } = this.run;
-    const seen = this.registry.get("trinketsSeen") as { run: string; ids: string[] } | undefined;
-    const known = new Set(seen?.run === run_id ? seen.ids : []);
-    this.registry.set("trinketsSeen", { run: run_id, ids: [...trinkets] });
-    const names = new Map(transformations.map((t) => [t.id, t.name]));
-    let changes = 0;
-    const defs = new Map(((this.registry.get("trinkets") as Trinket[] | undefined) ?? []).map((t) => [t.id, t]));
-    const { boss } = this.run;
-    const bar = new TrinketBar(this, x, y, this.run, {
-      defs,
-      note: (id) => matchNote(defs.get(id), this.bosses),
-      wanted: boss ? { ids: matchesFor(defs.values(), boss.id).map((t) => t.id), boss: theBoss(boss.name) } : null,
-      transformationNames: (run) => run.transformations.map((id) => names.get(id) ?? id),
-      fresh: new Set(trinkets.filter((id) => !known.has(id))),
-      locked: () => this.choosing,
-      onChange: (equipped) => {
-        sound.click();
-        const change = ++changes;
-        this.saving = this.saving.then(async () => {
-          try {
-            this.run = await api.equipTrinkets(run_id, equipped);
-            this.error?.destroy();
-          } catch {
-            this.showError();
-          }
-          if (change !== changes || !this.scene.isActive()) return; // a newer click is on its way
-          bar.update(this.run);
-          onSaved();
-        });
-      },
-    });
-    this.input.keyboard?.on("keydown-LEFT", () => bar.move(-1));
-    this.input.keyboard?.on("keydown-RIGHT", () => bar.move(1));
-    this.input.keyboard?.on("keydown-ENTER", () => bar.confirm());
   }
 
   /** The chosen card comes forward in a burst of light; the others drop away. */
