@@ -4,6 +4,8 @@ import random
 from collections.abc import Mapping, Sequence
 
 from app.core.rng import make_rng
+from app.engine import grades
+from app.schemas.grade import Odds
 from app.schemas.transformation import Transformation
 from app.schemas.trinket import Trinket
 from app.schemas.upgrade import Effects, Enhancement, HookModifiers
@@ -117,12 +119,12 @@ def available_upgrades(
     ]
 
 
-def draw_upgrades(pool: Sequence[Enhancement], count: int, rng: random.Random) -> list[Enhancement]:
-    """Up to `count` distinct upgrades, weighted by `offer_weight`."""
+def draw_upgrades(pool: Sequence[Enhancement], count: int, odds: Odds, rng: random.Random) -> list[Enhancement]:
+    """Up to `count` distinct upgrades: the stronger, the rarer."""
     pool = list(pool)
     picks: list[Enhancement] = []
     while pool and len(picks) < count:
-        pick = rng.choices(pool, weights=[u.offer_weight for u in pool], k=1)[0]
+        pick = grades.draw(pool, odds, rng)
         picks.append(pick)
         pool.remove(pick)
     return picks
@@ -133,21 +135,22 @@ def offer_upgrades(
     level: int,
     owned: Mapping[str, int],
     upgrades: Sequence[Enhancement],
+    odds: Odds,
     hook_form: str | None = None,
     crits_disabled: bool = False,
 ) -> list[Enhancement]:
     """The 3 upgrades to choose from after a level. Deterministic per (seed, level)."""
     pool = available_upgrades(level, owned, upgrades, hook_form, crits_disabled)
-    return draw_upgrades(pool, CHOICES_PER_LEVEL, make_rng(seed, "upgrades", level))
+    return draw_upgrades(pool, CHOICES_PER_LEVEL, odds, make_rng(seed, "upgrades", level))
 
 
-def goods_for_sale(pool: Sequence[Enhancement], count: int, rng: random.Random) -> list[Enhancement]:
+def goods_for_sale(pool: Sequence[Enhancement], count: int, odds: Odds, rng: random.Random) -> list[Enhancement]:
     """Like `draw_upgrades`, but nothing in the result makes another pick useless: one hook form at most, and
     nothing next to a form it does nothing with."""
     pool = list(pool)
     goods: list[Enhancement] = []
     while pool and len(goods) < count:
-        [pick] = draw_upgrades(pool, 1, rng)
+        [pick] = draw_upgrades(pool, 1, odds, rng)
         goods.append(pick)
         pool = [u for u in pool if u is not pick and not _clash(u, pick)]
     return goods

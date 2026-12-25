@@ -434,7 +434,8 @@ export class Hook<T extends Grabbable> {
     const p = this.params;
     const free = (item: T) => !this.carried.includes(item) && !events.drilled.includes(item) && !events.bumped.includes(item);
     const ghosted = (item: T) => p.phase && item.solid;
-    const distance = (item: T, from: Point = this.pos) => Math.hypot(item.x - from.x, item.y - from.y) - item.radius;
+    // (Math.sqrt: twice as fast as Math.hypot, and the balance simulator asks millions of times)
+    const distance = (item: T, from: Point = this.pos) => Math.sqrt((item.x - from.x) ** 2 + (item.y - from.y) ** 2) - item.radius;
 
     // Magnetic Hook: small gold nearby jumps onto the hook (Magnetron: medium gold too).
     if (p.magnetRadius > 0) {

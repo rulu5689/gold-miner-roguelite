@@ -28,7 +28,7 @@ def builds(content) -> list[dict]:
         if u.max_stacks > 1:
             out.append({"name": f"{u.name} x{u.max_stacks}", "group": "passive (max)", "upgrades": {u.id: u.max_stacks}, "trinkets": []})
     for t in content.trinkets:
-        out.append({"name": t.name, "group": f"trinket ({t.rarity})", "upgrades": {}, "trinkets": [t.id]})
+        out.append({"name": t.name, "group": f"trinket ({t.grade})", "upgrades": {}, "trinkets": [t.id]})
     return out
 
 

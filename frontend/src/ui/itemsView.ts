@@ -2,10 +2,10 @@ import type Phaser from "phaser";
 import { BoardImage } from "../art/plates";
 import { matchNote } from "../game/against";
 import type { Profile } from "../game/profile";
-import type { Achievement, BossInfo, RunState, Transformation, Trinket, Upgrade } from "../game/types";
-import { icon, kindColor, medal, TRANSFORMATION_COLOR } from "./icon";
+import type { Achievement, BossInfo, Grade, RunState, Transformation, Trinket, Upgrade } from "../game/types";
+import { gradeBadge, gradeColor, icon, kindColor, medal, TRANSFORMATION_COLOR } from "./icon";
 import { tabs } from "./menu";
-import { panel, RARITY_COLOR, textStyle, titleStyle } from "./style";
+import { panel, textStyle, titleStyle } from "./style";
 import { forTouch } from "./touch";
 
 export interface ItemsContext {
@@ -23,6 +23,8 @@ interface Entry {
   id: string;
   name: string;
   kind: string;
+  /** How strong it is (a transformation has no grade). */
+  grade?: Grade;
   description: string;
   /** What it does to one boss in particular ("" for most). */
   note?: string;
@@ -81,7 +83,7 @@ export function itemsView(
     picture.add(frame);
     let [name, text] = ["???", e.locked ? `Locked. ${e.locked}` : "Not found yet. Own it in a run to add it to your collection."];
     if (e.known) {
-      name = `${e.name}   ·   ${e.kind}${e.bagged ? "   ·   in your bag" : e.owned ? `   ·   owned${e.owned > 1 ? ` ×${e.owned}` : ""}` : ""}`;
+      name = `${e.name}   ·   ${e.grade ? `Grade ${e.grade}   ·   ` : ""}${e.kind}${e.bagged ? "   ·   in your bag" : e.owned ? `   ·   owned${e.owned > 1 ? ` ×${e.owned}` : ""}` : ""}`;
       text = `${e.description}${e.bagged ? ". No effect while it's in your bag: swap it in on the upgrade screen after a level." : ""}${e.note ? `\n${e.note}` : ""}`;
     }
     title.setText(name);
@@ -115,6 +117,7 @@ function tile(scene: Phaser.Scene, parent: Phaser.GameObjects.Container, e: Entr
   else if (e.bagged) image.setAlpha(0.6);
   parent.add([board.image, image]);
   if (!e.known) parent.add(scene.add.text(x + size / 2, y + size / 2, e.locked && size > 60 ? "Locked" : "?", textStyle(e.locked && size > 60 ? Math.round(size / 6) : Math.round(size / 2.6), "#a1887f", { fontStyle: "bold" })).setOrigin(0.5));
+  if (e.known && e.grade) parent.add(gradeBadge(scene, e.grade, x + 3, y + 3 + size * 0.13, size * 0.26));
   if (e.owned > 1) parent.add(scene.add.text(x + size - (size > 60 ? 8 : 4), y + size - (size > 60 ? 6 : 1), `×${e.owned}`, textStyle(size > 60 ? 17 : 13, "#ffe082", { fontStyle: "bold" })).setOrigin(1));
   const zone = scene.add.zone(x, y, size, size).setOrigin(0).setInteractive();
   zone.on("pointerover", () => {
@@ -154,16 +157,21 @@ function hide(image: Phaser.GameObjects.Image): void {
   image.setTintFill(0x0e0704).setAlpha(0.75);
 }
 
+const STRONGEST_FIRST: readonly Grade[] = ["SS", "S", "A", "B"];
+
+export const byGrade = (a: { grade: Grade }, b: { grade: Grade }): number => STRONGEST_FIRST.indexOf(a.grade) - STRONGEST_FIRST.indexOf(b.grade);
+
 function enhancementEntries(ctx: ItemsContext): Entry[] {
-  const order = (u: Upgrade) => (u.hook_form ? 2 : u.kind === "active" ? 1 : 0);
+  const order = (u: Upgrade) => (u.hook_form ? 0 : u.kind === "active" ? 2 : 1);
   return [...ctx.upgrades]
-    .sort((a, b) => order(a) - order(b))
+    .sort((a, b) => byGrade(a, b) || order(a) - order(b))
     .map((u) => {
       const owned = ctx.run?.upgrades[u.id] ?? 0;
       return {
         id: u.id,
         name: u.name,
         kind: u.hook_form ? "Hook form" : u.kind === "active" ? "Active" : "Passive",
+        grade: u.grade,
         description: u.description,
         note: matchNote(u, ctx.bosses),
         color: kindColor(u),
@@ -175,9 +183,8 @@ function enhancementEntries(ctx: ItemsContext): Entry[] {
 }
 
 function trinketEntries(ctx: ItemsContext): Entry[] {
-  const rank = { common: 0, rare: 1, epic: 2, legendary: 3 };
   return [...ctx.trinkets]
-    .sort((a, b) => rank[a.rarity] - rank[b.rarity])
+    .sort(byGrade)
     .map((t) => {
       const owned = ctx.run?.trinkets.includes(t.id) ? 1 : 0;
       const by = t.unlocked_by ? ctx.achievements.find((a) => a.id === t.unlocked_by) : undefined;
@@ -186,10 +193,11 @@ function trinketEntries(ctx: ItemsContext): Entry[] {
       return {
         id: t.id,
         name: t.name,
-        kind: `${t.rarity[0].toUpperCase()}${t.rarity.slice(1)} trinket`,
+        kind: "Trinket",
+        grade: t.grade,
         description: t.description,
         note: matchNote(t, ctx.bosses),
-        color: RARITY_COLOR[t.rarity],
+        color: gradeColor(t),
         owned,
         bagged: owned > 0 && !ctx.run?.equipped.includes(t.id),
         known: !locked && (owned > 0 || ctx.profile.discovered.includes(t.id)),

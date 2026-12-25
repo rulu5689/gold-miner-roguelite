@@ -60,7 +60,7 @@ After each level you pick 1 of 3 from all **live** enhancements in register 1, p
 | Thunderbolt | Lightning shoots out where the hook points: loose rocks in its way burst, and the first treasure it reaches flies straight up to you (see [Lightning](#lightning)) | 1 | 2 | While the hook swings |
 | Detonator | Explosion at the hook tip destroys rocks within 100 px (including a rock on the hook) | 1 | 2 | While the hook is out |
 
-**Hook forms** (legendary passives that transform the hook; one per run, rarer in offers)
+**Hook forms** (passives that transform the hook; one per run, and most of them graded SS or S, so they are rare; see [Grades](#grades))
 
 | Form | Upside | Drawback | From level |
 |---|---|---|---|
@@ -80,12 +80,12 @@ Double Hook adds +1 capacity to the Black Hole and the Kraken.
 | Trajectory | How it flies | From level |
 |---|---|---|
 | Serpentine Line | Weaves in a wave about 90 px wide, 25% faster to make up for the longer path, and snaps at treasure on the line you aimed along; reels straight home. Almost straight in boss fights, so it can thread a hole in the armour | 1 |
-| Ricochet Hook | Bounces off the side and bottom walls once | 2 (rare) |
-| Pinball Claw | Bounces off TNT barrels (and sets them off) and snakes, up to 3 bounces; rocks are grabbed as usual | 3 (rare) |
+| Ricochet Hook | Bounces off the side and bottom walls once | 2 |
+| Pinball Claw | Bounces off TNT barrels (and sets them off) and snakes, up to 3 bounces; rocks are grabbed as usual | 3 |
 | Gravity Well | Bends gently toward the heaviest liftable treasure within 150 px; strength +1.5 | 1 |
 | Chain Hook | After a grab, a 20% chance to leap to the nearest item within 90 px and grab it too. Does nothing with a Black Hole, so it isn't offered once you have one | 1 |
 | Orbiting Pebbles | A pebble circles the tip and snags one small item a throw without stopping the hook | 1 |
-| Phase Hook | Passes through rocks, barrels and snakes (but catches a boss's plates and TNT); shoots 10% slower | 4 (rare) |
+| Phase Hook | Passes through rocks, barrels and snakes (but catches a boss's plates and TNT); shoots 10% slower | 4 |
 
 After any bounce the hook snaps toward the nearest treasure ahead, so bank shots find gold. **Lead Line** (a separate upgrade) draws the path while you aim; it helps most with the hooks that don't fly straight. It shows where the hook would go if nothing stopped it, so rocks in the way, Pinball bounces and Chain Hook leaps aren't drawn. Forked Line (two tips at once) is still planned, and Boomerang Line is set aside: it was hard to tell which way it would curl, and it couldn't reach some of the ground.
 
@@ -130,7 +130,7 @@ After any bounce the hook snaps toward the nearest treasure ahead, so bank shots
 |---|---|
 | Mole Companion | Fetches the nearest small nugget |
 | Pebble the Golem | Walks the surface and stomps the rock nearest to it to pieces, leaving a small nugget |
-| Golden Goose (epic trinket) | Lays a golden egg worth $200 for every 10 items you bring back |
+| Golden Goose (trinket) | Lays a golden egg worth $200 for every 10 items you bring back |
 | Mimic Pup | Snaps up the rocks you bring back (see above) |
 | Storm Cloud | Drifts over the mine; every 20 s it turns dark, waits until the hook is out, and its lightning pulls the first treasure below it onto the hook |
 
@@ -157,16 +157,68 @@ Family lists are in register 3 (`backend/app/data/transformations.json`); member
 
 Apart from lightning, the balance simulator doesn't model payloads, triggers or transformations yet, so their numbers are design estimates, not measurements.
 
+## Grades
+
+Every enhancement and trinket has a grade for how much it helps a run: **SS**, **S**, **A** or **B**. The badge is on every card and on the Items screen (strongest first), and the grade alone decides how often an item turns up: the stronger, the rarer.
+
+| Grade | Enhancements, strongest first | Chance per card | One or more among 3 cards |
+|---|---|---|---|
+| **SS** | Bore Drill, Black Hole, Phase Hook, Midas Claw, Gravity Well, Lucky Seven, Thunderbolt, Lead Line, Orbiting Pebbles | 7% | 20% |
+| **S** | Sandworm, Storm Cloud, Phoenix, Dynamo, Gem Spark, Precision, Time Freeze, Smelter, Mimic Pup, Ricochet Hook, Family Heirloom, Hourglass Sand, Leech Line, Mole Companion | 16% | 41% |
+| **A** | Static Charge, Kraken Tentacle, Greedy Gut, Heavy Duty, Gold Rush, Magnetic Hook, Chain Hook, Serpentine Line, Interest, Double Hook, Lucky Strike, Midas Touch, Quick Reel, Overtime, Scrap Baron, Alchemist's Touch | 27% | 61% |
+| **B** | Rush Hour, Hot Streak, Snake Charmer, Coin Fountain, Prism Claw, Treasure Map, Lodestone Core, Tithe Shrine, Blasting Cap, Pickaxe Throw, Pebble the Golem, Turbo Reel, Echo Grab, Bounty Board, Knockout Coin, Pinball Claw, Detonator, Demolition Expert, Crystal Garden, Gold Rain Totem, Crit Cascade, Jackpot Bell, Dynamite | 50% | 88% |
+
+| Grade | Trinkets, strongest first | Chance per trinket |
+|---|---|---|
+| **SS** | Loaded Dice, Rock Hammer, Hourglass of Ages, Midas Crown, Storm in a Bottle | 1% |
+| **S** | Titan Winch, Ruby Amulet, Golden Gloves | 4% |
+| **A** | Magnet Ring, Smelling Salts, Iron Winch, Miner's Watch, Golden Goose, Miner's Lamp, Dynamite Belt, Beast Whistle, Rubber Band | 21% |
+| **B** | Snake Boots, Gem Pouch, Loose Change, Leather Gloves, Lucky Charm, Copper Coin, Four-Leaf Clover, Old Camera, Blast Goggles | 74% |
+
+**How an item is drawn** (`backend/app/engine/grades.py`): first the grade, with the odds above, then any item of that grade. The cards after a level and the shop after a boss use the same odds; trinkets have their own, because a good trinket should be a find. Which items you already own doesn't change the odds: buying up the weak ones doesn't make the strong ones likelier. When there is nothing left of a grade (or nothing offered yet on this level), it's one from the grade below. The odds are in `backend/app/data/grades.json`, the grades in the two registers.
+
+**How the grades were set:** points = how much more money the item earns (%), plus up to 8 for easier aiming (steering, pulling, a wider grab, seeing where the throw goes), plus up to 5 for help against bosses. SS from 24 points, S from 12.5, A from 7.5, the same scale for enhancements and trinkets.
+
+- **Money** is measured with the balance simulator: one more level of the item on top of a typical set of enhancements, levels 4-13, 60 maps with a fairly steady hand (aim error 0.08 rad) and 60 with a shaky one (0.13); the grade uses the average, typically ±2 points. The 18 items that were close calls or needed a fairer comparison were measured on another 120 maps. Midas Claw is measured mostly in a build without critical hits, because few runs have any when it turns up (+35% without, +9% with).
+- **The shaky hand shows what easier aiming is worth:** Black Hole +16% → +32%, Gravity Well +13% → +27%, Precision +5% → +18%, while pure money items stay where they are (Lucky Seven +28% both times).
+- **Judged by hand**, because the bot can't play them properly: Tithe Shrine, Dynamite Belt, Smelling Salts, Loose Change. Family Heirloom, Greedy Gut, Scrap Baron and Lead Line rest on an assumed average effect. Transformations have no grade: you can't be offered one.
+- **B doesn't mean bad:** Jackpot Bell, Crit Cascade and Demolition Expert earn next to nothing on their own and a lot in the right build, and Blasting Cap, Pickaxe Throw, Snake Boots and Loose Change are what you want against a certain boss.
+- **What changed:** before, almost everything was equally likely (an SS item came up on 11% of cards from level 4 on, and Rock Hammer was a common trinket). Taking the strongest of three cards every time, the upgrades of a whole run now add up to about 8% less.
+
+After changing an item, measure it again (see [Balancing](#balancing)) and move its grade if it crosses a line.
+
 ## Trinkets
 
-Live trinkets in register 2. About 4 in 5 you find are common, 1 in 6 is rare, 1 in 25 epic and 1 in 80 legendary (a new player has only one legendary; achievements unlock the others). That comes from adding up each rarity's `drop_weight`s. The rarity is drawn first, from all trinkets including the ones you own, so good ones don't get likelier as you use up the common ones; once you own all of a rarity, you get one from the rarity below. In a run to level 15, chests alone turn up an epic or legendary about 1 time in 5.
+Live trinkets in register 2. Where they come from: golden chests, bosses, the Tithe Shrine and the Mimic Pup. How likely each one is depends on its [grade](#grades). Achievements unlock Golden Gloves, the Titan Winch and the Hourglass of Ages, and only King Rex drops the Midas Crown.
 
-| Rarity | Trinkets |
-|---|---|
-| Common | Lucky Charm (crit +5%), Leather Gloves (reel +5%), Miner's Lamp (grab +4 px), Copper Coin (value +5%), Rubber Band (shoots 12% faster), Loose Change ($75 at the start of every level), Rock Hammer (rocks ×3), Snake Boots (bites cost no time) |
-| Rare | Miner's Watch (+5 s per level), Magnet Ring (magnet 45 px, 1 item a throw), Iron Winch (strength +1), Gem Pouch (gems +25%: diamonds, rubies, crystal shards, Diamond Moles, and gold turned into gems by Alchemist's Touch), Old Camera (when time runs out, the ground freezes, and the hook and your companions still bring home what they're after), Four-Leaf Clover (the first item of every level is a critical hit), Beast Whistle (creatures 40% slower, worth 50% more), Blast Goggles (explosions 25% bigger) |
-| Epic | Golden Gloves (reel +10%, value +10%), Ruby Amulet (critical hits pay ×3), Dynamite Belt (+1 use per level for every active), Smelling Salts (8 more seconds, once a level, if time runs out before you reach the goal), Golden Goose (see Companions), Storm in a Bottle (on the first throw of every level, lightning pulls in the nearest gem) |
-| Legendary | Midas Crown (value +30%; only King Rex drops it), Titan Winch (lift extra-heavy items, strength +2), Hourglass of Ages (+15 s per level), Loaded Dice (crit +10%, critical hits pay ×3) |
+| Trinket | Grade | What it does |
+|---|---|---|
+| Loaded Dice | SS | Critical hit chance +10%, and critical hits pay x3 instead of x2 |
+| Rock Hammer | SS | Rocks are worth three times as much |
+| Hourglass of Ages | SS | Every level lasts 15 seconds longer |
+| Midas Crown | SS | All items are worth 30% more |
+| Storm in a Bottle | SS | Uncorked on the first throw of every level: lightning strikes the nearest gem and pulls it onto your hook |
+| Titan Winch | S | Lift extra-heavy items, and heavy loads slow you much less |
+| Ruby Amulet | S | Critical hits pay x3 instead of x2 |
+| Golden Gloves | S | Reel speed +10%, all items worth 10% more |
+| Magnet Ring | A | Small gold within 45 px of the hook is pulled in (1 item a throw) |
+| Smelling Salts | A | Once a level, if time runs out before you've reached the goal, you get 8 more seconds |
+| Iron Winch | A | Heavy loads slow you less |
+| Miner's Watch | A | Every level lasts 5 seconds longer |
+| Golden Goose | A | A goose waddles along the surface and lays a golden egg worth $200 for every 10 items you bring back |
+| Miner's Lamp | A | Grab range +4 px |
+| Dynamite Belt | A | +1 use per level for every active enhancement |
+| Beast Whistle | A | Creatures move 40% slower and are worth 50% more |
+| Rubber Band | A | The hook shoots 12% faster |
+| Snake Boots | B | Snake bites don't cost you any time |
+| Gem Pouch | B | Gems are worth 25% more: diamonds, rubies, crystal shards, Diamond Moles |
+| Loose Change | B | Start every level with $75 |
+| Leather Gloves | B | Reel speed +5% |
+| Lucky Charm | B | Critical hit chance +5% |
+| Copper Coin | B | All items are worth 5% more |
+| Four-Leaf Clover | B | The first item you bring back every level is a critical hit |
+| Old Camera | B | Photo finish: when time runs out, the ground freezes, and the hook and your companions still bring home what they're after |
+| Blast Goggles | B | Explosions are 25% bigger |
 
 **Slots:** you keep every trinket you find, but only **3 take effect** (`TRINKET_SLOTS` in `backend/app/schemas/run.py`). A new trinket goes into a free slot and works at once, or into your bag when all three are taken. Between levels, the upgrade screen shows the slots and the bag: click a trinket in the bag, then the one it should replace (or use ← → and Enter). Only trinkets in use count toward transformations, and the upgrade cards update as you swap. The bag still counts for the Hoarder achievement, for drop chances and for never finding the same one twice.
 
@@ -274,7 +326,7 @@ Measured with the bot of [How hard is a boss?](#how-hard-is-a-boss), 48-200 figh
 
 ### The market after a boss
 
-Beat a boss and Squint the mole opens his stall before you choose your free upgrade. He sells one random enhancement, shown as a question mark until you've paid for it: all you know is whether it's passive, active or a hook form. He can't read his own price tags either: the price has nothing to do with what it hangs on, so the best thing in the game may cost $50 and a dud $4,000. Take it or leave it.
+Beat a boss and Squint the mole opens his stall before you choose your free upgrade. He sells one random enhancement (drawn with the same [odds](#grades) as the cards after a level), shown as a question mark until you've paid for it: all you know is whether it's passive, active or a hook form. He can't read his own price tags either: the price has nothing to do with what it hangs on, so the best thing in the game may cost $50 and a dud $4,000. Take it or leave it.
 
 - **The price** is drawn from a deck of 7: 2 bargains ($50-200), 3 fair ones (20-60% of the next level's quota: $570-1,710 on level 6) and 2 steep ones (80-160%: $2,280-4,560).
 - **What you can spend** is what you have beyond the target so far. If you were behind when you beat the boss, it's what you earned on the boss's level.
@@ -339,10 +391,10 @@ cd backend && source .venv/bin/activate && python -m app.registers
 
 The backend refuses to start if a register is invalid, so run the check after every edit.
 
-**Enhancement fields:** `id`, `name`, `description`, `kind` (`passive`/`active`), `status`, `max_stacks`, `min_level` (not offered before this level), `offer_weight` (1 = normal, lower = rarer), `hook_form` (makes it a hook form; one per run), `useless_with` (hook forms that leave it nothing to do; not offered once the run has one), `notes` (free text, any language).
+**Enhancement fields:** `id`, `name`, `description`, `kind` (`passive`/`active`), `status`, `max_stacks`, `min_level` (not offered before this level), `grade` (`B`/`A`/`S`/`SS`: how strong it is, which decides how often it turns up; every live entry needs one), `hook_form` (makes it a hook form; one per run), `useless_with` (hook forms that leave it nothing to do; not offered once the run has one), `notes` (free text, any language).
 Passive uses `effects`. Active uses `action` (a name such as `add_time`), `params` (numbers for the action) and `charges`.
 
-**Trinket fields:** `id`, `name`, `description`, `rarity` (`common`/`rare`/`epic`/`legendary`), `status`, `effects`, `drop_weight`, `notes`.
+**Trinket fields:** `id`, `name`, `description`, `grade` (as above), `status`, `effects`, `notes`.
 
 **Effects** (values are added once per stack):
 
@@ -644,7 +696,7 @@ cd frontend && npm run balance -- balance-input.json human
 - Active enhancements are not simulated yet.
 - Add `--ready` to the export to also measure planned enhancements tagged `ready`, before they go live.
 
-**Targets** (speed to quota compared with a plain hook, human mode): one stack of a passive ~1.08–1.15×; hook forms ~1.15–1.30× with a clear identity; trinkets: common ~1.04×, rare ~1.10×, epic ~1.18×, legendary ~1.3×.
+**Targets** (speed to quota compared with a plain hook, human mode): one stack of a passive ~1.08–1.15×; hook forms ~1.15–1.30× with a clear identity; trinkets: from ~1.04× (B) to ~1.3× (SS).
 
 **Difficulty target** (human-mode bot, which still plays better than most people): the plain hook passes levels 1–4 in ~30–50 s and then starts failing; a typical run climbs steadily from ~26 s on level 1 to ~55 s on level 10. Each level's abundance is tuned toward that curve with the simulator. Latest run (the 16 pool maps per level): plain hook 25, 36, 38, 44 s on levels 1–4, then failing (4 of 16 at level 5, all 16 by level 9); typical run 25, 29, 31, 34, 38, 42, 45, 49, 51, 53 s, never missing. (Level 5 is measured as a normal level; in the game it's the boss.)
 
@@ -675,7 +727,7 @@ A player who aims very well (0.04 rad) gets next to nothing out of either one no
 
 | | Money |
 |---|---|
-| Storm in a Bottle (epic) | +15% |
+| Storm in a Bottle | +15% |
 | Gem Spark | +13% |
 | Storm Cloud | +11% |
 | Thunderbolt (1 level, used at the start of every level) | +10% |

@@ -3,7 +3,9 @@ import enhancements from "../../backend/app/data/enhancements.json";
 import transformations from "../../backend/app/data/transformations.json";
 import trinkets from "../../backend/app/data/trinkets.json";
 import { hasIcon } from "../src/art/icons";
-import { tileSize } from "../src/ui/itemsView";
+import type { Grade } from "../src/game/types";
+import { byGrade, tileSize } from "../src/ui/itemsView";
+import { GRADE_COLOR } from "../src/ui/style";
 
 describe("item pictures", () => {
   it.each([
@@ -14,6 +16,21 @@ describe("item pictures", () => {
     const live = all.filter((e) => e.status === "live");
     expect(live.length).toBeGreaterThan(5);
     expect(live.filter((e) => !hasIcon(e.id)).map((e) => e.id)).toEqual([]);
+  });
+});
+
+describe("grades", () => {
+  const live = [...enhancements, ...trinkets].filter((e) => e.status === "live") as { id: string; grade: Grade }[];
+
+  it("has a colour for every live item, one per grade", () => {
+    expect(live.filter((e) => !(e.grade in GRADE_COLOR)).map((e) => e.id)).toEqual([]);
+    expect(new Set(Object.values(GRADE_COLOR)).size).toBe(4);
+  });
+
+  it("puts the strongest first", () => {
+    const order = [...live].sort(byGrade).map((e) => e.grade);
+    expect([...new Set(order)]).toEqual(["SS", "S", "A", "B"]);
+    expect(order.filter((g, i) => i > 0 && g !== order[i - 1])).toHaveLength(3); // each grade in one block
   });
 });
 

@@ -3,7 +3,7 @@ import type Phaser from "phaser";
 import { BoardImage } from "../art/plates";
 import { matchNote } from "../game/against";
 import type { BossInfo, Upgrade } from "../game/types";
-import { kindColor, medal } from "./icon";
+import { gradeBadge, kindColor, medal } from "./icon";
 import { textStyle, UI_FONT } from "./style";
 import { forTouch, TOUCH } from "./touch";
 
@@ -97,7 +97,7 @@ export class UpgradeCard {
     const match = scene.add.text(mid, 0, note, textStyle(16, next ? "#ffd54f" : "#ffb199", { align: "center", fontStyle: next ? "bold" : "normal", wordWrap: { width: CARD_W - 52 } })).setOrigin(0.5);
     const usesLine = scene.add.text(mid, CARD_H - 62, "", textStyle(17, "#ffab91", { fontStyle: "bold" })).setOrigin(0.5);
     const familyLines = scene.add.container(0, 0);
-    face.add([name, about, match, usesLine, familyLines]);
+    face.add([name, about, match, usesLine, familyLines, gradeBadge(scene, upgrade.grade, TOUCH ? 22 : 64, 38, 32)]);
     this.levelMark(mid, CARD_H - 34, owned, upgrade.max_stacks);
     if (mystery) {
       const mark = medal(scene, "mystery", mid, MYSTERY_Y, MYSTERY_R, theme.color);

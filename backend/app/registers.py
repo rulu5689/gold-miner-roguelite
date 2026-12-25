@@ -44,7 +44,7 @@ def main(argv: list[str] | None = None) -> int:
             detail = effects(e) if kind == "passive" else f"action={e.action} charges={e.charges} {e.params or ''}".strip()
             form = f" [form: {e.hook_form}]" if e.hook_form else ""
             star = " *" if "game_changer" in e.tags else ""
-            print(f"    [{e.status:7}] {e.id:20} {e.name:22} max {e.max_stacks}  {detail}{form}{star}")
+            print(f"    [{e.status:7}] {e.grade or '':2} {e.id:20} {e.name:22} max {e.max_stacks}  {detail}{form}{star}")
 
     if args.tag:
         print(f"\n{len(shown)} enhancements tagged {args.tag!r}")
@@ -57,7 +57,7 @@ def main(argv: list[str] | None = None) -> int:
 
     print("\nRegister 2 - trinkets")
     for t in trinkets:
-        print(f"    [{t.status:7}] {t.id:15} {t.name:15} {t.rarity:9} {effects(t)}")
+        print(f"    [{t.status:7}] {t.grade or '':2} {t.id:15} {t.name:15} {effects(t)}")
 
     print("\nRegister 3 - transformations")
     for t in transformations:
@@ -86,22 +86,20 @@ def _row(e) -> str:
     if e.kind == "active":
         kind += f", {e.charges}/level"
     level = f"L{e.min_level}+" if e.min_level > 1 else ""
-    rarity = f"rare ({e.offer_weight:g})" if e.offer_weight < 1 else ""
-    extra = ", ".join(x for x in (level, rarity) if x)
-    return (f"| {e.name} | {e.status} | {kind} | {e.max_stacks} | {_cell(e.description)} "
-            f"| {extra} | {_cell(e.notes)} |")
+    return (f"| {e.name} | {e.grade or ''} | {e.status} | {kind} | {e.max_stacks} | {_cell(e.description)} "
+            f"| {level} | {_cell(e.notes)} |")
 
 
 def catalog(enhancements, trinkets, transformations=()) -> str:
     """Markdown catalog of both registers (generated; edit the JSON files, not this)."""
-    head = "| Name | Status | Kind | Max | Effect | Offer | Notes |\n|---|---|---|---|---|---|---|\n"
+    head = "| Name | Grade | Status | Kind | Max | Effect | Offer | Notes |\n|---|---|---|---|---|---|---|---|\n"
     out = [
         "# Enhancement & trinket catalog\n",
         "Generated from `backend/app/data/enhancements.json` and `trinkets.json` by "
         "`python -m app.registers --markdown ../docs/enhancements.md`. Edit the JSON, then regenerate.\n",
         f"{sum(e.status == 'live' for e in enhancements)} live and {sum(e.status == 'planned' for e in enhancements)} planned "
         f"enhancements; {sum('game_changer' in e.tags for e in enhancements)} are game changers. "
-        "Offer: `L3+` = offered from level 3; `rare (0.4)` = offered 40% as often as a normal pick.\n",
+        "Grade: how strong a live item is (B, A, S, SS); the stronger, the rarer. Offer: `L3+` = offered from level 3.\n",
         "## Game changers\n",
         "Ideas that change how the game plays, not just its numbers.\n",
         head + "\n".join(_row(e) for e in enhancements if "game_changer" in e.tags) + "\n",
@@ -149,8 +147,8 @@ def catalog(enhancements, trinkets, transformations=()) -> str:
         ]
     out += [
         "## Trinkets\n",
-        "| Name | Status | Rarity | Drop weight | Effect | Notes |\n|---|---|---|---|---|---|\n"
-        + "\n".join(f"| {t.name} | {t.status} | {t.rarity} | {t.drop_weight:g} | {_cell(t.description)} | {_cell(t.notes)} |"
+        "| Name | Grade | Status | Effect | Notes |\n|---|---|---|---|---|\n"
+        + "\n".join(f"| {t.name} | {t.grade or ''} | {t.status} | {_cell(t.description)} | {_cell(t.notes)} |"
                     for t in trinkets) + "\n",
     ]
     return "\n".join(out)

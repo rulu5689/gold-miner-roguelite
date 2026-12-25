@@ -2,7 +2,7 @@
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from app.schemas.upgrade import Enhancement
+from app.schemas.upgrade import SavedEnhancement
 
 
 class PriceCard(BaseModel):
@@ -42,7 +42,7 @@ class MarketRules(BaseModel):
 
 
 class MarketOffer(BaseModel):
-    upgrade: Enhancement
+    upgrade: SavedEnhancement
     price: int = Field(ge=0)
     sold: bool = False
 

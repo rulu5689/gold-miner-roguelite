@@ -5,7 +5,7 @@ from pydantic import BaseModel, Field
 from app.schemas.boss import BossState, BurglarState
 from app.schemas.market import Market
 from app.schemas.trinket import Trinket
-from app.schemas.upgrade import Effects, Enhancement, HookModifiers
+from app.schemas.upgrade import Effects, HookModifiers, SavedEnhancement
 
 
 #: How many trinkets can take effect at once.
@@ -137,7 +137,7 @@ class RunState(BaseModel):
     #: Crystals that already grew back (or grew from a regrowth), so they don't regrow again.
     regrown: list[int] = Field(default_factory=list)
     #: Offered after passing a level, while status is "choosing_upgrade".
-    upgrade_choices: list[Enhancement] = Field(default_factory=list)
+    upgrade_choices: list[SavedEnhancement] = Field(default_factory=list)
     #: Open after beating a boss, before the upgrade is chosen.
     market: Market | None = None
     #: Money when this level began.

@@ -1,0 +1,5 @@
+{
+  "upgrades": {"B": 50, "A": 27, "S": 16, "SS": 7},
+  "trinkets": {"B": 74, "A": 21, "S": 4, "SS": 1},
+  "notes": "Out of 100. Any single item is rarer than any single item of a weaker grade, however many share the grade (tests/test_grades.py). How the grades were measured: README, Grades."
+}

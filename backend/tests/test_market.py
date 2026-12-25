@@ -63,7 +63,7 @@ def test_prices_run_from_a_steal_to_daylight_robbery_whatever_is_on_sale():
     prices: dict[str, list[int]] = {}
     for seed in range(1500):
         rng = make_rng(seed, "prices")
-        goods = goods_for_sale(content.upgrades, RULES.offers, rng)
+        goods = goods_for_sale(content.upgrades, RULES.offers, content.grades.upgrades, rng)
         for offer in market.open_market(goods, RULES, QUOTA_6, 0, rng).offers:
             prices.setdefault(offer.upgrade.id, []).append(offer.price)
     every = [p for ps in prices.values() for p in ps]
@@ -146,7 +146,7 @@ def test_a_purchase_replaces_cards_it_makes_useless():
 def test_goods_never_spoil_each_other():
     seen = Counter()
     for seed in range(400):
-        goods = goods_for_sale(content.upgrades, 3, make_rng(seed, "goods"))
+        goods = goods_for_sale(content.upgrades, 3, content.grades.upgrades, make_rng(seed, "goods"))
         seen.update(u.id for u in goods)
         assert sum(u.hook_form is not None for u in goods) <= 1
         if any(u.effects.no_crit > 0 for u in goods):

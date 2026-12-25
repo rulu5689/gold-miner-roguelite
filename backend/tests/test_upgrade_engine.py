@@ -15,6 +15,7 @@ from app.services.content import game_content
 
 content = game_content()
 upgrades = content.upgrades
+ODDS = content.grades.upgrades
 
 
 def mods(owned, trinkets=()):
@@ -22,10 +23,10 @@ def mods(owned, trinkets=()):
 
 
 def test_offers_three_distinct_deterministic_choices():
-    first = offer_upgrades(1, 2, {}, upgrades)
+    first = offer_upgrades(1, 2, {}, upgrades, ODDS)
     assert len(first) == 3 and len({u.id for u in first}) == 3
-    assert first == offer_upgrades(1, 2, {}, upgrades)
-    seen = {tuple(u.id for u in offer_upgrades(seed, 2, {}, upgrades)) for seed in range(20)}
+    assert first == offer_upgrades(1, 2, {}, upgrades, ODDS)
+    seen = {tuple(u.id for u in offer_upgrades(seed, 2, {}, upgrades, ODDS)) for seed in range(20)}
     assert len(seen) > 1
 
 
@@ -37,7 +38,7 @@ def test_pool_includes_actives():
 def test_maxed_upgrades_are_not_offered():
     owned = {u.id: u.max_stacks for u in upgrades if u.id not in ("quick_reel", "magnetic_hook")}
     for seed in range(20):
-        ids = {u.id for u in offer_upgrades(seed, 2, owned, upgrades)}
+        ids = {u.id for u in offer_upgrades(seed, 2, owned, upgrades, ODDS)}
         assert ids == {"quick_reel", "magnetic_hook"}
 
 
@@ -52,7 +53,7 @@ def test_chain_hook_is_not_offered_with_a_black_hole():
 def test_the_market_never_sells_a_black_hole_next_to_a_chain_hook():
     pair = [content.upgrades_by_id[i] for i in ("black_hole", "chain_hook")]
     for seed in range(20):
-        assert len(goods_for_sale(pair, 2, random.Random(seed))) == 1
+        assert len(goods_for_sale(pair, 2, ODDS, random.Random(seed))) == 1
 
 
 def test_no_upgrades_owned_means_base_hook():
@@ -94,19 +95,13 @@ def test_trinkets_count_once():
 
 def test_hook_forms_need_min_level():
     for seed in range(50):
-        assert all(u.id != "sandworm" for u in offer_upgrades(seed, 2, {}, upgrades))
-    assert any(u.id == "sandworm" for seed in range(200) for u in offer_upgrades(seed, 3, {}, upgrades))
-
-
-def test_hook_forms_are_rarer():
-    count = sum(u.id == "sandworm" for seed in range(1000) for u in offer_upgrades(seed, 5, {}, upgrades))
-    normal = sum(u.id == "quick_reel" for seed in range(1000) for u in offer_upgrades(seed, 5, {}, upgrades))
-    assert 0 < count < normal
+        assert all(u.id != "sandworm" for u in offer_upgrades(seed, 2, {}, upgrades, ODDS))
+    assert any(u.id == "sandworm" for seed in range(200) for u in offer_upgrades(seed, 3, {}, upgrades, ODDS))
 
 
 def test_only_one_hook_form_per_run():
     other_form = upgrades[0].model_copy(update={"id": "other_form", "hook_form": "other", "min_level": 1})
     pool = [*upgrades, other_form]
     for seed in range(100):
-        ids = {u.id for u in offer_upgrades(seed, 5, {"sandworm": 1}, pool, hook_form="sandworm")}
+        ids = {u.id for u in offer_upgrades(seed, 5, {"sandworm": 1}, pool, ODDS, hook_form="sandworm")}
         assert "other_form" not in ids

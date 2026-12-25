@@ -4,12 +4,12 @@ import { addScenery } from "../art/scenery";
 import { effectTextures } from "../art/textures";
 import { UI_HEIGHT, UI_SCALE, UI_WIDTH } from "../config";
 import { aim, sharpness } from "./screen";
-import type { Trinket } from "../game/types";
+import type { Grade } from "../game/types";
 
 export const UI_FONT = '"Trebuchet MS", "Segoe UI", Verdana, sans-serif';
 export const TITLE_FONT = 'Georgia, "Times New Roman", serif';
 
-export const RARITY_COLOR: Record<Trinket["rarity"], number> = { common: 0x9e9e9e, rare: 0x42a5f5, epic: 0xab47bc, legendary: 0xffb300 };
+export const GRADE_COLOR: Record<Grade, number> = { B: 0x9e9e9e, A: 0x42a5f5, S: 0xab47bc, SS: 0xffb300 };
 
 /** Readable text over any background: light fill, dark outline, soft shadow. */
 export function textStyle(size: number, color = "#fff3d6", extra: Phaser.Types.GameObjects.Text.TextStyle = {}): Phaser.Types.GameObjects.Text.TextStyle {
