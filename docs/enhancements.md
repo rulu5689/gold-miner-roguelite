@@ -348,7 +348,7 @@ What these do on that boss's level, on top of their normal effect. No boss needs
 | Rock Golem | Pickaxe Throw | stick it in his shoulder, and that arm sits out 4 attacks |
 | Rock Golem | Rock Hammer | pull off an outer plate and the ones beside it crack: they crumble at a touch, and the hook flies on |
 | Rock Snake | Snake Charmer | every 15 seconds the charm confuses it: it stops for 4 seconds, with a question mark over its head |
-| Rock Snake | Snake Boots | it hates them and hisses more: you stamp on its tail, and while it's held, its stones come off two at a time |
+| Rock Snake | Snake Boots | it hates them and hisses more: you hurl a boot onto its tail, and while it's held, its stones come off two at a time |
 | Nugget Burglar | Lead Line | it also shows where he will be by the time the hook gets there |
 | Nugget Burglar | Loose Change | every third time he comes out you toss him some coins, and he can't leave them alone |
 | King Rex | Mimic Pup | it digs up his loose bones and runs off with them before he can call them back |

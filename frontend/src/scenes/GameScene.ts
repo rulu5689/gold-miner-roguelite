@@ -725,9 +725,10 @@ export class GameScene extends Phaser.Scene {
     closeUp(boss, stones, this.snake.update(dt, tail, food));
     if (this.snake.slither.confused && !confused) this.confuseSnake();
     for (const item of head ? [head, ...stones] : stones) {
-      const { x, y, heading } = this.snake.slither.at(item.behind!);
-      item.x = x;
-      item.y = y;
+      const at = this.snake.slither.at(item.behind!);
+      item.x = at.x;
+      item.y = at.y;
+      const { x, y, heading } = this.snake.at(item.behind!); // where it's drawn: a boot on its tail makes it jump and pull
       const sprite = this.sprites.get(item.id)?.setPosition(x, y).setRotation(heading + (item === head ? this.snake.tilt : 0));
       if (item !== head && !this.growing.has(item.id)) sprite?.setScale(this.snake.bulge(item.behind!) / ART_SCALE);
     }
@@ -1701,7 +1702,7 @@ export class GameScene extends Phaser.Scene {
       } else if (res.action === "pinned") {
         sound.hiss();
         this.popup("Hsss!", "#c5e1a5", x, above, 28);
-        this.time.delayedCall(DASH_WARNING_MS, () => this.stampOnTail());
+        this.stampOnTail();
       } else if (res.action === "helpless") {
         this.golem?.struggle();
         this.popup("His arm won't move!", "#ffe082", x, above, 26);
@@ -1711,15 +1712,27 @@ export class GameScene extends Phaser.Scene {
     });
   }
 
-  /** Snake Boots: just before it can dash, you stamp on its tail. */
+  /** Snake Boots: it hisses, and before it can do anything there's a boot on its tail. */
   private stampOnTail(): void {
-    if (this.bossWon || this.ended || this.photo) return;
-    this.miner.jolt();
-    this.snake?.stampOn(this.run.effects.pin_tail, (x, y) => {
-      this.effects.dust(x, y, 0x8d6e63, 18);
-      this.effects.shake(150, 0.0025);
-      this.popup("Stomp!", "#ffe082", x, y - 150, 34);
-      sound.stomp();
+    if (!this.snake) return;
+    this.miner.hurl(this.snake.tail.x < this.miner.hand.x);
+    this.snake.stampOn(this.run.effects.pin_tail, () => this.miner.hand, {
+      thrown: () => sound.throwHook(),
+      landed: (x, y) => {
+        sound.stomp();
+        this.effects.chips(x, y, 0x8d6e63, 16);
+        this.effects.shake(130, 0.0028);
+        this.popup("STOMP!", "#ffe082", x, y - 190, 40);
+      },
+      ouch: () => sound.squeal(),
+      tugged: (x, y) => {
+        this.effects.dust(x, y, 0xb08a62, 6);
+        sound.creak(0.22);
+      },
+      loose: (x, y) => {
+        this.effects.dust(x, y, 0xb08a62, 14);
+        sound.pop();
+      },
     });
   }
 

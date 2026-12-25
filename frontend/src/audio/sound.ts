@@ -285,10 +285,19 @@ class Sound {
     }
   }
 
-  /** Snake Boots: a big boot comes down. */
+  /** Snake Boots: a big boot comes down, and the ground cracks. */
   stomp(): void {
-    this.noise(0.16, { type: "lowpass", freq: 700, to: 160, gain: 0.45, attack: 0.002 });
-    this.tone(120, 0.22, { type: "sine", gain: 0.42, to: 48 });
+    this.noise(0.05, { type: "highpass", freq: 1800, gain: 0.22, attack: 0.001 });
+    this.noise(0.28, { type: "lowpass", freq: 900, to: 90, gain: 0.55, attack: 0.002 });
+    this.tone(125, 0.42, { type: "sine", gain: 0.5, to: 34 });
+    [0.05, 0.09, 0.15].forEach((at) => this.noise(0.05, { type: "bandpass", freq: 1100 + 900 * Math.random(), q: 2.5, gain: 0.12, attack: 0.001, at }));
+  }
+
+  /** Something big stood on a snake's tail: a squeak, and an angry hiss after it. */
+  squeal(): void {
+    this.tone(620, 0.11, { type: "triangle", gain: 0.15, to: 1500 });
+    this.tone(1500, 0.2, { type: "triangle", gain: 0.13, to: 700, at: 0.1 });
+    this.noise(0.4, { type: "bandpass", freq: 4200, to: 3000, q: 1.4, gain: 0.1, attack: 0.05, at: 0.2 });
   }
 
   /** Rubber Band: the rope snaps back. */

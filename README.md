@@ -254,7 +254,7 @@ Some items that earn little are exactly right against one boss. None of them add
 |---|---|---|---|
 | Rock Golem | Rock Hammer (trinket) | Pull off an outer plate and the two beside it crack: they crumble at a touch, and the hook flies on | 58% → 75% |
 | Rock Golem | Pickaxe Throw | Stick it in his shoulder (it lights up when you aim at it) and that arm sits out 4 attacks | 58% → 69% |
-| Rock Snake | Snake Boots (trinket) | It hates them and hisses where it would spit rocks; you stamp on its tail, and while it's held (3.5 s) a stone you pull out takes the next one with it | 69% → 83% |
+| Rock Snake | Snake Boots (trinket) | It hates them and hisses where it would spit rocks; you hurl a boot onto its tail, and while it's held (3.5 s) a stone you pull out takes the next one with it | 69% → 83% |
 | Rock Snake | Snake Charmer | Every 15 seconds the charm confuses it: it stops for 4 seconds with a question mark over its head, and doesn't attack | 57% → 62% |
 | Nugget Burglar | Loose Change (trinket) | Every third time he comes out you toss him some coins near the winch, and he takes his time over them | 55% → 76% |
 | Nugget Burglar | Lead Line | Also shows where he'll be when the hook gets there | 58% → 73% |

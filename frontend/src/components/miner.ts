@@ -1,5 +1,6 @@
 import type Phaser from "phaser";
 import { COG, CRANK_REACH, FORE_ARM, HAT_LIFT, HEAD_SCALE, MINER_PARTS, minerPart, minerTexture, type Mood, OVER_HAT, paintMiner, UPPER_ARM, type Gear } from "../art/minerArt";
+import { WIND_UP } from "../game/stomp";
 import type { Point } from "./rope";
 
 /** How far left of the drum the miner stands. */
@@ -25,8 +26,17 @@ const SPARKS: Partial<Record<Gear, Point & { tint: number }>> = {
   magnetronGear: { x: 0.4, y: -61.5, tint: 0x5cb8ff },
 };
 
-/** How long each cheer takes, seconds. */
-const CHEER = { fist: 1.45, hat: 2.1 };
+/** How long each cheer takes, and hurling something, seconds. */
+const CHEER = { fist: 1.45, hat: 2.1, hurl: 0.95 };
+/**
+ * Hurling: which way the arm points (radians) as it winds up, lets go, and comes down again (the short way).
+ * To the right it goes back behind the head and over the top; to the left, down in front and over the shoulder.
+ */
+const HURL_FAR = 34;
+const HURL = {
+  right: { from: Math.PI * 1.22, to: Math.PI * 1.9, after: Math.PI * -0.1, swing: 0.5, lean: 0.2 },
+  left: { from: 0.4, to: Math.PI * -0.78, after: Math.PI * 1.22, swing: -0.4, lean: -0.17 },
+};
 
 interface Reach {
   turn: number;
@@ -42,6 +52,8 @@ interface Pose {
   waved: number;
   /** How tall the miner stands: 1 = as always. */
   stretch: number;
+  /** Leaning back (below 0) or forward, radians. */
+  lean: number;
 }
 
 /** A direction and a distance: hands swing around the shoulder instead of cutting through the chest. */
@@ -56,7 +68,7 @@ const clamp = (v: number, low: number, high: number) => Math.max(low, Math.min(h
 /** 0 before `from`, 1 after `to`, smooth in between. */
 const ramped = (t: number, from: number, to: number) => ease(clamp((t - from) / (to - from), 0, 1));
 
-const REST: Pose = { up: 0, hand: FIST, dip: 0, waved: 0, stretch: 1 };
+const REST: Pose = { up: 0, hand: FIST, dip: 0, waved: 0, stretch: 1, lean: 0 };
 
 /** Where the elbow goes when a hand has to reach `to` (it bends downward, or backward with the hand on the hip). */
 function elbow(from: Point, to: Point): Point {
@@ -124,7 +136,10 @@ export class Miner {
   /** 0 = the far hand holds the crank, 1 = it let go (the rope is running out). */
   private off = 0;
   private cheering: { kind: keyof typeof CHEER; t: number } | null = null;
+  private hurling = HURL.right;
   private startled = 0;
+  /** Where the near hand is. */
+  hand: Point;
 
   constructor(
     private readonly scene: Phaser.Scene,
@@ -146,6 +161,7 @@ export class Miner {
     this.spark = scene.add.image(0, 0, "fx:spark").setDepth(9.28).setBlendMode("ADD").setVisible(false);
     this.near = new Arm(scene, 9.3, 9.31);
     this.scale = this.body.scaleX;
+    this.hand = { x, y: drumY };
     this.update(0, "swinging");
   }
 
@@ -153,9 +169,15 @@ export class Miner {
   cheer(great = false): void {
     // A transformation's headgear stays on
     const kind = great && !this.worn ? "hat" : "fist";
-    if (this.cheering?.kind === "hat" && kind === "fist") return; // already happier than that
+    if (this.cheering?.kind === "hurl" || (this.cheering?.kind === "hat" && kind === "fist")) return; // busy, or already happier than that
     if (this.cheering?.kind === kind && this.cheering.t < CHEER[kind] * 0.6) return;
     this.cheering = { kind, t: 0 };
+  }
+
+  /** Hurls something: it's in the `hand` until WIND_UP (game/stomp.ts), then it flies. */
+  hurl(left: boolean): void {
+    this.hurling = left ? HURL.left : HURL.right;
+    this.cheering = { kind: "hurl", t: 0 };
   }
 
   /** Dress for the latest of these transformations. */
@@ -205,7 +227,7 @@ export class Miner {
 
     // Breathing while waiting, leaning after the hook as it flies; rocking with the crank, and back into heavy loads
     const breath = Math.sin(this.time * 2.5);
-    const lean = mix(0.05 * this.off, -0.13 * strain + turn.x * 0.005, this.grip) - 0.07 * cheer.up;
+    const lean = mix(0.05 * this.off, -0.13 * strain + turn.x * 0.005, this.grip) + cheer.lean;
     const squash = cheer.stretch * mix(1 + breath * 0.012, 1 - turn.y * 0.0035, this.grip);
     const jitter = this.startled > 0 ? Math.sin(this.startled * 62) * 5 * (this.startled / 0.5) : 0;
     const feet = { x: this.x - STAND + jitter, y: this.groundY - 9 };
@@ -235,6 +257,7 @@ export class Miner {
     const handle = { x: axle.x + turn.x, y: axle.y + turn.y };
     const reach = between(between(HIP, polar({ x: handle.x - near.x, y: handle.y - near.y }), this.grip), cheer.hand, cheer.up);
     const nearHand = { x: near.x + Math.cos(reach.turn) * reach.far, y: near.y + Math.sin(reach.turn) * reach.far + cheer.dip };
+    this.hand = nearHand;
     this.near.reach(near, nearHand);
     this.far.reach(far, { x: mix(handle.x + 1, far.x + 15, this.off), y: mix(handle.y, far.y + 3, this.off) });
 
@@ -252,6 +275,7 @@ export class Miner {
 
   private mood(strain: number): Mood {
     if (this.startled > 0) return "shock";
+    if (this.cheering?.kind === "hurl" && this.cheering.t < WIND_UP) return "strain";
     if (this.cheering && this.cheering.t < CHEER[this.cheering.kind] - 0.12) return "joy";
     if (strain > 0.42) return "strain";
     return this.nextBlink < 0 ? "blink" : "calm";
@@ -268,6 +292,14 @@ export class Miner {
       this.cheering = null;
       return REST;
     }
+    if (c.kind === "hurl") {
+      const { from, to, after, swing, lean } = this.hurling;
+      const back = ramped(t, 0, 0.24);
+      const thrown = ramped(t, 0.27, WIND_UP + 0.04);
+      const rest = ramped(t, all - 0.32, all);
+      const turn = t < WIND_UP + 0.05 ? mix(from, to, thrown) : after + swing * ramped(t, WIND_UP + 0.05, 0.62);
+      return { up: ramped(t, 0, 0.12) * (1 - rest), waved: 0, hand: { turn, far: HURL_FAR }, dip: 0, stretch: 1 - 0.08 * back * (1 - thrown), lean: mix(-lean, lean, thrown) * back * (1 - rest) };
+    }
     // Knees bend first, then up it goes; the feet stay on the ground
     const crouch = ramped(t, 0, 0.13) * (1 - ramped(t, 0.13, 0.24));
     const up = ramped(t, 0.1, 0.25) * (1 - ramped(t, all - 0.25, all));
@@ -275,11 +307,11 @@ export class Miner {
       const wave = Math.sin(t * 13);
       // The hand is at the brim before the hat comes off, and lets go once it's back on
       const waved = ramped(t, 0.22, 0.4) * (1 - ramped(t, all - 0.42, all - 0.24));
-      return { up, waved, hand: { turn: HAT_UP.turn + 0.16 * wave * waved, far: HAT_UP.far + 4 * waved }, dip: 0, stretch: 1 - 0.09 * crouch + 0.05 * waved };
+      return { up, waved, hand: { turn: HAT_UP.turn + 0.16 * wave * waved, far: HAT_UP.far + 4 * waved }, dip: 0, stretch: 1 - 0.09 * crouch + 0.05 * waved, lean: -0.07 * up };
     }
     // Yes! Yes! Yes!
     const pump = t > 0.32 && t < all - 0.3 ? Math.sin(((t - 0.32) / (all - 0.62)) * Math.PI * 2) ** 2 : 0;
-    return { up, waved: 0, hand: FIST, dip: 15 * pump, stretch: 1 - 0.1 * crouch + 0.06 * up - 0.07 * pump };
+    return { up, waved: 0, hand: FIST, dip: 15 * pump, stretch: 1 - 0.1 * crouch + 0.06 * up - 0.07 * pump, lean: -0.07 * up };
   }
 
   private wearGear(onHead: (p: Point) => Point, seat: Point, facing: number): void {

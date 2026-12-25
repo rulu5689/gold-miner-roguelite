@@ -932,14 +932,54 @@ export function drawPickaxe(ctx: Ctx): void {
   ctx.restore();
 }
 
-/** Snake Boots: one big boot coming down, its sole at (0, 0). */
+/** Snake Boots: a tall, sturdy boot, the back of its sole at (-36, 4), the toe on the right. */
 function drawBoot(ctx: Ctx): void {
-  solid(ctx, new Path2D("M-13 -52 H12 V-16 Q34 -13 35 1 V4 H-13 Z"), ramp(ctx, -13, 0, 30, 0, "#d08a4a", "#a5642c", "#6d3c15"), 2.6);
-  solid(ctx, rounded(-16, 1, 54, 9, 3), "#3a2010", 2);
-  solid(ctx, rounded(-16, -58, 32, 11, 4), "#7cc142", 2.2);
-  ctx.strokeStyle = "rgba(255,225,170,0.7)";
+  const dark = "#2b170a";
+  // Pull loop at the back
+  ctx.strokeStyle = dark;
+  ctx.lineWidth = 7;
+  ctx.stroke(new Path2D("M-30 -112 Q-46 -118 -42 -96"));
+  ctx.strokeStyle = "#5c8f2c";
+  ctx.lineWidth = 3.4;
+  ctx.stroke(new Path2D("M-30 -112 Q-46 -118 -42 -96"));
+  // Leg and foot
+  const leather = new Path2D("M-33 -106 L23 -108 Q19 -74 25 -54 Q31 -42 48 -38 Q69 -32 69 -13 V-8 H-33 Q-37 -30 -31 -52 Q-36 -80 -33 -106 Z");
+  solid(ctx, leather, ramp(ctx, -36, -40, 62, -20, "#e2a05c", "#c07a3a", "#8f5424", "#6d3c15"), 3);
+  ctx.save();
+  ctx.clip(leather);
+  // Darker towards the ground and under the cuff, creases at the ankle, light down the front
+  ctx.fillStyle = ramp(ctx, 0, -112, 0, 0, "rgba(40,16,4,0.5)", "rgba(40,16,4,0)", "rgba(40,16,4,0)", "rgba(40,16,4,0.38)");
+  ctx.fillRect(-40, -112, 112, 112);
+  ctx.strokeStyle = "rgba(60,26,8,0.55)";
+  ctx.lineWidth = 2.4;
+  ctx.stroke(new Path2D("M25 -58 Q8 -52 2 -58 M30 -46 Q14 -38 6 -44 M-31 -62 Q-22 -56 -14 -60"));
+  ctx.strokeStyle = "rgba(255,226,170,0.55)";
+  ctx.lineWidth = 4;
+  ctx.stroke(new Path2D("M-24 -98 Q-28 -74 -23 -56"));
+  ctx.restore();
+  // Scaly stitching up the side: these keep snakes off
+  ctx.strokeStyle = "rgba(255,226,170,0.8)";
   ctx.lineWidth = 2;
-  ctx.stroke(new Path2D("M-7 -40 l7 6 l7 -6 M-7 -28 l7 6 l7 -6"));
+  ctx.setLineDash([4, 3]);
+  ctx.stroke(new Path2D("M-12 -92 l9 8 l9 -8 M-12 -80 l9 8 l9 -8 M-12 -68 l9 8 l9 -8"));
+  ctx.setLineDash([]);
+  // Steel toe with rivets
+  solid(ctx, new Path2D("M44 -39 Q69 -33 69 -13 V-8 H39 Q36 -26 44 -39 Z"), ramp(ctx, 44, -38, 62, -8, "#f2f6f8", "#aab7bf", "#66757e"), 2.6);
+  for (const [x, y] of [[45, -31], [43, -21], [43, -12]]) solid(ctx, oval(x, y, 1.8, 1.8), "#dfe7eb", 1);
+  // Strap and buckle
+  solid(ctx, new Path2D("M-34 -44 Q-4 -34 29 -47 L34 -36 Q0 -21 -35 -31 Z"), ramp(ctx, 0, -44, 0, -26, "#6b3c18", "#40210c"), 2.4);
+  solid(ctx, rounded(-10, -43, 17, 18, 3), ramp(ctx, -10, -43, 6, -26, "#ffe79a", "#e0a52c", "#9a6510"), 2);
+  solid(ctx, rounded(-5.5, -38.5, 8, 9, 1.5), "#40210c", 1.4);
+  // A chunky sole with deep treads
+  for (let x = -35; x < 66; x += 13) solid(ctx, rounded(x, -4, 9.5, 8.5, 1.5), "#1d1009", 1.6);
+  solid(ctx, rounded(-37, -12, 109, 11, 4), ramp(ctx, 0, -12, 0, 0, "#5a3a22", "#2f1a0c"), 2.4);
+  // The green cuff, folded over
+  solid(ctx, rounded(-39, -122, 68, 21, 7), ramp(ctx, 0, -122, 0, -101, "#a6df62", "#6fb236", "#43791c"), 2.8);
+  ctx.strokeStyle = "rgba(240,255,210,0.75)";
+  ctx.lineWidth = 2;
+  ctx.setLineDash([4, 3]);
+  ctx.stroke(new Path2D("M-33 -106 H23"));
+  ctx.setLineDash([]);
 }
 
 // --- Effects and icons -----------------------------------------------------------------------
@@ -949,9 +989,9 @@ export function effectTextures(scene: Phaser.Scene): void {
     ctx.scale(ART_SCALE, ART_SCALE);
     drawPoster(ctx);
   });
-  paint(scene, "fx:boot", 80 * ART_SCALE, 80 * ART_SCALE, (ctx) => {
+  paint(scene, "fx:boot", 130 * ART_SCALE, 150 * ART_SCALE, (ctx) => {
     ctx.scale(ART_SCALE, ART_SCALE);
-    ctx.translate(28, 66);
+    ctx.translate(48, 135);
     drawBoot(ctx);
   });
   paint(scene, "fx:pickaxe", 60 * ART_SCALE, 60 * ART_SCALE, (ctx) => {

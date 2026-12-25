@@ -1,10 +1,12 @@
 import Phaser from "phaser";
-import { ART_SCALE, SNAKE_GLOW } from "../art/textures";
+import { SNAKE_GLOW } from "../art/textures";
 import { UI_SCALE } from "../config";
 import { LUMP_SPEED, Slither, type Charm } from "../game/snake";
 import type { BossState } from "../game/types";
 import { textStyle } from "../ui/style";
+import { BootStomp, type StompEvents } from "./bootStomp";
 import { drawStunned, type BossBody } from "./bossBody";
+import type { Point } from "./rope";
 
 const SPINE = 0x2b3324;
 const SPINE_HURT = 0x8c3b2a;
@@ -22,9 +24,15 @@ const HURT_SECONDS = 0.16;
 const LENGTH_SPEED = 420;
 /** Food closer than this to its mouth makes the ring around it glow brighter, px. */
 const SMELLS = 420;
-/** Snake Boots: the boot falls from this high, for this long, px and ms. */
-const BOOT_DROP = 460;
-const BOOT_MS = 170;
+/** Snake Boots: the jolt runs up the body this fast (px/s) and lifts it this much, over this much of it (px). */
+const JOLT_SPEED = 1900;
+const JOLT = 19;
+const JOLT_WIDTH = 75;
+/** Its head pulls this far forward, and its freed tail swings this far, px. */
+const PULL = 13;
+const WHIP = 26;
+/** An exclamation mark for this long. */
+const ALARM_SECONDS = 0.95;
 /** Snake Charmer: the question mark floats this far over its head, px (over the stars, when there are any), above the hook. */
 const MARK_UP = 74;
 const MARK_UP_STARS = 98;
@@ -37,9 +45,17 @@ const MARK_DEPTH = 12;
 export class RockSnake implements BossBody {
   readonly slither: Slither;
   private readonly g: Phaser.GameObjects.Graphics;
-  /** Over its head while the charm has it confused. */
+  /** "?" over its head while the charm has it confused, "!" when a boot lands on its tail. */
   private readonly mark: Phaser.GameObjects.Text;
-  /** How much of the question mark there is: 0 = none, 1 = all of it. */
+  /** Snake Boots: the boot on its way or on the tail; how far the jolt has come from there, px. */
+  private boot: BootStomp | null = null;
+  private jolt = Infinity;
+  private ouch: () => void = () => undefined;
+  private alarm = 0;
+  private pull = 0;
+  /** Seconds since the tail came free. */
+  private whip = Infinity;
+  /** How much of the mark there is: 0 = none, 1 = all of it. */
   private wonder = 0;
   /** Length of the body as drawn, head to tail: it follows the last stone. */
   private length: number;
@@ -77,8 +93,10 @@ export class RockSnake implements BossBody {
     this.shimmerLeft -= dt;
     this.lump += LUMP_SPEED * dt;
     const target = tail + TAIL_END;
-    this.length += Phaser.Math.Clamp(target - this.length, -LENGTH_SPEED * dt, LENGTH_SPEED * dt);
+    // Under the boot the tail stays where it is, whatever stones it loses
+    if (!this.boot?.stands) this.length += Phaser.Math.Clamp(target - this.length, -LENGTH_SPEED * dt, LENGTH_SPEED * dt);
     const moved = this.headless ? 0 : this.slither.update(dt);
+    this.feelBoot(dt);
     this.draw();
     this.drawFood(food);
     this.drawMark(dt);
@@ -97,28 +115,57 @@ export class RockSnake implements BossBody {
 
   /** Confused, it cocks its head one way and the other (radians). */
   get tilt(): number {
-    return this.wonder * 0.3 * Math.sin(this.clock * 3.4);
+    return this.mark.text === "?" ? this.wonder * 0.3 * Math.sin(this.clock * 3.4) : 0;
   }
 
-  /** Snake Boots: a boot comes down on the tip of its tail and stays there. `onLand` gets the spot. */
-  stampOn(seconds: number, onLand: (x: number, y: number) => void): void {
+  /** The tip of its tail. */
+  get tail(): Point {
+    return this.at(this.length);
+  }
+
+  /** Snake Boots: a boot flies out of the miner's hand, lands on the tip of its tail and stays there. */
+  stampOn(seconds: number, hand: () => Point, events: StompEvents): void {
     if (this.dead) return;
-    const tip = this.slither.at(this.length);
-    const boot = this.scene.add.image(tip.x, tip.y - BOOT_DROP, "fx:boot").setOrigin(28 / 80, 72 / 80).setScale(1.75 / ART_SCALE).setDepth(this.g.depth + 1.3).setAlpha(0);
-    this.scene.tweens.add({ targets: boot, alpha: 1, duration: BOOT_MS * 0.6 });
-    this.scene.tweens.add({
-      targets: boot,
-      y: tip.y,
-      duration: BOOT_MS,
-      ease: "Quad.in",
-      onComplete: () => {
-        this.slither.pin(seconds);
-        onLand(tip.x, tip.y);
-        // It pulls and pulls
-        this.scene.tweens.add({ targets: boot, angle: { from: -3, to: 3 }, duration: 70, yoyo: true, repeat: Math.floor((seconds * 1000) / 140) });
-        this.scene.tweens.add({ targets: boot, y: tip.y - 160, alpha: 0, delay: seconds * 1000, duration: 260, ease: "Quad.in", onComplete: () => boot.destroy() });
-      },
+    this.boot?.vanish();
+    this.boot = new BootStomp(this.scene, seconds, hand, events, () => {
+      this.slither.pin(seconds);
+      this.jolt = 0;
     });
+    this.ouch = events.ouch;
+  }
+
+  /** The boot's part of a frame: the jolt that runs up the body, the pulling, and the tail that whips free. */
+  private feelBoot(dt: number): void {
+    const before = this.jolt;
+    this.jolt += JOLT_SPEED * dt;
+    if (before < this.length && this.jolt >= this.length && this.boot) {
+      this.alarm = ALARM_SECONDS;
+      this.ouch();
+    }
+    this.alarm -= dt;
+    this.whip += dt;
+    const stood = this.boot?.stands ?? false;
+    this.boot?.update(dt, this.slither.at(this.length));
+    if (stood && !this.boot?.stands) this.whip = 0;
+    if (this.boot?.over) this.boot = null;
+    // Dizzy or confused it has no fight in it
+    const limp = this.headless || this.slither.confused || this.slither.staggered;
+    const pull = limp ? 0 : PULL * (this.boot?.strain ?? 0);
+    this.pull += (pull - this.pull) * Math.min(1, dt * 24);
+  }
+
+  /** Where the part this far behind the head is drawn: `slither.at`, plus what the boot does to it. */
+  at(behind: number): { x: number; y: number; heading: number } {
+    const tip = this.length - behind;
+    // It leans forward but the tail stays where it is
+    const p = this.slither.at(behind - this.pull * Phaser.Math.Clamp(tip / this.length, 0, 1));
+    p.y -= JOLT * Math.exp(-(((tip - this.jolt) / JOLT_WIDTH) ** 2));
+    if (this.whip < 1.2) {
+      const swing = WHIP * Math.exp(-tip / 150 - this.whip * 4) * Math.sin(this.whip * 26 - tip * 0.03);
+      p.x -= Math.sin(p.heading) * swing;
+      p.y += Math.cos(p.heading) * swing;
+    }
+    return p;
   }
 
   /** It rears back and spits from its mouth. */
@@ -142,6 +189,7 @@ export class RockSnake implements BossBody {
   crumble(onDust: (x: number, y: number) => void): void {
     if (this.dead) return;
     this.dead = true;
+    this.boot?.vanish();
     for (let k = 0; k < 6; k++) {
       const p = this.slither.at((k / 5) * this.length);
       this.scene.time.delayedCall(200 + k * 110, () => onDust(p.x, p.y));
@@ -151,7 +199,7 @@ export class RockSnake implements BossBody {
 
   /** A spot this far in front of the head. */
   private ahead(distance: number): { x: number; y: number } {
-    const head = this.slither.at(0);
+    const head = this.at(0);
     return { x: head.x + Math.cos(head.heading) * distance, y: head.y + Math.sin(head.heading) * distance };
   }
 
@@ -160,7 +208,7 @@ export class RockSnake implements BossBody {
     const hurt = this.hurtLeft > 0;
     const width = (behind: number) => (NECK_WIDTH + (TAIL_WIDTH - NECK_WIDTH) * (behind / this.length)) * this.bulge(behind);
     const beads: { x: number; y: number; heading: number; behind: number }[] = [];
-    for (let behind = this.length; behind >= 14; behind -= BEAD) beads.push({ ...this.slither.at(behind), behind });
+    for (let behind = this.length; behind >= 14; behind -= BEAD) beads.push({ ...this.at(behind), behind });
     // Shadow, spine, ribs, then the light running along it
     g.fillStyle(0x000000, 0.22);
     for (const b of beads) g.fillCircle(b.x + 3, b.y + 7, width(b.behind) + 2);
@@ -185,23 +233,25 @@ export class RockSnake implements BossBody {
     this.drawRattle(g);
     if (this.headless) return;
     if (this.slither.staggered) {
-      const { x, y } = this.slither.at(0);
+      const { x, y } = this.at(0);
       drawStunned(g, x, y, this.clock, 44);
     } else if (!this.slither.confused) this.drawTongue(g);
   }
 
-  /** Snake Charmer: a question mark pops up over its head, sways, and is gone when it remembers where it was going. */
+  /** Snake Charmer: a question mark pops up over its head, sways, and is gone when it remembers where it was going. Snake Boots: "!". */
   private drawMark(dt: number): void {
     const confused = this.slither.confused && !this.headless;
-    this.wonder = Phaser.Math.Clamp(this.wonder + (confused ? dt : -dt) / 0.16, 0, 1);
+    const shown = confused || (this.alarm > 0 && !this.headless);
+    if (shown) this.mark.setText(confused ? "?" : "!").setColor(confused ? "#ffe082" : "#ff8a5c");
+    this.wonder = Phaser.Math.Clamp(this.wonder + (shown ? dt : -dt) / 0.16, 0, 1);
     this.mark.setVisible(this.wonder > 0);
     if (this.wonder === 0) return;
-    const { x, y } = this.slither.at(0);
+    const { x, y } = this.at(0);
     const up = this.slither.staggered ? MARK_UP_STARS : MARK_UP;
     this.mark
       .setPosition(x, y - up + 5 * Math.sin(this.clock * 5))
       .setRotation(0.16 * Math.sin(this.clock * 3.4))
-      .setScale(UI_SCALE * (confused ? Phaser.Math.Easing.Back.Out(this.wonder) : this.wonder));
+      .setScale(UI_SCALE * (shown ? Phaser.Math.Easing.Back.Out(this.wonder) : this.wonder));
   }
 
   /** A ring around every rock it's going to swallow, brighter as it gets close. */
@@ -217,7 +267,7 @@ export class RockSnake implements BossBody {
 
   /** Amber beads at the tip of the tail, shaking (harder while it dashes). */
   private drawRattle(g: Phaser.GameObjects.Graphics): void {
-    const tip = this.slither.at(this.length);
+    const tip = this.at(this.length);
     const wild = this.slither.dashing || this.slither.pinned;
     const shake = this.headless ? 0 : Math.sin(this.clock * (wild ? 60 : 24)) * (wild ? 0.35 : 0.14);
     const a = tip.heading + Math.PI + shake;
@@ -235,7 +285,7 @@ export class RockSnake implements BossBody {
     const beat = this.clock % 1.7;
     if (beat > 0.42) return;
     const out = Math.sin((beat / 0.42) * Math.PI);
-    const head = this.slither.at(0);
+    const head = this.at(0);
     const wag = head.heading + Math.sin(this.clock * 34) * 0.14;
     const root = this.ahead(38);
     const len = 26 * out;
