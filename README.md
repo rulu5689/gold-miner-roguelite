@@ -186,13 +186,13 @@ It stands near the bottom of the field with two layers of rock plates around its
 
 A snake of 20 stones winds around the whole field, past barrels of TNT. It never stops, so aim where it's going to be.
 
-- **Break 11 of its 20 stones:** set off a barrel while the body slides past and a well-timed blast takes three to five at once. The barrels stand on your side of its path, so the snake never covers the one it's passing. The stones behind a gap slide forward, so **the snake gets shorter with every hit**.
+- **Break 10 of its 20 stones:** set off a barrel while the body slides past and a well-timed blast takes three to five at once. The barrels stand on your side of its path, so the snake never covers the one it's passing. The stones behind a gap slide forward, so **the snake gets shorter with every hit**.
 - **Don't let it eat:** big rocks lie on its path, with a pulsing ring around them. Each one it reaches it swallows, and it grows a stone at its tail (never past 20, and not while stunned). That's the only way it grows back. Hook, drill or blow up the rock first and it stays short.
 - **Its neck is heavy:** the 11 stones behind the head (weight 14) are too much for a plain hook. TNT, the Detonator, Blasting Cap and the Bore Drill don't care, and **Heavy Duty** lifts them. **Blasting Cap** is the best thing to bring: every stone you grab takes its neighbours along.
-- **Take the head:** with 9 stones or fewer left it's stunned (gold glow, circling stars) and crawls at about half speed. Hook the head and reel it in. Before that the hook bounces off ("Armored!").
+- **Take the head:** with 10 stones or fewer left it's stunned (gold glow, circling stars) and crawls at about half speed. Hook the head and reel it in. Before that the hook bounces off ("Armored!").
 - **It fights back** every 7 seconds, in turn: a **big rock drops onto its path** (up to 3 at a time), the cave **drops two TNT barrels** (up to 5 at a time), it **hisses and dashes**, then it **spits small rocks** into your lanes.
 - **Winning** works like the golem: the head pays $2,600 (before bonuses) and drops a trinket, and any shortfall against the money target is forgiven. There's no random loot here either.
-- **How hard it is:** the same bot, which also misjudges how far to aim ahead, 40 fights each: a typical level-10 build wins 36 (in about 40 of its 65 s), that build without Heavy Duty 31, a plain hook 25, and the typical build plus Blasting Cap all 40 (in about 23 s). It eats about 2 rocks per fight. The first version (8 heavy stones, 16 to break, faster, 4 barrels) played too hard: the build without Heavy Duty won 6 of 20.
+- **How hard it is:** with 10 stones to break instead of 11, a bot that aims badly at moving targets wins 22 of 40 fights with a typical level-10 build instead of 18, and 6 with a plain hook, as before. The other numbers are from when it took 11: the usual bot, which also misjudges how far to aim ahead, 40 fights each: a typical level-10 build wins 36 (in about 40 of its 65 s), that build without Heavy Duty 31, a plain hook 25, and the typical build plus Blasting Cap all 40 (in about 23 s). It eats about 2 rocks per fight. The first version (8 heavy stones, 16 to break, faster, 4 barrels) played too hard: the build without Heavy Duty won 6 of 20.
 
 ### Level 15: the Nugget Burglar
 
@@ -240,7 +240,8 @@ It agrees with the playtests so far (40 fights each, typical build, unless noted
 | Golem, second version | 19 | "hard" |
 | Golem now | 32 | |
 | Snake, first version | 6 of 20 | "hard" |
-| Snake now | 29 | |
+| Snake, second version (11 stones to break) | 29 | |
+| Snake now (10 stones to break) | not measured the same way, see [level 10](#level-10-the-rock-snake) | |
 | Burglar, first version | 17 | moving bosses are "much harder to aim" at |
 | Burglar, second version (bigger) | 46 of 60 | "make it slightly harder" |
 | Burglar now | 41 of 60 | |
