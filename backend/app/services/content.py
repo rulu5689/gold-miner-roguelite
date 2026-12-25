@@ -96,8 +96,12 @@ def minerals_by_id() -> dict[str, Mineral]:
 def load_enhancements() -> tuple[Enhancement, ...]:
     """Register 1: every enhancement, planned or live."""
     entries = _load("enhancements.json", Enhancement)
+    forms = {e.hook_form for e in entries if e.hook_form}
     for e in entries:
         check_enhancement(e)
+        unknown = sorted(set(e.useless_with) - forms)
+        if unknown:
+            raise RegisterError(f"{e.id}: useless_with {unknown} are not hook forms")
     return entries
 
 

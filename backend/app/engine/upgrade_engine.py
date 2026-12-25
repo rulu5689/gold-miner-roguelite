@@ -97,13 +97,15 @@ def available_upgrades(
     crits_disabled: bool = False,
 ) -> list[Enhancement]:
     """What a run can still use: no maxed-out upgrades, none above their `min_level`, no other hook form once
-    the run has one, and no crit upgrades while crits are disabled (they would do nothing)."""
+    the run has one, and nothing the run's hook form makes useless (crits while they're disabled, Chain Hook
+    with a Black Hole)."""
     return [
         u
         for u in upgrades
         if owned.get(u.id, 0) < u.max_stacks
         and u.min_level <= level
         and not (hook_form and u.hook_form and u.hook_form != hook_form)
+        and hook_form not in u.useless_with
         and not (crits_disabled and "crit_chance" in u.effects.used_fields())
     ]
 
@@ -134,7 +136,7 @@ def offer_upgrades(
 
 def goods_for_sale(pool: Sequence[Enhancement], count: int, rng: random.Random) -> list[Enhancement]:
     """Like `draw_upgrades`, but nothing in the result makes another pick useless: one hook form at most, and
-    no crits next to a form that disables them."""
+    nothing next to a form it does nothing with."""
     pool = list(pool)
     goods: list[Enhancement] = []
     while pool and len(goods) < count:
@@ -148,7 +150,8 @@ def _clash(a: Enhancement, b: Enhancement) -> bool:
     def kills_crits(x: Enhancement, y: Enhancement) -> bool:
         return x.effects.no_crit > 0 and "crit_chance" in y.effects.used_fields()
 
-    return bool(a.hook_form and b.hook_form) or kills_crits(a, b) or kills_crits(b, a)
+    useless = a.hook_form in b.useless_with or b.hook_form in a.useless_with
+    return bool(a.hook_form and b.hook_form) or useless or kills_crits(a, b) or kills_crits(b, a)
 
 
 def total_effects(

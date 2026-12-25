@@ -82,7 +82,7 @@ Double Hook adds +1 capacity to the Black Hole and the Kraken.
 | Ricochet Hook | Bounces off the side and bottom walls once | 2 (rare) |
 | Pinball Claw | Bounces off TNT barrels (and sets them off) and snakes, up to 3 bounces; rocks are grabbed as usual | 3 (rare) |
 | Gravity Well | Bends gently toward the heaviest liftable treasure within 150 px; strength +1.5 | 1 |
-| Chain Hook | After a grab, a 20% chance to leap to the nearest item within 90 px and grab it too | 1 |
+| Chain Hook | After a grab, a 20% chance to leap to the nearest item within 90 px and grab it too. Does nothing with a Black Hole, so it isn't offered once you have one | 1 |
 | Orbiting Pebbles | A pebble circles the tip and snags one small item a throw without stopping the hook | 1 |
 | Phase Hook | Passes through rocks, barrels and snakes (but catches a boss's plates and TNT); shoots 10% slower | 4 (rare) |
 
@@ -330,7 +330,7 @@ cd backend && source .venv/bin/activate && python -m app.registers
 
 The backend refuses to start if a register is invalid, so run the check after every edit.
 
-**Enhancement fields:** `id`, `name`, `description`, `kind` (`passive`/`active`), `status`, `max_stacks`, `min_level` (not offered before this level), `offer_weight` (1 = normal, lower = rarer), `hook_form` (makes it a hook form; one per run), `notes` (free text, any language).
+**Enhancement fields:** `id`, `name`, `description`, `kind` (`passive`/`active`), `status`, `max_stacks`, `min_level` (not offered before this level), `offer_weight` (1 = normal, lower = rarer), `hook_form` (makes it a hook form; one per run), `useless_with` (hook forms that leave it nothing to do; not offered once the run has one), `notes` (free text, any language).
 Passive uses `effects`. Active uses `action` (a name such as `add_time`), `params` (numbers for the action) and `charges`.
 
 **Trinket fields:** `id`, `name`, `description`, `rarity` (`common`/`rare`/`epic`/`legendary`), `status`, `effects`, `drop_weight`, `notes`.

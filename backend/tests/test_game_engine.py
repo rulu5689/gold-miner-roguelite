@@ -451,6 +451,17 @@ def test_midas_claw_stops_offering_crit_upgrades():
             game_engine.choose_upgrade(run, run.upgrade_choices[0].id, content)
 
 
+def test_black_hole_stops_offering_chain_hook():
+    offers = []
+    for seed in range(60):
+        run = make_run([], upgrades={"black_hole": 1})
+        run.seed = seed
+        run.money = 10**9
+        game_engine.finish_level(run, content)
+        offers += [u.id for u in run.upgrade_choices]
+    assert offers and "chain_hook" not in offers
+
+
 # --- Creatures, hazards, crystals --------------------------------------------
 
 

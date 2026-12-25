@@ -1,6 +1,16 @@
+import random
+
 import pytest
 
-from app.engine.upgrade_engine import MAX_MAGNET_RADIUS, MAX_STICK_CAPACITY, hook_modifiers, offer_upgrades, total_effects
+from app.engine.upgrade_engine import (
+    MAX_MAGNET_RADIUS,
+    MAX_STICK_CAPACITY,
+    available_upgrades,
+    goods_for_sale,
+    hook_modifiers,
+    offer_upgrades,
+    total_effects,
+)
 from app.services.content import game_content
 
 content = game_content()
@@ -29,6 +39,20 @@ def test_maxed_upgrades_are_not_offered():
     for seed in range(20):
         ids = {u.id for u in offer_upgrades(seed, 2, owned, upgrades)}
         assert ids == {"quick_reel", "magnetic_hook"}
+
+
+def test_chain_hook_is_not_offered_with_a_black_hole():
+    def offered(form):
+        return "chain_hook" in {u.id for u in available_upgrades(8, {form: 1} if form else {}, upgrades, form)}
+
+    assert not offered("black_hole")
+    assert offered(None) and offered("kraken") and offered("bore_drill")
+
+
+def test_the_market_never_sells_a_black_hole_next_to_a_chain_hook():
+    pair = [content.upgrades_by_id[i] for i in ("black_hole", "chain_hook")]
+    for seed in range(20):
+        assert len(goods_for_sale(pair, 2, random.Random(seed))) == 1
 
 
 def test_no_upgrades_owned_means_base_hook():

@@ -818,7 +818,8 @@ def _available(run: RunState, content: GameContent) -> list[Enhancement]:
 
 
 def _drop_useless_choices(run: RunState, content: GameContent) -> None:
-    """After a purchase: replace cards that would do nothing now (another hook form, crits after Midas Claw)."""
+    """After a purchase: replace cards that would do nothing now (another hook form, crits after Midas Claw, Chain Hook
+    after Black Hole)."""
     on_sale = {o.upgrade.id for o in run.market.offers} if run.market else set()
     usable = [u for u in _available(run, content) if u.id not in on_sale]
     ids = {u.id for u in usable}

@@ -266,6 +266,8 @@ class Enhancement(BaseModel):
     charges: int | None = Field(default=None, ge=1)
     #: Hook forms transform the hook (look + behavior). A run can only have one form.
     hook_form: str | None = None
+    #: Hook forms that leave it nothing to do: it isn't offered once the run has one of them.
+    useless_with: list[str] = Field(default_factory=list)
     #: Not offered before this level.
     min_level: int = Field(default=1, ge=1)
     #: Relative chance of being offered (1 = normal; lower = rarer).
