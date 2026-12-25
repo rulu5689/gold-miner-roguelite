@@ -37,8 +37,8 @@ const SKILL = (process.argv[3] ?? "human") as "human" | "perfect";
  * On a steady swing that works out; a squirming hook (Sandworm, Kraken) may surge or slacken in the meantime.
  */
 const LOOK_AHEAD = 0.2;
-/** Human mode: aim error (std dev, radians) and thinking time per throw (seconds). */
-const AIM_ERROR = 0.04;
+/** Human mode: aim error (std dev, radians; `--aim 0.08` for a shakier hand) and thinking time per throw (seconds). */
+const AIM_ERROR = process.argv.includes("--aim") ? Number(process.argv[process.argv.indexOf("--aim") + 1]) : 0.04;
 const REACTION = 0.4;
 
 function seededRandom(seed: number): () => number {

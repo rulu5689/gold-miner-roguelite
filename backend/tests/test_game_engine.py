@@ -416,6 +416,9 @@ def test_kraken_modifiers():
     assert run.hook.capacity == 1 + fx("kraken").capacity + 1  # base + kraken + double hook
     assert run.hook.capacity == 3
     assert run.hook.reach == fx("kraken").reach > 0
+    # It takes its time, on the way out and on the way back
+    plain = make_run([]).hook
+    assert run.hook.shoot_speed_mult < plain.shoot_speed_mult and run.hook.reel_speed_mult < plain.reel_speed_mult
 
 
 def test_midas_claw_prices_rocks_like_gold():

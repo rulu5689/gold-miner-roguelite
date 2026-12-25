@@ -66,7 +66,7 @@ After each level you pick 1 of 3 from all **live** enhancements in register 1, p
 | Sandworm | Shoots 2.5× faster, reels 1.5× faster, bends toward treasure ahead of it | Squirms while you aim; eats 12% of every haul, and 1 throw in 10 it swallows the lot | 3 |
 | Black Hole | Sucks in every liftable item within 35 px (creatures too) and carries up to 2 of any size | Rocks get sucked in too; shoots 45% slower, reels 20% slower | 4 |
 | Bore Drill | Shreds every rock it touches (boulders too) and keeps going | Shredded rocks earn nothing | 3 |
-| Kraken Tentacle | Grabs everything in its path, up to 2 items of any size; once a throw lashes out to snatch a small item up to 12 px from the tip | Squirms while you aim; reels 15% slower; rocks in the path get grabbed too | 3 |
+| Kraken Tentacle | Grabs everything in its path, up to 2 items of any size; once a throw lashes out to snatch a small item up to 12 px from the tip | Squirms while you aim; shoots 25% slower, reels 30% slower; rocks in the path get grabbed too | 3 |
 | Midas Claw | Grabbed rocks turn to gold: they pay $24 per unit of weight (small $72, large $216, boulder $480) | Critical hits are disabled for the run (crit upgrades stop being offered) | 4 |
 | Phoenix | Burns straight through rocks and melts each one into a small nugget for a later throw | Reels 15% slower | 4 |
 
@@ -657,6 +657,8 @@ In this bigger, busier world misses are more common, which spreads the `speed` n
 | Kraken Tentacle | +35% | +20% |
 
 A player who aims very well (0.04 rad) gets next to nothing out of either one now (−5% and +3%): they suit a shaky hand or a busy field.
+
+**Kraken, slower both ways:** it now shoots 25% slower (it went out at full speed) and reels 30% slower (was 15%). In the same measurement that takes it from +20% to +13%; at 40% both ways it would earn less than a plain hook. It wins 70% of its boss fights instead of 78% (96 each, all four bosses); the same build without it wins 89%. (Simulator: `--aim 0.08` sets the shakier hand.)
 
 **Known gaps** (from the latest run):
 - Double Hook (0.96×) and Precision (1.06×) are below target and need a redesign rather than new numbers.
