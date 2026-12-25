@@ -334,7 +334,7 @@ def test_demolitionist_empty_blasts_leave_no_gold():
 
 
 def test_the_transformations_in_the_game():
-    assert {t.id for t in content.transformations} == {"magnetron", "demolitionist", "beastmaster", "tycoon", "chronomancer", "wanderer"}
+    assert {t.id for t in content.transformations} == {"magnetron", "demolitionist", "beastmaster", "tycoon", "chronomancer", "wanderer", "superconductor"}
 
 
 # --- API -----------------------------------------------------------------------------------------

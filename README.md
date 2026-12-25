@@ -7,7 +7,7 @@ up gold and gems, dodge rocks and TNT, and build a run out of upgrades and trink
 the backend app name); check a name's availability before publishing. The repository and folder
 keep their original name.*
 
-**Status: playable.** Four bosses (levels 5, 10, 15 and 20), 58 enhancements, 25 trinkets, 6 transformations, 30 achievements.
+**Status: playable.** Four bosses (levels 5, 10, 15 and 20), 62 enhancements, 26 trinkets, 7 transformations, 30 achievements.
 
 ## How to play
 
@@ -57,6 +57,7 @@ After each level you pick 1 of 3 from all **live** enhancements in register 1, p
 | Gold Rush | The next 3 items you bring back are worth double | 1 | 1 | Any time |
 | Smelter | The rocks on your hook turn into gold of the same weight | 2 | 2 | With a rock on the hook |
 | Pickaxe Throw | Throws your pickaxe where the hook points: it smashes the first rock it hits and knocks a small nugget loose | 2 | 2 | While the hook swings |
+| Thunderbolt | Lightning shoots out where the hook points: loose rocks in its way burst, and the first treasure it reaches is charged (see [Lightning](#lightning)) | 2 | 2 | While the hook swings |
 | Detonator | Explosion at the hook tip destroys rocks within 100 px (including a rock on the hook) | 1 | 2 | While the hook is out |
 
 **Hook forms** (legendary passives that transform the hook; one per run, rarer in offers)
@@ -97,6 +98,7 @@ After any bounce the hook snaps toward the nearest treasure ahead, so bank shots
 | Echo Grab | Grabbing something precious (a gem, a chest, or a find worth $500 or more) has a 25% chance to leave a copy in the same spot |
 | Leech Line | Every treasure grabbed adds 0.6 s to the clock (max 2) |
 | Static Charge | Every 5th grab fires lightning that pulls the nearest treasure onto the hook |
+| Chain Lightning | Grabbing a gem sends lightning to the nearest other gem within 250 px, and it comes along (1 a throw) |
 | Prism Claw | Grabbing a gem makes the 3 nearest gold nuggets worth +50% |
 | Lodestone Core | On the way back, the carried item pulls one small nugget within 30 px onto itself |
 
@@ -119,6 +121,7 @@ After any bounce the hook snaps toward the nearest treasure ahead, so bank shots
 | Bounty Board | Every level a poster hangs over one treasure: bring it back for $300 extra (twice as much with 2) |
 | Lucky Seven | Every 7th item you bring back is worth triple |
 | Treasure Map | Every level hides a heavy Golden Idol near the bottom, worth a quarter of that level's quota |
+| Dynamo | Reeling in 15 weight (a small nugget is 1, a large rock 9) fills it; then lightning charges the most valuable treasure in the field |
 | Hourglass Sand | Every rock you bring back adds 1.5 s to the clock (3 s with 2) |
 
 **Companions** (they work on their own, one job every 10 s; `frontend/src/components/companions.ts` plays them, `POST /game/runs/{id}/companion` settles what a job is worth)
@@ -129,8 +132,12 @@ After any bounce the hook snaps toward the nearest treasure ahead, so bank shots
 | Pebble the Golem | Walks the surface and stomps the rock nearest to it to pieces, leaving a small nugget |
 | Golden Goose (epic trinket) | Lays a golden egg worth $200 for every 10 items you bring back |
 | Mimic Pup | Snaps up the rocks you bring back (see above) |
+| Storm Cloud | Drifts over the mine; every 10 s it turns dark and lightning charges the most valuable treasure under it |
 
-**One more item per pick:** whatever an enhancement, trinket or transformation does, each pick adds **at most 1 item to a throw**. A plain hook brings back 1; the Kraken, the Black Hole, Double Hook, Chain Hook, each level of Magnetic Hook, Orbiting Pebbles, Lodestone Core, Magnet Ring and Static Charge's lightning each make it 1 more. So big hauls come from building toward them, and no single pick takes over the game. The register check rejects entries that break this (`Effects.extra_items`).
+<a id="lightning"></a>
+**Lightning** comes in two kinds. Static Charge and Chain Lightning *pull* a treasure onto the hook. Storm Cloud, Dynamo, Thunderbolt and Storm in a Bottle *charge* a treasure where it lies: it crackles and is worth 50% more, once. Only gold, gems and creatures worth $100 or more that your hook can lift get charged (`backend/app/engine/lightning.py`; the bolts are drawn by `frontend/src/components/storm.ts`).
+
+**One more item per pick:** whatever an enhancement, trinket or transformation does, each pick adds **at most 1 item to a throw**. A plain hook brings back 1; the Kraken, the Black Hole, Double Hook, Chain Hook, each level of Magnetic Hook, Orbiting Pebbles, Lodestone Core, Magnet Ring, Static Charge, Chain Lightning and Superconductor each make it 1 more. So big hauls come from building toward them, and no single pick takes over the game. The register check rejects entries that break this (`Effects.extra_items`).
 
 **Magnet limits:** however many magnet sources you stack, the pull reaches at most 80 px, and magnets, pebbles and the lodestone together stick at most 3 items to the hook per throw, so a full Magnetron build brings back 4 (one more with another pick, such as Double Hook). (Before these limits, a late Magnetron build swept a 430 px band and took a quarter of the field in one throw.)
 
@@ -143,11 +150,12 @@ After any bounce the hook snaps toward the nearest treasure ahead, so bank shots
 | Beastmaster | Mole Companion, Pebble the Golem, Snake Charmer, Mimic Pup, Beast Whistle (trinket), Golden Goose (trinket), ... | Creatures move 50% slower and are worth double, and companions work twice as fast |
 | Tycoon | Midas Touch, Greedy Gut, Tithe Shrine, Coin Fountain, Gold Rush, Jackpot Bell, Scrap Baron, ... | Every $1,000 earned in a level adds 2 s to the clock |
 | Chronomancer | Overtime, Time Freeze, Leech Line, Hourglass Sand, Old Camera, Miner's Watch, Hourglass of Ages, ... | The timer stops while the hook is reeling in treasure |
+| Superconductor | Static Charge, Chain Lightning, Storm Cloud, Dynamo, Thunderbolt, Storm in a Bottle (trinket) | Every bolt of lightning leaps on to one more treasure and does the same to it (a bolt that pulls onto the hook: once a throw) |
 | Wanderer | Any 3 trajectories | One free wall bounce on every throw (trajectories already stack) |
 
 Family lists are in register 3 (`backend/app/data/transformations.json`); members that are still planned count once they go live.
 
-The balance simulator doesn't model payloads, triggers or transformations yet, so their numbers are design estimates, not measurements.
+Apart from lightning, the balance simulator doesn't model payloads, triggers or transformations yet, so their numbers are design estimates, not measurements.
 
 ## Trinkets
 
@@ -156,7 +164,7 @@ Live trinkets in register 2. About 4 in 5 you find are common, 1 in 6 is rare, 1
 | Rarity | Trinkets |
 |---|---|
 | Common | Lucky Charm (crit +5%), Leather Gloves (reel +5%), Miner's Lamp (grab +4 px), Copper Coin (value +5%), Rubber Band (shoots 12% faster), Loose Change ($75 at the start of every level), Rock Hammer (rocks ×3), Snake Boots (bites cost no time) |
-| Rare | Miner's Watch (+5 s per level), Magnet Ring (magnet 45 px, 1 item a throw), Iron Winch (strength +1), Gem Pouch (gems +25%: diamonds, rubies, crystal shards, Diamond Moles, and gold turned into gems by Alchemist's Touch), Old Camera (when time runs out, the ground freezes, and the hook and your companions still bring home what they're after), Four-Leaf Clover (the first item of every level is a critical hit), Beast Whistle (creatures 40% slower, worth 50% more), Blast Goggles (explosions 25% bigger) |
+| Rare | Miner's Watch (+5 s per level), Magnet Ring (magnet 45 px, 1 item a throw), Iron Winch (strength +1), Gem Pouch (gems +25%: diamonds, rubies, crystal shards, Diamond Moles, and gold turned into gems by Alchemist's Touch), Old Camera (when time runs out, the ground freezes, and the hook and your companions still bring home what they're after), Four-Leaf Clover (the first item of every level is a critical hit), Beast Whistle (creatures 40% slower, worth 50% more), Blast Goggles (explosions 25% bigger), Storm in a Bottle (every level starts with lightning charging the 2 most valuable treasures) |
 | Epic | Golden Gloves (reel +10%, value +10%), Ruby Amulet (critical hits pay ×3), Dynamite Belt (+1 use per level for every active), Smelling Salts (8 more seconds, once a level, if time runs out before you reach the goal), Golden Goose (see Companions) |
 | Legendary | Midas Crown (value +30%; only King Rex drops it), Titan Winch (lift extra-heavy items, strength +2), Hourglass of Ages (+15 s per level), Loaded Dice (crit +10%, critical hits pay ×3) |
 
@@ -662,6 +670,20 @@ A player who aims very well (0.04 rad) gets next to nothing out of either one no
 **Kraken, slower both ways:** it now shoots 25% slower (it went out at full speed) and reels 30% slower (was 15%). In the same measurement that takes it from +20% to +13%; at 40% both ways it would earn less than a plain hook. It wins 70% of its boss fights instead of 78% (96 each, all four bosses); the same build without it wins 89%. (Simulator: `--aim 0.08` sets the shakier hand.)
 
 **Black Hole, half the pull:** sucking things in from 35 px made up for almost any miss, so with the shakier hand it was by far the strongest single pick (+50% money). At 18 px it's worth +22% (with a good aim +33% → +20%), like the Bore Drill; its speeds stayed as they were. It wins 75% of its boss fights instead of 84% (96 each).
+
+**Lightning:** measured on top of a typical set of enhancements (aim error 0.08 rad, 60 maps, levels 4–13), money compared with the same set without it:
+
+| | Money |
+|---|---|
+| Chain Lightning | +13% |
+| Storm Cloud | +11% |
+| Dynamo | +6% |
+| Storm in a Bottle | +6% |
+| Static Charge | +5% |
+| Static Charge, Storm Cloud and Dynamo | +19%, and +38% with Superconductor |
+| All five with Superconductor | +71% (another five good picks, Black Hole among them: +66%) |
+
+At first the Dynamo and the bottle struck any treasure at random, which was worth nothing (+0% and +3%), and Chain Lightning reached 350 px (+16%).
 
 **Known gaps** (from the latest run):
 - Double Hook (0.96×) and Precision (1.06×) are below target and need a redesign rather than new numbers.

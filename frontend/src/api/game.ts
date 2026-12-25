@@ -85,7 +85,7 @@ export class GameApi {
     return requestJson(this.baseUrl, `/game/runs/${runId}/drill`, post({ item_id: itemId, boss_at: bossAt }), this.fetchFn);
   }
 
-  /** The mole fetched a nugget, the golem stomped a rock, or the pup ran off with a bone. */
+  /** The mole fetched a nugget, the golem stomped a rock, the pup ran off with a bone, or the cloud struck a treasure. */
   companion(runId: string, who: CompanionResult["who"], itemId: number): Promise<CompanionResult> {
     return requestJson(this.baseUrl, `/game/runs/${runId}/companion`, post({ who, item_id: itemId }), this.fetchFn);
   }

@@ -15,6 +15,8 @@ export const COMPANION_PARTS = {
   goldenEgg: { w: 24, h: 28, px: 12, py: 24 },
   pupShut: { w: 48, h: 44, px: 24, py: 38 },
   pupOpen: { w: 48, h: 44, px: 24, py: 38 },
+  cloudCalm: { w: 108, h: 68, px: 54, py: 36 },
+  cloudStormy: { w: 108, h: 68, px: 54, py: 36 },
 } as const;
 export type CompanionPart = keyof typeof COMPANION_PARTS;
 
@@ -201,6 +203,60 @@ function pup(ctx: Ctx, open: boolean): void {
   if (!open) solid(ctx, rounded(-3, -17, 7, 7, 1.6), gold, 1.4);
 }
 
+/** The storm cloud: half asleep, or about to let go. */
+function cloud(ctx: Ctx, stormy: boolean): void {
+  const puffs = [[-32, 4, 13], [-19, -8, 16], [3, -13, 19], [23, -5, 15], [35, 6, 11]] as const;
+  const outline = new Path2D();
+  for (const [x, y, r] of puffs) outline.addPath(oval(x, y, r, r));
+  outline.addPath(rounded(-44, 1, 89, 16, 8));
+  const colors = stormy ? ["#8b97b8", "#56617f", "#2f3650"] : ["#ffffff", "#dfe8f2", "#a9b9cd"];
+  ctx.lineJoin = "round";
+  ctx.lineWidth = 4.4;
+  ctx.strokeStyle = LINE;
+  ctx.stroke(outline);
+  ctx.fillStyle = ramp(ctx, 0, -32, 0, 17, ...colors);
+  ctx.fill(outline, "nonzero");
+  // Light on top of every puff, and a heavy belly
+  ctx.save();
+  ctx.clip(outline, "nonzero");
+  ctx.fillStyle = stormy ? "rgba(190,214,255,0.3)" : "rgba(255,255,255,0.85)";
+  for (const [x, y, r] of puffs) ctx.fill(oval(x - r * 0.18, y - r * 0.42, r * 0.62, r * 0.4, -0.25));
+  ctx.fillStyle = stormy ? "rgba(16,18,40,0.4)" : "rgba(92,116,150,0.3)";
+  ctx.fill(new Path2D("M-46 11 Q-30 6 -16 11 T14 10 T46 9 V20 H-46 Z"));
+  ctx.restore();
+  ctx.lineCap = "round";
+  ctx.strokeStyle = LINE;
+  if (stormy) {
+    // Cheeks full, brows down
+    for (const s of [-1, 1]) {
+      solid(ctx, oval(1 + s * 10, -4, 4.6, 5), "#fff7c8", 1.6);
+      ctx.fillStyle = "#1b0f0a";
+      ctx.fill(oval(1 + s * 9, -3, 2, 2.6));
+      ctx.fillStyle = "rgba(255,120,120,0.5)";
+      ctx.fill(oval(1 + s * 18, 4, 4.4, 3));
+    }
+    ctx.lineWidth = 2.8;
+    ctx.stroke(new Path2D("M-16 -12.5 L-4 -8 M18 -12.5 L6 -8"));
+    ctx.lineWidth = 2;
+    ctx.stroke(new Path2D("M-5 7 Q-2 3.6 1 6 Q4 3.6 7 7"));
+  } else {
+    // Lids half down, and a small smile
+    for (const s of [-1, 1]) {
+      const x = 1 + s * 10;
+      ctx.save();
+      ctx.clip(new Path2D(`M${x - 6} -4 h12 v10 h-12 Z`));
+      eye(ctx, x, -3.4, 3.2);
+      ctx.restore();
+      ctx.lineWidth = 1.7;
+      ctx.stroke(new Path2D(`M${x - 4} -3.8 H${x + 4}`));
+      ctx.fillStyle = "rgba(255,140,150,0.45)";
+      ctx.fill(oval(1 + s * 17.5, 2.4, 3.8, 2.4));
+    }
+    ctx.lineWidth = 1.8;
+    ctx.stroke(new Path2D("M-2.6 3 Q1 6.4 4.6 3"));
+  }
+}
+
 export const companionTexture = (part: CompanionPart): string => `companion:${part}`;
 
 /** How each part is drawn, pivot at 0, 0; the icons use these too. */
@@ -216,6 +272,8 @@ export const COMPANION_ART: Record<CompanionPart, (ctx: Ctx) => void> = {
   goldenEgg,
   pupShut: (ctx) => pup(ctx, false),
   pupOpen: (ctx) => pup(ctx, true),
+  cloudCalm: (ctx) => cloud(ctx, false),
+  cloudStormy: (ctx) => cloud(ctx, true),
 };
 
 /** Paint all parts (does nothing the second time). */

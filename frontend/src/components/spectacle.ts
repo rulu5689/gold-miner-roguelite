@@ -25,6 +25,7 @@ const FORM_COLOR: Record<string, number> = {
   wanderer: 0xb594ff,
   chronomancer: 0x8fdcff,
   beastmaster: 0x9be07a,
+  superconductor: 0xeaff5a,
 };
 
 const HAULS = ["", "", "", "TRIPLE HAUL!", "QUADRUPLE HAUL!"];

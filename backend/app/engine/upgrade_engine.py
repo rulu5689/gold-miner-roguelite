@@ -27,6 +27,10 @@ SUPPORTED_EFFECTS = frozenset(HookModifiers.model_fields) | {
     "echo_chance",
     "time_per_grab",
     "static_charges",
+    "gem_lightning",
+    "dynamo",
+    "opening_bolts",
+    "conduct",
     "prism_boost",
     "fountain_every",
     "fountain_count",
@@ -64,6 +68,7 @@ SUPPORTED_EFFECTS = frozenset(HookModifiers.model_fields) | {
     "creature_value",
     "mole",
     "golem",
+    "storm_cloud",
     "goose_every",
     "companion_speed",
     "crack_plates",
@@ -87,6 +92,7 @@ SUPPORTED_ACTIONS: dict[str, frozenset[str]] = {
     "explode_at_hook": frozenset({"radius"}),
     "smelt_carried": frozenset({"per_weight"}),
     "smash_rock": frozenset({"nuggets", "disarm"}),
+    "thunderbolt": frozenset(),
 }
 
 

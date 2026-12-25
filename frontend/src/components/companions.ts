@@ -11,7 +11,7 @@ const HEAD_START = 6;
 /** The backend's limit per level (twice that for a Beastmaster). */
 const JOBS_PER_LEVEL = 10;
 /** Where each one hangs out on the surface, x. */
-const HOME = { mole: 735, golem: 640, goose: 1230, pup: 1112 };
+const HOME = { mole: 735, golem: 640, goose: 1230, pup: 1112, cloud: 1130 };
 const WANDER = { golem: [540, 760], goose: [1165, 1390] } as const;
 const DIG_SPEED = 520;
 /** The pup is after a bone, so it's quicker. */
@@ -19,6 +19,15 @@ const PUP_SPEED = 640;
 /** Its first bone comes this many seconds sooner. */
 const PUP_HEAD_START = 2;
 const GOLEM_WALK = 190;
+/** The storm cloud: how high it hangs, how far it drifts, how fast, and how fast once it has seen something, px. */
+const SKY = 44;
+const DRIFT = [600, 1290] as const;
+const BREEZE = 26;
+const GUST = 260;
+/** It gathers itself for this long before it strikes, seconds. */
+const GATHERING = 0.95;
+/** Its first bolt is on its way this soon after the level starts, seconds. */
+const FIRST_BOLT = 4;
 /** With everyone waiting for them they hurry. */
 const HURRY = 1.6;
 
@@ -44,6 +53,11 @@ export interface CompanionWork<T extends Target> {
   /** The pup has it (as with the mole). It's home with it: it chews it up. */
   snatch(item: T): Phaser.GameObjects.Image | undefined;
   stomp(item: T): void;
+  /** What the storm cloud would strike from up there at `x`. */
+  below(x: number): T | null;
+  /** It's gathering itself, and then: a bolt from `from` hits it. */
+  rumble(): void;
+  strike(item: T, from: { x: number; y: number }): void;
 }
 
 export interface CompanionCrew {
@@ -51,6 +65,7 @@ export interface CompanionCrew {
   golem: boolean;
   goose: boolean;
   pup: boolean;
+  cloud: boolean;
   /** The pup runs off with a loose bone every this many seconds (0: it stays home). */
   boneEvery: number;
   /** 1 = normal, 2 = Beastmaster. */
@@ -85,8 +100,9 @@ class Shift {
 }
 
 /**
- * The animals (and one stone golem) that help out: a mole that fetches nuggets, a little golem that stomps
- * rocks, a goose that lays golden eggs and a chest pup that eats rocks. They live on the surface.
+ * The animals (and one stone golem, and some weather) that help out: a mole that fetches nuggets, a little golem
+ * that stomps rocks, a goose that lays golden eggs, a chest pup that eats rocks and a storm cloud that charges
+ * treasure. They live on the surface, or just above it.
  */
 export class Companions<T extends Target> {
   private time = 0;
@@ -94,6 +110,7 @@ export class Companions<T extends Target> {
   private golem: LittleGolem<T> | null = null;
   private goose: Goose | null = null;
   private pup: ChestPup<T> | null = null;
+  private cloud: StormCloud<T> | null = null;
 
   constructor(
     private readonly scene: Phaser.Scene,
@@ -118,6 +135,7 @@ export class Companions<T extends Target> {
     if (crew.golem) (this.golem ??= new LittleGolem(scene, ground, depths.surface, effects, work)).update(quick, this.time, pace);
     if (crew.goose) (this.goose ??= new Goose(scene, ground, depths.surface)).update(dt, this.time);
     if (crew.pup) (this.pup ??= new ChestPup(scene, ground, depths, effects, work, crew.boneEvery)).update(dt, this.time, crew.boneEvery > 0 ? pace : 0);
+    if (crew.cloud) (this.cloud ??= new StormCloud(scene, depths.surface - 0.4, work)).update(dt, this.time, pace);
   }
 
   /** The goose laid an egg: it pops out and flies to `to`. */
@@ -346,6 +364,71 @@ class LittleGolem<T extends Target> {
     this.jump = -1;
     this.rest = 0.6;
     this.goal = this.x;
+  }
+}
+
+/** It drifts about, looking sleepy, until it has seen something: then it turns dark, swells up and lets go. */
+class StormCloud<T extends Target> {
+  private readonly calm: Phaser.GameObjects.Image;
+  private readonly stormy: Phaser.GameObjects.Image;
+  private readonly light: Phaser.GameObjects.Image;
+  private readonly shift = new Shift(JOB_EVERY, FIRST_BOLT);
+  private x = HOME.cloud;
+  private goal = HOME.cloud;
+  /** Seconds since it saw something (below 0: it hasn't). */
+  private gathering = -1;
+  /** How dark it is, 0 to 1, and how long ago it struck. */
+  private dark = 0;
+  private relief = 9;
+
+  constructor(
+    scene: Phaser.Scene,
+    depth: number,
+    private readonly work: CompanionWork<T>,
+  ) {
+    this.calm = companionPart(scene, "cloudCalm").setDepth(depth);
+    this.light = scene.add.image(0, 0, "fx:glow").setDepth(depth + 0.02).setBlendMode("ADD").setTint(0x7cc4ff);
+    this.stormy = companionPart(scene, "cloudStormy").setDepth(depth + 0.01);
+  }
+
+  update(dt: number, time: number, pace: number): void {
+    this.relief += dt;
+    const target = this.gathering >= 0 || this.shift.due(dt, pace) ? this.work.below(this.x) : null;
+    if (!target || pace === 0) this.gathering = -1; // nothing (left) to strike
+    else if (this.gathering < 0) {
+      this.gathering = 0;
+      this.work.rumble();
+    }
+    if (target && this.gathering >= 0) {
+      this.gathering += dt;
+      this.goal = Math.max(DRIFT[0], Math.min(DRIFT[1], target.x));
+      if (this.gathering >= GATHERING) {
+        this.gathering = -1;
+        this.relief = 0;
+        this.shift.start();
+        this.work.strike(target, { x: this.x, y: SKY + 14 });
+      }
+    } else if (Math.abs(this.goal - this.x) < 4) this.goal = DRIFT[0] + Math.random() * (DRIFT[1] - DRIFT[0]);
+    const step = (this.gathering >= 0 ? GUST : BREEZE) * dt;
+    this.x += Math.max(-step, Math.min(step, this.goal - this.x));
+    this.pose(dt, time);
+  }
+
+  private pose(dt: number, time: number): void {
+    const angry = this.gathering >= 0;
+    this.dark += ((angry || this.relief < 0.3 ? 1 : 0) - this.dark) * Math.min(1, dt * (angry ? 7 : 3));
+    const k = angry ? this.gathering / GATHERING : 0;
+    // It swells and trembles, and a bolt squeezes it flat
+    const kick = this.relief < 0.5 ? Math.sin((this.relief / 0.5) * Math.PI * 3) * (1 - this.relief / 0.5) : 0;
+    const wide = 1 + 0.16 * k + 0.2 * kick + 0.015 * Math.sin(time * 2.1);
+    const high = 1 + 0.1 * k - 0.24 * kick + 0.02 * Math.sin(time * 2.1 + 1);
+    const x = this.x + Math.sin(time * 47) * 1.6 * k;
+    const y = SKY + Math.sin(time * 1.3) * 3;
+    for (const part of [this.calm, this.stormy]) part.setPosition(x, y).setScale(K * wide, K * high);
+    this.stormy.setAlpha(this.dark);
+    // Light flickers inside it
+    const flicker = angry ? Math.max(0, Math.sin(time * 31) * Math.sin(time * 13.7)) * k : Math.max(0, 1 - this.relief / 0.28);
+    this.light.setPosition(x, y + 2).setScale(2.6 * wide, 1.35 * high).setAlpha(flicker).setVisible(flicker > 0.01);
   }
 }
 

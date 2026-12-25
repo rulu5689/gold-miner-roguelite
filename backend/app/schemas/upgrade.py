@@ -137,8 +137,16 @@ class Effects(BaseModel):
     echo_chance: float = 0
     #: Leech Line: seconds added per treasure grabbed.
     time_per_grab: float = 0
-    #: Static Charge: grabs needed to unleash chain lightning (pulls 3 treasures onto the hook).
+    #: Static Charge: grabs needed to unleash lightning (it pulls the nearest treasure onto the hook).
     static_charges: float = 0
+    #: Chain Lightning: once a throw, grabbing a gem pulls the nearest other gem within this many px along.
+    gem_lightning: float = 0
+    #: Dynamo: every this much weight brought back, lightning charges a treasure (see engine/lightning.py).
+    dynamo: float = 0
+    #: Storm in a Bottle: treasures charged at the start of every level.
+    opening_bolts: float = 0
+    #: Superconductor: every bolt leaps on to this many more treasures (one that pulls: once a throw).
+    conduct: float = 0
     #: Prism Claw: grabbing a gem boosts the 3 nearest gold nuggets by this share.
     prism_boost: float = 0
     #: Coin Fountain: every this many hauls, small gold sprays back into the field.
@@ -222,6 +230,8 @@ class Effects(BaseModel):
     mole: float = 0
     #: Rock Golem companion: 1 = a little golem stomps a rock to pieces every few seconds.
     golem: float = 0
+    #: Storm Cloud: 1 = a little cloud strikes a treasure every few seconds and charges it.
+    storm_cloud: float = 0
     #: Golden Goose: it lays a golden egg every this many items brought back.
     goose_every: float = 0
     #: Beastmaster: companions work this much faster (1 = twice as often).
@@ -248,8 +258,9 @@ class Effects(BaseModel):
 
     @property
     def extra_items(self) -> float:
-        """How many more items a throw can bring back at most (Chain Hook's leap is one)."""
-        return self.capacity + self.stick_capacity + (1 if self.chain_radius > 0 else 0)
+        """How many more items a throw can bring back at most (Chain Hook's leap is one, and so is a bolt that pulls)."""
+        leaps = sum(effect > 0 for effect in (self.chain_radius, self.static_charges, self.gem_lightning))
+        return self.capacity + self.stick_capacity + self.conduct + leaps
 
 
 class Enhancement(BaseModel):

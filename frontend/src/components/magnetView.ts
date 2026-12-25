@@ -191,7 +191,7 @@ export class MagnetView {
 }
 
 /** A jagged bolt with a glow, different every time it's drawn. */
-export function drawBolt(g: Phaser.GameObjects.Graphics, from: Point, to: Point, alpha: number, width = 1): void {
+function drawBolt(g: Phaser.GameObjects.Graphics, from: Point, to: Point, alpha: number, width = 1): void {
   const length = Math.max(1, between(from, to));
   const nx = -(to.y - from.y) / length;
   const ny = (to.x - from.x) / length;

@@ -51,6 +51,8 @@ class FieldItem(BaseModel):
     hooked: bool = False
     #: Rock Hammer cracked this golem plate: it crumbles when the hook touches it.
     cracked: bool = False
+    #: Struck by lightning: it crackles, and `value` went up (engine/lightning.py).
+    charged: bool = False
 
 
 class RunState(BaseModel):
@@ -119,6 +121,8 @@ class RunState(BaseModel):
     bonus_value_mult: float = 0
     # Counters for triggers
     static_charge: int = 0
+    #: Dynamo: the weight brought back since the last bolt.
+    dynamo: float = 0
     hauls: int = 0
     streak: int = 0
     shrine: int = 0
@@ -171,10 +175,18 @@ TimeLeft = Annotated[float, Field(ge=0, allow_inf_nan=False)]
 
 
 class CompanionRequest(BaseModel):
-    """A companion got to work: the mole on a small nugget, the golem on a rock, the pup on a boss's loose bone."""
+    """A companion got to work: the mole on a small nugget, the golem on a rock, the pup on a boss's loose bone,
+    the storm cloud on a treasure."""
 
-    who: Literal["mole", "golem", "pup"]
+    who: Literal["mole", "golem", "pup", "cloud"]
     item_id: int
+
+
+class ChargedItem(BaseModel):
+    """Lightning struck this item, and it's worth `value` now."""
+
+    item_id: int
+    value: int
 
 
 class CompanionResponse(BaseModel):
@@ -185,6 +197,8 @@ class CompanionResponse(BaseModel):
     money: int
     #: What the golem left behind.
     spawned: list[FieldItem] = Field(default_factory=list)
+    #: What the storm cloud's bolt charged, in the order it got there.
+    charged: list[ChargedItem] = Field(default_factory=list)
 
 
 class ItemRequest(BaseModel):
@@ -224,7 +238,7 @@ class GrabResponse(BaseModel):
     petrified: bool = False
     #: Echo Grab left a copy (it is in `spawned`).
     echoed: bool = False
-    #: Static Charge fired: pull the 3 nearest treasures onto the hook.
+    #: Static Charge fired: pull the nearest treasure onto the hook.
     lightning: bool = False
     #: Static Charge counter after this grab.
     static_charge: int = 0
@@ -271,6 +285,9 @@ class CollectResponse(BaseModel):
     refilled: str | None = None
     #: Hot Streak: the next throw reels 3x faster.
     hot: bool = False
+    #: Dynamo: what its bolt charged (if this haul filled it), and how full it is now.
+    charged: list[ChargedItem] = Field(default_factory=list)
+    dynamo: float = 0
     #: Extra money paid on top of the haul (Scrap Baron, Mimic Pup gold) and what it was for.
     bonus: int = 0
     bonus_reason: str = ""
@@ -323,7 +340,7 @@ class EquipTrinketsRequest(BaseModel):
 
 class UseActiveRequest(BaseModel):
     enhancement_id: str
-    #: destroy_carried: the items the hook is carrying.
+    #: destroy_carried: the items the hook is carrying. thunderbolt: the rocks in its way, and the treasure behind them.
     item_ids: list[int] = Field(default_factory=list)
     #: explode_at_hook: hook tip position.
     x: float | None = None
@@ -343,6 +360,8 @@ class UseActiveResponse(BaseModel):
     gold_rush_items: int
     #: Smelter: items whose value changed: item id -> new value.
     revalued: dict[int, int] = Field(default_factory=dict)
+    #: Thunderbolt: what it charged, in the order it got there.
+    charged: list[ChargedItem] = Field(default_factory=list)
     #: Demolition Expert: what the blast paid, and the money after it.
     paid: int = 0
     money: int = 0

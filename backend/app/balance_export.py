@@ -47,6 +47,7 @@ def describe(build: dict, content) -> dict:
             "swallow_chance": effects.swallow_chance,
             "rock_value_per_weight": effects.rock_value_per_weight,
             "echo_chance": effects.echo_chance,
+            **{name: getattr(effects, name) for name in ("static_charges", "gem_lightning", "dynamo", "opening_bolts", "conduct", "storm_cloud")},
             "time_limit": LEVEL_DURATION_SECONDS + round(effects.time_bonus),
         },
     }

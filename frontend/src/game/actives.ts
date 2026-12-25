@@ -5,7 +5,7 @@ import type { ActiveAction } from "./types";
 export const ACTIVE_KEYS = ["Q", "W", "E", "R", "T"] as const;
 
 /** What makes no sense once an Old Camera has taken its picture: time is up, and nothing in the ground can be reached. */
-const NOT_IN_A_PHOTO: readonly ActiveAction[] = ["add_time", "destroy_carried", "explode_at_hook", "smash_rock"];
+const NOT_IN_A_PHOTO: readonly ActiveAction[] = ["add_time", "destroy_carried", "explode_at_hook", "smash_rock", "thunderbolt"];
 
 /**
  * Whether an active can be used right now, given what the hook is doing (`rocks`: how many of the carried
@@ -21,6 +21,7 @@ export function canUseActive(action: ActiveAction, hookState: HookState, carried
     case "smelt_carried":
       return rocks > 0;
     case "smash_rock":
+    case "thunderbolt":
       return hookState === "swinging";
     default:
       return true;

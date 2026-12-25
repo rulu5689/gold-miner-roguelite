@@ -72,6 +72,10 @@ export interface Effects {
   echo_chance: number;
   time_per_grab: number;
   static_charges: number;
+  gem_lightning: number;
+  dynamo: number;
+  opening_bolts: number;
+  conduct: number;
   prism_boost: number;
   fountain_every: number;
   fountain_count: number;
@@ -112,6 +116,7 @@ export interface Effects {
   creature_value: number;
   mole: number;
   golem: number;
+  storm_cloud: number;
   goose_every: number;
   companion_speed: number;
   // Against one boss
@@ -131,7 +136,7 @@ export interface Against {
   effect: string;
 }
 
-export type ActiveAction = "destroy_carried" | "add_time" | "boost_reel" | "value_boost" | "explode_at_hook" | "smelt_carried" | "smash_rock";
+export type ActiveAction = "destroy_carried" | "add_time" | "boost_reel" | "value_boost" | "explode_at_hook" | "smelt_carried" | "smash_rock" | "thunderbolt";
 
 /** An enhancement from register 1 (the upgrade pool holds the live ones). */
 export interface Upgrade {
@@ -243,6 +248,8 @@ export interface FieldItem {
   bone?: string | null;
   /** Rock Hammer cracked this golem plate: it crumbles when the hook touches it. */
   cracked?: boolean;
+  /** Struck by lightning: it crackles, and it's worth more. */
+  charged?: boolean;
 }
 
 /** One ring of a boss's armour plates, or one stretch of stones along a snake. */
@@ -436,6 +443,8 @@ export interface RunState {
   /** Active transformations (register 3 ids). */
   transformations: string[];
   static_charge: number;
+  /** Dynamo: the weight brought back since its last bolt. */
+  dynamo: number;
   shrine: number;
   /** Items brought back in the whole run (Lucky Seven, Golden Goose). */
   hauls: number;
@@ -482,6 +491,9 @@ export interface CollectResult {
   charges_added: number;
   refilled: string | null;
   hot: boolean;
+  /** Dynamo: what its bolt struck, and how full it is now. */
+  charged: ChargedItem[];
+  dynamo: number;
   bonus: number;
   bonus_reason: string;
   /** Hourglass Sand: seconds to add to the clock. */
@@ -534,18 +546,27 @@ export interface UseActiveResult {
   gold_rush_items: number;
   /** Smelter: item id -> new value. */
   revalued: Record<string, number>;
+  /** Thunderbolt: the treasure it struck. */
+  charged: ChargedItem[];
   paid: number;
   money: number;
   burglar: BurglarState | null;
 }
 
-/** What a companion did: the mole's nugget paid `value`, the golem left `spawned` behind, the pup has a bone to chew on. */
+/** Lightning struck this item, and it's worth `value` now. */
+export interface ChargedItem {
+  item_id: number;
+  value: number;
+}
+
+/** What a companion did: the mole's nugget paid `value`, the golem left `spawned` behind, the pup has a bone to chew on, the storm cloud `charged` some treasure (in the order the bolt got there). */
 export interface CompanionResult {
-  who: "mole" | "golem" | "pup";
+  who: "mole" | "golem" | "pup" | "cloud";
   item_id: number;
   value: number;
   money: number;
   spawned: FieldItem[];
+  charged: ChargedItem[];
 }
 
 export interface LevelResult {

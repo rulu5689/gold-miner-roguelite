@@ -328,6 +328,19 @@ class Sound {
     this.noise(0.25, { type: "bandpass", freq: 3000, q: 0.7, gain: 0.14 });
   }
 
+  /** A bolt from the sky: a crack, then the thunder rolls off. */
+  thunder(): void {
+    this.noise(0.12, { type: "highpass", freq: 2200, gain: 0.3, attack: 0.001 });
+    this.tone(1500, 0.16, { type: "sawtooth", gain: 0.08, to: 130, filter: 4200 });
+    this.noise(0.5, { type: "lowpass", freq: 900, to: 160, gain: 0.3, at: 0.05, attack: 0.02 });
+    this.noise(0.9, { type: "lowpass", freq: 260, to: 70, gain: 0.26, at: 0.3, attack: 0.12 });
+  }
+
+  /** The storm cloud is about to. */
+  rumble(): void {
+    this.noise(0.8, { type: "lowpass", freq: 90, to: 240, gain: 0.2, attack: 0.35 });
+  }
+
   /** A magnet snatches something: a rising hum with a click, fuller for Magnetron. */
   magnet(strong: boolean): void {
     this.tone(strong ? 90 : 140, 0.18, { type: "sawtooth", gain: strong ? 0.09 : 0.05, to: strong ? 420 : 380, filter: 1800 });

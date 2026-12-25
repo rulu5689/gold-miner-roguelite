@@ -26,6 +26,7 @@
   {"id": "four_leaf_clover", "name": "Four-Leaf Clover", "rarity": "rare", "status": "live", "drop_weight": 2, "description": "The first item you bring back every level is a critical hit", "effects": {"first_crit": 1}},
   {"id": "beast_whistle", "name": "Beast Whistle", "rarity": "rare", "status": "live", "drop_weight": 2, "description": "Creatures move 40% slower and are worth 50% more", "effects": {"creature_slow": 0.4, "creature_value": 0.5}},
   {"id": "blast_goggles", "name": "Blast Goggles", "rarity": "rare", "status": "live", "drop_weight": 2, "description": "Explosions are 25% bigger", "effects": {"blast_mult": 0.25}},
+  {"id": "storm_bottle", "name": "Storm in a Bottle", "rarity": "rare", "status": "live", "drop_weight": 2, "description": "Every level starts with a bang: lightning strikes the 2 most valuable treasures, and they're worth 50% more", "effects": {"opening_bolts": 2}},
 
   {"id": "golden_gloves", "name": "Golden Gloves", "rarity": "epic",   "status": "live", "drop_weight": 0.8, "unlocked_by": "deep_pockets",
    "description": "Reel speed +10%, all items worth 10% more", "effects": {"reel_speed_mult": 0.1, "value_mult": 0.1}},

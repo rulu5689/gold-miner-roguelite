@@ -9,7 +9,7 @@ export type Mood = (typeof MOODS)[number];
 export type MinerPart = "frame" | "drum" | "cog" | "crank" | "body" | Mood | "hat" | "upperArm" | "foreArm" | "beam" | Gear;
 
 /** What the miner puts on for a transformation (on top of the hard hat, or instead of it). */
-export type Gear = "tycoonGear" | "demolitionistGear" | "magnetronGear" | "chronomancerGear" | "wandererGear" | "beastmasterGear";
+export type Gear = "tycoonGear" | "demolitionistGear" | "magnetronGear" | "chronomancerGear" | "wandererGear" | "beastmasterGear" | "superconductorGear";
 
 /** Heads and hats are drawn in units of their own: this many world units each. The neck is their pivot. */
 export const HEAD_SCALE = 1.42;
@@ -40,10 +40,11 @@ export const MINER_PARTS: Record<MinerPart, { w: number; h: number; px: number; 
   chronomancerGear: HAT,
   wandererGear: HAT,
   beastmasterGear: HAT,
+  superconductorGear: HAT,
 };
 /** Headgear that goes on top of the hard hat; the rest is worn instead of it. */
 export const OVER_HAT: readonly Gear[] = ["demolitionistGear", "magnetronGear"];
-const HEADWEAR = new Set<MinerPart>([...MOODS, "hat", "tycoonGear", "demolitionistGear", "magnetronGear", "chronomancerGear", "wandererGear", "beastmasterGear"]);
+const HEADWEAR = new Set<MinerPart>([...MOODS, "hat", "tycoonGear", "demolitionistGear", "magnetronGear", "chronomancerGear", "wandererGear", "beastmasterGear", "superconductorGear"]);
 
 export const CRANK_REACH = 8;
 export const UPPER_ARM = 15;
@@ -655,8 +656,38 @@ function beastmasterGear(ctx: Ctx, ox: number, oy: number): void {
   ctx.stroke(new Path2D("M-14 -34 l3 4 M-17 -24 l4 3 M-8 -41 l2 4 M-16 -13 l4 2"));
 }
 
+/** Superconductor: every hair stands on end, and there are goggles to go with it. */
+function superconductorGear(ctx: Ctx, ox: number, oy: number): void {
+  ctx.translate(ox, oy);
+  // Spikes all around, from the nape over the top to the brow
+  const spikes = [[-22, -20], [-27, -32], [-22, -43], [-17, -55], [-6, -57], [3, -67], [10, -56], [20, -54], [22, -42], [28, -33]];
+  const hair = new Path2D();
+  hair.moveTo(-13, -13);
+  spikes.forEach(([x, y], i) => {
+    const a = Math.PI * (1.02 + (0.93 * (i + 0.5)) / spikes.length);
+    const root = Math.PI * (1.02 + (0.93 * (i + 1)) / spikes.length);
+    hair.quadraticCurveTo(1 + Math.cos(a - 0.14) * 21, -19 + Math.sin(a - 0.14) * 21, x, y);
+    hair.quadraticCurveTo(1 + Math.cos(a + 0.12) * 20, -19 + Math.sin(a + 0.12) * 20, 1 + Math.cos(root) * 15.4, -19 + Math.sin(root) * 15.4);
+  });
+  hair.quadraticCurveTo(12, -25, 3, -25.5);
+  hair.quadraticCurveTo(-9, -25.5, -13, -13);
+  hair.closePath();
+  solid(ctx, hair, ramp(ctx, 0, -66, 0, -16, "#ffe0a0", ...BEARD), 2.2);
+  ctx.strokeStyle = "rgba(122,48,10,0.5)";
+  ctx.lineWidth = 1.1;
+  ctx.lineCap = "round";
+  ctx.stroke(new Path2D("M-11 -30 L-17 -36 M-7 -34 L-12 -46 M2 -35 L3 -54 M8 -34 L13 -46 M13 -30 L19 -38"));
+  // Goggles pushed up on the brow
+  solid(ctx, new Path2D("M-13.8 -22.5 Q0 -30.5 14.6 -24 L14.6 -20 Q0 -26.5 -13.8 -18.5 Z"), "#4a2f1b", 1.4);
+  for (const [x, r] of [[1.6, 5.4], [10.6, 4.3]]) {
+    solid(ctx, oval(x, -25, r, r), ramp(ctx, x - r, -30, x + r, -20, ...GOLD), 1.8);
+    ctx.fillStyle = ramp(ctx, x - r, -30, x + r, -20, "#f4ffff", "#8fdcff", "#2e8dff");
+    ctx.fill(oval(x, -25, r * 0.64, r * 0.64));
+  }
+}
+
 /** How each hat is drawn, the neck at (ox, oy); the icons use these too. */
-export const GEAR_ART: Record<Gear, (ctx: Ctx, ox: number, oy: number) => void> = { tycoonGear, demolitionistGear, magnetronGear, chronomancerGear, wandererGear, beastmasterGear };
+export const GEAR_ART: Record<Gear, (ctx: Ctx, ox: number, oy: number) => void> = { tycoonGear, demolitionistGear, magnetronGear, chronomancerGear, wandererGear, beastmasterGear, superconductorGear };
 
 export function minerTexture(part: MinerPart): string {
   return `miner:${part}`;

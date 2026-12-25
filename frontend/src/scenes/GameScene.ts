@@ -9,10 +9,11 @@ import { Ambience } from "../components/ambience";
 import { Auras } from "../components/auras";
 import { Companions } from "../components/companions";
 import { HookView, type Lash } from "../components/hookView";
-import { drawBolt, MagnetView } from "../components/magnetView";
+import { MagnetView } from "../components/magnetView";
 import { Miner } from "../components/miner";
 import { LIVE_DEPTH, Photo } from "../components/photo";
 import { Spectacle } from "../components/spectacle";
+import { Storm } from "../components/storm";
 import { GAME_HEIGHT, GAME_WIDTH, IS_DEV, UI_HEIGHT, UI_SCALE, UI_WIDTH } from "../config";
 import { Hook, MAGNET_ALL_MAX_WEIGHT, type HookState } from "../entities/Hook";
 import { sound } from "../audio/sound";
@@ -22,6 +23,7 @@ import { continueWith, storeSavedRun, type LevelStart, type SavedRun } from "../
 import { matchesFor, matchNote } from "../game/against";
 import { ACTIVE_KEYS, canUseActive } from "../game/actives";
 import { meetingSpot } from "../game/lead";
+import { boltPath, boltsFor, canCharge, nearestFirst, underCloud, type BoltPath } from "../game/lightning";
 import { ARMS, firstRockInLine, golemArms, type Arm } from "../game/pickaxe";
 import { inBag } from "../game/trinkets";
 import { RequestLine } from "../game/requestLine";
@@ -29,7 +31,7 @@ import { levelHook } from "../game/hookParams";
 import { GROUND_Y, HOOK_ORIGIN } from "../game/layout";
 import { saveProfile } from "../game/profile";
 import { motionAt } from "../game/motion";
-import type { BurglarState, CollectResult, CompanionResult, FieldItem, GrabResult, Mineral, RunState, Transformation, Trinket, Upgrade } from "../game/types";
+import type { BurglarState, ChargedItem, CollectResult, CompanionResult, FieldItem, GrabResult, Mineral, RunState, Transformation, Trinket, Upgrade } from "../game/types";
 import { ActiveButton, Hud, pauseButton } from "../ui/hud";
 import { kindColor, rarityColor } from "../ui/icon";
 import { aim, FrameWatch, setGraphics, sharpness } from "../ui/screen";
@@ -105,8 +107,8 @@ const LEAD_STEP = 1 / 30;
 const BAND_STRETCH = 0.45;
 /** ...and how much further King Rex stretches his neck to get at a rope that looks this tasty. */
 const BAND_REACH = 1.5;
-/** Static Charge: how many treasures the lightning pulls onto the hook (no enhancement adds more than 1 item to a throw). */
-const LIGHTNING_TARGETS = 1;
+/** Superconductor: a bolt waits this long before it jumps on, seconds. */
+const LEAP_SECONDS = 0.13;
 /** Tithe Shrine: what the shrine needs at the end of a level to give a trinket. */
 const SHRINE_PRICE = 500;
 /** Creatures never get slower than this share off, however many whistles there are. */
@@ -118,6 +120,7 @@ const RUSH_SECONDS = 10;
 const LUCKY_EVERY = 7;
 /** Categories the lightning can pull (crystals would just shatter). */
 const LIFTABLE_TREASURE = new Set(["gold", "gem", "chest", "creature", "pot"]);
+const ONLY_GEMS = new Set(["gem"]);
 
 /**
  * Plays one level. The frontend handles the hook, collisions and drawing;
@@ -178,6 +181,12 @@ export class GameScene extends Phaser.Scene {
   private hotThrow = false;
   /** Static Charge fired: strike as soon as the hook is out. */
   private pendingLightning = false;
+  /** Once per throw: Chain Lightning's bolt, and the leap of a Superconductor's bolt to one more treasure. */
+  private gemJumped = false;
+  private conducted = false;
+  /** Charged, but the bolt that did it is still on its way. */
+  private readonly unlit = new Set<number>();
+  private lastLit = { x: 0, y: 0, at: -Infinity };
   /** Nuggets the mole is carrying home, with what the backend says they pay. */
   private readonly molePay = new Map<number, { sprite: Phaser.GameObjects.Image | undefined; paid: Promise<CompanionResult> }>();
   private rainClock = 0;
@@ -187,7 +196,7 @@ export class GameScene extends Phaser.Scene {
   private tycoonPaid = 0;
   /** Items the backend removed (blasts, knockouts): never collect them. */
   private gone = new Set<number>();
-  private lightning!: Phaser.GameObjects.Graphics;
+  private storm!: Storm;
   /** Achievements: counts what happens in play (see game/achievements.ts). */
   private tracker!: AchievementTracker;
   private throwBounces = 0;
@@ -255,7 +264,9 @@ export class GameScene extends Phaser.Scene {
     this.turboMult = 1;
     this.hotNext = false;
     this.hotThrow = false;
-    this.pendingLightning = false;
+    this.pendingLightning = this.gemJumped = this.conducted = false;
+    this.unlit.clear();
+    this.lastLit.at = -Infinity;
     this.rainClock = saved?.rain_clock ?? 0;
     this.rains = run.rains;
     this.levelStartMoney = saved?.start_money ?? run.money;
@@ -343,9 +354,12 @@ export class GameScene extends Phaser.Scene {
       stomp: (item) => this.golemStomps(item),
       bone: () => this.nearest((i) => this.isStray(i), (i) => Math.hypot(i.x - HOOK_ORIGIN.x, i.y - HOOK_ORIGIN.y)),
       snatch: (item) => this.pupSnatches(item),
+      below: (x) => underCloud(x, this.withinReach.filter((item) => this.canCharge(item))),
+      rumble: () => sound.rumble(),
+      strike: (item, from) => this.cloudStrikes(item, from),
     });
     this.show = new Spectacle(this, this.effects, this.tracker.profile.settings);
-    this.lightning = this.add.graphics().setDepth(HOOK_DEPTH + 1).setBlendMode("ADD");
+    this.storm = new Storm(this, HOOK_DEPTH + 1, ITEM_DEPTH - 0.4, this.effects, this.tracker.profile.settings);
 
     this.hud = new Hud(this);
     this.showBuild();
@@ -357,6 +371,7 @@ export class GameScene extends Phaser.Scene {
       this.pause();
     });
     this.introduceLevel();
+    this.openBottle();
     this.pinBounty();
     this.trackLevelStart();
     this.welcomeNewItems();
@@ -480,6 +495,7 @@ export class GameScene extends Phaser.Scene {
           this.miner.jolt();
           sound.grab(m.category === "rock" ? "rock" : item.motion ? "creature" : "treasure");
           this.grab(item);
+          this.jumpToGem(item);
         }
       }
       if (along) this.bringAlong(along);
@@ -581,6 +597,7 @@ export class GameScene extends Phaser.Scene {
     this.throwBounces = 0;
     this.cameAlong = false;
     this.snappedBack = false;
+    this.gemJumped = this.conducted = false;
     if (this.hotNext) {
       this.hotNext = false;
       this.hotThrow = true;
@@ -1211,6 +1228,7 @@ export class GameScene extends Phaser.Scene {
   /** Alchemist's Touch, the other way: the nugget turns to stone (worth and counted as a rock). */
   private petrify(item: HookItem): void {
     item.petrified = true;
+    item.charged = false;
     this.sprites.get(item.id)?.setTexture(mineralTexture(this, this.mineral(item), item.id, "rock"));
     this.effects.dust(item.x, item.y, 0x9e9e9e, 12);
     sound.grab("rock");
@@ -1226,44 +1244,157 @@ export class GameScene extends Phaser.Scene {
     for (let i = 0; i < 3; i++) this.effects.sparkle(item.x + (Math.random() - 0.5) * 20, item.y + (Math.random() - 0.5) * 20);
   }
 
+  // --- Lightning ------------------------------------------------------------------------------
+
+  /** Treasure that lightning can pull onto the hook, nearest first. */
+  private pullable(from: { x: number; y: number }, categories = LIFTABLE_TREASURE): HookItem[] {
+    const max = this.hook.params.maxLiftWeight;
+    return nearestFirst(from, this.withinReach, (item) => categories.has(this.mineral(item).category) && item.weight <= max);
+  }
+
   /** Static Charge: lightning pulls the nearest treasure onto the hook. */
   private strike(): void {
     this.pendingLightning = false;
     const { tipX, tipY } = this.hook;
-    const max = this.hook.params.maxLiftWeight;
-    const targets = this.withinReach
-      .filter((i) => LIFTABLE_TREASURE.has(this.mineral(i).category) && i.weight <= max)
-      .sort((a, b) => Math.hypot(a.x - tipX, a.y - tipY) - Math.hypot(b.x - tipX, b.y - tipY))
-      .slice(0, LIGHTNING_TARGETS);
-    if (targets.length === 0) return;
-    // Bolts from the tip to each target, flickering out
-    const spots = targets.map((t) => ({ x: t.x, y: t.y }));
-    for (const t of spots) {
-      this.effects.flare(t.x, t.y, 70, 0x9bdcff, 320);
-      this.effects.burst(t.x, t.y, 0xb3e5fc, 9);
-    }
-    const flicker = { alpha: 1 };
-    const g = this.lightning;
-    this.tweens.add({
-      targets: flicker,
-      alpha: 0,
-      duration: 380,
-      onUpdate: () => {
-        g.clear();
-        for (const t of spots) drawBolt(g, { x: this.hook.tipX, y: this.hook.tipY }, t, flicker.alpha, 1.7);
-      },
-      onComplete: () => g.clear(),
-    });
-    for (const t of targets) {
-      const sprite = this.sprites.get(t.id);
-      if (sprite) this.pulls.set(t.id, { x: sprite.x, y: sprite.y, t: 0, lash: false });
-    }
-    targets.forEach((t) => this.takeOff(t));
-    this.hook.attach(targets);
-    this.field = this.field.filter((i) => !targets.includes(i));
+    const [target] = this.pullable({ x: tipX, y: tipY });
+    if (!target) return;
+    this.pullIn(target, () => ({ x: this.hook.tipX, y: this.hook.tipY }));
     this.popup("Lightning!", "#b3e5fc", tipX, tipY - 40, 26);
     this.tracker.add("lightning");
+  }
+
+  /** Chain Lightning: once a throw, a gem on the hook sends a bolt to the nearest other gem. */
+  private jumpToGem(gem: HookItem): void {
+    const reach = this.run.effects.gem_lightning;
+    if (reach <= 0 || this.gemJumped || this.photo || this.mineral(gem).category !== "gem") return;
+    const [next] = this.pullable(gem, ONLY_GEMS);
+    if (!next || Math.hypot(next.x - gem.x, next.y - gem.y) > reach) return;
+    this.gemJumped = true;
+    this.popup("Chain lightning!", "#b3e5fc", next.x, next.y + 58, 24); // (the haul's count goes above)
+    this.pullIn(next, () => gem);
+  }
+
+  /** A bolt pulls `first` onto the hook. With Superconductor it jumps on to another treasure, once a throw. */
+  private pullIn(first: HookItem, from: () => { x: number; y: number }): void {
+    const targets = [first];
+    if (!this.conducted && this.run.effects.conduct > 0) {
+      const next = this.pullable(first).find((item) => item !== first);
+      if (next) targets.push(next);
+      this.conducted = next !== undefined;
+    }
+    let last = from;
+    targets.forEach((target, i) => {
+      const spot = { x: target.x, y: target.y };
+      void this.storm.bolt(last, () => spot, { size: 1.15, delay: i * LEAP_SECONDS });
+      last = () => spot;
+      const sprite = this.sprites.get(target.id);
+      if (sprite) this.pulls.set(target.id, { x: sprite.x, y: sprite.y, t: -0.05 - i * LEAP_SECONDS, lash: false }); // the bolt gets there first
+      this.takeOff(target);
+    });
+    this.hook.attach(targets);
+    this.field = this.field.filter((item) => !targets.includes(item));
     sound.zap();
+  }
+
+  private canCharge(item: HookItem): boolean {
+    return canCharge(item, this.mineral(item).category, this.hook.params.maxLiftWeight);
+  }
+
+  /**
+   * Lightning in the ground: the backend says what it struck, in order, and what each thing is worth now. The
+   * bolt runs from `from` through all of them (null: the one to the first has been drawn).
+   */
+  private charge(struck: readonly ChargedItem[], from: (() => { x: number; y: number }) | null, size = 1.2): void {
+    if (this.photo) return; // that picture is taken
+    let last = from;
+    struck.forEach(({ item_id, value }, i) => {
+      const item = [...this.field, ...this.hook.carried].find((other) => other.id === item_id);
+      if (!item) return;
+      item.charged = true;
+      const hit = () => this.lightUp(item, value);
+      if (last) {
+        this.unlit.add(item_id);
+        if (i > 0) this.time.delayedCall(i * LEAP_SECONDS * 1000, () => sound.zap());
+        void this.storm.bolt(last, () => item, { size: i === 0 ? size : 1.2, delay: i * LEAP_SECONDS }).then(hit);
+      } else hit();
+      last = () => item;
+    });
+  }
+
+  /** The bolt has hit: it crackles from now on, and it's worth more. */
+  private lightUp(item: HookItem, value: number): void {
+    this.unlit.delete(item.id);
+    item.value = value;
+    // (Below it, if the one next to it has just been hit too)
+    const { x, y, at } = this.lastLit;
+    const crowded = this.time.now - at < 900 && Math.abs(item.x - x) < 170 && Math.abs(item.y - y) < 45;
+    this.lastLit = { x: item.x, y: item.y, at: this.time.now };
+    this.popup(`Charged!  $${value}`, "#b3e5fc", item.x, item.y + (item.radius + 24) * (crowded ? 1 : -1) + (crowded ? 24 : 0), 22);
+  }
+
+  /** Dynamo: the winch lets go of what it made. */
+  private dynamoStrikes(struck: readonly ChargedItem[]): void {
+    if (this.photo) return;
+    sound.thunder();
+    this.miner.jolt();
+    this.effects.ring(HOOK_ORIGIN.x, HOOK_ORIGIN.y, 10, 80, 0x8fd0ff, 420);
+    this.effects.flare(HOOK_ORIGIN.x, HOOK_ORIGIN.y, 90, 0x9bdcff, 320);
+    this.charge(struck, () => HOOK_ORIGIN, 1.6);
+  }
+
+  /** Storm Cloud: down it comes. */
+  private cloudStrikes(item: HookItem, from: { x: number; y: number }): void {
+    item.charged = true; // nobody else should strike it now
+    this.unlit.add(item.id);
+    sound.thunder();
+    const landed = this.storm.bolt(() => from, () => item, { size: 1.8 });
+    void Promise.all([this.send(() => this.api.companion(this.run.run_id, "cloud", item.id)), landed]).then(([{ charged }]) => {
+      this.unlit.delete(item.id);
+      this.charge(charged, null);
+    });
+  }
+
+  /** Storm in a Bottle: the level starts with a bang (the backend has charged these already). */
+  private openBottle(): void {
+    if (this.saved || this.run.effects.opening_bolts <= 0) return;
+    const struck = this.field.filter((item) => item.charged);
+    if (struck.length === 0) return;
+    for (const item of struck) this.unlit.add(item.id);
+    boltsFor(struck, this.run.effects.conduct).forEach((bolt, i) =>
+      this.time.delayedCall(900 + i * 520, () => {
+        sound.thunder();
+        const sky = { x: bolt[0].x + (Math.random() - 0.5) * 160, y: -30 };
+        this.charge(bolt.map((item) => ({ item_id: item.id, value: item.value })), () => sky, 1.8);
+      }),
+    );
+    this.time.delayedCall(700, () => this.hud.hop("storm_bottle"));
+  }
+
+  /** What a Thunderbolt would go through right now. */
+  private boltAhead(): BoltPath<HookItem> {
+    const kind = (item: HookItem) => (this.mineral(item).category === "rock" ? (this.isLooseRock(item) ? "rock" : "wall") : this.isHeart(item) ? "wall" : this.canCharge(item) ? "treasure" : null);
+    return boltPath({ x: HOOK_ORIGIN.x, y: HOOK_ORIGIN.y }, this.hook.angle, this.withinReach, kind, { width: GAME_WIDTH, height: GAME_HEIGHT });
+  }
+
+  /** It leaves the hook, and every rock in its way bursts. Resolves when it hits. */
+  private async throwBolt({ rocks, treasure, end }: BoltPath<HookItem>): Promise<void> {
+    this.field = this.field.filter((item) => !rocks.includes(item)); // nothing else can have them now
+    for (const rock of rocks) this.gone.add(rock.id);
+    if (treasure) treasure.charged = true;
+    if (treasure) this.unlit.add(treasure.id);
+    this.miner.jolt();
+    sound.thunder();
+    const tip = { x: this.hook.tipX, y: this.hook.tipY };
+    this.effects.flare(tip.x, tip.y, 90, 0x9bdcff, 300);
+    await this.storm.bolt(() => tip, () => treasure ?? end, { size: 1.8 });
+    rocks.forEach((rock, i) =>
+      this.time.delayedCall(i * 45, () => {
+        this.crumble(rock);
+        this.effects.flare(rock.x, rock.y, rock.radius * 2.4, 0x9bdcff, 260);
+        sound.grab("rock");
+      }),
+    );
+    if (treasure) this.unlit.delete(treasure.id);
   }
 
   // --- Collecting -----------------------------------------------------------------------------
@@ -1326,6 +1457,8 @@ export class GameScene extends Phaser.Scene {
     this.run.gold_rush_items = res.gold_rush_items;
     this.run.effects = res.effects;
     this.run.shrine = res.shrine;
+    this.run.dynamo = res.dynamo;
+    if (res.charged.length > 0) this.dynamoStrikes(res.charged);
     this.run.hauls = res.hauls;
     this.run.first_haul_done = true;
     if (res.time_bonus > 0) this.addTime(res.time_bonus, `+${res.time_bonus}s`, "#80d8ff", HOOK_ORIGIN.x - 90, GROUND_Y - 20, 22);
@@ -1470,7 +1603,7 @@ export class GameScene extends Phaser.Scene {
 
   private get crew() {
     const e = this.run.effects;
-    return { mole: e.mole > 0, golem: e.golem > 0, goose: e.goose_every > 0, pup: e.mimic_rocks > 0, boneEvery: this.rex && !this.bossWon ? e.fetch_bones : 0, pace: 1 + e.companion_speed, lastJob: this.photo !== null && this.hook.state === "swinging" };
+    return { mole: e.mole > 0, golem: e.golem > 0, goose: e.goose_every > 0, pup: e.mimic_rocks > 0, cloud: e.storm_cloud > 0, boneEvery: this.rex && !this.bossWon ? e.fetch_bones : 0, pace: 1 + e.companion_speed, lastJob: this.photo !== null && this.hook.state === "swinging" };
   }
 
   private nearest(which: (item: HookItem) => boolean, distance: (item: HookItem) => number): HookItem | null {
@@ -1910,6 +2043,11 @@ export class GameScene extends Phaser.Scene {
       this.popup("No rock that way", "#ffcc80", HOOK_ORIGIN.x, GROUND_Y - 55, 24);
       return;
     }
+    const bolt = active.action === "thunderbolt" ? this.boltAhead() : null;
+    if (bolt && bolt.rocks.length === 0 && !bolt.treasure) {
+      this.popup("Nothing to strike that way", "#ffcc80", HOOK_ORIGIN.x, GROUND_Y - 55, 24);
+      return;
+    }
     if (active.action === "destroy_carried" && this.hook.carried.some((item) => this.isHeart(item))) {
       this.popup("Not that one: reel it in!", "#ffcc80", HOOK_ORIGIN.x, GROUND_Y - 55, 26);
       return;
@@ -1956,6 +2094,10 @@ export class GameScene extends Phaser.Scene {
         } else body.item_ids = [target!.id];
         landed = this.throwPickaxe(target!);
         break;
+      case "thunderbolt":
+        body.item_ids = [...bolt!.rocks, ...(bolt!.treasure ? [bolt!.treasure] : [])].map((item) => item.id);
+        landed = this.throwBolt(bolt!);
+        break;
     }
 
     void this.send(() => this.api.useActive(this.run.run_id, body)).then((res) => {
@@ -1967,6 +2109,13 @@ export class GameScene extends Phaser.Scene {
         void landed.then(() => {
           this.payRubble(res.paid, res.money, target!);
           this.spawnItems(res.spawned, "pop");
+        });
+        return;
+      }
+      if (bolt) {
+        void landed.then(() => {
+          this.payRubble(res.paid, res.money, bolt.end);
+          this.charge(res.charged, bolt.treasure ? null : () => bolt.end);
         });
         return;
       }
@@ -2153,6 +2302,7 @@ export class GameScene extends Phaser.Scene {
     if (e.first_crit > 0 && !this.run.first_haul_done && !this.run.crits_disabled) status.push("First haul: crit");
     if (e.lucky_seven > 0) status.push(LUCKY_EVERY - 1 - (this.run.hauls % LUCKY_EVERY) === 0 ? "Next haul x3!" : `Lucky Seven ${this.run.hauls % LUCKY_EVERY}/${LUCKY_EVERY}`);
     if (e.static_charges > 0) status.push(`Charge ${this.run.static_charge}/${e.static_charges}`);
+    if (e.dynamo > 0) status.push(`Dynamo ${Math.floor(this.run.dynamo)}/${e.dynamo}`);
     if (e.tithe > 0) status.push(`Shrine $${this.run.shrine}/${SHRINE_PRICE}`);
     let critLine = "";
     if (this.run.crits_disabled) critLine = "No crits";
@@ -2237,6 +2387,9 @@ export class GameScene extends Phaser.Scene {
     this.effects.grand = now.includes("demolitionist");
     const creatures = now.includes("beastmaster") ? this.withinReach.filter((i) => i.motion && this.countsAs(i) === "creature") : [];
     this.auras.update(dt, { transformations: now, state: h.state, tip, carried, creatures, timeStopped: this.timerPaused });
+
+    const charged = [...(this.photo ? [] : this.field), ...carried].filter((item) => item.charged && !this.unlit.has(item.id));
+    this.storm.update(dt, { charged, conductor: now.includes("superconductor") ? { tip, state: h.state } : null });
 
     // Lead Line: dots along where this aim would go.
     const g = this.aimDots.clear();

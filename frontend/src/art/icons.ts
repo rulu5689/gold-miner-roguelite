@@ -333,6 +333,34 @@ const ENHANCEMENTS: Record<string, Draw> = {
     stroke(ctx, "M21 0 A21 21 0 1 1 -21 0 A21 21 0 1 1 21 0", "#7fd0ff", 2.6, 2);
     lightning(ctx, 0, 0, 1.05);
   },
+  chain_lightning: (ctx) => {
+    glow(ctx, 0, 0, 27, "rgba(80,170,255,0.6)", 0.15);
+    drawGem(ctx, -17, 15, 11, "#e5307f", 6);
+    drawDiamond(ctx, 17, -14, 12.5, "#9ff3ff");
+    at(ctx, 0, 0, 1, 0.75, () => lightning(ctx, 0, 0, 0.72));
+  },
+  storm_cloud: (ctx) => {
+    lightning(ctx, -4, 15, 0.62, 0.12);
+    lightning(ctx, 13, 13, 0.42, -0.1);
+    at(ctx, -0.5, -8, 0.62, 0, () => COMPANION_ART.cloudStormy(ctx));
+  },
+  dynamo: (ctx) => {
+    glow(ctx, 0, -2, 30, "rgba(80,170,255,0.6)", 0.2);
+    // A drum wound with copper wire between two poles
+    for (const s of [-1, 1]) shape(ctx, `M${s * 12} -20 H${s * 26} V18 H${s * 12} Q${s * 20} -1 ${s * 12} -20 Z`, ramp(ctx, s * 12, 0, s * 26, 0, ...(s < 0 ? RED : BLUE)), 2.4);
+    solid(ctx, oval(0, -1, 15, 15), slant(ctx, 0, -1, 15, STEEL), 2.6);
+    ctx.strokeStyle = COPPER[2];
+    ctx.lineWidth = 3;
+    for (const dx of [-7, 0, 7]) ctx.stroke(new Path2D(`M${dx - 2} ${-14 + Math.abs(dx) * 0.35} Q${dx + 3} -1 ${dx - 2} ${12 - Math.abs(dx) * 0.35}`));
+    shape(ctx, "M-25 25 L-20 17 H20 L25 25 Z", ramp(ctx, 0, 17, 0, 25, ...WOOD), 2.4);
+    lightning(ctx, 1, -2, 0.74);
+  },
+  thunderbolt: (ctx) => {
+    claw(ctx, -13, -21, 0.95, 0.35, -0.6);
+    for (const [x, y, r] of [[25, -6, 4.4], [-12, 13, 4.8], [20, 25, 5.4], [-2, 25, 3.8]]) rock(ctx, x, y, r, x + 40);
+    glow(ctx, 7, 7, 22, "rgba(80,170,255,0.75)", 0.2);
+    lightning(ctx, 6, 3, 1.02, -0.5);
+  },
   prism_claw: (ctx) => {
     stroke(ctx, "M-30 6 L-8 1", "#ffffff", 3, 1.6);
     ["#ff5a48", "#ffb02e", "#ffe94a", "#6fd44a", "#4aa8ee", "#a65fe0"].forEach((color, i) => stroke(ctx, `M8 ${-1 + i * 1.4} L30 ${-5 + i * 4.4}`, color, 3.6, 0));
@@ -572,6 +600,14 @@ const TRINKETS: Record<string, Draw> = {
     solid(ctx, oval(0, 9, 17, 17), slant(ctx, 0, 9, 17, GOLD), 2.6);
     drawGem(ctx, 0, 9, 12, "#e5304f", 6);
   },
+  storm_bottle: (ctx) => {
+    glow(ctx, 0, 6, 30, "rgba(80,170,255,0.55)", 0.2);
+    shape(ctx, "M-6 -20 H6 V-11 Q22 -5 22 9 Q22 26 0 26 Q-22 26 -22 9 Q-22 -5 -6 -11 Z", "rgba(196,228,250,0.95)", 2.6);
+    lightning(ctx, 0, 15, 0.42);
+    at(ctx, 0, 2, 0.36, 0, () => COMPANION_ART.cloudStormy(ctx));
+    solid(ctx, rounded(-7.5, -28, 15, 9, 2.4), ramp(ctx, -7, 0, 7, 0, ...WOOD), 2.2);
+    glint(ctx, -15, 8, 2, 7, 0.1, 0.9);
+  },
   dynamite_belt: (ctx) => {
     stroke(ctx, "M-26 -3 Q0 11 26 -3", "#6d431c", 10, 2.4);
     for (const [x, y, turn] of [[-18, 1, 0.12], [-6, 5, 0.04], [6, 5, -0.04], [18, 1, -0.12]]) dynamite(ctx, x, y - 2, 0.9, turn);
@@ -634,6 +670,7 @@ const TRANSFORMATIONS: Record<string, Draw> = {
   chronomancer: hat("chronomancerGear", 0.92, 43, 0),
   wanderer: hat("wandererGear", 1.02, 40, 0),
   beastmaster: hat("beastmasterGear", 1.12, 28, -1),
+  superconductor: hat("superconductorGear", 1.02, 41, -1),
 };
 
 /** Pictures that don't belong to an item. */

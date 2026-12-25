@@ -24,6 +24,7 @@ const LAMP = { x: 18, y: -29.6 - HAT_LIFT };
 const SPARKS: Partial<Record<Gear, Point & { tint: number }>> = {
   demolitionistGear: { x: 10, y: -61, tint: 0xffc04a },
   magnetronGear: { x: 0.4, y: -61.5, tint: 0x5cb8ff },
+  superconductorGear: { x: 3, y: -66, tint: 0xaee4ff },
 };
 
 /** How long each cheer takes, and hurling something, seconds. */
