@@ -1,6 +1,6 @@
 """Enhancement register entries (active / passive) and the effects they can have."""
 
-from typing import Literal
+from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
@@ -56,10 +56,19 @@ class Against(BaseModel):
     effect: str
 
 
+#: Effects the game no longer has. Runs saved back then still list them (as every run lists every effect).
+RETIRED_EFFECTS = frozenset({"feed_barrels"})
+
+
 class Effects(BaseModel):
     """Numeric effects, added once per stack. Unknown keys are rejected, so typos fail loudly."""
 
     model_config = ConfigDict(extra="forbid")
+
+    @model_validator(mode="before")
+    @classmethod
+    def drop_retired(cls, data: Any) -> Any:
+        return {k: v for k, v in data.items() if k not in RETIRED_EFFECTS} if isinstance(data, dict) else data
 
     # Hook effects (supported in game)
     reel_speed_mult: float = 0
@@ -223,8 +232,10 @@ class Effects(BaseModel):
     crack_plates: float = 0
     #: Snake Boots: when the Rock Snake hisses, its tail is pinned for this many seconds, instead of a dash.
     pin_tail: float = 0
-    #: Snake Charmer: 1 = the Rock Snake swallows the TNT it passes, and it can go off inside it.
-    feed_barrels: float = 0
+    #: Snake Charmer: every this many seconds the charm confuses the Rock Snake...
+    confuse_every: float = 0
+    #: ...and it stays where it is for this many.
+    confuse_seconds: float = 0
     #: Loose Change: every this many heists the Nugget Burglar goes for coins you toss him.
     bait_every: float = 0
     #: Mimic Pup: every this many seconds the pup runs off with one of King Rex's loose bones.

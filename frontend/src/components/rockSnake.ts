@@ -1,7 +1,9 @@
 import Phaser from "phaser";
 import { ART_SCALE, SNAKE_GLOW } from "../art/textures";
-import { LUMP_SPEED, Slither } from "../game/snake";
+import { UI_SCALE } from "../config";
+import { LUMP_SPEED, Slither, type Charm } from "../game/snake";
 import type { BossState } from "../game/types";
+import { textStyle } from "../ui/style";
 import { drawStunned, type BossBody } from "./bossBody";
 
 const SPINE = 0x2b3324;
@@ -23,7 +25,10 @@ const SMELLS = 420;
 /** Snake Boots: the boot falls from this high, for this long, px and ms. */
 const BOOT_DROP = 460;
 const BOOT_MS = 170;
-const FUSE = 0xff5a1f;
+/** Snake Charmer: the question mark floats this far over its head, px (over the stars, when there are any), above the hook. */
+const MARK_UP = 74;
+const MARK_UP_STARS = 98;
+const MARK_DEPTH = 12;
 
 /**
  * The Rock Snake's body: the glowing spine its stones ride on, its tongue and its rattle, redrawn every
@@ -32,10 +37,10 @@ const FUSE = 0xff5a1f;
 export class RockSnake implements BossBody {
   readonly slither: Slither;
   private readonly g: Phaser.GameObjects.Graphics;
-  /** The glow of a swallowed barrel, over the stones. */
-  private readonly glow: Phaser.GameObjects.Graphics;
-  /** How far behind the head a swallowed barrel is (none: null). */
-  private barrel: number | null = null;
+  /** Over its head while the charm has it confused. */
+  private readonly mark: Phaser.GameObjects.Text;
+  /** How much of the question mark there is: 0 = none, 1 = all of it. */
+  private wonder = 0;
   /** Length of the body as drawn, head to tail: it follows the last stone. */
   private length: number;
   /** Where the lump of a swallowed rock is, px behind the head (none: Infinity). */
@@ -51,31 +56,32 @@ export class RockSnake implements BossBody {
     private readonly scene: Phaser.Scene,
     boss: BossState,
     depth: number,
+    charm: Charm,
   ) {
     if (!boss.snake) throw new Error(`${boss.name} is not a snake`);
-    this.slither = new Slither(boss.snake);
+    this.slither = new Slither(boss.snake, charm);
     this.length = boss.snake.head_gap + boss.layers.reduce((sum, layer) => sum + layer.plates * layer.spacing, 0) - boss.layers[boss.layers.length - 1].spacing + TAIL_END;
     this.g = scene.add.graphics().setDepth(depth);
-    this.glow = scene.add.graphics().setDepth(depth + 1.2).setBlendMode("ADD");
+    this.mark = scene.add.text(0, 0, "?", textStyle(62, "#ffe082", { fontStyle: "bold" })).setOrigin(0.5).setDepth(MARK_DEPTH).setVisible(false);
     this.draw();
   }
 
   /**
-   * Slide on and redraw. `tail`: how far behind the head the last stone is; `food`: what it's going to swallow;
-   * `barrel`: how far it has slid since it swallowed a barrel. Returns how far it got (px).
+   * Slide on and redraw. `tail`: how far behind the head the last stone is; `food`: what it's going to swallow.
+   * Returns how far it got (px).
    */
-  update(dt: number, tail: number, food: readonly { x: number; y: number; radius: number }[] = [], barrel: number | null = null): number {
+  update(dt: number, tail: number, food: readonly { x: number; y: number; radius: number }[] = []): number {
     if (this.dead) return 0;
     this.clock += dt;
     this.hurtLeft -= dt;
     this.shimmerLeft -= dt;
     this.lump += LUMP_SPEED * dt;
-    this.barrel = barrel;
     const target = tail + TAIL_END;
     this.length += Phaser.Math.Clamp(target - this.length, -LENGTH_SPEED * dt, LENGTH_SPEED * dt);
     const moved = this.headless ? 0 : this.slither.update(dt);
     this.draw();
     this.drawFood(food);
+    this.drawMark(dt);
     return moved;
   }
 
@@ -86,15 +92,19 @@ export class RockSnake implements BossBody {
 
   /** How much a part this far behind the head bulges as the lump passes (1 = not at all). */
   bulge(behind: number): number {
-    const barrel = this.barrel === null ? 0 : (0.42 + 0.06 * Math.sin(this.clock * 9)) * Math.exp(-(((behind - this.barrel) / 40) ** 2));
-    return 1 + 0.32 * Math.exp(-(((behind - this.lump) / 42) ** 2)) + barrel;
+    return 1 + 0.32 * Math.exp(-(((behind - this.lump) / 42) ** 2));
+  }
+
+  /** Confused, it cocks its head one way and the other (radians). */
+  get tilt(): number {
+    return this.wonder * 0.3 * Math.sin(this.clock * 3.4);
   }
 
   /** Snake Boots: a boot comes down on the tip of its tail and stays there. `onLand` gets the spot. */
   stampOn(seconds: number, onLand: (x: number, y: number) => void): void {
     if (this.dead) return;
     const tip = this.slither.at(this.length);
-    const boot = this.scene.add.image(tip.x, tip.y - BOOT_DROP, "fx:boot").setOrigin(28 / 80, 72 / 80).setScale(1.75 / ART_SCALE).setDepth(this.glow.depth + 0.1).setAlpha(0);
+    const boot = this.scene.add.image(tip.x, tip.y - BOOT_DROP, "fx:boot").setOrigin(28 / 80, 72 / 80).setScale(1.75 / ART_SCALE).setDepth(this.g.depth + 1.3).setAlpha(0);
     this.scene.tweens.add({ targets: boot, alpha: 1, duration: BOOT_MS * 0.6 });
     this.scene.tweens.add({
       targets: boot,
@@ -136,7 +146,7 @@ export class RockSnake implements BossBody {
       const p = this.slither.at((k / 5) * this.length);
       this.scene.time.delayedCall(200 + k * 110, () => onDust(p.x, p.y));
     }
-    this.scene.tweens.add({ targets: [this.g, this.glow], alpha: 0, delay: 300, duration: 800 });
+    this.scene.tweens.add({ targets: [this.g, this.mark], alpha: 0, delay: 300, duration: 800 });
   }
 
   /** A spot this far in front of the head. */
@@ -173,27 +183,25 @@ export class RockSnake implements BossBody {
       g.fillCircle(b.x, b.y, width(b.behind) * 0.36);
     }
     this.drawRattle(g);
-    this.drawFuse();
     if (this.headless) return;
     if (this.slither.staggered) {
       const { x, y } = this.slither.at(0);
       drawStunned(g, x, y, this.clock, 44);
-    } else this.drawTongue(g);
+    } else if (!this.slither.confused) this.drawTongue(g);
   }
 
-  /** The barrel it swallowed glows right through its body, and throws sparks. */
-  private drawFuse(): void {
-    const g = this.glow.clear();
-    if (this.barrel === null) return;
-    const { x, y } = this.slither.at(this.barrel);
-    const beat = 0.5 + 0.5 * Math.sin(this.clock * 9);
-    for (let k = 0; k < 4; k++) g.fillStyle(FUSE, 0.13 + 0.05 * beat).fillCircle(x, y, 58 - k * 12 + beat * 5);
-    g.lineStyle(4, 0xffb347, 0.5 + 0.4 * beat).strokeCircle(x, y, 44 + beat * 4);
-    for (let k = 0; k < 6; k++) {
-      const t = (this.clock * 1.6 + k / 6) % 1;
-      const a = k * 2.4 + Math.floor(this.clock * 1.6 + k / 6) * 1.7;
-      g.fillStyle(0xffe08a, 1 - t).fillCircle(x + Math.cos(a) * (20 + t * 46), y + Math.sin(a) * (20 + t * 46), 3.2 * (1 - t) + 0.8);
-    }
+  /** Snake Charmer: a question mark pops up over its head, sways, and is gone when it remembers where it was going. */
+  private drawMark(dt: number): void {
+    const confused = this.slither.confused && !this.headless;
+    this.wonder = Phaser.Math.Clamp(this.wonder + (confused ? dt : -dt) / 0.16, 0, 1);
+    this.mark.setVisible(this.wonder > 0);
+    if (this.wonder === 0) return;
+    const { x, y } = this.slither.at(0);
+    const up = this.slither.staggered ? MARK_UP_STARS : MARK_UP;
+    this.mark
+      .setPosition(x, y - up + 5 * Math.sin(this.clock * 5))
+      .setRotation(0.16 * Math.sin(this.clock * 3.4))
+      .setScale(UI_SCALE * (confused ? Phaser.Math.Easing.Back.Out(this.wonder) : this.wonder));
   }
 
   /** A ring around every rock it's going to swallow, brighter as it gets close. */

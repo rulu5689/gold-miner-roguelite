@@ -7,7 +7,7 @@ import { DEFAULT_HOOK_PARAMS } from "../src/game/hookParams";
 import { meetingSpot } from "../src/game/lead";
 import { firstRockInLine, golemArms } from "../src/game/pickaxe";
 import { buildsFor } from "../src/game/practice";
-import { hasPassed, Slither } from "../src/game/snake";
+import { Slither } from "../src/game/snake";
 import type { BossState, BurglarState, SnakeState } from "../src/game/types";
 
 const golem = { x: 936, y: 640, snake: null, burglar: null, fossil: null } as unknown as BossState;
@@ -81,10 +81,37 @@ describe("Snake Boots and Snake Charmer", () => {
     expect(s.travelled).toBeLessThan(110);
   });
 
-  it("a swallowed barrel is out once the last stone has passed it", () => {
-    expect(hasPassed(1000, 1900, 950)).toBe(false);
-    expect(hasPassed(1000, 1990, 950)).toBe(false);
-    expect(hasPassed(1000, 2000, 950)).toBe(true);
+  it("the charm confuses it every so often: it stops for a while, and moves on by itself", () => {
+    const s = new Slither(snake, { every: 15, seconds: 3 });
+    const stops: number[] = [];
+    let still = 0;
+    for (let t = 0; t < 60; t += 1 / 60) {
+      const before = s.confused;
+      if (s.update(1 / 60) === 0) still += 1 / 60;
+      if (s.confused && !before) stops.push(t);
+    }
+    [15, 30, 45].forEach((at, i) => expect(stops[i]).toBeCloseTo(at, 1));
+    expect(still).toBeCloseTo(9, 0);
+  });
+
+  it("confused, it can't dash", () => {
+    const s = new Slither(snake, { every: 5, seconds: 2 });
+    run(s, 4.9);
+    s.dash();
+    run(s, 0.2);
+    expect(s.confused).toBe(true);
+    s.dash();
+    expect(s.dashing).toBe(false);
+    run(s, 2);
+    const from = s.travelled;
+    run(s, 1);
+    expect(s.travelled - from).toBeCloseTo(100, 0);
+  });
+
+  it("without the charm it never stops", () => {
+    const s = new Slither(snake);
+    run(s, 60);
+    expect(s.travelled).toBeCloseTo(6000, 0);
   });
 });
 

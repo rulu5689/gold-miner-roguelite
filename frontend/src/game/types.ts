@@ -117,7 +117,8 @@ export interface Effects {
   // Against one boss
   crack_plates: number;
   pin_tail: number;
-  feed_barrels: number;
+  confuse_every: number;
+  confuse_seconds: number;
   bait_every: number;
   fetch_bones: number;
   rope_snap: number;
@@ -242,8 +243,6 @@ export interface FieldItem {
   bone?: string | null;
   /** Rock Hammer cracked this golem plate: it crumbles when the hook touches it. */
   cracked?: boolean;
-  /** Snake Charmer: the boss snake swallowed this barrel after sliding this far. It lies still while the body slides over it. */
-  swallowed_at?: number | null;
 }
 
 /** One ring of a boss's armour plates, or one stretch of stones along a snake. */

@@ -52,15 +52,6 @@ FIRST_FOOD_AHEAD = (650, 2200)
 NEAR_BARREL = 66
 #: Slack when checking that the head has reached a rock (px).
 MOUTH_SLACK = 15
-#: Snake Charmer: it swallows TNT this close to its head (the barrels stand TNT_OFF_PATH beside its path)...
-SNATCH_REACH = TNT_OFF_PATH + 30
-#: ...which makes a lump in its body, this much bigger than the barrel (px): a hook that touches the snake there
-#: sets it off.
-LUMP_EXTRA = 24
-#: Inside its body a blast has nowhere to go but along it: it reaches this many times as far.
-INSIDE_BLAST = 1.4
-#: The barrel is out again once the last stone is this far past it.
-PAST_TAIL = 45
 #: Rock Hammer cracks plates up to this many times the distance between neighbours away.
 NEXT_TO = 1.3
 #: Rocks a snake spits land between these heights.
@@ -111,12 +102,6 @@ def move_to(run: RunState, travelled: float | None = None) -> None:
     for item in run.items:
         if item.behind is not None:
             item.x, item.y = point_at(snake.path, snake.path_step, snake.travelled - item.behind)
-    row = riding(run)
-    tail = row[-1].behind if row else snake.head_gap
-    for barrel in run.items:
-        if barrel.swallowed_at is not None and snake.travelled - barrel.swallowed_at > tail + PAST_TAIL:
-            barrel.swallowed_at = None
-            barrel.radius -= LUMP_EXTRA
 
 
 def riding(run: RunState) -> list[FieldItem]:
@@ -147,8 +132,6 @@ def eat(run: RunState, rock_id: int, content: GameContent) -> tuple[list[int], l
     rock = next((i for i in run.items if i.id == rock_id), None)
     if rock is None or state.defeated or heart_exposed(run):
         return [], []  # a blast got it first, or it's too late to eat
-    if rock.mineral_id == TNT and run.effects.feed_barrels > 0:
-        return [], _swallow(run, rock)
     if rock.mineral_id not in state.snake.eats:
         raise BossRuleError("The snake doesn't eat that")
     reach = content.minerals_by_id[state.heart].radius + rock.radius + MOUTH_SLACK
@@ -161,19 +144,6 @@ def eat(run: RunState, rock_id: int, content: GameContent) -> tuple[list[int], l
     spacing = {layer.plate: layer.spacing for layer in state.layers}
     behind = row[-1].behind + spacing[row[-1].mineral_id] if row else state.snake.head_gap
     return [rock.id], _grow_stones(run, content, [(state.layers[-1].plate, behind)])
-
-
-def _swallow(run: RunState, barrel: FieldItem) -> list[FieldItem]:
-    """Snake Charmer: it takes a barrel for food. From now on the barrel is a lump inside it, and the body slides
-    over it until the tail is past. One at a time."""
-    if math.hypot(barrel.x - run.boss.x, barrel.y - run.boss.y) > SNATCH_REACH:
-        raise BossRuleError("The snake isn't there yet")
-    if any(i.swallowed_at is not None for i in run.items):
-        return []
-    barrel.x, barrel.y = run.boss.x, run.boss.y
-    barrel.radius += LUMP_EXTRA
-    barrel.swallowed_at = run.boss.snake.travelled
-    return [barrel]
 
 
 def crack_around(run: RunState, plate: FieldItem) -> list[int]:

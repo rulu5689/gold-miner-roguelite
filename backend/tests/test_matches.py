@@ -9,7 +9,6 @@ from app.engine import boss_engine, burglar, fossil, game_engine
 from app.engine.boss_engine import BossRuleError
 from app.engine.game_engine import GameRuleError
 from app.engine.level_engine import item_reachable
-from app.engine.snake_path import point_at
 from app.main import app
 from app.services.content import game_content
 
@@ -48,7 +47,7 @@ def attack(run, action: str):
 def test_every_boss_has_two_matches_and_they_all_do_something_else_too():
     for boss in BOSSES:
         assert len([i for i in ITEMS.values() if i.against.boss == boss]) == 2
-    only_here = {"crack_plates", "pin_tail", "feed_barrels", "bait_every", "fetch_bones", "rope_snap"}
+    only_here = {"crack_plates", "pin_tail", "confuse_every", "confuse_seconds", "bait_every", "fetch_bones", "rope_snap"}
     for item in ITEMS.values():
         assert item.effects.used_fields() - only_here or getattr(item, "action", None)
         assert item.effects.value_mult == 0 and item.effects.extra_items == 0
@@ -158,75 +157,22 @@ def test_snake_boots_pin_the_tail_when_it_wants_to_dash():
     assert attack(fight("rock_snake", "snake_boots"), "dash").action == "pinned"
 
 
-def beside_a_barrel(run):
-    """Slide the snake on until its head is next to a barrel."""
-    snake, barrel = run.boss.snake, of_kind(run, "tnt_barrel")[0]
-    n = len(snake.path)
-    nearest = min(range(n), key=lambda i: math.dist(snake.path[i], (barrel.x, barrel.y)))
-    boss_engine.move_to(run, (n + nearest) * snake.path_step)
-    return barrel
-
-
 def test_the_boots_make_it_hiss_where_it_would_spit_rocks():
     assert attack(fight("rock_snake", "snake_boots"), "throw").action == "pinned"
     plain = attack(fight("rock_snake"), "throw")
     assert plain.action == "throw" and plain.spawned
 
 
-def test_a_charmed_snake_swallows_the_barrel_it_passes():
-    for seed in SEEDS:
-        run = fight("rock_snake", "snake_charmer", seed=seed)
-        barrel = beside_a_barrel(run)
-        radius = barrel.radius
-        meal = game_engine.boss_eats(run, barrel.id, content)
-        assert meal.destroyed == [] and [i.id for i in meal.spawned] == [barrel.id]
-        assert (barrel.x, barrel.y) == (run.boss.x, run.boss.y)
-        assert barrel.radius > radius and item_reachable(barrel)
-        # The body slides over it, and once the tail has passed it's an ordinary barrel again
-        at = run.boss.snake.travelled
-        boss_engine.move_to(run, at + 300)
-        assert barrel.swallowed_at == at
-        boss_engine.move_to(run, at + 3000)
-        assert barrel.swallowed_at is None and barrel.radius == radius
+def test_the_charm_confuses_the_snake_now_and_then():
+    plain, charmed = fight("rock_snake").effects, fight("rock_snake", "snake_charmer").effects
+    assert plain.confuse_every == plain.confuse_seconds == 0
+    assert 0 < charmed.confuse_seconds < charmed.confuse_every / 2  # it still moves most of the time
 
 
-def test_blowing_the_snake_up_from_inside_takes_more_than_from_beside():
-    inside, beside = [], []
-    for seed in SEEDS:
-        for charmed, counts in ((True, inside), (False, beside)):
-            run = fight("rock_snake", "snake_charmer", seed=seed)
-            barrel = beside_a_barrel(run)
-            if charmed:
-                game_engine.boss_eats(run, barrel.id, content)
-            blast = game_engine.explode(run, barrel.id, content, run.boss.snake.travelled + 500)
-            counts.append(len(blast.destroyed))
-    assert sum(inside) > 1.2 * sum(beside)
-    assert min(inside) >= 6
-
-
-def test_it_swallows_one_barrel_at_a_time_only_when_charmed_and_only_up_close():
+def test_a_charmed_snake_leaves_tnt_alone():
     run = fight("rock_snake", "snake_charmer")
-    barrel = beside_a_barrel(run)
-    x, y = run.boss.x, run.boss.y
-    second = boss_engine._new_items(run, content, "tnt_barrel", [(x + 50, y)], exact=True)[0]
-    game_engine.boss_eats(run, barrel.id, content)
-    assert game_engine.boss_eats(run, second.id, content).spawned == [] and second.swallowed_at is None
-    run = fight("rock_snake")
-    with pytest.raises(BossRuleError):
-        game_engine.boss_eats(run, beside_a_barrel(run).id, content)
-    run = fight("rock_snake", "snake_charmer")
-    beside_a_barrel(run)
-    far = max(of_kind(run, "tnt_barrel"), key=lambda b: math.dist((b.x, b.y), (run.boss.x, run.boss.y)))
-    with pytest.raises(BossRuleError):
-        game_engine.boss_eats(run, far.id, content)
-
-
-def test_a_swallowed_barrel_lies_on_the_path_it_was_swallowed_on():
-    run = fight("rock_snake", "snake_charmer")
-    barrel = beside_a_barrel(run)
-    game_engine.boss_eats(run, barrel.id, content)
-    snake = run.boss.snake
-    assert (barrel.x, barrel.y) == pytest.approx(point_at(snake.path, snake.path_step, barrel.swallowed_at))
+    with pytest.raises(BossRuleError, match="doesn't eat"):
+        game_engine.boss_eats(run, of_kind(run, "tnt_barrel")[0].id, content)
 
 
 # --- Nugget Burglar -----------------------------------------------------------------------------

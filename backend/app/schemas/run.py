@@ -51,9 +51,6 @@ class FieldItem(BaseModel):
     hooked: bool = False
     #: Rock Hammer cracked this golem plate: it crumbles when the hook touches it.
     cracked: bool = False
-    #: Snake Charmer: a boss snake swallowed this barrel after sliding this far (px). It stays where it is while
-    #: the body slides over it, and is None again once the tail has passed.
-    swallowed_at: float | None = None
 
 
 class RunState(BaseModel):

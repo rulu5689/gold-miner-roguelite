@@ -255,13 +255,13 @@ Some items that earn little are exactly right against one boss. None of them add
 | Rock Golem | Rock Hammer (trinket) | Pull off an outer plate and the two beside it crack: they crumble at a touch, and the hook flies on | 58% → 75% |
 | Rock Golem | Pickaxe Throw | Stick it in his shoulder (it lights up when you aim at it) and that arm sits out 4 attacks | 58% → 69% |
 | Rock Snake | Snake Boots (trinket) | It hates them and hisses where it would spit rocks; you stamp on its tail, and while it's held (3.5 s) a stone you pull out takes the next one with it | 69% → 83% |
-| Rock Snake | Snake Charmer | It swallows a TNT barrel it passes; hit the glowing lump to blow it up from inside | 69% → 84% |
+| Rock Snake | Snake Charmer | Every 15 seconds the charm confuses it: it stops for 4 seconds with a question mark over its head, and doesn't attack | 57% → 62% |
 | Nugget Burglar | Loose Change (trinket) | Every third time he comes out you toss him some coins near the winch, and he takes his time over them | 55% → 76% |
 | Nugget Burglar | Lead Line | Also shows where he'll be when the hook gets there | 58% → 73% |
 | King Rex | Rubber Band (trinket) | He'd rather bite your rope than swat it, and from further away; it snaps back, and while he's dazed (3 s) a bone you pull off takes the next one with it | 51% → 75% |
 | King Rex | Mimic Pup | Digs up the bones that TNT shook off him and runs away with them before he can call them back | 57% → 70% |
 
-Measured with the bot of [How hard is a boss?](#how-hard-is-a-boss), 48-100 fights each and each pair with the same build and the same aim (for the Burglar, and the Rubber Band, a bot that misjudges moving targets badly, as most people do). For Lead Line, the bot with the item aims where the ghost shows. Expect ±7 points of luck. The rules are in the `against` field of the item (`trinkets.json`, `enhancements.json`) and the effects `crack_plates`, `pin_tail`, `feed_barrels`, `bait_every`, `rope_snap`, `fetch_bones`, and `disarm` in Pickaxe Throw's `params`.
+Measured with the bot of [How hard is a boss?](#how-hard-is-a-boss), 48-200 fights each and each pair with the same build and the same aim (for the Burglar, Snake Charmer and the Rubber Band, a bot that misjudges moving targets badly, as most people do). For Lead Line, the bot with the item aims where the ghost shows. Expect ±7 points of luck. Snake Charmer's 4 seconds are what one good shot takes: a full swing is 2.6 seconds, plus a moment to react and the flight. The rules are in the `against` field of the item (`trinkets.json`, `enhancements.json`) and the effects `crack_plates`, `pin_tail`, `confuse_every`, `confuse_seconds`, `bait_every`, `rope_snap`, `fetch_bones`, and `disarm` in Pickaxe Throw's `params`.
 
 ### The market after a boss
 
@@ -557,7 +557,7 @@ Endpoints (full list at `/docs`):
 | `POST /game/runs/{id}/gold-rain` | Gold Rain Totem: returns the nuggets that fell |
 | `POST /game/runs/{id}/explode` | Hook touched barrel `{"item_id"}`; returns destroyed rock ids (and Demolitionist nuggets) |
 | `POST /game/runs/{id}/boss` | The boss's next attack; returns what it did and the items it spawned |
-| `POST /game/runs/{id}/eat` | A boss snake reached a rock on its path (or, with Snake Charmer, a TNT barrel), or King Rex calls a loose bone back `{"item_id", "boss_at"}`; returns the rock or bone that's gone and the stone or bone he has now, if any |
+| `POST /game/runs/{id}/eat` | A boss snake reached a rock on its path, or King Rex calls a loose bone back `{"item_id", "boss_at"}`; returns the rock or bone that's gone and the stone or bone he has now, if any |
 | `POST /game/runs/{id}/steal` | A burglar boss stuffed a nugget into his sack `{"item_id", "boss_at"}`; returns the nugget if he got it, and what's in his sack |
 | `POST /game/runs/{id}/hit` | The hook hit a burglar boss `{"boss_at"}`; returns the nuggets that fell out of his sack |
 | `POST /game/runs/{id}/finish-level` | Time is up; returns pass/fail, the next level and 3 upgrade choices, and after a boss the market (`run.market`: offers, prices, what can be spent) |

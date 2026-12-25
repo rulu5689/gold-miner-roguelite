@@ -255,6 +255,23 @@ def test_what_left_the_game_leaves_saved_runs_too():
     assert back["hook"]["aim_line"] == 1 and back["money"] == run["money"] and len(back["items"]) == len(run["items"])
 
 
+def test_a_run_saved_with_an_effect_that_left_the_game_still_loads():
+    from app.engine import game_engine
+    from app.schemas.run import RunState
+
+    run = game_engine.new_run("old", 9, game_content())
+    run.money = run.target
+    game_engine.finish_level(run, game_content())  # the cards on offer list every effect too
+    data = run.model_dump(mode="json")
+    assert data["upgrade_choices"]
+    for effects in (data["effects"], *(card["effects"] for card in data["upgrade_choices"])):
+        effects["feed_barrels"] = 1
+    assert RunState.model_validate(data) == run
+    data["effects"]["a_typo"] = 1
+    with pytest.raises(ValueError):
+        RunState.model_validate(data)
+
+
 def test_a_removed_card_is_not_offered_any_more():
     run = client.post("/game/runs", json={"seed": 9}).json()
     state = game_service.store.get(run["run_id"])

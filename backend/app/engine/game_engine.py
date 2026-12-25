@@ -565,8 +565,7 @@ def explode(run: RunState, item_id: int, content: GameContent, boss_at: float | 
         raise GameRuleError("Item is not an explosive")
     boss_engine.move_to(run, boss_at)
     run.items.remove(barrel)
-    radius = mineral.explosion_radius * (1 if barrel.swallowed_at is None else boss_engine.INSIDE_BLAST)
-    return _blast(run, barrel.x, barrel.y, radius, content)
+    return _blast(run, barrel.x, barrel.y, mineral.explosion_radius, content)
 
 
 def shatter(run: RunState, item_id: int, content: GameContent) -> list[FieldItem]:

@@ -275,6 +275,16 @@ class Sound {
     this.tone(170, 0.14, { type: "triangle", gain: 0.12, to: 90 });
   }
 
+  /** Snake Charmer: a few notes on the flute. */
+  charm(): void {
+    const tune: [freq: number, at: number, seconds: number][] = [[659, 0, 0.18], [698, 0.15, 0.13], [831, 0.26, 0.34], [698, 0.56, 0.14], [659, 0.68, 0.5]];
+    for (const [freq, at, seconds] of tune) {
+      this.tone(freq, seconds, { type: "triangle", gain: 0.15, at, attack: 0.035 });
+      this.tone(freq * 2, seconds, { type: "sine", gain: 0.035, at, attack: 0.05 });
+      this.noise(seconds, { type: "bandpass", freq: freq * 2, q: 3, gain: 0.025, attack: 0.03, at });
+    }
+  }
+
   /** Snake Boots: a big boot comes down. */
   stomp(): void {
     this.noise(0.16, { type: "lowpass", freq: 700, to: 160, gain: 0.45, attack: 0.002 });

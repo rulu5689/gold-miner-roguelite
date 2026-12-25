@@ -42,7 +42,7 @@ import { RockSnake } from "../components/rockSnake";
 import { bossRadius, bossWords, guardsHeart, isFood, isPlate, isSolid, neighbour, stripGoal, stripProgress } from "../game/boss";
 import { BELLY, closeUpTail, countOn, hasRoomFor, isLooseBone, isOn, isTucked } from "../game/fossil";
 import { nearestOn, pulledAside } from "../game/rope";
-import { closeUp, hasPassed, INSIDE_BLAST, LUMP_EXTRA, LUMP_SPEED, SNATCH_REACH } from "../game/snake";
+import { closeUp, LUMP_SPEED } from "../game/snake";
 import { nextScene, takeNewUpgrades } from "./flow";
 
 /** A field item plus the flags the hook needs. */
@@ -211,8 +211,6 @@ export class GameScene extends Phaser.Scene {
   private tearing = 0;
   /** How far he has pulled the rope over to his mouth, 0 to 1. */
   private bitten = 0;
-  /** Snake Charmer: a barrel is on its way into the snake. */
-  private swallowing = false;
   /** A piece came along with the one the hook grabbed (once per throw). */
   private cameAlong = false;
   /** King Rex bit this throw's rope, and it snapped back at him. */
@@ -285,7 +283,7 @@ export class GameScene extends Phaser.Scene {
     this.bossBody = this.golem = this.snake = this.goblin = this.rex = null;
     this.sniff = this.mending = this.ropeHeld = this.tearing = this.bitten = 0;
     this.growing.clear();
-    this.swallowing = this.counting = false;
+    this.counting = false;
     this.bossClock = saved?.boss_clock ?? 0;
     this.platesSeen = -1;
     this.heartOpen = false;
@@ -318,13 +316,11 @@ export class GameScene extends Phaser.Scene {
       this.bossBody = this.goblin = new Goblin(this, this.run.boss, size, ITEM_DEPTH, CREATURE_DEPTH + 0.5);
       if (!this.saved) this.bossClock = this.run.boss.action_every - FIRST_HEIST_SECONDS;
     } else if (this.run.boss?.fossil) this.bossBody = this.rex = new KingRex(this, this.run.boss, ITEM_DEPTH);
-    else if (this.run.boss?.snake) this.bossBody = this.snake = new RockSnake(this, this.run.boss, CREATURE_DEPTH - 0.5);
+    else if (this.run.boss?.snake) this.bossBody = this.snake = new RockSnake(this, this.run.boss, CREATURE_DEPTH - 0.5, { every: this.run.effects.confuse_every, seconds: this.run.effects.confuse_seconds });
     else if (this.run.boss) this.bossBody = this.golem = new Golem(this, this.run.boss.x, this.run.boss.y, ITEM_DEPTH - 2);
     for (const item of this.field) this.sprites.set(item.id, this.makeSprite(item));
     ARMS.forEach((arm, i) => this.run.boss && this.run.boss.arms_out[i] > 0 && this.golem?.stick(arm)); // a level that's being continued
     this.golem?.setArms(this.run.boss!.arms_out);
-    const barrel = this.inside();
-    if (barrel) this.dressBarrel(barrel, true);
     this.moveRex(0);
 
     const params = levelHook(this.run.hook, this.run.boss !== null);
@@ -725,71 +721,24 @@ export class GameScene extends Phaser.Scene {
     const food = this.field.filter((item) => isFood(boss, item));
     this.snake.headless = !head;
     const tail = stones.reduce((far, item) => Math.max(far, item.behind!), 0);
-    const barrel = this.inside();
-    const { travelled } = this.snake.slither;
-    if (barrel && hasPassed(barrel.swallowed_at!, travelled, tail)) this.leaveBehind(barrel);
-    const hungry = this.run.effects.feed_barrels > 0 && !barrel && !this.swallowing;
-    const barrels = hungry ? this.field.filter((item) => this.mineral(item).category === "explosive") : [];
-    closeUp(boss, stones, this.snake.update(dt, tail, [...food, ...barrels], barrel?.swallowed_at != null ? travelled - barrel.swallowed_at : null));
+    const { confused } = this.snake.slither;
+    closeUp(boss, stones, this.snake.update(dt, tail, food));
+    if (this.snake.slither.confused && !confused) this.confuseSnake();
     for (const item of head ? [head, ...stones] : stones) {
       const { x, y, heading } = this.snake.slither.at(item.behind!);
       item.x = x;
       item.y = y;
-      const sprite = this.sprites.get(item.id)?.setPosition(x, y).setRotation(heading);
+      const sprite = this.sprites.get(item.id)?.setPosition(x, y).setRotation(heading + (item === head ? this.snake.tilt : 0));
       if (item !== head && !this.growing.has(item.id)) sprite?.setScale(this.snake.bulge(item.behind!) / ART_SCALE);
     }
     if (!head || this.heartOpen) return; // stunned: no appetite
     for (const rock of food) if (Math.hypot(rock.x - head.x, rock.y - head.y) <= head.radius + rock.radius) this.snakeEats(rock, head);
-    const next = barrels.find((item) => Math.hypot(item.x - head.x, item.y - head.y) <= SNATCH_REACH);
-    if (next) this.snakeSnatches(next, head);
   }
 
-  // --- Snake Charmer: TNT inside the snake -------------------------------------------------------
-
-  /** The barrel it swallowed: it lies where it was swallowed, and the body slides over it. */
-  private inside(): HookItem | undefined {
-    return this.field.find((item) => item.swallowed_at != null);
-  }
-
-  /** It takes a barrel for food. */
-  private snakeSnatches(barrel: HookItem, head: HookItem): void {
-    const snake = this.snake!;
-    this.swallowing = true;
-    this.field = this.field.filter((item) => item !== barrel); // the hook can't have it for a moment
-    const sprite = this.sprites.get(barrel.id);
-    if (sprite) this.tweens.add({ targets: sprite, x: head.x, y: head.y, angle: 200, scale: 0.5 / ART_SCALE, duration: 170, ease: "Quad.in" });
-    snake.gulp();
-    sound.grab("rock");
-    const at = this.bossAt;
-    void this.send(() => this.api.eat(this.run.run_id, barrel.id, at)).then(({ spawned: [swallowed] }) => {
-      this.swallowing = false;
-      if (this.bossWon || this.ended || this.gone.has(barrel.id)) return;
-      if (!swallowed) {
-        // It lost its appetite just now
-        this.field.push(barrel);
-        if (sprite) this.tweens.add({ targets: sprite, x: barrel.x, y: barrel.y, angle: 0, scale: 1 / ART_SCALE, duration: 200 });
-        return;
-      }
-      this.field.push(this.toHookItem(swallowed));
-      this.dressBarrel(swallowed, true);
-      this.popup("Gulp! TNT inside: hit the lump!", "#ffb74d", swallowed.x, swallowed.y - 74, 24);
-    });
-  }
-
-  /** The tail has passed it: just a barrel again. */
-  private leaveBehind(barrel: HookItem): void {
-    barrel.swallowed_at = null;
-    barrel.radius -= LUMP_EXTRA;
-    this.dressBarrel(barrel, false);
-    this.effects.dust(barrel.x, barrel.y, 0x8d6e63, 10);
-  }
-
-  /** Inside the snake a barrel shimmers through the stones on top of it. */
-  private dressBarrel({ id, x, y }: FieldItem, inside: boolean): void {
-    const sprite = this.sprites.get(id);
-    if (!sprite) return;
-    this.tweens.killTweensOf(sprite);
-    sprite.setPosition(x, y).setAngle(0).setScale((inside ? 0.9 : 1) / ART_SCALE).setAlpha(inside ? 0.62 : 1).setDepth(inside ? CREATURE_DEPTH + 0.65 : ITEM_DEPTH);
+  /** Snake Charmer: a tune, and it has forgotten where it was going. */
+  private confuseSnake(): void {
+    sound.charm();
+    this.miner.jolt();
   }
 
   /** The snake swallows a rock; if it had lost any stones, one grows at its tail once the lump gets there. */
@@ -1692,7 +1641,7 @@ export class GameScene extends Phaser.Scene {
     const boss = this.run.boss;
     if (!boss || this.bossWon || this.timerPaused) return;
     if (this.goblin && (this.goblin.caught || this.goblin.heist.phase !== "hidden" || this.goblin.heist.waiting)) return;
-    if (this.rex?.dazed) return;
+    if (this.rex?.dazed || this.snake?.slither.confused) return;
     this.bossClock += dt;
     if (this.bossClock < boss.action_every) return;
     this.bossClock -= boss.action_every;
@@ -1879,9 +1828,7 @@ export class GameScene extends Phaser.Scene {
     // Only the barrel leaves the hook; anything else carried stays (unless the blast destroys it).
     this.hook.drop([barrel]);
     this.removeSprite(barrel.id);
-    const inside = barrel.swallowed_at != null;
-    const radius = (this.mineral(barrel).explosion_radius ?? 0) * (1 + this.run.effects.blast_mult) * (inside ? INSIDE_BLAST : 1);
-    if (inside) this.popup("BOOM! From the inside!", "#ffb74d", barrel.x, barrel.y - 84, 34);
+    const radius = (this.mineral(barrel).explosion_radius ?? 0) * (1 + this.run.effects.blast_mult);
     this.effects.explosion(barrel.x, barrel.y, radius);
     this.tracker.add("barrels");
     const at = this.bossAt;
