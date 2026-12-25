@@ -1,8 +1,8 @@
 import type Phaser from "phaser";
 import { clickTrinket, inBag } from "../game/trinkets";
 import type { RunState, Trinket } from "../game/types";
-import { icon } from "./icon";
-import { panel, RARITY_COLOR, textStyle, UI_FONT } from "./style";
+import { gradeColor, icon } from "./icon";
+import { panel, textStyle, UI_FONT } from "./style";
 import { forTouch, TOUCH } from "./touch";
 
 export const TRINKET_BAR_W = 1160;
@@ -194,7 +194,7 @@ export class TrinketBar {
   private chip(id: string, x: number, y: number, w: number, h: number, size: number): void {
     const { scene } = this;
     const active = this.run.equipped.includes(id);
-    const color = RARITY_COLOR[this.options.defs.get(id)?.rarity ?? "common"];
+    const color = gradeColor(this.options.defs.get(id));
     const g = scene.add.graphics();
     const paint = (focused: boolean) => {
       const held = id === this.picked;

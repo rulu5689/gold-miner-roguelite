@@ -11,7 +11,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 
 from app.core.rng import make_rng
-from app.engine import boss_engine, burglar, fossil, market
+from app.engine import boss_engine, burglar, fossil, grades, market
 from app.engine.difficulty_engine import LEVEL_DURATION_SECONDS
 from app.engine.game_content import GameContent
 from app.engine.level_engine import FIELD_AREA, WORLD_WIDTH, LevelLayout, build_level, into_reach, pick_archetype, shatter_positions
@@ -28,7 +28,7 @@ from app.engine.upgrade_engine import (
 )
 from app.schemas.mineral import Mineral
 from app.schemas.run import FieldItem, Motion, RunState
-from app.schemas.trinket import RARITIES, Trinket
+from app.schemas.trinket import Trinket
 from app.schemas.upgrade import Enhancement
 
 #: Chance that a golden chest holds a trinket instead of gold, with no trinkets yet...
@@ -781,7 +781,7 @@ def finish_level(run: RunState, content: GameContent) -> LevelEnd:
         spare = run.money - run.target
         run.target += _plan(content).quota(run.level)  # cumulative: surplus carries over
         run.upgrade_choices = offer_upgrades(
-            run.seed, run.level, run.upgrades, content.upgrades, run.hook_form, run.crits_disabled
+            run.seed, run.level, run.upgrades, content.upgrades, content.grades.upgrades, run.hook_form, run.crits_disabled
         )
         if run.upgrade_choices:
             run.status = "choosing_upgrade"
@@ -811,7 +811,7 @@ def _open_market(run: RunState, purse: int, content: GameContent) -> None:
     """A boss is beaten: a few enhancements are for sale that aren't among the ones to choose from."""
     free = {u.id for u in run.upgrade_choices}
     rng = make_rng(run.seed, run.level, "market")
-    goods = goods_for_sale([u for u in _available(run, content) if u.id not in free], content.market.offers, rng)
+    goods = goods_for_sale([u for u in _available(run, content) if u.id not in free], content.market.offers, content.grades.upgrades, rng)
     run.market = market.open_market(goods, content.market, _plan(content).quota(run.level), purse, rng)
 
 
@@ -850,7 +850,7 @@ def _drop_useless_choices(run: RunState, content: GameContent) -> None:
     kept = [u for u in run.upgrade_choices if u.id in ids]
     kept_ids = {u.id for u in kept}
     rng = make_rng(run.seed, run.level, "upgrades", "after market")
-    run.upgrade_choices = kept + draw_upgrades([u for u in usable if u.id not in kept_ids], CHOICES_PER_LEVEL - len(kept), rng)
+    run.upgrade_choices = kept + draw_upgrades([u for u in usable if u.id not in kept_ids], CHOICES_PER_LEVEL - len(kept), content.grades.upgrades, rng)
 
 
 def equip_trinkets(run: RunState, trinket_ids: list[str], content: GameContent) -> None:
@@ -1088,21 +1088,9 @@ def trinket_pool(run: RunState, content: GameContent) -> list[Trinket]:
 
 
 def draw_trinket(run: RunState, content: GameContent, rng: random.Random) -> Trinket | None:
-    """A trinket you don't have yet; None if you own them all. How rare it is comes first, drawn from every
-    trinket in the run, so the good ones don't get likelier as you use up the common ones. If you own all
-    of that rarity, it's one from below (from above only when there's nothing left below)."""
-    everything = unlocked_trinkets(run, content)
+    """A trinket you don't have yet, the stronger the rarer; None if you own them all."""
     pool = trinket_pool(run, content)
-    if not pool:
-        return None
-    rank = RARITIES.index(_weighted(everything, rng).rarity)
-    order = [*reversed(RARITIES[: rank + 1]), *RARITIES[rank + 1 :]]
-    rarity = next(r for r in order if any(t.rarity == r for t in pool))
-    return _weighted([t for t in pool if t.rarity == rarity], rng)
-
-
-def _weighted(trinkets: list[Trinket], rng: random.Random) -> Trinket:
-    return rng.choices(trinkets, weights=[t.drop_weight for t in trinkets], k=1)[0]
+    return grades.draw(pool, content.grades.trinkets, rng) if pool else None
 
 
 def _clamp(x: float, y: float) -> tuple[float, float]:

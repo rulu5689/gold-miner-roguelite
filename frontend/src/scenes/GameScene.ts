@@ -33,7 +33,7 @@ import { saveProfile } from "../game/profile";
 import { motionAt } from "../game/motion";
 import type { BurglarState, CollectResult, CompanionResult, FieldItem, GrabResult, Mineral, RunState, Transformation, Trinket, Upgrade } from "../game/types";
 import { ActiveButton, Hud, pauseButton } from "../ui/hud";
-import { kindColor, rarityColor } from "../ui/icon";
+import { gradeColor, kindColor } from "../ui/icon";
 import { aim, FrameWatch, setGraphics, sharpness } from "../ui/screen";
 import { panel, textStyle } from "../ui/style";
 import type { BossBody } from "../components/bossBody";
@@ -1530,7 +1530,7 @@ export class GameScene extends Phaser.Scene {
       this.trinketDefs.set(res.trinket.id, res.trinket);
       this.showBuild();
       const { id } = res.trinket;
-      this.show.trinket(id, rarityColor(res.trinket), this.hud.iconSpot(id), () => this.hud.hop(id));
+      this.show.trinket(id, gradeColor(res.trinket), this.hud.iconSpot(id), () => this.hud.hop(id));
     }
     if (res.charges_added > 0) for (const id of Object.keys(this.run.active_charges)) this.run.active_charges[id] += res.charges_added;
     if (res.refilled) this.run.active_charges[res.refilled] = (this.run.active_charges[res.refilled] ?? 0) + 1;
@@ -2397,7 +2397,7 @@ export class GameScene extends Phaser.Scene {
   private showBuild(): void {
     const trinkets = this.run.equipped.flatMap((id) => {
       const t = this.trinketDefs.get(id);
-      return t ? [{ id, name: t.name, description: this.about(t), count: 1, color: rarityColor(t) }] : [];
+      return t ? [{ id, name: t.name, description: this.about(t), count: 1, color: gradeColor(t) }] : [];
     });
     const item = (u: Upgrade) => ({ id: u.id, name: u.name, description: this.about(u), count: this.run.upgrades[u.id] ?? 0, color: kindColor(u) });
     const passives = Object.keys(this.run.upgrades).flatMap((id) => this.upgradeDefs.get(id) ?? []).filter((u) => u.kind !== "active");

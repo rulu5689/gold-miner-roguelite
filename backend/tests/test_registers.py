@@ -20,7 +20,7 @@ client = TestClient(app)
 
 
 def passive(**kw):
-    return Enhancement(id="x", name="X", description="d", kind="passive", status="live", **kw)
+    return Enhancement(id="x", name="X", description="d", kind="passive", status="live", grade="B", **kw)
 
 
 def test_one_pick_adds_at_most_one_item_to_a_throw():
@@ -61,7 +61,7 @@ def test_active_needs_action_and_charges():
 
 def active(action, params=None):
     return Enhancement(
-        id="a", name="A", description="d", kind="active", status="live", action=action, params=params or {}, charges=1
+        id="a", name="A", description="d", kind="active", status="live", grade="B", action=action, params=params or {}, charges=1
     )
 
 
@@ -73,9 +73,9 @@ def test_live_entries_must_be_supported():
     with pytest.raises(RegisterError):  # missing params
         check_enhancement(active("add_time"))
 
-    check_trinket(Trinket(id="t", name="T", description="d", rarity="common", status="live", effects={"grab_radius": 4}))
+    check_trinket(Trinket(id="t", name="T", description="d", grade="B", status="live", effects={"grab_radius": 4}))
     with pytest.raises(RegisterError):  # a live trinket must do something
-        check_trinket(Trinket(id="t", name="T", description="d", rarity="common", status="live"))
+        check_trinket(Trinket(id="t", name="T", description="d", grade="B", status="live"))
 
 
 def test_tags_filter():

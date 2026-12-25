@@ -60,7 +60,7 @@ After each level you pick 1 of 3 from all **live** enhancements in register 1, p
 | Thunderbolt | Lightning shoots out where the hook points: loose rocks in its way burst, and the first treasure it reaches flies straight up to you (see [Lightning](#lightning)) | 1 | 2 | While the hook swings |
 | Detonator | Explosion at the hook tip destroys rocks within 100 px (including a rock on the hook) | 1 | 2 | While the hook is out |
 
-**Hook forms** (legendary passives that transform the hook; one per run, rarer in offers)
+**Hook forms** (passives that transform the hook; one per run, and all of them graded SS or S, so they are rare; see [Grades](#grades))
 
 | Form | Upside | Drawback | From level |
 |---|---|---|---|
@@ -80,12 +80,12 @@ Double Hook adds +1 capacity to the Black Hole and the Kraken.
 | Trajectory | How it flies | From level |
 |---|---|---|
 | Serpentine Line | Weaves in a wave about 90 px wide, 25% faster to make up for the longer path, and snaps at treasure on the line you aimed along; reels straight home. Almost straight in boss fights, so it can thread a hole in the armour | 1 |
-| Ricochet Hook | Bounces off the side and bottom walls once | 2 (rare) |
-| Pinball Claw | Bounces off TNT barrels (and sets them off) and snakes, up to 3 bounces; rocks are grabbed as usual | 3 (rare) |
+| Ricochet Hook | Bounces off the side and bottom walls once | 2 |
+| Pinball Claw | Bounces off TNT barrels (and sets them off) and snakes, up to 3 bounces; rocks are grabbed as usual | 3 |
 | Gravity Well | Bends gently toward the heaviest liftable treasure within 150 px; strength +1.5 | 1 |
 | Chain Hook | After a grab, a 20% chance to leap to the nearest item within 90 px and grab it too. Does nothing with a Black Hole, so it isn't offered once you have one | 1 |
 | Orbiting Pebbles | A pebble circles the tip and snags one small item a throw without stopping the hook | 1 |
-| Phase Hook | Passes through rocks, barrels and snakes (but catches a boss's plates and TNT); shoots 10% slower | 4 (rare) |
+| Phase Hook | Passes through rocks, barrels and snakes (but catches a boss's plates and TNT); shoots 10% slower | 4 |
 
 After any bounce the hook snaps toward the nearest treasure ahead, so bank shots find gold. **Lead Line** (a separate upgrade) draws the path while you aim; it helps most with the hooks that don't fly straight. It shows where the hook would go if nothing stopped it, so rocks in the way, Pinball bounces and Chain Hook leaps aren't drawn. Forked Line (two tips at once) is still planned, and Boomerang Line is set aside: it was hard to tell which way it would curl, and it couldn't reach some of the ground.
 
@@ -130,7 +130,7 @@ After any bounce the hook snaps toward the nearest treasure ahead, so bank shots
 |---|---|
 | Mole Companion | Fetches the nearest small nugget |
 | Pebble the Golem | Walks the surface and stomps the rock nearest to it to pieces, leaving a small nugget |
-| Golden Goose (epic trinket) | Lays a golden egg worth $200 for every 10 items you bring back |
+| Golden Goose (trinket) | Lays a golden egg worth $200 for every 10 items you bring back |
 | Mimic Pup | Snaps up the rocks you bring back (see above) |
 | Storm Cloud | Drifts over the mine; every 20 s it turns dark, waits until the hook is out, and its lightning pulls the first treasure below it onto the hook |
 
@@ -274,7 +274,7 @@ Measured with the bot of [How hard is a boss?](#how-hard-is-a-boss), 48-200 figh
 
 ### The market after a boss
 
-Beat a boss and Squint the mole opens his stall before you choose your free upgrade. He sells one random enhancement, shown as a question mark until you've paid for it: all you know is whether it's passive, active or a hook form. He can't read his own price tags either: the price has nothing to do with what it hangs on, so the best thing in the game may cost $50 and a dud $4,000. Take it or leave it.
+Beat a boss and Squint the mole opens his stall before you choose your free upgrade. He sells one random enhancement (drawn with the same [odds](#grades) as the cards after a level), shown as a question mark until you've paid for it: all you know is whether it's passive, active or a hook form. He can't read his own price tags either: the price has nothing to do with what it hangs on, so the best thing in the game may cost $50 and a dud $4,000. Take it or leave it.
 
 - **The price** is drawn from a deck of 7: 2 bargains ($50-200), 3 fair ones (20-60% of the next level's quota: $570-1,710 on level 6) and 2 steep ones (80-160%: $2,280-4,560).
 - **What you can spend** is what you have beyond the target so far. If you were behind when you beat the boss, it's what you earned on the boss's level.
@@ -339,10 +339,10 @@ cd backend && source .venv/bin/activate && python -m app.registers
 
 The backend refuses to start if a register is invalid, so run the check after every edit.
 
-**Enhancement fields:** `id`, `name`, `description`, `kind` (`passive`/`active`), `status`, `max_stacks`, `min_level` (not offered before this level), `offer_weight` (1 = normal, lower = rarer), `hook_form` (makes it a hook form; one per run), `useless_with` (hook forms that leave it nothing to do; not offered once the run has one), `notes` (free text, any language).
+**Enhancement fields:** `id`, `name`, `description`, `kind` (`passive`/`active`), `status`, `max_stacks`, `min_level` (not offered before this level), `grade` (`B`/`A`/`S`/`SS`: how strong it is, which decides how often it turns up; every live entry needs one), `hook_form` (makes it a hook form; one per run), `useless_with` (hook forms that leave it nothing to do; not offered once the run has one), `notes` (free text, any language).
 Passive uses `effects`. Active uses `action` (a name such as `add_time`), `params` (numbers for the action) and `charges`.
 
-**Trinket fields:** `id`, `name`, `description`, `rarity` (`common`/`rare`/`epic`/`legendary`), `status`, `effects`, `drop_weight`, `notes`.
+**Trinket fields:** `id`, `name`, `description`, `grade` (as above), `status`, `effects`, `notes`.
 
 **Effects** (values are added once per stack):
 

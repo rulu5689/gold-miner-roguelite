@@ -1,8 +1,8 @@
 import type Phaser from "phaser";
 import { iconTexture } from "../art/icons";
 import { medalScale, medalTexture } from "../art/plates";
-import type { Trinket, Upgrade } from "../game/types";
-import { RARITY_COLOR } from "./style";
+import type { Grade, Upgrade } from "../game/types";
+import { GRADE_COLOR, textStyle } from "./style";
 
 export const TRANSFORMATION_COLOR = 0xffc933;
 
@@ -11,7 +11,18 @@ export function kindColor(upgrade: Pick<Upgrade, "kind" | "hook_form">): number 
   return upgrade.hook_form ? 0xffb300 : upgrade.kind === "active" ? 0xff7043 : 0x4f9fdc;
 }
 
-export const rarityColor = (trinket: Trinket | undefined): number => RARITY_COLOR[trinket?.rarity ?? "common"];
+export const gradeColor = (item: { grade: Grade } | undefined): number => GRADE_COLOR[item?.grade ?? "B"];
+
+/** How strong an item is, as a badge `h` high with its left edge at x and its middle at y. */
+export function gradeBadge(scene: Phaser.Scene, grade: Grade, x: number, y: number, h: number): Phaser.GameObjects.Container {
+  const w = h * (grade.length > 1 ? 1.45 : 1.1);
+  const r = h * 0.24;
+  const plate = scene.add.graphics();
+  plate.fillStyle(0x140a04, 0.65).fillRoundedRect(-1, 1, w + 2, h + 1, r + 1);
+  plate.fillStyle(GRADE_COLOR[grade]).fillRoundedRect(0, 0, w, h, r).fillStyle(0xffffff, 0.28).fillRoundedRect(w * 0.06, h * 0.07, w * 0.88, h * 0.36, r * 0.7);
+  const letters = scene.add.text(w / 2, h / 2, grade, textStyle(Math.round(h * 0.66), "#ffffff", { fontStyle: "bold" })).setOrigin(0.5);
+  return scene.add.container(x, y - h / 2, [plate, letters]);
+}
 
 /** Bigger than this (UI units across), an icon is drawn from the large picture. */
 const SMALL_UP_TO = 40;

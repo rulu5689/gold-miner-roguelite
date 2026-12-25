@@ -138,6 +138,9 @@ export interface Against {
 
 export type ActiveAction = "destroy_carried" | "add_time" | "boost_reel" | "value_boost" | "explode_at_hook" | "smelt_carried" | "smash_rock" | "thunderbolt";
 
+/** How strong an item is, from B to SS: the stronger, the rarer. */
+export type Grade = "B" | "A" | "S" | "SS";
+
 /** An enhancement from register 1 (the upgrade pool holds the live ones). */
 export interface Upgrade {
   id: string;
@@ -152,7 +155,7 @@ export interface Upgrade {
   charges: number | null;
   hook_form: string | null;
   min_level: number;
-  offer_weight: number;
+  grade: Grade;
   against: Against | null;
 }
 
@@ -161,7 +164,7 @@ export interface Trinket {
   id: string;
   name: string;
   description: string;
-  rarity: "common" | "rare" | "epic" | "legendary";
+  grade: Grade;
   effects: Effects;
   /** Achievement that adds this trinket to the drop pool (null = always in it). */
   unlocked_by: string | null;

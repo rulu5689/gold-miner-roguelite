@@ -268,7 +268,7 @@ function hurry(hook: Hook<SimItem>, angle: number, p: HookParams): number {
 
 /** Test-fire at `angle` on a copy of the field: money and seconds until the hook is back. */
 function trial(angle: number, field: SimItem[], p: HookParams, run: RunEffects, clock: number): { money: number; time: number } {
-  const copy = { items: structuredClone(field) };
+  const copy = { items: field.map((item) => ({ ...item })) };
   const hook = new Hook<SimItem>(ORIGIN.x, ORIGIN.y, p, { width: WIDTH, height: HEIGHT });
   hook.angle = angle;
   hook.fire();

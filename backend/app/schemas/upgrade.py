@@ -1,8 +1,10 @@
 """Enhancement register entries (active / passive) and the effects they can have."""
 
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, model_validator
+
+from app.schemas.grade import Grade
 
 Status = Literal["planned", "live"]
 
@@ -292,8 +294,8 @@ class Enhancement(BaseModel):
     useless_with: list[str] = Field(default_factory=list)
     #: Not offered before this level.
     min_level: int = Field(default=1, ge=1)
-    #: Relative chance of being offered (1 = normal; lower = rarer).
-    offer_weight: float = Field(default=1, gt=0)
+    #: How strong it is; that decides how often it turns up (app/data/grades.json). Every live enhancement has one.
+    grade: Grade | None = None
     tags: list[Tag] = Field(default_factory=list)
     #: Named combos with other items.
     synergies: list[Synergy] = Field(default_factory=list)
@@ -311,6 +313,19 @@ class Enhancement(BaseModel):
         if self.kind == "passive" and (self.action is not None or self.charges is not None or self.params):
             raise ValueError(f"{self.id}: passive enhancements use `effects`, not `action`/`charges`/`params`")
         return self
+
+
+def _without_retired_fields(card: Any) -> Any:
+    if not isinstance(card, dict):
+        return card
+    card = {k: v for k, v in card.items() if k in Enhancement.model_fields}
+    if isinstance(card.get("effects"), dict):
+        card["effects"] = {k: v for k, v in card["effects"].items() if k in Effects.model_fields}
+    return card
+
+
+#: An enhancement inside a run. A run that was saved by an older version may have fields that are gone.
+SavedEnhancement = Annotated[Enhancement, BeforeValidator(_without_retired_fields)]
 
 
 class HookModifiers(BaseModel):

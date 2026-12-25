@@ -5,7 +5,7 @@ The registers:
   trinkets.json         trinkets (equipment from golden chests)
   transformations.json  transformations (own enough of a family and you transform)
   achievements.json     achievements (goals that persist between runs; some unlock trinkets)
-Plus levels.json (the fixed quota and field richness of every level) and setpieces.json (set
+Plus grades.json (how often each grade of item turns up), levels.json (the fixed quota and field richness of every level) and setpieces.json (set
 pieces and level themes).
 Entries with status "planned" are logged ideas only; the game uses "live" entries.
 """
@@ -20,6 +20,7 @@ from app.engine.game_content import GameContent
 from app.engine.upgrade_engine import SUPPORTED_ACTIONS, SUPPORTED_EFFECTS, SUPPORTED_HOOK_FORMS
 from app.schemas.achievement import Achievement
 from app.schemas.boss import Boss, BossFile
+from app.schemas.grade import GradeOdds
 from app.schemas.level_design import LevelDesign
 from app.schemas.level_plan import LevelPlan
 from app.schemas.market import MarketRules
@@ -69,6 +70,12 @@ def check_enhancement(e: Enhancement) -> None:
     if e.hook_form is not None and e.hook_form not in SUPPORTED_HOOK_FORMS:
         raise RegisterError(f"{e.id}: hook form {e.hook_form!r} is not implemented yet; keep it planned")
     check_extra_items(e)
+    check_grade(e)
+
+
+def check_grade(entry: Enhancement | Trinket) -> None:
+    if entry.grade is None:
+        raise RegisterError(f"{entry.id}: a live item needs a grade (B, A, S or SS): it decides how often it turns up")
 
 
 def check_trinket(t: Trinket) -> None:
@@ -80,6 +87,7 @@ def check_trinket(t: Trinket) -> None:
     if not t.effects.used_fields():
         raise RegisterError(f"{t.id}: a live trinket needs at least one effect")
     check_extra_items(t)
+    check_grade(t)
 
 
 @lru_cache
@@ -192,6 +200,12 @@ def load_market() -> MarketRules:
 
 
 @lru_cache
+def load_grades() -> GradeOdds:
+    """How often each grade of item turns up."""
+    return GradeOdds.model_validate_json((DATA_DIR / "grades.json").read_text(encoding="utf-8"))
+
+
+@lru_cache
 def load_bosses() -> tuple[Boss, ...]:
     """Boss levels. Their plates, heart and thrown rocks must be known minerals; one boss per level."""
     bosses = BossFile.model_validate_json((DATA_DIR / "bosses.json").read_text(encoding="utf-8")).bosses
@@ -251,5 +265,13 @@ def game_content() -> GameContent:
     load_achievements()  # validates trinket unlocks
     live = tuple(t for t in load_transformations() if t.status == "live")
     return GameContent(
-        load_minerals(), load_upgrades(), load_live_trinkets(), live, load_level_plan(), load_level_design(), load_bosses(), load_market()
+        load_minerals(),
+        load_upgrades(),
+        load_live_trinkets(),
+        live,
+        load_level_plan(),
+        load_level_design(),
+        load_bosses(),
+        load_market(),
+        load_grades(),
     )
