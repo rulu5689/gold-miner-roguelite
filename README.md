@@ -18,7 +18,7 @@ keep their original name.*
 - Hooking a **crystal cluster** shatters it into 3 crystal shards that scatter nearby; collect them one by one (or all at once with the Black Hole, Kraken or Double Hook).
 - **Giant gold** and **boulders** are too heavy to lift until you have **Heavy Duty**.
 - A level lasts until the clock runs out. Once you've reached the target you can **finish it early**: press **F** or the ▶❚❚ button next to pause, and say yes (the hook comes home first; until then, press again to change your mind). The time you skip pays nothing, and money above the target carries over, so staying is worth it when there's still gold around.
-- After each level you pass, **choose 1 of 3 upgrades** (click a card or press 1/2/3). Upgrades stack.
+- After each level you pass, **choose 1 of 3 upgrades** (click a card). Upgrades stack.
 - After beating a **boss** there are no free cards: a market opens instead, with one mystery enhancement at a random price, take it or leave it ([details](#the-market-after-a-boss)).
 - **Critical hits**: each item you bring back has a chance to be worth double. Every **ruby** you collect adds +5% crit chance for the rest of the run.
 - **Active enhancements** are the ones you use yourself: press **Q** or click the button in the bottom-right corner. Uses refill every level. **You can only have one:** another active takes its place, levels and all. The card warns you ("Replaces your Dynamite (level 2)") and you have to pick it twice.

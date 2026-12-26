@@ -39,7 +39,7 @@ const CONTROLS: [string, string][] = forTouch<[string, string][]>(
     ["Q", "Use your active enhancement"],
     ["F", "Finish the level, once you've reached the target"],
     ["Esc", "Pause menu (Esc again to go back)"],
-    ["1  2  3", "Pick an upgrade card"],
+    ["Click a card", "Pick that upgrade"],
   ],
 );
 

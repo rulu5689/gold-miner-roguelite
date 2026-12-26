@@ -4,8 +4,8 @@ import { BoardImage } from "../art/plates";
 import { matchNote } from "../game/against";
 import type { BossInfo, Upgrade } from "../game/types";
 import { gradeBadge, kindColor, medal } from "./icon";
-import { textStyle, UI_FONT } from "./style";
-import { forTouch, TOUCH } from "./touch";
+import { textStyle } from "./style";
+import { forTouch } from "./touch";
 
 export const CARD_W = 394;
 export const CARD_H = 344;
@@ -29,7 +29,7 @@ function cardTheme(upgrade: Upgrade): { tag: string; color: number; text: string
 }
 
 export interface UpgradeCardOptions {
-  /** Its place in the row: the key to press, and when it moves in. */
+  /** Its place in the row: the cards move in one after another. */
   index: number;
   /** Levels of it you have. */
   owned: number;
@@ -85,13 +85,6 @@ export class UpgradeCard {
     card.add([board.image, inset, halo, face]);
     scene.tweens.add({ targets: picture, scale: { from: 0, to: 1 }, delay: 220 + index * 110, duration: 380, ease: "Back.out" });
 
-    // Key badge and type tag
-    const badge = scene.add.graphics();
-    if (!TOUCH) {
-      badge.fillStyle(0x140a04, 0.6).fillRoundedRect(21, 23, 34, 34, 8);
-      badge.fillStyle(0xffca28).fillRoundedRect(22, 22, 32, 31, 7).fillStyle(0xffffff, 0.35).fillRoundedRect(25, 24, 26, 11, 5);
-      card.add([badge, scene.add.text(38, 37, String(index + 1), { fontFamily: UI_FONT, fontSize: "20px", fontStyle: "bold", color: "#2a1607", resolution: 2.5 }).setOrigin(0.5)]);
-    }
     card.add(scene.add.text(CARD_W - 24, 36, theme.tag, textStyle(14, theme.text, { fontStyle: "bold", strokeThickness: 4 })).setOrigin(1, 0.5));
 
     const name = scene.add.text(mid, NAME_Y, upgrade.name, textStyle(29, "#ffd54f", { fontStyle: "bold" })).setOrigin(0.5);
@@ -103,7 +96,7 @@ export class UpgradeCard {
     const match = scene.add.text(mid, 0, note, textStyle(16, next ? "#ffd54f" : "#ffb199", { align: "center", fontStyle: next ? "bold" : "normal", wordWrap: { width: CARD_W - 52 } })).setOrigin(0.5);
     const usesLine = scene.add.text(mid, CARD_H - 62, "", textStyle(17, "#ffab91", { fontStyle: "bold" })).setOrigin(0.5);
     const familyLines = scene.add.container(0, 0);
-    face.add([name, about, match, usesLine, familyLines, gradeBadge(scene, upgrade.grade, TOUCH ? 22 : 64, 38, 32)]);
+    face.add([name, about, match, usesLine, familyLines, gradeBadge(scene, upgrade.grade, 22, 38, 32)]);
     this.levelMark(mid, CARD_H - 34, owned, upgrade.max_stacks);
     if (mystery) {
       const markY = MYSTERY_Y - (replaces ? 12 : 0);

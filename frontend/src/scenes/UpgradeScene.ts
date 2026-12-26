@@ -105,11 +105,9 @@ export class UpgradeScene extends Phaser.Scene {
       this.input.keyboard?.on("keydown-ENTER", () => swaps.bar.confirm());
     }
 
-    const keys = ["ONE", "TWO", "THREE"];
-    choices.forEach((upgrade, i) => this.input.keyboard?.on(`keydown-${keys[i]}`, (event: KeyboardEvent) => !event.repeat && void choose(upgrade)));
     const hint = hasTrinkets
-      ? forTouch("Tap a card to pick it     ·     Tap trinkets to swap them", "Pick a card: click or 1 / 2 / 3     ·     Swap trinkets: click, or ← → and Enter")
-      : forTouch("Tap a card to pick it", "Click a card or press 1 / 2 / 3");
+      ? forTouch("Tap a card to pick it     ·     Tap trinkets to swap them", "Click a card to pick it     ·     Swap trinkets: click, or ← → and Enter")
+      : forTouch("Tap a card to pick it", "Click a card to pick it");
     if (this.failed) this.showError();
     this.add.text(width / 2, hasTrinkets ? height - 36 : height - 60, hint, textStyle(hasTrinkets ? 19 : 22, "#d7ccc8")).setOrigin(0.5);
   }

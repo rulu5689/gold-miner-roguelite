@@ -116,7 +116,6 @@ export class MarketScene extends Phaser.Scene {
     else this.say("hello");
     this.lost = false;
 
-    ["ONE", "TWO", "THREE"].slice(0, offers.length).forEach((key, i) => this.input.keyboard?.on(`keydown-${key}`, () => this.pick(i)));
     this.input.keyboard?.on("keydown-ENTER", (event: KeyboardEvent) => !event.repeat && this.enter());
   }
 
