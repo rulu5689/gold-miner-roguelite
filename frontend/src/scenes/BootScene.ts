@@ -84,8 +84,8 @@ export class BootScene extends Phaser.Scene {
     this.nextSeed = Math.floor(Math.random() * 2 ** 31);
 
     new TitleShow(this, width / 2, 298, GROUND_Y / UI_SCALE);
-    const sign = new BoardImage(this, width / 2 - 150, 432, 300, 46, "panel").image.setDepth(12);
-    const label = this.add.text(width / 2 + 6, 455, "ROGUELITE", textStyle(24, "#ffe0b2", { fontStyle: "bold", letterSpacing: 12 })).setOrigin(0.5).setDepth(12);
+    const sign = new BoardImage(this, width / 2 - 205, 432, 410, 46, "panel").image.setDepth(12);
+    const label = this.add.text(width / 2 + 3, 455, "A ROGUELITE GAME", textStyle(24, "#ffe0b2", { fontStyle: "bold", letterSpacing: 7 })).setOrigin(0.5).setDepth(12);
     for (const part of [sign, label]) this.tweens.add({ targets: part, alpha: { from: 0, to: 1 }, duration: 500 });
 
     const prompt = this.add.text(width / 2, height / 2 + 232, "Loading...", textStyle(30, "#ffffff", { fontStyle: "bold" })).setOrigin(0.5);
