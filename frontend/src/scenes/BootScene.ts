@@ -98,7 +98,7 @@ export class BootScene extends Phaser.Scene {
     const bar = new LoadingBar(this, UI_WIDTH / 2, UI_HEIGHT / 2 + 268);
     for (;;) {
       const fetched = this.fetchAll((share) => bar.set(0.4 * share));
-      void checkBackendHealth(API_BASE_URL).then((s) => status?.active && status.setText(backendStatusLabel(s)).setColor(s === "connected" ? "#a5d6a7" : "#ff8a80"));
+      if (status) void checkBackendHealth(API_BASE_URL).then((s) => status.active && status.setText(backendStatusLabel(s)).setColor(s === "connected" ? "#a5d6a7" : "#ff8a80"));
       try {
         const going = await fetched;
         if (!this.scene.isActive()) return;
@@ -146,7 +146,8 @@ export class BootScene extends Phaser.Scene {
     const api = new GameApi(API_BASE_URL);
     this.registry.set("api", api);
     const data: Record<string, (url: string) => Promise<unknown>> = {
-      minerals: fetchMinerals, upgrades: fetchUpgrades, trinkets: fetchTrinkets, transformations: fetchTransformations, themes: fetchThemes, bosses: fetchBosses, levels: fetchLevelPlan,
+      minerals: fetchMinerals, upgrades: fetchUpgrades, trinkets: fetchTrinkets, transformations: fetchTransformations, bosses: fetchBosses, levels: fetchLevelPlan,
+      ...(IS_DEV && { themes: fetchThemes }), // for Practice
     };
     let loaded = 0;
     const total = Object.keys(data).length + 1;
@@ -183,7 +184,6 @@ export class BootScene extends Phaser.Scene {
       this.scene.pause();
       this.scene.launch("PauseScene", { view });
     };
-    const practice = () => this.scene.start("PracticeScene");
     let sure = false;
     const newRun = (button: MenuButton) => {
       if (sure) return void start(null);
@@ -192,7 +192,7 @@ export class BootScene extends Phaser.Scene {
     };
     this.addMenu([
       ...(saved ? [["New run", "N", newRun] as MenuItem] : []),
-      ["Practice", "P", practice],
+      ...(IS_DEV ? [["Practice", "P", () => this.scene.start("PracticeScene")] as MenuItem] : []),
       ["Items", "I", () => open("items")],
       [`Achievements ${tracker.unlockedIds().length}/${tracker.definitions.length}`, "A", () => open("achievements")],
       ["Options", "O", () => open("options")],

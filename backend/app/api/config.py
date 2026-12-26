@@ -25,6 +25,8 @@ from app.services.content import (
 )
 
 router = APIRouter(prefix="/config", tags=["config"])
+#: Only for working on the game: the published version leaves these out.
+dev_router = APIRouter(prefix="/config", tags=["development"])
 
 
 @router.get("/minerals", response_model=list[Mineral])
@@ -38,7 +40,7 @@ def get_upgrades() -> list[Enhancement]:
     return list(load_upgrades())
 
 
-@router.get("/enhancements", response_model=list[Enhancement])
+@dev_router.get("/enhancements", response_model=list[Enhancement])
 def get_enhancements(
     kind: Literal["passive", "active"] | None = None,
     status: Literal["planned", "live"] | None = None,
@@ -82,7 +84,7 @@ def get_bosses() -> list[Boss]:
     return list(load_bosses())
 
 
-@router.get("/themes", response_model=list[Archetype])
+@dev_router.get("/themes", response_model=list[Archetype])
 def get_themes() -> list[Archetype]:
     """Level themes (for the practice menu)."""
     return list(load_level_design().archetypes)

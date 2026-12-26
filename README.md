@@ -353,6 +353,8 @@ The deck and the number of offers (1 to 3; the trinkets only fit on the stall wi
 
 ## Practice
 
+*A test tool: only in the development version (`npm run dev`), not in the [version for players](#the-version-for-players).*
+
 Press **Practice** (or **P**) on the title screen to play any level (1–20) on its own: pick the level, a theme (or Any) and whether you start with the upgrades a typical run has by then, the same plus the items made for that boss (boss levels), or a plain hook. You get a pre-tested field (of that theme when the pool has one) and the same quota as in a run. Practice doesn't count toward achievements. Afterwards, Space practices again and Esc goes back to the title. Handy for trying a level and saying whether it's too hard, too easy or doesn't make sense.
 
 ## Sound
@@ -361,7 +363,7 @@ Every sound is synthesised in code with Web Audio (`frontend/src/audio/`), like 
 
 ## Pause menu, achievements and the collection
 
-Press **Esc** in a level to pause: Resume, Items, Achievements, Options, Save and quit. On the title screen, the buttons along the bottom open Practice, Items, Achievements and Options (keys **P**, **I**, **A**, **O**).
+Press **Esc** in a level to pause: Resume, Items, Achievements, Options, Save and quit. On the title screen, the buttons along the bottom open Items, Achievements and Options (keys **I**, **A**, **O**), and in the development version [Practice](#practice) (**P**).
 
 **Phones and tablets** need no keyboard: the pause button next to the level panel does what Esc does, a tap throws the hook, and enhancements with uses are buttons at the bottom right. Texts and button sizes adapt through `frontend/src/ui/touch.ts` (`TOUCH`, `forTouch(touch, desktop)`): use it for any new hint that names a key, and for small buttons.
 
@@ -680,11 +682,27 @@ npm install
 npm run dev
 ```
 
-Open <http://localhost:5180>. You should see **One More Rock**, **Frontend running**
-and, when the backend is up, **Backend connected** (otherwise "Backend not connected").
+Open <http://localhost:5180>. You should see the **One More Rock** title screen; without the backend it says that it's waiting for it.
 
 The backend URL defaults to `http://localhost:8001`. To change it, copy
 `frontend/.env.example` to `frontend/.env` and set `VITE_API_BASE_URL`.
+
+### The version for players
+
+`npm run dev` is the development version. Players get one without the test tools: the built game (`npm run build`, which the `Dockerfile` uses) is always that version, so there's nothing to switch before publishing. To see it while developing, start the frontend with this instead:
+
+```bash
+npm run dev:player
+```
+
+| | Development | For players |
+|---|---|---|
+| Practice (button, **P** key and screen) | yes | no |
+| Backend status and messages about the backend | yes | "Can't reach the game server. Trying again..." |
+| Server: `practice` in `POST /game/runs` | yes | refused (403) |
+| Server: `/docs`, `/config/enhancements` (with planned ones), `/config/themes` | yes | not there (404) |
+
+The switches are `IS_DEV` in `frontend/src/config.ts` and `Settings.published` in `backend/app/core/config.py` (on when `STATIC_DIR` is set, so when the backend serves the built game). Hide any new test tool behind them.
 
 ## Publishing
 

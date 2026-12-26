@@ -1,6 +1,6 @@
 """Game run endpoints. Thin layer: all rules live in app/engine."""
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Request
 
 from app.engine.boss_engine import BossRuleError
 from app.engine.game_engine import GameRuleError
@@ -46,8 +46,10 @@ def _handle(fn, *args):
 
 
 @router.post("/runs", response_model=RunState, status_code=201)
-def create_run(body: CreateRunRequest | None = None) -> RunState:
+def create_run(request: Request, body: CreateRunRequest | None = None) -> RunState:
     body = body or CreateRunRequest()
+    if body.practice and request.app.state.published:
+        raise HTTPException(status_code=403, detail="Practice levels are only in the development version")
     return _handle(game_service.create_run, body.seed, body.achievements, body.practice)
 
 

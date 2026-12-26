@@ -4,9 +4,10 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from app.core.config import _database_url
+from app.core.config import Settings, _database_url
 from app.engine import game_engine
 from app.frontend import serve_frontend
+from app.main import create_app
 from app.services.content import game_content
 from app.services.run_store import RunNotFoundError, RunStore
 
@@ -39,6 +40,21 @@ def test_new_versions_show_up_at_once_and_hashed_files_are_kept(client):
     assert script.headers["content-encoding"] == "gzip"
     missing = client.get("/assets/old.js")
     assert missing.status_code == 404 and "immutable" not in missing.headers.get("cache-control", "")
+
+
+@pytest.mark.parametrize("published", [True, False])
+def test_the_version_for_players_leaves_out_what_only_helps_development(tmp_path, published):
+    (tmp_path / "index.html").write_text("<title>One More Rock</title>")
+    client = TestClient(create_app(Settings(static_dir=str(tmp_path) if published else None)))
+    for path in ("/docs", "/redoc", "/openapi.json", "/config/enhancements", "/config/themes"):
+        assert client.get(path).status_code == (404 if published else 200), path
+    practice = client.post("/game/runs", json={"seed": 1, "practice": {"level": 5}})
+    assert practice.status_code == (403 if published else 201)
+    # The game itself is complete in both
+    for path in ("minerals", "upgrades", "trinkets?status=live", "transformations", "achievements?status=live", "levels", "bosses"):
+        assert client.get(f"/config/{path}").status_code == 200, path
+    run = client.post("/game/runs", json={"seed": 1})
+    assert run.status_code == 201 and run.json()["level"] == 1
 
 
 def run(run_id):

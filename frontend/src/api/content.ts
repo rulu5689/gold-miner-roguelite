@@ -22,7 +22,7 @@ export const fetchAchievements = (baseUrl: string, fetchFn?: typeof fetch) =>
 /** Level themes (for the practice menu). */
 export const fetchThemes = (baseUrl: string, fetchFn?: typeof fetch) => requestJson<Theme[]>(baseUrl, "/config/themes", {}, fetchFn);
 
-/** Live bosses and their levels (for the practice menu). */
+/** Live bosses and their levels. */
 export const fetchBosses = (baseUrl: string, fetchFn?: typeof fetch) => requestJson<BossInfo[]>(baseUrl, "/config/bosses", {}, fetchFn);
 
 /** Fixed quotas per level. */

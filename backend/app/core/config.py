@@ -38,5 +38,10 @@ class Settings:
     #: Empty: nothing survives a restart.
     database_url: str | None = field(default_factory=lambda: _database_url(os.getenv("DATABASE_URL", f"sqlite:///{BACKEND_DIR / 'saves.db'}")))
 
+    @property
+    def published(self) -> bool:
+        """The version for players, which serves the built game: no practice levels, API docs or work-in-progress lists."""
+        return self.static_dir is not None
+
 
 settings = Settings()
