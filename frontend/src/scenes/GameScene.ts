@@ -22,6 +22,7 @@ import type { SaveCodes } from "../game/saveCode";
 import { continueWith, storeSavedRun, type LevelStart, type SavedRun } from "../game/savedRun";
 import { matchesFor, matchNote } from "../game/against";
 import { ACTIVE_KEY, canUseActive } from "../game/actives";
+import { canFinish, FINISH_KEY } from "../game/finish";
 import { meetingSpot } from "../game/lead";
 import { bestAround, boltPath, leapFrom, MAX_PULLS, nearestFirst, underCloud, type BoltPath } from "../game/lightning";
 import { ARMS, firstRockInLine, golemArms, type Arm } from "../game/pickaxe";
@@ -32,7 +33,7 @@ import { DEEP_Y, GROUND_Y, HOOK_ORIGIN } from "../game/layout";
 import { saveProfile } from "../game/profile";
 import { motionAt } from "../game/motion";
 import type { BurglarState, CollectResult, CompanionResult, FieldItem, GrabResult, Mineral, RunState, Transformation, Trinket, Upgrade } from "../game/types";
-import { ActiveButton, Hud, pauseButton } from "../ui/hud";
+import { ActiveButton, FinishButton, Hud, pauseButton } from "../ui/hud";
 import { gradeColor, kindColor } from "../ui/icon";
 import { aim, FrameWatch, setGraphics, sharpness } from "../ui/screen";
 import { panel, textStyle } from "../ui/style";
@@ -225,6 +226,9 @@ export class GameScene extends Phaser.Scene {
   /** Set once the level's target is reached (for "time left" achievements). */
   private targetReached = false;
   private timeLeft = 0;
+  /** ▶❚❚ was pressed: it ends as soon as the hook is home. */
+  private finishing = false;
+  private finishButton!: FinishButton;
   private ended = false;
   /** Where the clocks were, when this level is being continued. */
   private saved: SavedRun | null = null;
@@ -316,6 +320,7 @@ export class GameScene extends Phaser.Scene {
     this.molePay.clear();
     this.photo = null;
     this.photoRest = 0;
+    this.finishing = false;
     this.salted = saved?.salted ?? false;
     this.bossBody = this.golem = this.snake = this.goblin = this.rex = null;
     this.sniff = this.mending = this.ropeHeld = this.tearing = this.bitten = 0;
@@ -393,6 +398,7 @@ export class GameScene extends Phaser.Scene {
     this.hud.setTransformations(this.transformationBadges());
     this.hud.setTheme(this.run.practice ? `${this.run.archetype_name} · Practice` : this.run.archetype_name);
     if (this.active) this.activeButton = new ActiveButton(this, this.hud.root, this.active.id, ACTIVE_KEY, () => this.useActive());
+    this.finishButton = new FinishButton(this, this.hud.root, FINISH_KEY, () => this.finishEarly());
     this.markTheDeep();
     pauseButton(this, this.hud.root, () => {
       sound.click();
@@ -407,7 +413,7 @@ export class GameScene extends Phaser.Scene {
     this.time.addEvent({ delay: 180, loop: true, callback: () => this.twinkle() });
 
     const fire = () => {
-      if (!this.photo) this.hook.fire();
+      if (!this.photo && !this.finishing) this.hook.fire();
     };
     this.input.keyboard?.on("keydown-ESC", () => this.pause());
     this.input.keyboard?.on("keydown-SPACE", fire);
@@ -417,6 +423,7 @@ export class GameScene extends Phaser.Scene {
       if (over.length === 0) fire();
     });
     this.input.keyboard?.on(`keydown-${ACTIVE_KEY}`, () => this.useActive());
+    this.input.keyboard?.on(`keydown-${FINISH_KEY}`, (event: KeyboardEvent) => !event.repeat && this.finishEarly());
 
     const line = this.line;
     this.events.once("shutdown", () => line.mute());
@@ -447,7 +454,11 @@ export class GameScene extends Phaser.Scene {
       this.remember();
     }
     if (this.timeLeft <= 0 && !this.goesOn(dt)) {
-      this.endLevel();
+      this.endLevel("Time's up!");
+      return;
+    }
+    if (this.finishing && this.allPaid) {
+      this.endLevel("Level done!");
       return;
     }
 
@@ -604,10 +615,23 @@ export class GameScene extends Phaser.Scene {
     sound.shutter();
   }
 
+  /** The hook is home, and what it brought is paid. */
+  private get allPaid(): boolean {
+    return this.hook.state === "swinging" && this.airborne.size === 0 && this.line.idle;
+  }
+
+  /** The target is reached and the player has seen enough: no more throws, and once the hook is home that's it. Pressed again, it's off. */
+  private finishEarly(): void {
+    if (this.ended || this.holding || this.photo || !canFinish(this.run)) return;
+    sound.click();
+    this.finishing = !this.finishing;
+    this.updateHud();
+  }
+
   /** Until the hook is home, the companions are done, and everything they brought is paid. */
   private photoGoesOn(dt: number): boolean {
     if (this.bossWon) return true; // its big moment ends the level
-    const done = this.hook.state === "swinging" && this.airborne.size === 0 && !this.companions.busy && this.line.idle;
+    const done = this.allPaid && !this.companions.busy;
     this.photoRest = done ? this.photoRest + dt : 0;
     return this.photoRest < PHOTO_REST;
   }
@@ -2074,7 +2098,7 @@ export class GameScene extends Phaser.Scene {
       this.tweens.add({ targets: box, scale: UI_SCALE, alpha: 1, duration: 260, ease: "Back.out" });
     });
     this.time.delayedCall(3200, () => {
-      if (!this.ended) this.endLevel();
+      if (!this.ended) this.endLevel("Time's up!");
     });
   }
 
@@ -2352,12 +2376,12 @@ export class GameScene extends Phaser.Scene {
     });
   }
 
-  private endLevel(): void {
+  private endLevel(sign: string): void {
     this.ended = true;
     sound.stopMusic();
     this.updateHud();
     // The sign covers the wait for the result (a beaten boss had its own)
-    const seen = this.bossWon ? Promise.resolve() : this.show.sign("Time's up!", this.run.money >= this.run.target && !this.run.boss);
+    const seen = this.bossWon ? Promise.resolve() : this.show.sign(sign, this.run.money >= this.run.target && !this.run.boss);
     void Promise.all([this.send(() => this.api.finishLevel(this.run.run_id)), seen]).then(([result]) => {
       if (result.passed) {
         this.tracker.best("level_reached", result.run.level);
@@ -2498,6 +2522,7 @@ export class GameScene extends Phaser.Scene {
     });
     const { charges, usable } = this.readiness;
     this.activeButton?.set(charges, usable);
+    this.finishButton.set(!this.ended && !this.photo && canFinish(this.run), this.finishing);
   }
 
   /** Boss level: "Strip the inner plates 1/4" until the heart is exposed, then "grab it!" (a snake has its own words). */

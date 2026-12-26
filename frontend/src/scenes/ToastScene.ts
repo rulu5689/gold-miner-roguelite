@@ -1,6 +1,7 @@
 import Phaser from "phaser";
 import { sound } from "../audio/sound";
 import type { Achievement } from "../game/types";
+import { SKY_X } from "../ui/hud";
 import { trophy } from "../ui/icon";
 import { panel, textStyle, uiCamera } from "../ui/style";
 import { UI_WIDTH } from "../config";
@@ -37,7 +38,8 @@ export class ToastScene extends Phaser.Scene {
     sound.achievement();
     const w = 520;
     const h = a.reward ? 96 : 80;
-    const box = this.add.container(UI_WIDTH / 2 - w / 2, -h - 20);
+    const x = this.scene.isActive("GameScene") ? SKY_X : UI_WIDTH / 2; // clear of the buttons
+    const box = this.add.container(x - w / 2, -h - 20);
     box.add(panel(this, 0, 0, w, h, 0.95));
     const cup = trophy(this, 48, h / 2, 30, true);
     box.add(cup);

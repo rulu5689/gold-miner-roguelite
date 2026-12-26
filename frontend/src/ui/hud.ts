@@ -7,6 +7,8 @@ import { forTouch, TOUCH } from "./touch";
 
 const DEPTH = 30;
 const COIN_SCALE = 0.77;
+const MONEY_X = 16;
+const MONEY_W = 370;
 const LEVEL_W = 310;
 const LEVEL_X = UI_WIDTH - 16 - LEVEL_W;
 /** The row of icons at the bottom left. */
@@ -83,7 +85,7 @@ export class Hud {
       this.root.add(o);
       return o;
     };
-    add(panel(scene, 16, 14, 370, 112, 0.92));
+    add(panel(scene, MONEY_X, 14, MONEY_W, 112, 0.92));
     this.coin = add(scene.add.image(54, 52, "fx:coin").setScale(COIN_SCALE));
     this.money = add(scene.add.text(86, 26, "", textStyle(34, "#ffe082", { fontStyle: "bold" })));
     this.target = add(scene.add.text(88, 68, "", textStyle(18, "#f3e5c0")));
@@ -220,11 +222,14 @@ export class Hud {
   }
 }
 
+const PAUSE_SIZE = forTouch(84, 52);
+const PAUSE_X = LEVEL_X - 14 - PAUSE_SIZE;
+
 /** The pause button, left of the level panel (Esc does the same). Lives in the HUD container. */
 export function pauseButton(scene: Phaser.Scene, parent: Phaser.GameObjects.Container, onPress: () => void): void {
-  const size = forTouch(84, 52);
+  const size = PAUSE_SIZE;
   const reach = forTouch(12, 0);
-  const x = LEVEL_X - 14 - size;
+  const x = PAUSE_X;
   const y = 14;
   const bars = scene.add.graphics();
   const bar = size / 8;
@@ -236,6 +241,80 @@ export function pauseButton(scene: Phaser.Scene, parent: Phaser.GameObjects.Cont
   const zone = scene.add.zone(x - reach, 0, size + 2 * reach, y + size + reach).setOrigin(0).setInteractive({ useHandCursor: true });
   zone.on("pointerdown", onPress);
   parent.add([new BoardImage(scene, x, y, size, size, "panel", undefined, 0.92).image, bars, zone]);
+}
+
+const FINISH_X = PAUSE_X - forTouch(16, 10) - PAUSE_SIZE;
+/** The middle of the sky between the money panel and the buttons: what slides in there covers neither. */
+export const SKY_X = (MONEY_X + MONEY_W + FINISH_X) / 2;
+
+/** ▶❚❚ next to the pause button: finish the level. It pops up when the target is reached. Lives in the HUD container. */
+export class FinishButton {
+  private readonly root: Phaser.GameObjects.Container;
+  private readonly board: BoardImage;
+  private readonly sign: Phaser.GameObjects.Graphics;
+  /** What it does, below it: for a moment when it pops up, and under the mouse. */
+  private readonly words: Phaser.GameObjects.Text;
+  private state = "hidden";
+
+  constructor(
+    private readonly scene: Phaser.Scene,
+    parent: Phaser.GameObjects.Container,
+    key: string,
+    onPress: () => void,
+  ) {
+    const size = PAUSE_SIZE;
+    const reach = forTouch(8, 0);
+    this.root = scene.add.container(FINISH_X + size / 2, 14 + size / 2).setVisible(false);
+    this.board = new BoardImage(scene, -size / 2, -size / 2, size, size, "button");
+    this.sign = scene.add.graphics();
+    const bar = size / 10;
+    const [left, top, tall] = [-size * 0.31, -size * 0.2, size * 0.4];
+    const bars = [size * 0.05, size * 0.05 + bar * 1.75];
+    const arrow = (d: number) => this.sign.fillTriangle(left - d, top - d, left - d, top + tall + d, left + size * 0.3 + d, 0);
+    this.sign.fillStyle(0x1a0c04, 0.8);
+    arrow(2);
+    for (const x of bars) this.sign.fillRoundedRect(x - 1.5, top - 1.5, bar + 3, tall + 4, 3);
+    this.sign.fillStyle(0xffd54f);
+    arrow(0);
+    for (const x of bars) this.sign.fillRoundedRect(x, top, bar, tall, 2);
+    this.words = scene.add.text(PAUSE_X + PAUSE_SIZE, 14 + size + 5, "", textStyle(forTouch(20, 17), "#ffe9a8", { fontStyle: "bold", strokeThickness: 4 })).setOrigin(1, 0).setAlpha(0);
+    const zone = scene.add.zone(-size / 2 - reach, -size / 2 - 14, size + 2 * reach, size + 14 + reach).setOrigin(0).setInteractive({ useHandCursor: true });
+    zone.on("pointerdown", onPress);
+    if (!TOUCH) {
+      zone.on("pointerover", () => this.say(true));
+      zone.on("pointerout", () => this.say(false));
+    }
+    this.root.add([this.board.image, this.sign, zone]);
+    parent.add([this.root, this.words]);
+    if (!TOUCH) this.root.add(keyBadge(scene, -size / 2 - 5, size / 2 + 7, key));
+  }
+
+  /** `waiting`: it was pressed, and the hook is still on its way home. */
+  set(shown: boolean, waiting: boolean): void {
+    const state = !shown ? "hidden" : waiting ? "waiting" : "ready";
+    if (state === this.state) return;
+    const { state: before, scene } = this;
+    this.state = state;
+    this.root.setVisible(shown);
+    this.board.look(waiting ? "button" : "buttonLit");
+    this.sign.setAlpha(waiting ? 0.55 : 1);
+    this.words.setText(waiting ? "Reeling in..." : "Finish level");
+    this.say(shown);
+    if (before === "hidden") scene.tweens.add({ targets: this.root, scale: { from: 0.3, to: 1 }, duration: 380, ease: "Back.out" });
+    if (state === "ready") scene.tweens.add({ targets: this.words, alpha: 0, delay: 2600, duration: 400 });
+  }
+
+  private say(on: boolean): void {
+    this.scene.tweens.killTweensOf(this.words);
+    this.words.setAlpha(on ? 1 : 0);
+  }
+}
+
+/** A key cap on the lower left corner of a button. */
+function keyBadge(scene: Phaser.Scene, left: number, bottom: number, key: string): Phaser.GameObjects.GameObject[] {
+  const cap = scene.add.graphics();
+  cap.fillStyle(0x140a04, 0.8).fillRoundedRect(left - 5, bottom - 18, 24, 24, 6).fillStyle(0xffca28).fillRoundedRect(left - 4, bottom - 18, 22, 21, 5).fillStyle(0xffffff, 0.35).fillRoundedRect(left - 2, bottom - 16, 18, 8, 4);
+  return [cap, scene.add.text(left + 7, bottom - 7.5, key, { fontFamily: UI_FONT, fontSize: "15px", fontStyle: "bold", color: "#2a1607", resolution: 2.5 }).setOrigin(0.5)];
 }
 
 /** The active enhancement's button: square, at the bottom right. */
@@ -268,10 +347,7 @@ export class ActiveButton {
     this.zone.on("pointerdown", onPress);
     parent.add([this.board.image, this.picture, this.uses, this.zone]);
     if (TOUCH) return;
-    const badge = scene.add.graphics();
-    badge.fillStyle(0x140a04, 0.8).fillRoundedRect(x - 5, y + s - 18, 24, 24, 6).fillStyle(0xffca28).fillRoundedRect(x - 4, y + s - 18, 22, 21, 5).fillStyle(0xffffff, 0.35).fillRoundedRect(x - 2, y + s - 16, 18, 8, 4);
-    const letter = scene.add.text(x + 7, y + s - 7.5, key, { fontFamily: UI_FONT, fontSize: "15px", fontStyle: "bold", color: "#2a1607", resolution: 2.5 }).setOrigin(0.5);
-    parent.add([badge, letter]);
+    parent.add(keyBadge(scene, x, y + s, key));
   }
 
   set(charges: number, usable: boolean): void {
