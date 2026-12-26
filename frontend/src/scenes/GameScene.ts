@@ -15,7 +15,7 @@ import { LIVE_DEPTH, Photo } from "../components/photo";
 import { Spectacle } from "../components/spectacle";
 import { Storm, type BoltLook, type StormScene } from "../components/storm";
 import { GAME_HEIGHT, GAME_WIDTH, IS_DEV, UI_HEIGHT, UI_SCALE, UI_WIDTH } from "../config";
-import { Hook, MAGNET_ALL_MAX_WEIGHT, type HookState } from "../entities/Hook";
+import { Hook, MAGNET_ALL_MAX_WEIGHT, ORBIT_SPIN, type HookState } from "../entities/Hook";
 import { sound } from "../audio/sound";
 import type { AchievementTracker } from "../game/achievements";
 import type { SaveCodes } from "../game/saveCode";
@@ -488,13 +488,13 @@ export class GameScene extends Phaser.Scene {
 
     // In a photo finish there's nothing left to catch, and a hook that's home hangs still
     const still = (this.photo !== null && this.hook.state === "swinging") || this.ropeIsStuck(dt);
-    const { grabbed, delivered, tooHeavy, drilled, bounced, bumped, reached, stuck } = this.hook.update(still ? 0 : dt, this.withinReach);
+    const { grabbed, delivered, tooHeavy, drilled, bounced, bumped, reached, stuck, snagged } = this.hook.update(still ? 0 : dt, this.withinReach);
     // Input can fire the hook between frames, so compare with where last frame ended.
     if (this.lastHookState === "swinging" && this.hook.state !== "swinging") this.onThrow();
     if (this.lastHookState === "shooting" && this.hook.state !== "shooting") this.turnedAround();
     if (this.lastHookState !== "swinging" && this.hook.state === "swinging" && delivered.length === 0) this.cameBackEmpty();
     this.lastHookState = this.hook.state;
-    for (const item of stuck) this.magnetCaught(item);
+    for (const item of stuck) snagged.includes(item) ? this.pebbleCaught(item) : this.magnetCaught(item);
     this.startPulls(grabbed, reached);
     if (bounced.length > 0) {
       this.throwBounces += bounced.length;
@@ -745,6 +745,16 @@ export class GameScene extends Phaser.Scene {
     const strong = this.run.transformations.includes("magnetron");
     this.magnetView.caught(sprite ?? item, () => ({ x: this.hook.tipX, y: this.hook.tipY }), strong ? 2 : 1);
     sound.magnet(strong);
+  }
+
+  /** Orbiting Pebbles: one of them cracks against its find, which takes its place in the ring. */
+  private pebbleCaught(item: HookItem): void {
+    const { x, y } = this.sprites.get(item.id)?.setDepth(HOOK_DEPTH + 0.3) ?? item; // goes round in front of the claw
+    this.effects.dust(x, y, 0xd8cfc0, 12);
+    this.effects.sparkle(x, y);
+    const ring = this.add.image(x, y, "fx:ring").setDepth(CREATURE_DEPTH + 1).setBlendMode("ADD").setTint(0xffe2b0).setScale(0.15);
+    this.tweens.add({ targets: ring, scale: 0.75, alpha: 0, duration: 320, ease: "Quad.out", onComplete: () => ring.destroy() });
+    sound.pebble();
   }
 
   /** Remember where newly grabbed sprites were, so they fly onto the hook instead of jumping. */
@@ -2586,7 +2596,7 @@ export class GameScene extends Phaser.Scene {
     this.hookView.draw(
       dt,
       { tipX, tipY, angle: h.state === "swinging" ? h.angle : h.heading, path, grip: this.clawGrip, aiming: h.state === "swinging" },
-      { form: this.run.hook_form, magnet: level, pull: h.state === "shooting" ? params.vacuumRadius : 0, pebbles: h.pebbles },
+      { form: this.run.hook_form, magnet: level, pull: h.state === "shooting" ? params.vacuumRadius : 0, pebbles: h.pebbles, spin: ORBIT_SPIN },
       lashes,
     );
 

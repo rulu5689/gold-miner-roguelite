@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { Hook, type Grabbable, type Point } from "../src/entities/Hook";
+import { Hook, ORBIT_RADIUS, type Grabbable, type Point } from "../src/entities/Hook";
 import { DEFAULT_HOOK_PARAMS, levelHook, type HookParams } from "../src/game/hookParams";
 import type { HookModifiers } from "../src/game/types";
 
@@ -206,10 +206,53 @@ describe("trajectories", () => {
     });
   });
 
-  it("Orbiting Pebbles snag small items beside the path", () => {
-    const items = () => [item("beside", 505, 300)];
-    expect(throwAt(makeHook({ orbiters: 2, stickCapacity: 2 }), 0, items()).delivered).toEqual(["beside"]);
-    expect(throwAt(makeHook(), 0, items()).delivered).toEqual([]);
+  describe("Orbiting Pebbles", () => {
+    const ring = (extra: Partial<HookParams> = {}) => makeHook({ orbiters: 3, stickCapacity: 1, ...extra });
+    /** Items this far beside a throw straight down. */
+    const beside = (name: string, aside: number, y: number, extra = {}) => item(name, 480 + aside, y, extra);
+
+    it("bring back one small item from beside the path, on top of what the hook grabs", () => {
+      const field = () => [beside("ruby", 30, 260), beside("nugget", -30, 330), item("target", 480, 400, { small: false })];
+      expect(throwAt(ring(), 0, field()).delivered).toEqual(["ruby", "target"]);
+      expect(throwAt(makeHook(), 0, field()).delivered).toEqual(["target"]);
+    });
+
+    it("leave what the hook is about to hit to the hook, and big things and rocks alone", () => {
+      const hook = ring();
+      hook.fire();
+      const items = [item("aimed", 480, 330), beside("big", 32, 240, { small: false }), beside("rock", -32, 240, { solid: true })];
+      const snagged: string[] = [];
+      const home: string[] = [];
+      for (let f = 0; f < 600 && hook.state !== "swinging"; f++) {
+        const ev = hook.update(1 / 60, items);
+        snagged.push(...ev.snagged.map((i) => i.name));
+        home.push(...ev.delivered.map((i) => i.name));
+      }
+      expect(snagged).toEqual([]);
+      expect(home).toEqual(["aimed"]);
+    });
+
+    it("have a slot of their own: a magnet can't use it, a Magnetron can", () => {
+      // Both within the magnet's 65 px, but too far out for the pebbles
+      const field = () => [beside("one", 66, 250, { magnetic: true }), beside("two", -66, 300, { magnetic: true })];
+      const magnet = { magnetRadius: 65, stickCapacity: 2 };
+      expect(throwAt(ring(magnet), 0, field()).delivered).toHaveLength(1);
+      expect(throwAt(ring({ ...magnet, magnetAll: true }), 0, field()).delivered).toHaveLength(2);
+    });
+
+    it("the find goes round in the place of the pebble that broke, until the hook is home", () => {
+      const hook = ring();
+      const ruby = beside("ruby", 30, 260);
+      expect(hook.pebbles).toHaveLength(3);
+      hook.fire();
+      for (let f = 0; f < 60 && !hook.carried.includes(ruby); f++) hook.update(1 / 60, [ruby]);
+      for (let f = 0; f < 10; f++) hook.update(1 / 60, []);
+      expect(hook.pebbles).toHaveLength(2);
+      expect(Math.hypot(ruby.x - hook.tipX, ruby.y - hook.tipY)).toBeCloseTo(ORBIT_RADIUS, 0);
+      for (const p of hook.pebbles) expect(Math.hypot(ruby.x - p.x, ruby.y - p.y)).toBeCloseTo(ORBIT_RADIUS * Math.sqrt(3), 0); // evenly spread
+      while (hook.state !== "swinging") hook.update(1 / 60, []);
+      expect(hook.pebbles).toHaveLength(3);
+    });
   });
 
   it("Gravity Well bends gently toward heavy treasure nearby", () => {
@@ -269,7 +312,7 @@ describe("aiming: you catch what you aim at", () => {
     pinball: { obstacleBounces: 3 },
     gravity: { gravity: 2.0 },
     chain: { chainRadius: 90, chainChance: 1 },
-    pebbles: { orbiters: 1, stickCapacity: 2 },
+    pebbles: { orbiters: 3, stickCapacity: 1 },
     phase: { phase: true },
   };
   const angles = [-64, -48, -32, -16, 0, 16, 32, 48, 64].map((d) => (d * Math.PI) / 180);

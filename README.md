@@ -89,7 +89,7 @@ Double Hook adds +1 capacity to the Black Hole and the Kraken.
 | Pinball Claw | Bounces off TNT barrels (and sets them off) and snakes, up to 3 bounces; rocks are grabbed as usual | 3 |
 | Gravity Well | Bends gently toward the heaviest liftable treasure within 150 px; strength +1.5 | 1 |
 | Chain Hook | After a grab, a 20% chance to leap to the nearest item within 90 px and grab it too. Does nothing with a Black Hole, so it isn't offered once you have one | 1 |
-| Orbiting Pebbles | A pebble circles the tip and snags one small item a throw without stopping the hook | 1 |
+| Orbiting Pebbles | 3 pebbles circle the hook, 36 px out. When one of them touches a small item beside the path (gold, gem, pot or creature), it cracks and the item takes its place in the ring: an extra, 1 a throw. What the hook is about to hit is left to the hook | 1 |
 | Phase Hook | Passes through rocks, barrels and snakes (but catches a boss's plates and TNT); shoots 10% slower | 4 |
 
 After any bounce the hook snaps toward the nearest treasure ahead, so bank shots find gold. **Lead Line** (a separate upgrade) draws the path while you aim; it helps most with the hooks that don't fly straight. It shows where the hook would go if nothing stopped it, so rocks in the way, Pinball bounces and Chain Hook leaps aren't drawn. Forked Line (two tips at once) is still planned, and Boomerang Line is set aside: it was hard to tell which way it would curl, and it couldn't reach some of the ground.
@@ -148,7 +148,7 @@ After any bounce the hook snaps toward the nearest treasure ahead, so bank shots
 
 **One more item per pick:** whatever an enhancement, trinket or transformation does, each pick adds **at most 1 item to a throw**. A plain hook brings back 1; the Kraken, the Black Hole, Double Hook, Chain Hook, each level of Magnetic Hook, Orbiting Pebbles, Lodestone Core, Magnet Ring, every kind of lightning and Superconductor each make it 1 more. So big hauls come from building toward them, and no single pick takes over the game. The register check rejects entries that break this (`Effects.extra_items`).
 
-**Magnet limits:** however many magnet sources you stack, the pull reaches at most 80 px, and magnets, pebbles and the lodestone together stick at most 3 items to the hook per throw, so a full Magnetron build brings back 4 (one more with another pick, such as Double Hook). (Before these limits, a late Magnetron build swept a 430 px band and took a quarter of the field in one throw.)
+**Magnet limits:** however many magnet sources you stack, the pull reaches at most 80 px, and magnets, pebbles and the lodestone together stick at most 3 items to the hook per throw (magnets can't use the pebbles' one, except in a Magnetron), so a full Magnetron build brings back 4 (one more with another pick, such as Double Hook). (Before these limits, a late Magnetron build swept a 430 px band and took a quarter of the field in one throw.)
 
 **Transformations** (own 3 different items of a family and you transform; trinkets count while they are in a slot; the upgrade cards show your progress, e.g. "Magnetron 2 → 3/3")
 
@@ -172,8 +172,8 @@ Every enhancement and trinket has a grade for how much it helps a run: **SS**, *
 
 | Grade | Enhancements, strongest first | Chance per card | One or more among 3 cards |
 |---|---|---|---|
-| **SS** | Bore Drill, Black Hole, Phase Hook, Midas Claw, Gravity Well, Lucky Seven, Lead Line | 5% | 14% |
-| **S** | Sandworm, Storm Cloud, Phoenix, Thunderbolt, Dynamo, Gem Spark, Orbiting Pebbles, Precision, Time Freeze, Smelter, Mimic Pup, Ricochet Hook, Family Heirloom, Hourglass Sand, Leech Line, Mole Companion | 17% | 43% |
+| **SS** | Bore Drill, Black Hole, Phase Hook, Midas Claw, Orbiting Pebbles, Gravity Well, Lucky Seven, Lead Line | 6% | 17% |
+| **S** | Sandworm, Storm Cloud, Phoenix, Thunderbolt, Dynamo, Gem Spark, Precision, Time Freeze, Smelter, Mimic Pup, Ricochet Hook, Family Heirloom, Hourglass Sand, Leech Line, Mole Companion | 16% | 41% |
 | **A** | Static Charge, Kraken Tentacle, Gambler's Coin, Greedy Gut, Sandstone, Heavy Duty, Gold Rush, Magnetic Hook, Chain Hook, Serpentine Line, Interest, Mixed Bag, Deep Diver, Double Hook, Lucky Strike, Midas Touch, Quick Reel, Overtime, Scrap Baron, Pack Mule, Alchemist's Touch | 28% | 63% |
 | **B** | Rush Hour, Hot Streak, Safety Net, Snake Charmer, Coin Fountain, Prism Claw, Treasure Map, Lodestone Core, Tithe Shrine, Handbrake, Blasting Cap, Pickaxe Throw, Pebble the Golem, Turbo Reel, Magpie, Echo Grab, Bounty Board, Knockout Coin, Pinball Claw, Detonator, Demolition Expert, Crystal Garden, Gold Rain Totem, Crit Cascade, Jackpot Bell, Dynamite | 50% | 88% |
 
@@ -186,7 +186,7 @@ Every enhancement and trinket has a grade for how much it helps a run: **SS**, *
 
 **How an item is drawn** (`backend/app/engine/grades.py`): first the grade, with the odds above, then any item of that grade. The cards after a level and the shop after a boss use the same odds; trinkets have their own, because a good trinket should be a find. Which items you already own doesn't change the odds: buying up the weak ones doesn't make the strong ones likelier. When there is nothing left of a grade (or nothing offered yet on this level), it's one from the grade below. The odds are in `backend/app/data/grades.json`, the grades in the two registers.
 
-**How the grades were set:** points = how much more money the item earns (%), plus up to 8 for easier aiming (steering, pulling, a wider grab, seeing where the throw goes; only 1 for Thunderbolt, which helps once a level, and for Orbiting Pebbles, which catch something by luck in about 1 throw in 10), plus up to 5 for help against bosses. SS from 24 points, S from 12.5, A from 7.5, the same scale for enhancements and trinkets.
+**How the grades were set:** points = how much more money the item earns (%), plus up to 8 for easier aiming (steering, pulling, a wider grab, seeing where the throw goes; only 1 for Thunderbolt, which helps once a level, and for Orbiting Pebbles, which catch things by luck), plus up to 5 for help against bosses. SS from 24 points, S from 12.5, A from 7.5, the same scale for enhancements and trinkets.
 
 - **Money** is measured with the balance simulator: one more level of the item on top of a typical set of enhancements, levels 4-13, 60 maps with a fairly steady hand (aim error 0.08 rad) and 60 with a shaky one (0.13); the grade uses the average, typically ±2 points. The 18 items that were close calls or needed a fairer comparison were measured on another 120 maps. Midas Claw is measured mostly in a build without critical hits, because few runs have any when it turns up (+35% without, +9% with).
 - **The shaky hand shows what easier aiming is worth:** Black Hole +16% → +32%, Gravity Well +13% → +27%, Precision +5% → +18%, while pure money items stay where they are (Lucky Seven +28% both times).
@@ -431,7 +431,7 @@ Passive uses `effects`. Active uses `action` (a name such as `add_time`), `param
 | `gravity` | Turn rate toward heavy treasure, rad/s | Yes |
 | `chain_radius` | After a grab, leap to an item this close, px | Yes |
 | `chain_chance` | Chance of that leap (0 to 1), once per throw | Yes |
-| `orbiters` | Pebbles circling the tip | Yes |
+| `orbiters` | Pebbles circling the hook (they need `stick_capacity` for their catch) | Yes |
 | `phase` | 1 = pass through rocks, barrels and snakes | Yes |
 | `vacuum_radius` | Pull every liftable item (any size) within this distance, px | Yes |
 | `drill` | 1 = shred rocks on contact and keep going | Yes |
@@ -768,6 +768,8 @@ In this bigger, busier world misses are more common, which spreads the `speed` n
 A player who aims very well (0.04 rad) gets next to nothing out of either one now (−5% and +3%): they suit a shaky hand or a busy field.
 
 **Kraken, slower both ways:** it now shoots 25% slower (it went out at full speed) and reels 30% slower (was 15%). In the same measurement that takes it from +20% to +13%; at 40% both ways it would earn less than a plain hook. It wins 70% of its boss fights instead of 78% (96 each, all four bosses); the same build without it wins 89%. (Simulator: `--aim 0.08` sets the shakier hand.)
+
+**Orbiting Pebbles, a ring you notice:** there used to be one pebble, 30 px out. It looked strong on paper (+17% money), but in play it hardly ever brought anything extra: often it caught the very thing you were aiming at, and its slot went to the magnet. A real extra came in about 1 throw in 25 (1 in 11 without a magnet). Now 3 pebbles leave the target to the hook and have a slot of their own: about 1 throw in 5 brings an extra (1 in 4 without a magnet), +28% money (aim error 0.08 and 0.13 rad, 160 maps each). A wider ring was too much: +30% at 45 px, +31% at 60 and +32% at 75.
 
 **Black Hole, half the pull:** sucking things in from 35 px made up for almost any miss, so with the shakier hand it was by far the strongest single pick (+50% money). At 18 px it's worth +22% (with a good aim +33% → +20%), like the Bore Drill; its speeds stayed as they were. It wins 75% of its boss fights instead of 84% (96 each).
 

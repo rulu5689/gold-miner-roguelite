@@ -275,6 +275,13 @@ class Sound {
     this.tone(170, 0.14, { type: "triangle", gain: 0.12, to: 90 });
   }
 
+  /** Orbiting Pebbles: stone knocks on something small. */
+  pebble(): void {
+    this.noise(0.04, { type: "bandpass", freq: 2600, q: 2, gain: 0.26, attack: 0.001 });
+    this.tone(940, 0.07, { type: "triangle", gain: 0.16, to: 520, attack: 0.002 });
+    this.tone(1320, 0.09, { type: "triangle", gain: 0.1, to: 760, at: 0.055, attack: 0.002 });
+  }
+
   /** Snake Charmer: a few notes on the flute. */
   charm(): void {
     const tune: [freq: number, at: number, seconds: number][] = [[659, 0, 0.18], [698, 0.15, 0.13], [831, 0.26, 0.34], [698, 0.56, 0.14], [659, 0.68, 0.5]];

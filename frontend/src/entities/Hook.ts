@@ -47,6 +47,8 @@ export interface HookEvents<T> {
   reached: T[];
   /** Items that jumped onto the hook by themselves: magnets, pebbles, the lodestone (also in `grabbed`). */
   stuck: T[];
+  /** What the Orbiting Pebbles caught (also in `grabbed` and `stuck`). */
+  snagged: T[];
 }
 
 export interface Bounds {
@@ -68,9 +70,13 @@ const BOUNCE_SEEK_CONE = 0.8;
 const BOUNCE_SEEK_RANGE = 420;
 /** Serpentine Line: distance between wave crests, px. */
 const WAVE_LENGTH = 280;
-/** Orbiting Pebbles: orbit radius and spin speed. */
-export const ORBIT_RADIUS = 30;
-const ORBIT_SPIN = 5;
+/** Orbiting Pebbles: how wide the ring is while the hook flies out or brings a find home, and tucked in the rest of the time, px. */
+export const ORBIT_RADIUS = 36;
+export const ORBIT_TUCKED = 22;
+/** ... how fast it turns (rad/s), opens and closes (per second), and how close to an item's edge a pebble has to come, px. */
+export const ORBIT_SPIN = 8;
+const ORBIT_OPENS = 16;
+const PEBBLE_REACH = 8;
 /** A point is added to the rope's path every this many px. */
 const TRAIL_SPACING = 6;
 /** Magnetron pulls gold up to this weight: small and medium gold, not large or giant. */
@@ -145,6 +151,12 @@ export class Hook<T extends Grabbable> {
   private lashesLeft = 0;
   /** Items stuck this throw (magnet, pebbles, lodestone). */
   private stuck = 0;
+  /** Orbiting Pebbles: the one that caught something this throw is gone until the hook is home (-1: none yet). */
+  private spent = -1;
+  /** ... its find goes round in its place. */
+  private find: T | null = null;
+  /** ... and how wide their ring is right now. */
+  private ring = ORBIT_TUCKED;
   private lodestoneLeft = 0;
   /** False for the Lead Line's ghost throw, which steers but never grabs or bumps into anything. */
   private touchesItems = true;
@@ -173,14 +185,20 @@ export class Hook<T extends Grabbable> {
     return [{ x: this.originX, y: this.originY }, ...(this.state === "swinging" ? [] : this.trail), { x: this.tipX, y: this.tipY }];
   }
 
-  /** Orbiting Pebbles positions (empty when there are none or the hook isn't out). */
-  get pebbles(): Point[] {
+  /** Orbiting Pebbles: where they are, and which is which (`k`); without the one that has caught something. */
+  get pebbles(): (Point & { k: number })[] {
     const n = this.params.orbiters;
-    if (n <= 0 || this.state !== "shooting") return [];
-    return Array.from({ length: n }, (_, k) => {
-      const a = this.clock * ORBIT_SPIN + (k * Math.PI * 2) / n;
-      return { x: this.pos.x + Math.cos(a) * ORBIT_RADIUS, y: this.pos.y + Math.sin(a) * ORBIT_RADIUS };
-    });
+    return Array.from({ length: n }, (_, k) => ({ ...this.onRing(k), k })).filter(({ k }) => k !== this.spent);
+  }
+
+  private onRing(k: number): Point {
+    const a = this.clock * ORBIT_SPIN + (k * Math.PI * 2) / this.params.orbiters;
+    return { x: this.tipX + Math.cos(a) * this.ring, y: this.tipY + Math.sin(a) * this.ring };
+  }
+
+  /** Pebbles still have their one catch of this throw. */
+  private get pebblesReady(): boolean {
+    return this.params.orbiters > 0 && this.spent < 0;
   }
 
   /** What's on the hook altogether. */
@@ -232,6 +250,8 @@ export class Hook<T extends Grabbable> {
     this.chainUsed = false;
     this.lashesLeft = LASHES_PER_THROW;
     this.stuck = 0;
+    this.spent = -1;
+    this.find = null;
     this.lodestoneLeft = LODESTONE_PER_THROW;
     this.hauled = false;
     return true;
@@ -248,7 +268,7 @@ export class Hook<T extends Grabbable> {
     ghost.angle = this.angle;
     ghost.fire();
     const points: Point[] = [];
-    const events: HookEvents<T> = { grabbed: [], delivered: [], tooHeavy: [], drilled: [], bounced: [], bumped: [], reached: [], stuck: [] };
+    const events: HookEvents<T> = { grabbed: [], delivered: [], tooHeavy: [], drilled: [], bounced: [], bumped: [], reached: [], stuck: [], snagged: [] };
     let next = 0;
     while (ghost.state === "shooting" && ghost.flown < maxLength) {
       ghost.step(PREVIEW_STEP, items, events);
@@ -295,7 +315,7 @@ export class Hook<T extends Grabbable> {
   }
 
   update(dt: number, items: readonly T[]): HookEvents<T> {
-    const events: HookEvents<T> = { grabbed: [], delivered: [], tooHeavy: [], drilled: [], bounced: [], bumped: [], reached: [], stuck: [] };
+    const events: HookEvents<T> = { grabbed: [], delivered: [], tooHeavy: [], drilled: [], bounced: [], bumped: [], reached: [], stuck: [], snagged: [] };
     let remaining = dt;
     while (remaining > 0) {
       const step = Math.min(remaining, MAX_STEP);
@@ -307,6 +327,8 @@ export class Hook<T extends Grabbable> {
 
   private step(dt: number, items: readonly T[], events: HookEvents<T>): void {
     this.clock += dt;
+    const wide = this.state === "shooting" || this.spent >= 0;
+    this.ring += ((wide ? ORBIT_RADIUS : ORBIT_TUCKED) - this.ring) * Math.min(1, dt * ORBIT_OPENS);
     switch (this.state) {
       case "swinging":
         this.swingTime += dt * this.swingPace;
@@ -456,10 +478,18 @@ export class Hook<T extends Grabbable> {
       }
     }
 
-    // Orbiting Pebbles: small items the pebbles touch stick to the hook.
-    for (const pebble of this.pebbles) {
+    // Orbiting Pebbles: the first small item one of them touches comes along. What the hook is about to
+    // hit is left to the hook, so it's always something extra.
+    if (this.pebblesReady) {
+      const pebbles = this.pebbles;
       for (const item of items) {
-        if (item.small && !item.solid && free(item) && distance(item, pebble) <= 6) this.stick(item, events);
+        if (!item.small || item.solid || !free(item) || this.isAhead(item)) continue;
+        const touching = pebbles.find((pebble) => distance(item, pebble) <= PEBBLE_REACH);
+        if (!touching || !this.stick(item, events, true)) continue;
+        this.spent = touching.k;
+        this.find = item;
+        events.snagged.push(item);
+        break;
       }
     }
 
@@ -572,17 +602,29 @@ export class Hook<T extends Grabbable> {
     return p.magnetAll && item.metal === true && item.weight <= Math.min(MAGNET_ALL_MAX_WEIGHT, p.maxLiftWeight);
   }
 
+  /** On the line the hook flies along, close enough for it to grab. */
+  private isAhead(item: T): boolean {
+    const dx = item.x - this.axis.x;
+    const dy = item.y - this.axis.y;
+    const ahead = dx * dirX(this.course) + dy * dirY(this.course);
+    const aside = Math.abs(dx * dirY(this.course) - dy * dirX(this.course));
+    return ahead > 0 && aside <= item.radius + this.params.grabRadius;
+  }
+
   /**
    * Magnet: the item sticks to the hook, which keeps going toward what it was aimed at. Magnets,
-   * pebbles and the lodestone share `stickCapacity` per throw.
+   * pebbles and the lodestone share `stickCapacity` per throw, but on the way out magnets leave the
+   * pebbles their one (Magnetron takes whatever comes). Returns whether there was room.
    */
-  private stick(item: T, events: HookEvents<T>): void {
-    if (this.stuck >= this.params.stickCapacity) return;
+  private stick(item: T, events: HookEvents<T>, byPebble = false): boolean {
+    const saved = !byPebble && this.pebblesReady && this.state === "shooting" && !this.params.magnetAll ? 1 : 0;
+    if (this.stuck >= this.params.stickCapacity - saved) return false;
     this.stuck++;
     this.carried.push(item);
     this.magnetized.add(item);
     events.grabbed.push(item);
     events.stuck.push(item);
+    return true;
   }
 
   // --- Reeling in ------------------------------------------------------------------------------
@@ -616,6 +658,8 @@ export class Hook<T extends Grabbable> {
       this.carried = [];
       this.magnetized.clear();
       this.state = "swinging";
+      this.spent = -1;
+      this.find = null;
     }
   }
 
@@ -649,6 +693,10 @@ export class Hook<T extends Grabbable> {
     const dy = dirY(h);
     let offset = 0;
     for (const item of this.carried) {
+      if (item === this.find) {
+        Object.assign(item, this.onRing(this.spent));
+        continue;
+      }
       offset += item.radius;
       item.x = this.tipX + dx * offset;
       item.y = this.tipY + dy * offset;

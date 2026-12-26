@@ -9,6 +9,8 @@ const K = 1 / ART_SCALE;
 const PRONG_SHUT = -0.04;
 const PRONG_OPEN = 0.62;
 
+/** Orbiting Pebbles: how many dots of light trail behind each. */
+const STREAK = 6;
 /** How long the Sandworm takes to get a whole haul down. */
 const GULP_SECONDS = 0.9;
 
@@ -19,7 +21,9 @@ export interface HookLook {
   magnet: 0 | 1 | 2;
   /** Black Hole: how far it pulls, while it's pulling. */
   pull: number;
-  pebbles: readonly Point[];
+  /** Orbiting Pebbles, and how fast they go round (rad/s). */
+  pebbles: readonly (Point & { k: number })[];
+  spin: number;
 }
 
 /** A Kraken lash reaching for loot. `wiggle` fades the wave out as it pulls taut. */
@@ -42,6 +46,8 @@ export class HookView {
   /** How freely a living hook wriggles: 1 while you aim, 0 once it's out. */
   private loose = 0;
   private time = 0;
+  /** Orbiting Pebbles: how big each one is; one that broke grows back. */
+  private readonly grown: number[] = [];
   /** Phoenix: where the tip was in the last frames. */
   private readonly wake: Point[] = [];
 
@@ -79,7 +85,7 @@ export class HookView {
     else if (look.magnet > 0) this.claw(pose, ["rope"], look.magnet === 2 ? "coreHub" : "magnetHub", "southProng", "northProng", "prongBack", look.magnet === 2 ? 1.12 : 1);
     else this.claw(pose, ["rope"], "hub", "prong", "prong", "prongBack");
     if (form === "midas_claw") this.glitter(pose);
-    look.pebbles.forEach((p, i) => this.head.put(headKey(`pebble${i % 3}` as Head), p.x, p.y, this.time * (3 + i), K));
+    this.pebbles(dt, pose, look);
     for (const pool of [this.rope, this.light, this.head]) pool.end();
   }
 
@@ -109,6 +115,23 @@ export class HookView {
     this.part(right, h.tipX, h.tipY, facing - open, scale);
     this.part(left, h.tipX, h.tipY, facing + open, scale, true);
     this.part(hub, h.tipX, h.tipY, facing, scale);
+  }
+
+  /** Pebbles race round the hook, each with a streak behind it. */
+  private pebbles(dt: number, h: HookPose, look: HookLook): void {
+    const round = Math.max(3, ...look.pebbles.map((p) => p.k + 1));
+    for (let k = 0; k < round; k++) if (!look.pebbles.some((p) => p.k === k)) this.grown[k] = 0;
+    for (const p of look.pebbles) {
+      const size = (this.grown[p.k] = Math.min(1, (this.grown[p.k] ?? 1) + dt * 5));
+      const far = Math.hypot(p.x - h.tipX, p.y - h.tipY);
+      const at = Math.atan2(p.y - h.tipY, p.x - h.tipX);
+      for (let i = 1; i <= STREAK; i++) {
+        const a = at - i * 0.022 * look.spin;
+        const fade = 1 - i / (STREAK + 1);
+        this.light.put("fx:glow", h.tipX + Math.cos(a) * far, h.tipY + Math.sin(a) * far, 0, (0.1 + 0.16 * fade) * size, undefined, 0.5 * fade * size, 0xffe2b0);
+      }
+      this.head.put(headKey(`pebble${p.k % 3}` as Head), p.x, p.y, this.time * (4 + p.k), K * 1.15 * size);
+    }
   }
 
   private glitter(h: HookPose): void {
