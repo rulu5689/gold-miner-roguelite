@@ -3,6 +3,7 @@ import { ApiError } from "../api/client";
 import { sound } from "../audio/sound";
 import { UI_HEIGHT, UI_WIDTH } from "../config";
 import type { AchievementTracker } from "../game/achievements";
+import { FINISH_KEY } from "../game/finish";
 import { newProfile, saveProfile, type Profile } from "../game/profile";
 import { showCode, storeCode, tidyCode, type SaveCodes } from "../game/saveCode";
 import type { BossInfo, Achievement, RunState, Transformation, Trinket, Upgrade } from "../game/types";
@@ -14,13 +15,15 @@ import { setGraphics } from "../ui/screen";
 import { panel, textStyle, titleStyle, uiCamera } from "../ui/style";
 import { forTouch } from "../ui/touch";
 
-type View = "menu" | "items" | "achievements" | "options" | "save";
+type View = "menu" | "items" | "achievements" | "options" | "save" | "finish";
 
 export interface PauseData {
   /** The run in progress; absent when opened from the title screen. */
   run?: RunState;
-  /** Open straight on this view (title screen shortcuts). */
+  /** Open straight on this view (title screen shortcuts, "finish the level?"). */
   view?: View;
+  /** For the "finish" view: the seconds that would be given up, and what a yes does. */
+  finish?: { secondsLeft: number; go: () => void };
 }
 
 const CONTROLS: [string, string][] = forTouch<[string, string][]>(
@@ -41,7 +44,7 @@ const CONTROLS: [string, string][] = forTouch<[string, string][]>(
 );
 
 /**
- * The Esc menu, drawn over the paused game: Resume, Items, Achievements, Options, Save and quit.
+ * The Esc menu, drawn over the paused game: Resume, Items, Achievements, Options, Save and quit. Also asks "Finish the level?".
  * Opened from the title screen it shows the same screens without a run.
  */
 export class PauseScene extends Phaser.Scene {
@@ -60,10 +63,12 @@ export class PauseScene extends Phaser.Scene {
   create(data: PauseData): void {
     this.data_ = data ?? {};
     uiCamera(this);
-    this.add.rectangle(0, 0, UI_WIDTH, UI_HEIGHT, 0x0b0603, 0.85).setOrigin(0).setInteractive(); // swallow clicks
+    // (what's left in the ground helps to decide whether to finish)
+    this.add.rectangle(0, 0, UI_WIDTH, UI_HEIGHT, 0x0b0603, this.data_.view === "finish" ? 0.6 : 0.85).setOrigin(0).setInteractive(); // swallow clicks
     this.layer = this.add.container(0, 0);
     sound.duck(true);
     this.input.keyboard?.on("keydown-ESC", () => (this.view === "menu" ? this.close() : this.back()));
+    this.input.keyboard?.on(`keydown-${FINISH_KEY}`, (event: KeyboardEvent) => !event.repeat && this.view === "finish" && this.finish());
     this.show(this.data_.view ?? "menu");
   }
 
@@ -84,6 +89,7 @@ export class PauseScene extends Phaser.Scene {
     if (view === "menu") this.menu();
     else if (view === "options") this.options();
     else if (view === "save") this.saveCode();
+    else if (view === "finish") this.askToFinish();
     else if (view === "achievements") {
       achievementsView(this, this.layer, this.tracker, tab, (i) => this.show("achievements", i), UI_WIDTH);
       this.backButton();
@@ -118,6 +124,29 @@ export class PauseScene extends Phaser.Scene {
     if (run) items.push([run.practice ? "Quit to title" : "Save and quit", () => this.quitToTitle()]);
     const buttons = items.map(([label, fn], i) => new MenuButton(this, this.layer, cx - 190, 280 + i * 74, 380, 58, label, fn));
     this.list = new ButtonList(this, buttons);
+  }
+
+  /** The finish button sits right next to pause: make sure it was meant. "Keep digging" comes first, so a stray Space or Enter does no harm. */
+  private askToFinish(): void {
+    const cx = UI_WIDTH / 2;
+    const run = this.data_.run!;
+    const seconds = Math.ceil(this.data_.finish!.secondsLeft);
+    const over = run.money - run.target;
+    const reached = over > 0 ? `Target reached, with $${over} to spare.` : "Target reached.";
+    this.layer.add(panel(this, cx - 290, 200, 580, 400, 0.95));
+    this.layer.add(this.add.text(cx, 258, "Finish the level?", titleStyle(48)).setOrigin(0.5));
+    this.layer.add(this.add.text(cx, 318, reached, textStyle(22, "#a5d6a7")).setOrigin(0.5));
+    this.layer.add(this.add.text(cx, 352, `You'd give up the last ${seconds} second${seconds === 1 ? "" : "s"}.`, textStyle(22, "#f3e5c0")).setOrigin(0.5));
+    const items: [string, () => void][] = [
+      [forTouch("Keep digging", "Keep digging  (Esc)"), () => this.close()],
+      [forTouch("Finish level", `Finish level  (${FINISH_KEY})`), () => this.finish()],
+    ];
+    this.list = new ButtonList(this, items.map(([label, fn], i) => new MenuButton(this, this.layer, cx - 190, 404 + i * 82, 380, 58, label, fn)));
+  }
+
+  private finish(): void {
+    this.data_.finish?.go();
+    this.close();
   }
 
   private options(): void {

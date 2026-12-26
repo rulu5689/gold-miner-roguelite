@@ -47,6 +47,7 @@ import { BELLY, closeUpTail, countOn, hasRoomFor, isLooseBone, isOn, isTucked } 
 import { nearestOn, pulledAside } from "../game/rope";
 import { closeUp, LUMP_SPEED } from "../game/snake";
 import { nextScene, takeNewUpgrades } from "./flow";
+import type { PauseData } from "./PauseScene";
 
 /** A field item plus the flags the hook needs. */
 type HookItem = FieldItem & {
@@ -620,11 +621,15 @@ export class GameScene extends Phaser.Scene {
     return this.hook.state === "swinging" && this.airborne.size === 0 && this.line.idle;
   }
 
-  /** The target is reached and the player has seen enough: no more throws, and once the hook is home that's it. Pressed again, it's off. */
+  /** The target is reached and the player has seen enough. Asks first; then no more throws, and once the hook is home that's it. Pressed again, it's off. */
   private finishEarly(): void {
     if (this.ended || this.holding || this.photo || !canFinish(this.run)) return;
     sound.click();
-    this.finishing = !this.finishing;
+    if (!this.finishing) {
+      this.pause({ view: "finish", finish: { secondsLeft: this.timeLeft, go: () => (this.finishing = true) } });
+      return;
+    }
+    this.finishing = false;
     this.updateHud();
   }
 
@@ -2461,12 +2466,12 @@ export class GameScene extends Phaser.Scene {
     if (!atStart && !this.run.boss) this.show.targetReached();
   }
 
-  private pause(): void {
+  private pause(ask: Omit<PauseData, "run"> = {}): void {
     if (this.ended || !this.scene.isActive()) return;
     this.tracker.flush();
     this.remember();
     this.scene.pause();
-    this.scene.launch("PauseScene", { run: this.run });
+    this.scene.launch("PauseScene", { ...ask, run: this.run });
   }
 
   private removeSprite(id: number): void {

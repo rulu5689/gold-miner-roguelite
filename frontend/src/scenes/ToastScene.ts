@@ -38,7 +38,9 @@ export class ToastScene extends Phaser.Scene {
     sound.achievement();
     const w = 520;
     const h = a.reward ? 96 : 80;
-    const x = this.scene.isActive("GameScene") ? SKY_X : UI_WIDTH / 2; // clear of the buttons
+    // During a level (also while it's being set up, or paused) keep clear of the buttons at the top
+    const { status } = this.scene.get("GameScene").sys.settings;
+    const x = status >= Phaser.Scenes.START && status <= Phaser.Scenes.PAUSED ? SKY_X : UI_WIDTH / 2;
     const box = this.add.container(x - w / 2, -h - 20);
     box.add(panel(this, 0, 0, w, h, 0.95));
     const cup = trophy(this, 48, h / 2, 30, true);
