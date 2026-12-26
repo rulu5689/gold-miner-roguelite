@@ -264,8 +264,7 @@ const ENHANCEMENTS: Record<string, Draw> = {
     claw(ctx, 0, -11, 1.1, 0.35);
     at(ctx, 0, 1, 1, -0.35, () => stroke(ctx, new Path2D("M26 0 A26 11 0 1 1 -26 0 A26 11 0 1 1 26 0"), "rgba(255,243,214,0.85)", 1.8, 1.2));
     rock(ctx, -23, 9, 6, 4);
-    rock(ctx, 22, -11, 5, 7);
-    rock(ctx, 13, 13, 4.4, 11);
+    rock(ctx, 22, -11, 5.4, 7);
   },
   chain_hook: (ctx) => {
     nugget(ctx, -17, 14, 11, 4);

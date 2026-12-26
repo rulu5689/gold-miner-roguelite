@@ -76,7 +76,7 @@ export const ORBIT_TUCKED = 22;
 /** ... how fast it turns (rad/s), opens and closes (per second), and how close to an item's edge a pebble has to come, px. */
 export const ORBIT_SPIN = 8;
 const ORBIT_OPENS = 16;
-const PEBBLE_REACH = 8;
+const PEBBLE_REACH = 3;
 /** A point is added to the rope's path every this many px. */
 const TRAIL_SPACING = 6;
 /** Magnetron pulls gold up to this weight: small and medium gold, not large or giant. */

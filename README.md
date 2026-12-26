@@ -89,7 +89,7 @@ Double Hook adds +1 capacity to the Black Hole and the Kraken.
 | Pinball Claw | Bounces off TNT barrels (and sets them off) and snakes, up to 3 bounces; rocks are grabbed as usual | 3 |
 | Gravity Well | Bends gently toward the heaviest liftable treasure within 150 px; strength +1.5 | 1 |
 | Chain Hook | After a grab, a 20% chance to leap to the nearest item within 90 px and grab it too. Does nothing with a Black Hole, so it isn't offered once you have one | 1 |
-| Orbiting Pebbles | 3 pebbles circle the hook, 36 px out. When one of them touches a small item beside the path (gold, gem, pot or creature), it cracks and the item takes its place in the ring: an extra, 1 a throw. What the hook is about to hit is left to the hook | 1 |
+| Orbiting Pebbles | 2 pebbles circle the hook, 36 px out. When one of them touches a small item beside the path (gold, gem, pot or creature), it cracks and the item takes its place in the ring: an extra, 1 a throw. What the hook is about to hit is left to the hook | 1 |
 | Phase Hook | Passes through rocks, barrels and snakes (but catches a boss's plates and TNT); shoots 10% slower | 4 |
 
 After any bounce the hook snaps toward the nearest treasure ahead, so bank shots find gold. **Lead Line** (a separate upgrade) draws the path while you aim; it helps most with the hooks that don't fly straight. It shows where the hook would go if nothing stopped it, so rocks in the way, Pinball bounces and Chain Hook leaps aren't drawn. Forked Line (two tips at once) is still planned, and Boomerang Line is set aside: it was hard to tell which way it would curl, and it couldn't reach some of the ground.
@@ -172,8 +172,8 @@ Every enhancement and trinket has a grade for how much it helps a run: **SS**, *
 
 | Grade | Enhancements, strongest first | Chance per card | One or more among 3 cards |
 |---|---|---|---|
-| **SS** | Bore Drill, Black Hole, Phase Hook, Midas Claw, Orbiting Pebbles, Gravity Well, Lucky Seven, Lead Line | 6% | 17% |
-| **S** | Sandworm, Storm Cloud, Phoenix, Thunderbolt, Dynamo, Gem Spark, Precision, Time Freeze, Smelter, Mimic Pup, Ricochet Hook, Family Heirloom, Hourglass Sand, Leech Line, Mole Companion | 16% | 41% |
+| **SS** | Bore Drill, Black Hole, Phase Hook, Midas Claw, Gravity Well, Lucky Seven, Lead Line | 5% | 14% |
+| **S** | Sandworm, Storm Cloud, Phoenix, Thunderbolt, Dynamo, Orbiting Pebbles, Gem Spark, Precision, Time Freeze, Smelter, Mimic Pup, Ricochet Hook, Family Heirloom, Hourglass Sand, Leech Line, Mole Companion | 17% | 43% |
 | **A** | Static Charge, Kraken Tentacle, Gambler's Coin, Greedy Gut, Sandstone, Heavy Duty, Gold Rush, Magnetic Hook, Chain Hook, Serpentine Line, Interest, Mixed Bag, Deep Diver, Double Hook, Lucky Strike, Midas Touch, Quick Reel, Overtime, Scrap Baron, Pack Mule, Alchemist's Touch | 28% | 63% |
 | **B** | Rush Hour, Hot Streak, Safety Net, Snake Charmer, Coin Fountain, Prism Claw, Treasure Map, Lodestone Core, Tithe Shrine, Handbrake, Blasting Cap, Pickaxe Throw, Pebble the Golem, Turbo Reel, Magpie, Echo Grab, Bounty Board, Knockout Coin, Pinball Claw, Detonator, Demolition Expert, Crystal Garden, Gold Rain Totem, Crit Cascade, Jackpot Bell, Dynamite | 50% | 88% |
 
@@ -769,7 +769,7 @@ A player who aims very well (0.04 rad) gets next to nothing out of either one no
 
 **Kraken, slower both ways:** it now shoots 25% slower (it went out at full speed) and reels 30% slower (was 15%). In the same measurement that takes it from +20% to +13%; at 40% both ways it would earn less than a plain hook. It wins 70% of its boss fights instead of 78% (96 each, all four bosses); the same build without it wins 89%. (Simulator: `--aim 0.08` sets the shakier hand.)
 
-**Orbiting Pebbles, a ring you notice:** there used to be one pebble, 30 px out. It looked strong on paper (+17% money), but in play it hardly ever brought anything extra: often it caught the very thing you were aiming at, and its slot went to the magnet. A real extra came in about 1 throw in 25 (1 in 11 without a magnet). Now 3 pebbles leave the target to the hook and have a slot of their own: about 1 throw in 5 brings an extra (1 in 4 without a magnet), +28% money (aim error 0.08 and 0.13 rad, 160 maps each). A wider ring was too much: +30% at 45 px, +31% at 60 and +32% at 75.
+**Orbiting Pebbles, a ring you notice:** there used to be one pebble, 30 px out. It looked strong on paper (+17% money), but in play it hardly ever brought anything extra: often it caught the very thing you were aiming at, and its slot went to the magnet. A real extra came in about 1 throw in 25 (1 in 11 without a magnet). Now 2 pebbles, 36 px out, leave the target to the hook and have a slot of their own: about 1 throw in 8 brings an extra (1 in 6 without a magnet), +18% money (aim error 0.08 and 0.13 rad, 160 maps each). The first version had 3 pebbles that reached 5 px further: 1 throw in 5 and +28%, an SS, which was too strong. Wider rings gave even more (+32% at 75 px).
 
 **Black Hole, half the pull:** sucking things in from 35 px made up for almost any miss, so with the shakier hand it was by far the strongest single pick (+50% money). At 18 px it's worth +22% (with a good aim +33% → +20%), like the Bore Drill; its speeds stayed as they were. It wins 75% of its boss fights instead of 84% (96 each).
 

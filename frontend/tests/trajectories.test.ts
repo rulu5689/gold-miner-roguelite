@@ -207,7 +207,7 @@ describe("trajectories", () => {
   });
 
   describe("Orbiting Pebbles", () => {
-    const ring = (extra: Partial<HookParams> = {}) => makeHook({ orbiters: 3, stickCapacity: 1, ...extra });
+    const ring = (extra: Partial<HookParams> = {}) => makeHook({ orbiters: 2, stickCapacity: 1, ...extra });
     /** Items this far beside a throw straight down. */
     const beside = (name: string, aside: number, y: number, extra = {}) => item(name, 480 + aside, y, extra);
 
@@ -243,15 +243,15 @@ describe("trajectories", () => {
     it("the find goes round in the place of the pebble that broke, until the hook is home", () => {
       const hook = ring();
       const ruby = beside("ruby", 30, 260);
-      expect(hook.pebbles).toHaveLength(3);
+      expect(hook.pebbles).toHaveLength(2);
       hook.fire();
       for (let f = 0; f < 60 && !hook.carried.includes(ruby); f++) hook.update(1 / 60, [ruby]);
       for (let f = 0; f < 10; f++) hook.update(1 / 60, []);
-      expect(hook.pebbles).toHaveLength(2);
+      expect(hook.pebbles).toHaveLength(1);
       expect(Math.hypot(ruby.x - hook.tipX, ruby.y - hook.tipY)).toBeCloseTo(ORBIT_RADIUS, 0);
-      for (const p of hook.pebbles) expect(Math.hypot(ruby.x - p.x, ruby.y - p.y)).toBeCloseTo(ORBIT_RADIUS * Math.sqrt(3), 0); // evenly spread
+      for (const p of hook.pebbles) expect(Math.hypot(ruby.x - p.x, ruby.y - p.y)).toBeCloseTo(ORBIT_RADIUS * 2, 0); // still opposite each other
       while (hook.state !== "swinging") hook.update(1 / 60, []);
-      expect(hook.pebbles).toHaveLength(3);
+      expect(hook.pebbles).toHaveLength(2);
     });
   });
 
@@ -312,7 +312,7 @@ describe("aiming: you catch what you aim at", () => {
     pinball: { obstacleBounces: 3 },
     gravity: { gravity: 2.0 },
     chain: { chainRadius: 90, chainChance: 1 },
-    pebbles: { orbiters: 3, stickCapacity: 1 },
+    pebbles: { orbiters: 2, stickCapacity: 1 },
     phase: { phase: true },
   };
   const angles = [-64, -48, -32, -16, 0, 16, 32, 48, 64].map((d) => (d * Math.PI) / 180);
