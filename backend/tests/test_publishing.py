@@ -49,7 +49,8 @@ def test_on_a_home_screen_it_opens_like_an_app():
     """Added to a phone's home screen, the game opens sideways without the browser's bars."""
     frontend = Path(__file__).parents[2] / "frontend"
     page = (frontend / "index.html").read_text()
-    assert 'rel="manifest" href="/manifest.json"' in page and 'rel="apple-touch-icon" href="/icon-180.png"' in page
+    assert 'rel="apple-touch-icon" href="/icon-180.png"' in page and 'name="apple-mobile-web-app-capable" content="yes"' in page
+    assert 'rel="manifest"' not in page  # Safari would read it before there's a save code to put in (ui/homeGuide.ts)
     app = FastAPI()
     serve_frontend(app, frontend / "public")  # Vite copies this folder as it is
     client = TestClient(app)
@@ -57,6 +58,9 @@ def test_on_a_home_screen_it_opens_like_an_app():
     assert manifest.headers["content-type"].startswith("application/json")
     about = manifest.json()
     assert (about["orientation"], about["display"], about["display_override"][0]) == ("landscape", "standalone", "fullscreen")
+    assert about["start_url"] == "/"
+    for save, start in [("BCDF2345", "/?save=BCDF2345"), ("new", "/?save=new"), ("//evil.example", "/"), ("bcdf2345", "/"), ("BCDF2345&x=1", "/")]:
+        assert client.get("/manifest.json", params={"save": save}).json() == about | {"start_url": start}
     for icon in [*about["icons"], {"src": "/icon-180.png", "sizes": "180x180"}]:
         png = client.get(icon["src"])
         assert png.status_code == 200 and png.headers["content-type"] == "image/png"

@@ -383,7 +383,14 @@ Held upright, a phone shows a **Play sideways** button; the title, the pause men
 | iPhone | Web pages can't go full screen or lock the screen there, so the page turns the game itself while the phone is upright. That works with the rotation lock on too | Stay |
 | Opened from the home screen (Share → *Add to Home Screen*) | Opens like an app, sideways (`frontend/public/manifest.json`) | Gone |
 
-On an iPhone the button also explains the home screen way. The game may keep separate progress there: a save code brings it along. When the page turns the game, Phaser still thinks it's upright, so `attachGame` corrects its size and `unturn` every touch.
+When the page turns the game, Phaser still thinks it's upright, so `attachGame` corrects its size and `unturn` every touch.
+
+**The guide to the home screen** (`frontend/src/ui/homeGuide.ts`) opens by itself on an iPhone's or iPad's start screen until it's been answered once; on iPhones, *Full screen* opens it again. It saves the player's progress, then shows where to tap in the browser they're in (Safari 26 and later, older Safari, Chrome, others; inside another app it sends them to Safari first). What decides all this is in `frontend/src/game/homeScreen.ts`:
+
+- The home screen version has storage of its own, so the guide saves the progress under a save code and the app opens with `/?save=CODE`. That address comes from the manifest: the backend answers `/manifest.json?save=CODE` with it (`backend/app/frontend.py`).
+- Safari reads the manifest once, as soon as the page names it. So `index.html` doesn't name it: `nameManifest` does, on iPhones only once the code is known.
+- The app uses that code once, so erased progress stays erased. An app that comes without one asks for it, once; new players come with `/?save=new` and aren't asked.
+- The development server always answers with the plain manifest, so there the app asks. To try the whole trip, use the published version (below).
 
 ### Saved runs and save codes
 

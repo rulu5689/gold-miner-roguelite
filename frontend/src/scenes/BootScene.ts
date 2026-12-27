@@ -14,12 +14,15 @@ import { sound } from "../audio/sound";
 import { AchievementTracker } from "../game/achievements";
 import { GROUND_Y } from "../game/layout";
 import { loadProfile, saveProfile } from "../game/profile";
+import { arrival, luggage } from "../game/homeScreen";
 import { SaveCodes } from "../game/saveCode";
 import { continueWith, loadSavedRun, storeSavedRun, type SavedRun } from "../game/savedRun";
 import type { Mineral } from "../game/types";
 import type { ToastScene } from "./ToastScene";
 import { fullScreenButton } from "../ui/fullScreenButton";
+import { askForCode, bringAlong, isSettled, offerHomeGuide, settle, welcomeAboard } from "../ui/homeGuide";
 import { MenuButton } from "../ui/menu";
+import { isApp } from "../ui/sideways";
 import { backendStatusLabel } from "../ui/statusText";
 import { backdrop, fadeAway, uiCamera, textStyle } from "../ui/style";
 import { forTouch } from "../ui/touch";
@@ -72,6 +75,8 @@ class LoadingBar {
 export class BootScene extends Phaser.Scene {
   /** The next new run's seed: picked here, so its first level can be painted before it starts. */
   private nextSeed = 0;
+  /** Opened from the home screen for the first time: what to say once the menu is there. */
+  private greet: (() => void) | null = null;
 
   constructor() {
     super("BootScene");
@@ -200,6 +205,9 @@ export class BootScene extends Phaser.Scene {
       ["Options", "O", () => open("options")],
     ]);
     this.tweens.add({ targets: prompt, alpha: 0.35, duration: 700, yoyo: true, repeat: -1 });
+    if (this.greet) this.greet();
+    else if (!isApp()) offerHomeGuide();
+    this.greet = null;
     let starting = false;
     const start = async (from: SavedRun | null) => {
       if (starting) return;
@@ -245,7 +253,26 @@ export class BootScene extends Phaser.Scene {
     if (!savesKept) return;
     const saves = new SaveCodes(player, tracker.profile, () => tracker.flush());
     this.registry.set("saveCodes", saves);
+    const what = () => luggage(tracker.profile, loadSavedRun());
+    bringAlong({ what, pack: () => saves.save() });
+    await this.arrive(saves, what);
     await saves.catchUp();
+  }
+
+  /** On a home screen the game has storage of its own: the first time there, bring the player's progress in. */
+  private async arrive(saves: SaveCodes, what: () => string | null): Promise<void> {
+    const load = (code: string) =>
+      saves.load(code).then(
+        () => "loaded" as const,
+        (e) => (isGone(e) ? "unknown" : "failed"),
+      );
+    const how = arrival(location.search, isApp(), { settled: isSettled(), code: saves.code, progress: what() !== null });
+    if (how === "ask") this.greet = () => askForCode(load, () => this.scene.restart());
+    if (how === null || how === "ask") return;
+    if ((await load(how.bring)) !== "loaded") return; // out of reach: it tries again next time
+    settle();
+    const brought = what();
+    if (brought) this.greet = () => welcomeAboard(brought);
   }
 
   /** The run this browser was in the middle of, if the backend still has it. */

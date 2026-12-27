@@ -3,11 +3,11 @@
  *
  * Android does both for real (full screen, locked to landscape). iPhones allow neither from a web page, so
  * there the page turns the game itself while the phone is upright, which also works with the phone's rotation
- * lock on. The bars only go away for good when the game is opened from the home screen (see `homeScreenTip`).
+ * lock on. The bars only go away for good when the game is opened from the home screen (see homeGuide.ts).
  */
 import type Phaser from "phaser";
 import { browserStore, isRecord, type KeyValueStore } from "../game/profile";
-import { homeScreenTip } from "./homeScreenTip";
+import { homeGuide, nameManifest, thisIos } from "./homeGuide";
 import { TOUCH } from "./touch";
 
 /** How this device likes to play. Not part of the profile: a save code shouldn't bring it to a computer. */
@@ -126,7 +126,7 @@ export function goWide(): void {
   saveScreenChoice(browserStore(), choice);
   if (!canFill()) fit(); // else once it's full: the phone may turn by itself then
   void fill().then((filled) => {
-    if (!filled && !isApp()) homeScreenTip();
+    if (!filled && !isApp() && !thisIos()) homeGuide(); // iPhones are offered it on the start screen
   });
 }
 
@@ -140,7 +140,7 @@ export function setSideways(on: boolean): void {
 
 /** Hide the browser's bars, or bring them back. */
 export function toggleFull(): void {
-  if (!canFill()) return homeScreenTip();
+  if (!canFill()) return homeGuide();
   if (!isFull()) return goWide();
   choose({ full: false });
   void (document.exitFullscreen ? document.exitFullscreen() : doc().webkitExitFullscreen?.());
@@ -154,6 +154,7 @@ export function onRelease(act: () => void): void {
 /** Before the game starts: set the page up. */
 export function prepareScreen(): void {
   choice = loadScreenChoice(browserStore(), isApp());
+  if (!thisIos()) nameManifest();
   new ResizeObserver(fit).observe(document.body);
   fit();
   if (!TOUCH) return;
