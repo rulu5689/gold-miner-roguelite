@@ -1,6 +1,7 @@
 import type Phaser from "phaser";
 import { clickTrinket, inBag } from "../game/trinkets";
 import type { RunState, Trinket } from "../game/types";
+import { t } from "../i18n";
 import { gradeColor, icon } from "./icon";
 import { readCard } from "./readCard";
 import { panel, textStyle, UI_FONT } from "./style";
@@ -164,9 +165,9 @@ export class TrinketBar {
     const used = run.equipped.includes(id);
     if (this.picked === id || (this.picked && used)) return this.click(id);
     const def = this.options.defs.get(id);
-    const label = used ? "Put it in the bag" : run.equipped.length < run.trinket_slots ? "Use it" : "Swap it in...";
+    const label = t(used ? "Put it in the bag" : run.equipped.length < run.trinket_slots ? "Use it" : "Swap it in...");
     const text = [def?.description ?? "", this.options.note(id)].filter(Boolean).join("\n");
-    readCard(this.scene, { id, name: this.name(id), grade: def?.grade, color: gradeColor(def), state: used ? "In use" : "In your bag: no effect", text }, { label, go: () => this.click(id) }, this.root.y);
+    readCard(this.scene, { id, name: this.name(id), grade: def?.grade, color: gradeColor(def), state: t(used ? "In use" : "In your bag: no effect"), text }, { label, go: () => this.click(id) }, this.root.y);
   }
 
   private setFocus(id: string | null, byKeys = false): void {
@@ -194,13 +195,13 @@ export class TrinketBar {
   private describe(): string {
     const { run, picked, focus } = this;
     const shown = focus ?? picked;
-    if (shown) return `${this.name(shown)}: ${this.options.defs.get(shown)?.description ?? ""}. ${this.options.note(shown)}`;
-    if (inBag(run).length === 0) return forTouch("Tap a trinket to see what it does.", "");
+    if (shown) return t("{name}: {description}. {note}", { name: this.name(shown), description: this.options.defs.get(shown)?.description ?? "", note: this.options.note(shown) });
+    if (inBag(run).length === 0) return forTouch(t("Tap a trinket to see what it does."), "");
     const { wanted } = this.options;
     const helper = wanted && inBag(run).find((id) => wanted.ids.includes(id));
-    if (helper) return `Next is ${wanted.boss}: ${this.name(helper)} is a match for it! ${forTouch("Tap", "Click")} it to put it in a slot.`;
-    if (run.equipped.length < run.trinket_slots) return `You have a free slot: ${forTouch("tap", "click")} a trinket in your bag to use it.`;
-    return forTouch("Tap a trinket to see what it does, or to swap it.", "Every slot is taken. Click a trinket in your bag to swap it in.");
+    if (helper) return t(forTouch("Next is {boss}: {name} is a match for it! Tap it to put it in a slot.", "Next is {boss}: {name} is a match for it! Click it to put it in a slot."), { boss: wanted.boss, name: this.name(helper) });
+    if (run.equipped.length < run.trinket_slots) return t(forTouch("You have a free slot: tap a trinket in your bag to use it.", "You have a free slot: click a trinket in your bag to use it."));
+    return t(forTouch("Tap a trinket to see what it does, or to swap it.", "Every slot is taken. Click a trinket in your bag to swap it in."));
   }
 
   private draw(): void {
@@ -209,7 +210,9 @@ export class TrinketBar {
     this.content.removeAll(true);
     this.borders.clear();
     const forms = this.options.transformationNames(run);
-    const inUse = this.picked ? `Now ${forTouch("tap", "click")} the trinket ${this.name(this.picked)} should replace` : `Trinkets in use  ${run.equipped.length}/${run.trinket_slots}${forms.length ? `     ★ ${forms.join(" · ")}` : ""}`;
+    const inUse = this.picked
+      ? t(forTouch("Now tap the trinket {name} should replace", "Now click the trinket {name} should replace"), { name: this.name(this.picked) })
+      : `${t("Trinkets in use")}  ${run.equipped.length}/${run.trinket_slots}${forms.length ? `     ★ ${forms.join(" · ")}` : ""}`;
     const title = scene.add.text(slot.x, 7, inUse, textStyle(17, this.picked ? "#ffb74d" : "#ffd54f", { fontStyle: "bold" }));
     if (title.width > this.at.message.w) title.setScale(this.at.message.w / title.width);
     this.content.add(title);
@@ -220,13 +223,13 @@ export class TrinketBar {
       if (id) this.chip(id, x, y, slot.w, slot.h, 17);
       else {
         this.content.add(scene.add.graphics().fillStyle(0x000000, 0.3).fillRoundedRect(x, y, slot.w, slot.h, 10).lineStyle(1.5, 0x8d6e63, 0.6).strokeRoundedRect(x, y, slot.w, slot.h, 10));
-        this.content.add(scene.add.text(x + slot.w / 2, y + slot.h / 2, "Empty slot", textStyle(15, "#8d7f74")).setOrigin(0.5));
+        this.content.add(scene.add.text(x + slot.w / 2, y + slot.h / 2, t("Empty slot"), textStyle(15, "#8d7f74")).setOrigin(0.5));
       }
     }
 
     if (divided) this.content.add(scene.add.graphics().lineStyle(1.5, 0xd4a017, 0.35).lineBetween(sack.x - 18, 14, sack.x - 18, BAR_H - 14));
     const bag = inBag(run);
-    this.content.add(scene.add.text(sack.x, 7, bag.length ? `In your bag  (${bag.length}, no effect)` : "Your bag is empty", textStyle(17, "#bcaaa4", { fontStyle: "bold" })));
+    this.content.add(scene.add.text(sack.x, 7, bag.length ? t("In your bag  ({n}, no effect)", { n: bag.length }) : t("Your bag is empty"), textStyle(17, "#bcaaa4", { fontStyle: "bold" })));
     this.drawBag(bag, sack);
     this.say(this.describe());
   }
@@ -294,8 +297,8 @@ export class TrinketBar {
     const text = scene.add.text(x + pic + 12, y + h / 2, this.name(id), textStyle(size, active ? "#fff3d6" : "#cbbdb2")).setOrigin(0, 0.5);
     if (text.width > room) text.setScale(room / text.width);
     this.content.add(text);
-    if (this.options.wanted?.ids.includes(id)) this.cornerTag(x + w, y + h, "FOR THE BOSS", 0xffc24a);
-    else if (this.options.fresh.has(id)) this.cornerTag(x + w, y + h, "NEW", 0x9be07a);
+    if (this.options.wanted?.ids.includes(id)) this.cornerTag(x + w, y + h, t("FOR THE BOSS"), 0xffc24a);
+    else if (this.options.fresh.has(id)) this.cornerTag(x + w, y + h, t("NEW"), 0x9be07a);
     const reach = forTouch(active ? 12 : 2, 0);
     const zone = scene.add.zone(x, y - reach, w, h + 2 * reach).setOrigin(0).setInteractive({ useHandCursor: true });
     if (TOUCH) {

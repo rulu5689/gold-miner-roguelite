@@ -3,6 +3,7 @@ import { BoardImage } from "../art/plates";
 import { matchNote } from "../game/against";
 import type { Profile } from "../game/profile";
 import type { Achievement, BossInfo, Grade, RunState, Transformation, Trinket, Upgrade } from "../game/types";
+import { t } from "../i18n";
 import { gradeBadge, gradeColor, icon, kindColor, medal, TRANSFORMATION_COLOR } from "./icon";
 import { tabs } from "./menu";
 import { panel, textStyle, titleStyle } from "./style";
@@ -22,7 +23,10 @@ export interface ItemsContext {
 interface Entry {
   id: string;
   name: string;
+  /** What it is, in the player's language. */
   kind: string;
+  /** An enhancement that works at the press of a button. */
+  active?: boolean;
   /** How strong it is (a transformation has no grade). */
   grade?: Grade;
   description: string;
@@ -80,19 +84,19 @@ export function itemsView(
 ): void {
   const [enhancements, trinkets, transformations] = [enhancementEntries(ctx), trinketEntries(ctx), transformationEntries(ctx)];
   const found = (entries: Entry[]) => entries.filter((e) => e.known).length;
-  const page = (label: string, entries: Entry[], bright = "bright = owned this run"): Page => ({
+  const page = (label: string, entries: Entry[], bright = t("bright = owned this run")): Page => ({
     label: `${label} ${found(entries)}/${entries.length}`,
     entries,
-    about: `Found ${found(entries)} / ${entries.length}${ctx.run ? `   ·   ${bright}` : ""}`,
+    about: `${t("Found {n} / {all}", { n: found(entries), all: entries.length })}${ctx.run ? `   ·   ${bright}` : ""}`,
   });
-  const pages = [page("Enhancements", enhancements), page("Trinkets", trinkets, "bright = in use, dim = in your bag"), page("Transformations", transformations)];
+  const pages = [page(t("Enhancements"), enhancements), page(t("Trinkets"), trinkets, t("bright = in use, dim = in your bag")), page(t("Transformations"), transformations)];
   if (ctx.run) {
-    const own = yours([transformations, enhancements.filter((e) => e.kind === "Active"), trinkets, enhancements.filter((e) => e.kind !== "Active")]);
-    pages.unshift({ label: `Yours ${own.length}`, entries: own, about: own.length ? "What you have in this run" : "Nothing yet: finish a level to pick your first upgrade" });
+    const own = yours([transformations, enhancements.filter((e) => e.active), trinkets, enhancements.filter((e) => !e.active)]);
+    pages.unshift({ label: t("Yours {n}", { n: own.length }), entries: own, about: t(own.length ? "What you have in this run" : "Nothing yet: finish a level to pick your first upgrade") });
   }
   const { entries, about } = pages[tab];
   const familyPage = entries === transformations;
-  parent.add(scene.add.text(width / 2, forTouch(46, 50), "Items", titleStyle(54)).setOrigin(0.5));
+  parent.add(scene.add.text(width / 2, forTouch(46, 50), t("Items"), titleStyle(54)).setOrigin(0.5));
   parent.add(scene.add.text(width / 2, forTouch(94, 100), about, textStyle(forTouch(22, 20), "#f3e5c0")).setOrigin(0.5));
   tabs(scene, parent, width / 2, forTouch(120, 130), pages.map((p) => p.label), tab, onTab);
 
@@ -101,7 +105,9 @@ export function itemsView(
   const dx = width / 2 - boardW / 2;
   parent.add(panel(scene, dx, dy, boardW, boardH));
   const picture = scene.add.container(dx + 70, dy + boardH / 2);
-  const hint = familyPage ? `Own ${ctx.transformations[0]?.needs ?? 3} pieces of a family and you transform${forTouch(": tap one to see what it does", "")}` : forTouch("Tap an item to see what it does", "Point at an item to see what it does");
+  const hint = familyPage
+    ? t(forTouch("Own {n} pieces of a family and you transform: tap one to see what it does", "Own {n} pieces of a family and you transform"), { n: ctx.transformations[0]?.needs ?? 3 })
+    : t(forTouch("Tap an item to see what it does", "Point at an item to see what it does"));
   const title = scene.add.text(dx + 132, dy + 16, entries.length ? hint : "", textStyle(BOARD.title, "#ffe082", { fontStyle: "bold" }));
   const body = scene.add.text(dx + 132, dy + 16 + title.height + 2, "", textStyle(BOARD.words, "#f3e5c0", { wordWrap: { width: boardW - 160 } }));
   parent.add([picture, title, body]);
@@ -110,10 +116,12 @@ export function itemsView(
     const frame = medal(scene, e.id, 0, 0, 46, e.known ? e.color : UNKNOWN);
     if (!e.known) hide(frame.list[1] as Phaser.GameObjects.Image);
     picture.add(frame);
-    let [name, text] = ["???", e.locked ? `Locked. ${e.locked}` : "Not found yet. Own it in a run to add it to your collection."];
+    let [name, text] = ["???", e.locked ? t("Locked. {how}", { how: e.locked }) : t("Not found yet. Own it in a run to add it to your collection.")];
     if (e.known) {
-      name = `${e.name}   ·   ${e.grade ? `Grade ${e.grade}   ·   ` : ""}${e.kind}${e.bagged ? "   ·   in your bag" : e.owned ? `   ·   owned${e.owned > 1 ? ` ×${e.owned}` : ""}` : ""}`;
-      text = `${e.description}${e.bagged ? ". No effect while it's in your bag: swap it in on the upgrade screen after a level." : ""}${e.note ? `\n${e.note}` : ""}`;
+      const have = e.bagged ? t("in your bag") : e.owned > 1 ? t("owned ×{n}", { n: e.owned }) : e.owned ? t("owned") : "";
+      name = [e.name, e.grade ? t("Grade {grade}", { grade: e.grade }) : "", e.kind, have].filter(Boolean).join("   ·   ");
+      const about = e.bagged ? t("{description}. No effect while it's in your bag: swap it in on the upgrade screen after a level.", { description: e.description }) : e.description;
+      text = `${about}${e.note ? `\n${e.note}` : ""}`;
     }
     title.setText(name).setScale(1);
     title.setScale(Math.min(1, (boardW - 160) / title.width));
@@ -152,7 +160,7 @@ function tile(scene: Phaser.Scene, parent: Phaser.GameObjects.Container, e: Entr
   if (!e.known) hide(image);
   else if (e.bagged) image.setAlpha(0.6);
   parent.add([board.image, image]);
-  if (!e.known) parent.add(scene.add.text(x + size / 2, y + size / 2, e.locked && size > 60 ? "Locked" : "?", textStyle(e.locked && size > 60 ? Math.round(size / 6) : Math.round(size / 2.6), "#a1887f", { fontStyle: "bold" })).setOrigin(0.5));
+  if (!e.known) parent.add(scene.add.text(x + size / 2, y + size / 2, e.locked && size > 60 ? t("Locked") : "?", textStyle(e.locked && size > 60 ? Math.round(size / 6) : Math.round(size / 2.6), "#a1887f", { fontStyle: "bold" })).setOrigin(0.5));
   if (e.known && e.grade) parent.add(gradeBadge(scene, e.grade, x + 3, y + 3 + size * 0.13, size * 0.26));
   if (e.owned > 1) parent.add(scene.add.text(x + size - (size > 60 ? 8 : 4), y + size - (size > 60 ? 6 : 1), `×${e.owned}`, textStyle(size > 60 ? 17 : 13, "#ffe082", { fontStyle: "bold" })).setOrigin(1));
   const zone = scene.add.zone(x, y, size, size).setOrigin(0).setInteractive();
@@ -173,24 +181,24 @@ function families(scene: Phaser.Scene, parent: Phaser.GameObjects.Container, ctx
     const inRow = i < columns ? columns : entries.length - columns;
     const x = width / 2 - (inRow * (w + gap) - gap) / 2 + (i % columns) * (w + gap);
     const y = GRID.top + Math.floor(i / columns) * (h + gap);
-    const t = ctx.transformations.find((other) => other.id === e.id)!;
-    const members = t.members.flatMap((id) => items.get(id) ?? []);
+    const { members: ids, needs, description } = ctx.transformations.find((other) => other.id === e.id)!;
+    const members = ids.flatMap((id) => items.get(id) ?? []);
     const have = members.filter((m) => m.owned && !m.bagged).length;
     parent.add(new BoardImage(scene, x, y, w, h, e.owned ? "cardLit" : "card", e.owned ? undefined : 0x8d6e53).image);
     const zone = scene.add.zone(x, y, w, h).setOrigin(0).setInteractive();
-    zone.on("pointerover", () => onPoint(x, y, w, h, { ...e, note: `Pieces: ${members.map((m) => (m.known ? m.name : "???")).join(", ")}` }));
+    zone.on("pointerover", () => onPoint(x, y, w, h, { ...e, note: t("Pieces: {list}", { list: members.map((m) => (m.known ? m.name : "???")).join(t(", ")) }) }));
     parent.add(zone);
     const r = forTouch(38, 31);
     const side = 17 + 2 * r + 11;
     parent.add(medal(scene, e.id, x + 17 + r, y + 17 + r, r, e.color));
     const name = scene.add.text(x + side, y + forTouch(40, 34), e.name, textStyle(forTouch(27, 23), e.owned ? "#ffe082" : "#fff3d6", { fontStyle: "bold" })).setOrigin(0, 0.5);
     parent.add(name.setScale(Math.min(1, (w - side - 18) / name.width)));
-    const progress = e.owned ? "Active!" : `${have} of ${t.needs}`;
+    const progress = e.owned ? t("Active!") : t("{n} of {all}", { n: have, all: needs });
     parent.add(scene.add.text(x + side, y + forTouch(72, 61), progress, textStyle(forTouch(22, 17), e.owned ? "#a5d6a7" : have > 0 ? "#ffd54f" : "#a1887f", { fontStyle: "bold" })).setOrigin(0, 0.5));
     const size = Math.min(46, (w - 36 + 5) / members.length - 5);
     const tiles = y + h - forTouch(28, 16) - 46 + (46 - size) / 2;
     if (!TOUCH) {
-      const about = scene.add.text(x + w / 2, y + 84, t.description, textStyle(18, "#f3e5c0", { align: "center", wordWrap: { width: w - 36 } })).setOrigin(0.5, 0);
+      const about = scene.add.text(x + w / 2, y + 84, description, textStyle(18, "#f3e5c0", { align: "center", wordWrap: { width: w - 36 } })).setOrigin(0.5, 0);
       for (let font = 18; about.height > h - 84 - 16 - 46 - 6 && font > 11; ) about.setFontSize(--font);
       parent.add(about);
     }
@@ -219,7 +227,8 @@ function enhancementEntries(ctx: ItemsContext): Entry[] {
       return {
         id: u.id,
         name: u.name,
-        kind: u.hook_form ? "Hook form" : u.kind === "active" ? "Active" : "Passive",
+        kind: t(u.hook_form ? "Hook form" : u.kind === "active" ? "Active" : "Passive"),
+        active: u.kind === "active",
         grade: u.grade,
         description: u.description,
         note: matchNote(u, ctx.bosses),
@@ -234,22 +243,23 @@ function enhancementEntries(ctx: ItemsContext): Entry[] {
 function trinketEntries(ctx: ItemsContext): Entry[] {
   return [...ctx.trinkets]
     .sort(byGrade)
-    .map((t) => {
-      const owned = ctx.run?.trinkets.includes(t.id) ? 1 : 0;
-      const by = t.unlocked_by ? ctx.achievements.find((a) => a.id === t.unlocked_by) : undefined;
-      const locked = by && !(by.id in ctx.profile.achievements) ? `Unlock the achievement “${by.name}” (${by.description}) to add it to golden chests.` : "";
-      const boss = t.dropped_by && !owned && !ctx.profile.discovered.includes(t.id) ? "Somebody down there is wearing it. Beat them, and it's yours." : "";
+    .map((trinket) => {
+      const { id, name, grade, description, unlocked_by, dropped_by } = trinket;
+      const owned = ctx.run?.trinkets.includes(id) ? 1 : 0;
+      const by = unlocked_by ? ctx.achievements.find((a) => a.id === unlocked_by) : undefined;
+      const locked = by && !(by.id in ctx.profile.achievements) ? t("Unlock the achievement “{name}” ({description}) to add it to golden chests.", { name: by.name, description: by.description }) : "";
+      const boss = dropped_by && !owned && !ctx.profile.discovered.includes(id) ? t("Somebody down there is wearing it. Beat them, and it's yours.") : "";
       return {
-        id: t.id,
-        name: t.name,
-        kind: "Trinket",
-        grade: t.grade,
-        description: t.description,
-        note: matchNote(t, ctx.bosses),
-        color: gradeColor(t),
+        id,
+        name,
+        kind: t("Trinket"),
+        grade,
+        description,
+        note: matchNote(trinket, ctx.bosses),
+        color: gradeColor(trinket),
         owned,
-        bagged: owned > 0 && !ctx.run?.equipped.includes(t.id),
-        known: !locked && (owned > 0 || ctx.profile.discovered.includes(t.id)),
+        bagged: owned > 0 && !ctx.run?.equipped.includes(id),
+        known: !locked && (owned > 0 || ctx.profile.discovered.includes(id)),
         locked: locked || boss,
       };
     });
@@ -257,14 +267,14 @@ function trinketEntries(ctx: ItemsContext): Entry[] {
 
 function transformationEntries(ctx: ItemsContext): Entry[] {
   return ctx.transformations
-    .filter((t) => t.status === "live")
-    .map((t) => ({
-      id: t.id,
-      name: t.name,
-      kind: "Transformation",
-      description: t.description,
+    .filter(({ status }) => status === "live")
+    .map(({ id, name, description }) => ({
+      id,
+      name,
+      kind: t("Transformation"),
+      description,
       color: TRANSFORMATION_COLOR,
-      owned: ctx.run?.transformations.includes(t.id) ? 1 : 0,
+      owned: ctx.run?.transformations.includes(id) ? 1 : 0,
       known: true, // always shown, so players can plan for them
       locked: "",
     }));

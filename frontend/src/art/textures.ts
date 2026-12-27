@@ -7,6 +7,8 @@
  */
 import type Phaser from "phaser";
 import type { Mineral } from "../game/types";
+import { TITLE_FONT, UI_FONT } from "../i18n/fonts";
+import { t } from "../i18n";
 import { ART_SCALE, fillPoly, glow, hashString, LINE, oval, paint, polygon, ramp, rounded, seeded, shade, solid, sparkle, withShadow, type Ctx } from "./canvas";
 import { drawCoins, drawIdol } from "./companionArt";
 import { drawBarrel, drawChest, drawCrystal, drawCrystalCluster, drawMole, drawPot, drawScarab, drawSnake } from "./itemArt";
@@ -946,9 +948,9 @@ export function lootSackTexture(scene: Phaser.Scene, radius: number): string {
 export function drawPoster(ctx: Ctx): void {
   solid(ctx, new Path2D("M5 7 L35 5 L36 27 L30 38 L26 31 L21 40 L16 32 L10 37 L5 28 Z"), ramp(ctx, 0, 4, 0, 38, "#fff4d2", "#ecd29a", "#c79a5a"), 2);
   ctx.fillStyle = "#8c1f1a";
-  ctx.font = '900 7px Georgia, "Times New Roman", serif';
+  ctx.font = `900 7px ${TITLE_FONT}`;
   ctx.textAlign = "center";
-  ctx.fillText("WANTED", 20.5, 14, 27);
+  ctx.fillText(t("WANTED"), 20.5, 14, 27);
   ctx.fillStyle = "#3b2410";
   ctx.font = '900 15px Georgia, "Times New Roman", serif';
   ctx.fillText("$$$", 20.5, 28, 26);
@@ -1021,15 +1023,16 @@ function drawDeepSign(ctx: Ctx): void {
   ctx.save();
   ctx.translate(47, 17.4);
   ctx.rotate(-0.04);
-  ctx.font = '900 14px "Trebuchet MS", Verdana, sans-serif';
+  ctx.font = `900 14px ${UI_FONT}`;
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
   ctx.lineJoin = "round";
   ctx.strokeStyle = LINE;
   ctx.lineWidth = 3.4;
-  ctx.strokeText("DEEP  ▼", 0, 0);
+  const deep = `${t("DEEP")}  ▼`;
+  ctx.strokeText(deep, 0, 0);
   ctx.fillStyle = "#ffe9b8";
-  ctx.fillText("DEEP  ▼", 0, 0);
+  ctx.fillText(deep, 0, 0);
   ctx.restore();
 }
 

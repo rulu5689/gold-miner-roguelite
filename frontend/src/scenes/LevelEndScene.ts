@@ -4,6 +4,7 @@ import { sound } from "../audio/sound";
 import { levelQuota } from "../game/practice";
 import type { AchievementTracker } from "../game/achievements";
 import type { LevelPlan, LevelResult } from "../game/types";
+import { t } from "../i18n";
 import { fillBar } from "../ui/hud";
 import { icon, medal } from "../ui/icon";
 import { MenuButton } from "../ui/menu";
@@ -40,15 +41,15 @@ export class LevelEndScene extends Phaser.Scene {
 
     const heading = boss_name
       ? boss_defeated
-        ? `${boss_name} defeated!`
-        : `${boss_name} wins`
+        ? t("{boss} defeated!", { boss: boss_name })
+        : t("{boss} wins", { boss: boss_name })
       : run.practice
       ? passed
-        ? `Level ${run.level}: passed!`
-        : `Level ${run.level}: not this time`
+        ? t("Level {n}: passed!", { n: run.level })
+        : t("Level {n}: not this time", { n: run.level })
       : passed
-        ? `Level ${run.level - 1} complete!`
-        : "Game Over";
+        ? t("Level {n} complete!", { n: run.level - 1 })
+        : t("Game Over");
     const title = this.add.text(width / 2, top + 106, heading, titleStyle(54, passed ? "#ffd54f" : "#ff8a80")).setOrigin(0.5).setScale(0.6);
     const fits = Math.min(1, (pw - 80) / title.width); // boss names can be long
     this.tweens.add({ targets: title, scale: fits, duration: 350, ease: "Back.out" });
@@ -66,7 +67,7 @@ export class LevelEndScene extends Phaser.Scene {
     const count = { k: 0 };
     let ticks = 0;
     const paint = () => {
-      total.setText(`${fmt(Math.max(0, shown.have) * count.k)}  of  ${fmt(shown.need)}${quota ? "  this level" : ""}`);
+      total.setText(t(quota ? "{money}  of  {target}  this level" : "{money}  of  {target}", { money: fmt(Math.max(0, shown.have) * count.k), target: fmt(shown.need) }));
       fillBar(bar.clear(), width / 2 - 260, top + 210, 520, 20, share * count.k, passed && shown.have >= shown.need || boss_defeated ? 0x66bb6a : 0xef5350);
       if (count.k < 1 && Math.floor(count.k * 9) > ticks) {
         ticks++;
@@ -106,13 +107,13 @@ export class LevelEndScene extends Phaser.Scene {
     });
 
     const extras: { text: string; color: string; icon?: string }[] = [];
-    if (passed && money > target) extras.push({ text: `+${fmt(money - target)} carried over`, color: "#a5d6a7" });
-    if (boss_defeated && money < target) extras.push({ text: "Beating the boss covers the target", color: "#a5d6a7" });
-    if (boss_name && !boss_defeated) extras.push({ text: "Only beating the boss wins a boss level", color: "#ffab91" });
-    if (insured > 0) extras.push({ text: `Insurance Policy: it paid the missing ${fmt(insured)}`, color: "#a5d6a7", icon: "insurance_policy" });
-    if (interest > 0) extras.push({ text: `Interest: +${fmt(interest)}`, color: "#ffe082", icon: "interest" });
-    if (shrine_trinket) extras.push({ text: `Tithe Shrine gave you ${shrine_trinket.name}!${run.equipped.includes(shrine_trinket.id) ? "" : " It's in your bag."}`, color: "#e1bee7", icon: shrine_trinket.id });
-    if (heirloom > 0) extras.push({ text: `Family Heirloom: +${Math.round(heirloom * 100)}% to all values`, color: "#ffe082", icon: "family_heirloom" });
+    if (passed && money > target) extras.push({ text: t("+{money} carried over", { money: fmt(money - target) }), color: "#a5d6a7" });
+    if (boss_defeated && money < target) extras.push({ text: t("Beating the boss covers the target"), color: "#a5d6a7" });
+    if (boss_name && !boss_defeated) extras.push({ text: t("Only beating the boss wins a boss level"), color: "#ffab91" });
+    if (insured > 0) extras.push({ text: t("Insurance Policy: it paid the missing {money}", { money: fmt(insured) }), color: "#a5d6a7", icon: "insurance_policy" });
+    if (interest > 0) extras.push({ text: t("Interest: +{money}", { money: fmt(interest) }), color: "#ffe082", icon: "interest" });
+    if (shrine_trinket) extras.push({ text: t(run.equipped.includes(shrine_trinket.id) ? "Tithe Shrine gave you {trinket}!" : "Tithe Shrine gave you {trinket}! It's in your bag.", { trinket: shrine_trinket.name }), color: "#e1bee7", icon: shrine_trinket.id });
+    if (heirloom > 0) extras.push({ text: t("Family Heirloom: +{n}% to all values", { n: Math.round(heirloom * 100) }), color: "#ffe082", icon: "family_heirloom" });
     const gap = Math.min(34, 124 / Math.max(1, extras.length));
     extras.forEach(({ text, color, icon: id }, i) => {
       const y = top + 262 + i * gap;
@@ -125,7 +126,13 @@ export class LevelEndScene extends Phaser.Scene {
       .text(
         width / 2,
         top + ph - 34,
-        `${forTouch("Tap", "Press SPACE or click")} to ${run.practice ? "practice again" : passed ? "continue" : "try again"}`,
+        t(
+          run.practice
+            ? forTouch("Tap to practice again", "Press SPACE or click to practice again")
+            : passed
+              ? forTouch("Tap to continue", "Press SPACE or click to continue")
+              : forTouch("Tap to try again", "Press SPACE or click to try again"),
+        ),
         textStyle(24),
       )
       .setOrigin(0.5);
@@ -145,7 +152,7 @@ export class LevelEndScene extends Phaser.Scene {
       if (run.practice) {
         const toTitle = () => this.scene.start("BootScene");
         this.input.keyboard?.once("keydown-ESC", toTitle);
-        new MenuButton(this, this.add.container(0, 0), width / 2 - 150, top + ph + 18, 300, forTouch(76, 54), forTouch("Back to title", "Back to title  (Esc)"), toTitle, 22);
+        new MenuButton(this, this.add.container(0, 0), width / 2 - 150, top + ph + 18, 300, forTouch(76, 54), forTouch(t("Back to title"), `${t("Back to title")}  (Esc)`), toTitle, 22);
       }
       this.input.on("pointerdown", (_p: Phaser.Input.Pointer, over: Phaser.GameObjects.GameObject[]) => {
         if (over.length === 0) next();

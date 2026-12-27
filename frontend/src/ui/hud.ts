@@ -1,6 +1,7 @@
 import Phaser from "phaser";
 import { BoardImage } from "../art/plates";
 import { GAME_WIDTH, UI_HEIGHT, UI_SCALE, UI_WIDTH } from "../config";
+import { t } from "../i18n";
 import { icon, medal, TRANSFORMATION_COLOR } from "./icon";
 import { panel, textStyle, UI_FONT } from "./style";
 import { forTouch, TOUCH } from "./touch";
@@ -127,7 +128,7 @@ export class Hud {
     }
     const end = this.spots.length > 0 ? this.spots[this.spots.length - 1].x + BUILD_R + 10 : BUILD_X - BUILD_R;
     this.buttonSpot = active && { item: active, x: UI_WIDTH - 16 - ACTIVE_SIZE / 2 };
-    const bag = bagged > 0 ? scene.add.text(end, BUILD_Y, `+${bagged} in your bag`, textStyle(forTouch(19, 15), "#bcaaa4")).setOrigin(0, 0.5) : null;
+    const bag = bagged > 0 ? scene.add.text(end, BUILD_Y, t("+{n} in your bag", { n: bagged }), textStyle(forTouch(19, 15), "#bcaaa4")).setOrigin(0, 0.5) : null;
     if (bag) this.build.add(bag);
     if (!TOUCH || this.spots.length === 0) return;
     // One strip for the lot: the nearest icon is meant
@@ -199,17 +200,19 @@ export class Hud {
     this.money.setText(`$${shown}`);
     const reached = s.goal ? s.goal.done : s.money >= s.target;
     if (s.goal) this.target.setText(s.goal.text).setColor(reached ? "#a5d6a7" : "#ffab91");
-    else this.target.setText(reached ? `Target $${s.target}  ✓` : `Target $${s.target}`).setColor(reached ? "#a5d6a7" : "#f3e5c0");
+    else this.target.setText(`${t("Target ${n}", { n: s.target })}${reached ? "  ✓" : ""}`).setColor(reached ? "#a5d6a7" : "#f3e5c0");
     const share = s.goal ? s.goal.share : Math.min(1, s.money / Math.max(1, s.target));
     fillBar(this.progress.clear(), 34, 100, 334, 12, share, reached ? 0x66bb6a : s.goal ? 0xff7043 : 0xffb913);
 
-    this.level.setText(`Level ${s.level}`);
-    this.time.setText(`${Math.ceil(s.timeLeft)}s`).setColor(s.paused ? "#9be4ff" : s.timeLeft <= 10 ? "#ff8a80" : "#fff3d6");
-    const t = Math.max(0, Math.min(1, s.timeLeft / Math.max(1, s.timeLimit)));
-    fillBar(this.timer.clear(), LEVEL_X + 22, 66, LEVEL_W - 44, 16, t, s.paused ? 0x5cc4ff : t > 0.5 ? 0x66bb6a : t > 0.2 ? 0xffca28 : 0xef5350);
+    this.level.setText(t("Level {n}", { n: s.level }));
+    this.time.setText(t("{n}s", { n: Math.ceil(s.timeLeft) })).setColor(s.paused ? "#9be4ff" : s.timeLeft <= 10 ? "#ff8a80" : "#fff3d6");
+    const left = Math.max(0, Math.min(1, s.timeLeft / Math.max(1, s.timeLimit)));
+    fillBar(this.timer.clear(), LEVEL_X + 22, 66, LEVEL_W - 44, 16, left, s.paused ? 0x5cc4ff : left > 0.5 ? 0x66bb6a : left > 0.2 ? 0xffca28 : 0xef5350);
 
     this.crit.setText(s.critLine);
-    this.status.setText(s.status);
+    this.theme.setScale(Math.min(1, (LEVEL_W - 58 - this.crit.width) / this.theme.width));
+    this.status.setText(s.status).setScale(1);
+    this.status.setScale(Math.min(1, 640 / this.status.width)); // with everything counting at once: not across the miner
   }
 
   /** A little bounce when money comes in. */
@@ -321,7 +324,7 @@ export class FinishButton {
     this.root.setVisible(shown);
     this.board.look(waiting ? "button" : "buttonLit");
     this.sign.setAlpha(waiting ? 0.55 : 1);
-    this.words.setText(waiting ? "Reeling in..." : "Finish level");
+    this.words.setText(t(waiting ? "Reeling in..." : "Finish level"));
     this.say(shown);
     if (before === "hidden") scene.tweens.add({ targets: this.root, scale: { from: 0.3, to: 1 }, duration: 380, ease: "Back.out" });
     if (state === "ready") scene.tweens.add({ targets: this.words, alpha: 0, delay: 2600, duration: 400 });

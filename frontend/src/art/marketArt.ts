@@ -1,5 +1,7 @@
 /** The market after a boss: a striped stall and Squint, the short-sighted mole who runs it. */
 import type Phaser from "phaser";
+import { TITLE_FONT } from "../i18n/fonts";
+import { isDense, t } from "../i18n";
 import { fillPoly, glow, LINE, oval, paint, ramp, rounded, seeded, solid, type Ctx } from "./canvas";
 import { coin, GOLD, WOOD } from "./iconParts";
 
@@ -179,10 +181,10 @@ function sold(ctx: Ctx): void {
   ctx.lineWidth = 2.4;
   ctx.stroke(rounded(-103, -27, 206, 54, 7));
   ctx.fillStyle = "#e2382b";
-  ctx.font = '900 54px Georgia, "Times New Roman", serif';
+  ctx.font = `900 ${isDense ? 44 : 54}px ${TITLE_FONT}`;
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  ctx.fillText("SOLD", 0, 3, 190);
+  ctx.fillText(t("SOLD"), 0, 3, 190);
 }
 
 function bubble(ctx: Ctx): void {

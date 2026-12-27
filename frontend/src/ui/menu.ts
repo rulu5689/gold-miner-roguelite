@@ -13,6 +13,8 @@ export class MenuButton {
   private label: Phaser.GameObjects.Text;
   private arrows: Phaser.GameObjects.Text[] = [];
   private focused = false;
+  /** For the words. */
+  private readonly room: number;
   readonly zone: Phaser.GameObjects.Zone;
 
   constructor(
@@ -27,9 +29,13 @@ export class MenuButton {
     size = 26,
     /** Stepping a value: Left / Right arrow keys, or pressing the ◀ ▶ ends of the button. */
     readonly onAdjust?: (dir: -1 | 1) => void,
+    /** Room on the left for a sign. */
+    sign = 0,
   ) {
     this.board = new BoardImage(scene, x, y, w, h, "button");
-    this.label = scene.add.text(x + w / 2, y + h / 2, text, textStyle(size, "#fff3d6", { fontStyle: "bold" })).setOrigin(0.5);
+    this.label = scene.add.text(x + (w + sign) / 2, y + h / 2, text, textStyle(size, "#fff3d6", { fontStyle: "bold" })).setOrigin(0.5);
+    this.room = w - sign - (onAdjust ? 100 : 28);
+    this.setText(text);
     if (onAdjust) this.arrows = ["◀", "▶"].map((a, i) => scene.add.text(i ? x + w - 28 : x + 28, y + h / 2, a, textStyle(size, "#ffca28")).setOrigin(0.5));
     this.zone = scene.add.zone(x - REACH, y - REACH, w + 2 * REACH, h + 2 * REACH).setOrigin(0).setInteractive({ useHandCursor: true });
     this.zone.on("pointerdown", (_p: Phaser.Input.Pointer, localX: number) => {
@@ -50,7 +56,8 @@ export class MenuButton {
   }
 
   setText(text: string): this {
-    this.label.setText(text);
+    this.label.setText(text).setScale(1);
+    this.label.setScale(Math.min(1, this.room / this.label.width));
     return this;
   }
 

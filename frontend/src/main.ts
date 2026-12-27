@@ -11,7 +11,9 @@ import { ToastScene } from "./scenes/ToastScene";
 import { UpgradeScene } from "./scenes/UpgradeScene";
 import { canvasSize } from "./ui/screen";
 import { attachGame, prepareScreen } from "./ui/sideways";
+import { language } from "./i18n";
 
+document.documentElement.lang = language; // which shapes of the letters Chinese and Japanese share
 prepareScreen();
 
 const game = new Phaser.Game({

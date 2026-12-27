@@ -363,13 +363,13 @@ Every sound is synthesised in code with Web Audio (`frontend/src/audio/`), like 
 
 ## Pause menu, achievements and the collection
 
-Press **Esc** in a level to pause: Resume, Items, Achievements, Options, Save and quit. On the title screen, the buttons along the bottom open Items, Achievements and Options (keys **I**, **A**, **O**), and in the development version [Practice](#practice) (**P**).
+Press **Esc** in a level to pause: Resume, Items, Achievements, Options, Save and quit. On the title screen, the buttons along the bottom open Items, Achievements and Options (keys **I**, **A**, **O**), and in the development version [Practice](#practice) (**P**). The globe at the top right changes the [language](#languages) (**L**).
 
 **Phones and tablets** need no keyboard: a tap throws the hook (beside the picture too, where the thumbs rest), the pause button next to the level panel does what Esc does, and your active enhancement is the button at the bottom right. What a mouse only has to point at, a finger taps: an item's picture or a transformation's badge during a level pauses it and opens the Items screen on that item, and a trinket between levels opens a card with what it does and a button to swap it. Menus have larger buttons and text there. All of this adapts through `frontend/src/ui/touch.ts` (`TOUCH`, `forTouch(touch, desktop)`): use it for any new hint that names a key, for small buttons, and never leave something behind a hover only.
 
 - **Items:** during a run it opens on *Yours*, everything you own. The other pages have every live enhancement, trinket and transformation. Items you've owned in any run are revealed; the rest show as ???. Bright tiles are what you own this run (for trinkets, the ones in use; a faded one is in your bag), and locked trinkets say which achievement unlocks them. The Transformations tab shows every family with the pieces you have lit up.
 - **Achievements:** 30 of them in four groups (Progress, Skill, Builds, Odd Jobs), with progress bars. Some are hidden until unlocked. An unlock shows a toast over whatever screen you're on.
-- **Options:** volume, music and sound effects levels (Left/Right), screen shake, particle effects (full or reduced), graphics (sharp or fast), the controls, and reset progress.
+- **Options:** volume, music and sound effects levels (Left/Right), screen shake, particle effects (full or reduced), graphics (sharp or fast), the controls, reset progress, and the language (the globe at the top right).
 
 Three trinkets start **locked** and only drop from chests once their achievement is unlocked: Golden Gloves (Deep Pockets: $20,000 in a run), Hourglass of Ages (Into the Dark: reach level 6) and Titan Winch (Rock Bottom: 8 rocks in one level).
 
@@ -400,13 +400,25 @@ There are no accounts. Progress (unlocks, lifetime stats, items found, settings)
 
 How it works: the backend writes every change to a run to the database (`backend/app/services/run_store.py`, `database.py`); the browser remembers the run's id, clocks and achievement counts (`frontend/src/game/savedRun.ts`) and merges progress (`profile.ts`, `saveCode.ts`). If the database can't be reached, the game plays on from memory and saves again as soon as it can.
 
+### Languages
+
+The game speaks **English, Traditional Chinese** (in the words used in Taiwan) **and Japanese**. It starts in the browser's language and remembers a choice on that device; changing it opens the page again, and a run goes on from the title screen. The name and logo *One More Rock*, Practice and other development texts stay English. So does the backend: translating is the frontend's job (`frontend/src/i18n/`).
+
+| To add | Do this |
+| --- | --- |
+| A text on screen | Write it in English as `t("Level {n}", { n })`, and add a line for it to `zhHant/words.ts` and `ja/words.ts`. Without them it doesn't compile. If one English text needs two translations, tell them apart with a note after a `#`: `t("Level {n}#of an item", { n })` |
+| An enhancement, trinket, transformation, achievement, boss or theme | Add its id with name and description to `zhHant/content.ts` and `ja/content.ts` (plus the boss hint or the achievement's reward, if it has one). `npm test` lists what's missing, and numbers that differ from the English description |
+| A language | Add it to `LANGUAGES`, `WORDS` and `match` in `index.ts`, `CONTENT` in `content.ts` and its fonts in `fonts.ts`, with a folder like `ja/` |
+
+Letters come from the fonts of the player's device, so there's nothing extra to download. Phaser only breaks lines at spaces, which Chinese and Japanese don't have: `lines.ts` breaks them between words, never before a closing mark, and keeps a number with what it counts.
+
 ### Achievements
 
 Achievements are register 4 (`backend/app/data/achievements.json`): each one watches a stat (`backend/app/schemas/achievement.py` lists them) over a level, a run or a lifetime, so most new achievements are a JSON entry. The frontend counts the stats in `frontend/src/game/achievements.ts`.
 
 ## Registers: logging enhancements and trinkets
 
-Two JSON files are the place to log ideas. Add an entry, then run the check.
+Two JSON files are the place to log ideas. Add an entry, then run the check. Once an item goes live, it also needs its Chinese and Japanese texts ([Languages](#languages)).
 
 | Register | File | Holds |
 |---|---|---|

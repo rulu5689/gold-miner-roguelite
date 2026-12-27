@@ -3,6 +3,7 @@ import type { Effects, EffectSettings } from "../art/effects";
 import { sound } from "../audio/sound";
 import { GAME_HEIGHT, GAME_WIDTH, UI_SCALE } from "../config";
 import { GROUND_Y, HOOK_ORIGIN } from "../game/layout";
+import { t } from "../i18n";
 import { medal, TRANSFORMATION_COLOR } from "../ui/icon";
 import { panel, textStyle, titleStyle } from "../ui/style";
 import { STAND } from "./miner";
@@ -28,7 +29,7 @@ const FORM_COLOR: Record<string, number> = {
   superconductor: 0xeaff5a,
 };
 
-const HAULS = ["", "", "", "TRIPLE HAUL!", "QUADRUPLE HAUL!"];
+const HAULS = ["", "", "", t("TRIPLE HAUL!"), t("QUADRUPLE HAUL!")];
 
 export interface Clock {
   timeLeft: number;
@@ -117,8 +118,8 @@ export class Spectacle {
     const h = 128 + text.height;
     board.add([
       panel(scene, -360, 0, 720, h, 0.93),
-      scene.add.text(-196, 28, "TRANSFORMATION", textStyle(13, "#ffe0b2", { fontStyle: "bold", letterSpacing: 4 })).setOrigin(0.5),
-      scene.add.text(196, 28, "COMPLETE", textStyle(13, "#ffe0b2", { fontStyle: "bold", letterSpacing: 4 })).setOrigin(0.5),
+      scene.add.text(-196, 28, t("TRANSFORMATION"), textStyle(13, "#ffe0b2", { fontStyle: "bold", letterSpacing: 4 })).setOrigin(0.5),
+      scene.add.text(196, 28, t("COMPLETE"), textStyle(13, "#ffe0b2", { fontStyle: "bold", letterSpacing: 4 })).setOrigin(0.5),
       scene.add.text(0, 70, name, titleStyle(40)).setOrigin(0.5),
       text,
     ]);
@@ -195,7 +196,7 @@ export class Spectacle {
 
   /** Three or more items came in on one throw. */
   haul(count: number, jackpot: boolean): void {
-    const text = jackpot ? "JACKPOT!" : (HAULS[count] ?? `${count} AT ONCE!`);
+    const text = jackpot ? t("JACKPOT!") : (HAULS[count] ?? t("{n} AT ONCE!", { n: count }));
     const label = this.words(text, HOOK_ORIGIN.x, GROUND_Y + 92, 38, "#ffffff");
     label.setTint(0xfff6b0, 0xfff6b0, jackpot ? 0xff7ab0 : 0xffa21e, jackpot ? 0xff7ab0 : 0xffa21e);
     this.scene.tweens.add({ targets: label, scale: { from: UI_SCALE * 1.7, to: UI_SCALE }, alpha: { from: 0, to: 1 }, duration: 200, ease: "Cubic.out" });
@@ -214,7 +215,7 @@ export class Spectacle {
   targetReached(): void {
     const at = { x: 201 * UI_SCALE, y: 106 * UI_SCALE };
     for (let i = 0; i < 7; i++) this.scene.time.delayedCall(i * 45, () => this.effects.burst((40 + i * 54) * UI_SCALE, at.y, i % 2 ? 0xa5f09a : 0xffe082, 4));
-    const label = this.words("Target reached!", at.x, at.y + 78, 26, "#b9f6ca");
+    const label = this.words(t("Target reached!"), at.x, at.y + 78, 26, "#b9f6ca");
     this.scene.tweens.add({ targets: label, scale: { from: 0.5, to: UI_SCALE }, duration: 240, ease: "Back.out" });
     this.scene.tweens.add({ targets: label, alpha: 0, y: label.y - 24, delay: 1300, duration: 500, onComplete: () => label.destroy() });
     sound.fanfare([67, 74, 79]);

@@ -1,6 +1,7 @@
 import Phaser from "phaser";
 import { sound } from "../audio/sound";
 import type { Achievement } from "../game/types";
+import { t } from "../i18n";
 import { SKY_X } from "../ui/hud";
 import { trophy } from "../ui/icon";
 import { panel, textStyle, uiCamera } from "../ui/style";
@@ -46,7 +47,7 @@ export class ToastScene extends Phaser.Scene {
     const cup = trophy(this, 48, h / 2, 30, true);
     box.add(cup);
     this.tweens.add({ targets: cup, scale: { from: 0, to: 1 }, angle: { from: -40, to: 0 }, delay: 260, duration: 380, ease: "Back.out" });
-    box.add(this.add.text(94, 12, "ACHIEVEMENT UNLOCKED", textStyle(14, "#ffe0b2", { fontStyle: "bold", letterSpacing: 3 })));
+    box.add(this.add.text(94, 12, t("ACHIEVEMENT UNLOCKED"), textStyle(14, "#ffe0b2", { fontStyle: "bold", letterSpacing: 3 })));
     box.add(this.add.text(94, 32, a.name, textStyle(24, "#ffd54f", { fontStyle: "bold" })));
     if (a.reward) box.add(this.add.text(94, 64, `★ ${a.reward}`, textStyle(15, "#e1bee7")));
     this.tweens.add({ targets: box, y: 18, duration: 320, ease: "Back.out" });

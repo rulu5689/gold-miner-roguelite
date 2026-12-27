@@ -5,6 +5,7 @@ import { sound } from "../audio/sound";
 import { replacedActive } from "../game/actives";
 import { familyProgress } from "../game/transformations";
 import type { BossInfo, RunState, Transformation, Upgrade } from "../game/types";
+import { t } from "../i18n";
 import { backdrop, fadeAway, uiCamera, textStyle, titleStyle } from "../ui/style";
 import { forTouch } from "../ui/touch";
 import { TRINKET_BAR_W } from "../ui/trinketBar";
@@ -48,8 +49,8 @@ export class UpgradeScene extends Phaser.Scene {
 
     // With trinkets to manage, everything moves up to make room for them.
     const hasTrinkets = run.trinkets.length > 0;
-    this.add.text(width / 2, hasTrinkets ? 62 : 104, "Choose an upgrade", titleStyle(hasTrinkets ? 56 : 62)).setOrigin(0.5);
-    this.add.text(width / 2, hasTrinkets ? 116 : 169, `Next: Level ${run.level}   ·   ${run.boss ? `BOSS: ${run.boss.name}` : `Target $${run.target}`}   ·   You have $${run.money}`, textStyle(24, "#f3e5c0")).setOrigin(0.5);
+    this.add.text(width / 2, hasTrinkets ? 62 : 104, t("Choose an upgrade"), titleStyle(hasTrinkets ? 56 : 62)).setOrigin(0.5);
+    this.add.text(width / 2, hasTrinkets ? 116 : 169, [t("Next: Level {n}", { n: run.level }), run.boss ? t("BOSS: {name}", { name: run.boss.name }) : t("Target ${n}", { n: run.target }), t("You have ${n}", { n: run.money })].join("   ·   "), textStyle(24, "#f3e5c0")).setOrigin(0.5);
 
     const choices = run.upgrade_choices;
     const upgrades = (this.registry.get("upgrades") as Upgrade[] | undefined) ?? [];
@@ -106,8 +107,8 @@ export class UpgradeScene extends Phaser.Scene {
     }
 
     const hint = hasTrinkets
-      ? forTouch("Tap a card to pick it     ·     Tap a trinket to read or swap it", "Click a card to pick it     ·     Swap trinkets: click, or ← → and Enter")
-      : forTouch("Tap a card to pick it", "Click a card to pick it");
+      ? forTouch([t("Tap a card to pick it"), t("Tap a trinket to read or swap it")], [t("Click a card to pick it"), t("Swap trinkets: click, or ← → and Enter")]).join("     ·     ")
+      : forTouch(t("Tap a card to pick it"), t("Click a card to pick it"));
     if (this.failed) this.showError();
     this.add.text(width / 2, hasTrinkets ? height - 36 : height - 60, hint, textStyle(hasTrinkets ? 19 : 22, "#d7ccc8")).setOrigin(0.5);
   }
@@ -135,7 +136,7 @@ export class UpgradeScene extends Phaser.Scene {
   private showError(): void {
     this.failed = false;
     this.error?.destroy();
-    this.error = this.add.text(this.cameras.main.midPoint.x, this.run.trinkets.length > 0 ? forTouch(146, 146) : 206, "Could not reach the game server. Try again.", textStyle(22, "#ff8a80")).setOrigin(0.5);
+    this.error = this.add.text(this.cameras.main.midPoint.x, this.run.trinkets.length > 0 ? forTouch(146, 146) : 206, t("Could not reach the game server. Try again."), textStyle(22, "#ff8a80")).setOrigin(0.5);
   }
 
   /** The chosen card comes forward in a burst of light; the others drop away. */

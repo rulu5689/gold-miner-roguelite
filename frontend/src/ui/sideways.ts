@@ -7,6 +7,7 @@
  */
 import type Phaser from "phaser";
 import { browserStore, isRecord, type KeyValueStore } from "../game/profile";
+import { t } from "../i18n";
 import { homeGuide, nameManifest, thisIos } from "./homeGuide";
 import { TOUCH } from "./touch";
 
@@ -159,7 +160,7 @@ export function prepareScreen(): void {
   fit();
   if (!TOUCH) return;
   const button = document.getElementById("turn")!;
-  button.textContent = canFill() ? "Play sideways, full screen" : "Play sideways";
+  button.textContent = t(canFill() ? "Play sideways, full screen" : "Play sideways");
   // Phaser hears presses anywhere on the page: this one isn't for the game.
   for (const press of ["mousedown", "touchstart"]) button.addEventListener(press, (e) => e.stopPropagation());
   button.onclick = goWide;

@@ -7,8 +7,9 @@ import { replacedActive } from "../game/actives";
 import { afterBuying, canAfford, onEnter, priceFeel, remark, toGo, type Remark } from "../game/market";
 import { familyProgress } from "../game/transformations";
 import type { BossInfo, RunState, Transformation, Upgrade } from "../game/types";
+import { t } from "../i18n";
 import { MenuButton } from "../ui/menu";
-import { backdrop, fadeAway, panel, textStyle, titleStyle, UI_FONT, uiCamera } from "../ui/style";
+import { backdrop, fadeAway, inLanguage, panel, textStyle, titleStyle, UI_FONT, uiCamera } from "../ui/style";
 import { forTouch, TOUCH } from "../ui/touch";
 import { TRINKET_SHELVES_W } from "../ui/trinketBar";
 import { CARD_GAP, CARD_H, CARD_W, cardsWidth, MEDAL_Y, UpgradeCard } from "../ui/upgradeCard";
@@ -70,12 +71,12 @@ export class MarketScene extends Phaser.Scene {
 
     const { back, front } = stall(this, width, AWNING, COUNTER, SHOP_BOTTOM);
     this.addSquint(back, front, width / 2);
-    this.add.text(width / 2, 34, "Squint's Market", titleStyle(44)).setOrigin(0.5);
+    this.add.text(width / 2, 34, t("Squint's Market"), titleStyle(44)).setOrigin(0.5);
 
     panel(this, 116, AWNING + 26, 366, 146, 0.94);
-    this.add.text(140, AWNING + 52, "To spend", textStyle(19, "#d7ccc8")).setOrigin(0, 0.5);
+    this.add.text(140, AWNING + 52, t("To spend"), textStyle(19, "#d7ccc8")).setOrigin(0, 0.5);
     this.purse = this.add.text(140, AWNING + 82, "", textStyle(30, "#ffd54f", { fontStyle: "bold" })).setOrigin(0, 0.5);
-    this.add.text(140, AWNING + 118, `To earn on level ${run.level}`, textStyle(19, "#d7ccc8")).setOrigin(0, 0.5);
+    this.add.text(140, AWNING + 118, t("To earn on level {n}", { n: run.level }), textStyle(19, "#d7ccc8")).setOrigin(0, 0.5);
     this.goal = this.add.text(140, AWNING + 146, "", textStyle(24, "#fff3d6", { fontStyle: "bold" })).setOrigin(0, 0.5);
 
     const offers = run.market?.offers ?? [];
@@ -144,7 +145,7 @@ export class MarketScene extends Phaser.Scene {
     paws.forEach((paw) => this.children.moveAbove(paw, front));
     this.tweens.add({ targets: [body, head], scaleY: "*=1.02", duration: 1500, yoyo: true, repeat: -1, ease: "Sine.inOut" });
     this.tweens.add({ targets: head, angle: { from: -2.5, to: 2.5 }, x: { from: x - 4, to: x + 4 }, duration: 2600, yoyo: true, repeat: -1, ease: "Sine.inOut" });
-    this.words = this.add.text(208, 0, "", { fontFamily: UI_FONT, fontSize: "21px", color: "#3a2010", align: "center", wordWrap: { width: 320 }, resolution: 2.6 }).setOrigin(0.5);
+    this.words = this.add.text(208, 0, "", inLanguage({ fontFamily: UI_FONT, fontSize: "21px", color: "#3a2010", align: "center", wordWrap: { width: 320 }, resolution: 2.6 })).setOrigin(0.5);
     this.bubble = this.add.container(x + 100, COUNTER - 112, [marketPart(this, "bubble"), this.words]);
   }
 
@@ -168,13 +169,13 @@ export class MarketScene extends Phaser.Scene {
     this.purse.setText(arrow(fmt(market.purse), left && fmt(left.purse)));
     this.goal.setText(arrow(fmt(toGo(this.run)), left && fmt(left.toGo)));
     const bought = market.offers.some((o) => o.sold);
-    this.way.setText(`${bought || !offer ? `On to level ${this.run.level}` : "Leave without it"}${TOUCH || this.enters !== "leave" ? "" : "  (Enter)"}`);
+    this.way.setText(`${bought || !offer ? t("On to level {n}", { n: this.run.level }) : t("Leave without it")}${TOUCH || this.enters !== "leave" ? "" : "  (Enter)"}`);
     this.goal.setColor((left?.toGo ?? toGo(this.run)) > toGo(this.run) ? "#ffab91" : "#fff3d6");
     this.stands.forEach(({ card, tag, price }, i) => {
       const o = market.offers[i];
       const ok = canAfford(this.run, o);
       tag.setTexture(marketTexture(this, ok ? (i === this.picked ? "tagPicked" : "tag") : "tagOff"));
-      price.setText(i === this.picked ? `Buy for ${fmt(o.price)}?` : fmt(o.price)).setAlpha(ok || o.sold ? 1 : 0.75);
+      price.setText(i === this.picked ? t("Buy for {price}?", { price: fmt(o.price) }) : fmt(o.price)).setAlpha(ok || o.sold ? 1 : 0.75);
       price.setScale(Math.min(1, 166 / price.width)).setX(CARD_W / 2 + (o.sold ? -16 : 13)); // room for the stamp
       const transformations = (this.registry.get("transformations") as Transformation[] | undefined) ?? [];
       card.update(o.sold ? [] : familyProgress(card.upgrade, this.run, transformations), this.run.effects.extra_charges);
@@ -198,7 +199,7 @@ export class MarketScene extends Phaser.Scene {
     sound.click();
     this.select(i);
     const held = this.held(offer.upgrade);
-    if (held) this.speak(`That's an active, and you can only carry one. Your ${held.name} would have to go!`);
+    if (held) this.speak(t("That's an active, and you can only carry one. Your {name} would have to go!", { name: held.name }));
     else this.say(`look_${priceFeel(offer.price, this.run.market?.quota ?? 0)}`);
   }
 

@@ -1,4 +1,5 @@
 /** The market after a boss: what buying costs you, and what its merchant has to say about it. The backend decides. */
+import { t } from "../i18n";
 import type { MarketOffer, RunState } from "./types";
 
 type Shopper = Pick<RunState, "money" | "target" | "market">;
@@ -25,18 +26,18 @@ export type Remark = "hello" | "poor" | `look_${PriceFeel}` | `sold_${PriceFeel}
 
 const LINES: Record<Remark, readonly string[]> = {
   hello: [
-    "Welcome! What have I got? No idea. Buy it and tell me.",
-    "Squint's the name. The price is final. And random.",
-    "Big fellow down there gone? Lovely. I've got just the thing!",
-    "Packed it and priced it myself. In the dark.",
+    t("Welcome! What have I got? No idea. Buy it and tell me."),
+    t("Squint's the name. The price is final. And random."),
+    t("Big fellow down there gone? Lovely. I've got just the thing!"),
+    t("Packed it and priced it myself. In the dark."),
   ],
-  poor: ["Your pockets don't jingle enough for that one.", "Can't do credit. I'd never find you again."],
-  look_steal: ["Oh, that old thing? Somebody dropped it.", "Is that a two or a seven? Call it cheap.", "Take it, it's only collecting dust."],
-  look_fair: ["A fair price! I think. Is it?", "Good, solid... whatever it is."],
-  look_steep: ["Ah, my masterpiece! Probably in there.", "Feel the weight of it! Must be worth a fortune.", "One of a kind. I hope that's a good thing."],
-  sold_steal: ["Ha! Sucker. ...Right?", "Oh! So that's where I left it."],
-  sold_fair: ["Pleasure doing business!", "Is that what it was? Fancy that."],
-  sold_steep: ["You're my favourite customer. Whoever you are.", "I'm retiring! ...Same time after the next one?"],
+  poor: [t("Your pockets don't jingle enough for that one."), t("Can't do credit. I'd never find you again.")],
+  look_steal: [t("Oh, that old thing? Somebody dropped it."), t("Is that a two or a seven? Call it cheap."), t("Take it, it's only collecting dust.")],
+  look_fair: [t("A fair price! I think. Is it?"), t("Good, solid... whatever it is.")],
+  look_steep: [t("Ah, my masterpiece! Probably in there."), t("Feel the weight of it! Must be worth a fortune."), t("One of a kind. I hope that's a good thing.")],
+  sold_steal: [t("Ha! Sucker. ...Right?"), t("Oh! So that's where I left it.")],
+  sold_fair: [t("Pleasure doing business!"), t("Is that what it was? Fancy that.")],
+  sold_steep: [t("You're my favourite customer. Whoever you are."), t("I'm retiring! ...Same time after the next one?")],
 };
 
 /** What the Enter key does at the market: the arrow keys are on a trinket, a card is selected, or neither. */

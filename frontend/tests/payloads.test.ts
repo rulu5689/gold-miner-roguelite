@@ -110,9 +110,9 @@ describe("familyProgress", () => {
   const card = (id: string) => ({ id }) as Upgrade;
 
   it("counts upgrades owned and trinkets in use", () => {
-    expect(familyProgress(card("lodestone_core"), { upgrades: {}, equipped: [] }, [magnetron])).toEqual(["Magnetron 0 → 1/3"]);
+    expect(familyProgress(card("lodestone_core"), { upgrades: {}, equipped: [] }, [magnetron])).toEqual([{ text: "Magnetron 0 → 1/3", ready: false }]);
     const run = { upgrades: { magnetic_hook: 1 }, equipped: ["magnet_ring"] };
-    expect(familyProgress(card("lodestone_core"), run, [magnetron])).toEqual(["Magnetron 2 → 3/3  TRANSFORM!"]);
+    expect(familyProgress(card("lodestone_core"), run, [magnetron])).toEqual([{ text: "Magnetron 2 → 3/3  TRANSFORM!", ready: true }]);
   });
 
   it("ignores owned cards, other families, planned and finished transformations", () => {

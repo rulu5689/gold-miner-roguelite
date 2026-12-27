@@ -1,6 +1,7 @@
 import type Phaser from "phaser";
 import { UI_HEIGHT, UI_WIDTH } from "../config";
 import type { Grade } from "../game/types";
+import { t } from "../i18n";
 import { gradeBadge, medal } from "./icon";
 import { MenuButton } from "./menu";
 import { panel, textStyle } from "./style";
@@ -45,5 +46,5 @@ export function readCard(scene: Phaser.Scene, about: ReadCardContent, action: { 
     close();
     action.go();
   }, 27).setFocus(true);
-  new MenuButton(scene, root, x + PAD + w + 20, row, w, BUTTON_H, "Close", close, 27);
+  new MenuButton(scene, root, x + PAD + w + 20, row, w, BUTTON_H, t("Close"), close, 27);
 }

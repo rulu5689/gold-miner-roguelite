@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { isOn } from "./fossil";
 import type { BossState, FieldItem, PlateLayer } from "./types";
 
@@ -72,35 +73,35 @@ export interface BossWords {
 export const isFood = (boss: BossState | null, item: { mineral_id: string }): boolean => boss?.snake?.eats.includes(item.mineral_id) ?? false;
 
 const GOLEM_WORDS: BossWords = {
-  armored: "Armored! Strip the inner plates",
-  strip: "Strip the inner plates",
-  exposed: "Heart exposed! Grab it!",
-  take: "Heart exposed: grab it!",
-  regrow: "Plates regrow!",
+  armored: t("Armored! Strip the inner plates"),
+  strip: t("Strip the inner plates"),
+  exposed: t("Heart exposed! Grab it!"),
+  take: t("Heart exposed: grab it!"),
+  regrow: t("Plates regrow!"),
 };
 
 const SNAKE_WORDS: BossWords = {
-  armored: "Armored! Break its body first",
-  strip: "Break stones off the snake",
-  exposed: "It's stunned! Grab its head!",
-  take: "It's stunned: grab its head!",
-  regrow: "Gulp! It grows",
+  armored: t("Armored! Break its body first"),
+  strip: t("Break stones off the snake"),
+  exposed: t("It's stunned! Grab its head!"),
+  take: t("It's stunned: grab its head!"),
+  regrow: t("Gulp! It grows"),
 };
 
 const BURGLAR_WORDS: BossWords = {
-  armored: "Oof!",
-  strip: "Empty his sack",
-  exposed: "Sack's empty! Hook him!",
-  take: "His sack is empty: hook him!",
-  regrow: "Stolen!",
+  armored: t("Oof!"),
+  strip: t("Empty his sack"),
+  exposed: t("Sack's empty! Hook him!"),
+  take: t("His sack is empty: hook him!"),
+  regrow: t("Stolen!"),
 };
 
 const FOSSIL_WORDS: BossWords = {
-  armored: "Won't budge! Bones first",
-  strip: "Pull his bones off",
-  exposed: "He's falling apart! Take his skull!",
-  take: "He's falling apart: take his skull!",
-  regrow: "Click! Back on",
+  armored: t("Won't budge! Bones first"),
+  strip: t("Pull his bones off"),
+  exposed: t("He's falling apart! Take his skull!"),
+  take: t("He's falling apart: take his skull!"),
+  regrow: t("Click! Back on"),
 };
 
 export const bossWords = (boss: BossState): BossWords =>
@@ -108,7 +109,7 @@ export const bossWords = (boss: BossState): BossWords =>
 
 /** The goal in the HUD while there's armour to strip. */
 export function stripGoal(boss: BossState, left: number): string {
-  if (boss.burglar) return `${bossWords(boss).strip}: ${left} left`;
+  if (boss.burglar) return t("{goal}: {n} left", { goal: bossWords(boss).strip, n: left });
   const { stripped, toStrip } = stripProgress(boss, left);
   return `${bossWords(boss).strip}  ${stripped}/${toStrip}`;
 }

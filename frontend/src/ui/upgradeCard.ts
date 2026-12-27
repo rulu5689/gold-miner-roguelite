@@ -2,7 +2,9 @@
 import type Phaser from "phaser";
 import { BoardImage } from "../art/plates";
 import { matchNote } from "../game/against";
+import type { FamilyLine } from "../game/transformations";
 import type { BossInfo, Upgrade } from "../game/types";
+import { t } from "../i18n";
 import { gradeBadge, kindColor, medal } from "./icon";
 import { textStyle } from "./style";
 import { forTouch } from "./touch";
@@ -23,9 +25,9 @@ export const cardsWidth = (count: number): number => count * CARD_W + (count - 1
 
 function cardTheme(upgrade: Upgrade): { tag: string; color: number; text: string } {
   const color = kindColor(upgrade);
-  if (upgrade.hook_form) return { tag: "HOOK FORM", color, text: "#ffd54f" };
-  if (upgrade.kind === "active") return { tag: "ACTIVE", color, text: "#ffab91" };
-  return { tag: "PASSIVE", color, text: "#90caf9" };
+  if (upgrade.hook_form) return { tag: t("HOOK FORM"), color, text: "#ffd54f" };
+  if (upgrade.kind === "active") return { tag: t("ACTIVE"), color, text: "#ffab91" };
+  return { tag: t("PASSIVE"), color, text: "#90caf9" };
 }
 
 export interface UpgradeCardOptions {
@@ -53,7 +55,7 @@ export class UpgradeCard {
   readonly picture: Phaser.GameObjects.Container;
   readonly halo: Phaser.GameObjects.Image;
   /** Set what depends on trinkets: transformation lines and uses per level. */
-  readonly update: (family: string[], extraUses: number) => void;
+  readonly update: (family: FamilyLine[], extraUses: number) => void;
   private readonly board: BoardImage;
   private readonly color: number;
   /** What there is to know about it: picture, name, words, level. */
@@ -73,7 +75,7 @@ export class UpgradeCard {
   ) {
     const theme = cardTheme(upgrade);
     const mid = CARD_W / 2;
-    this.loses = replaces ? `${replaces.name}${replaces.levels > 1 ? ` (level ${replaces.levels})` : ""}` : "";
+    this.loses = !replaces ? "" : replaces.levels > 1 ? t("{name} (level {n})", { name: replaces.name, n: replaces.levels }) : replaces.name;
     const card = (this.card = scene.add.container(x, y + 46).setAlpha(0));
     scene.tweens.add({ targets: card, y, alpha: 1, delay: 60 + index * 110, duration: 380, ease: "Back.out" });
 
@@ -102,8 +104,8 @@ export class UpgradeCard {
       const markY = MYSTERY_Y - (replaces ? 12 : 0);
       const mark = medal(scene, "mystery", mid, markY, MYSTERY_R, theme.color);
       const words = replaces
-        ? scene.add.text(mid, CARD_H - 36, `It replaces your ${this.loses},\nunless it's another ${replaces.name}.`, textStyle(17, "#ffab91", { align: "center", fontStyle: "bold" })).setOrigin(0.5)
-        : scene.add.text(mid, CARD_H - 38, "Buy it to find out", textStyle(19, "#d7c7a6")).setOrigin(0.5);
+        ? scene.add.text(mid, CARD_H - 36, t("It replaces your {item},\nunless it's another {name}.", { item: this.loses, name: replaces.name }), textStyle(17, "#ffab91", { align: "center", fontStyle: "bold" })).setOrigin(0.5)
+        : scene.add.text(mid, CARD_H - 38, t("Buy it to find out"), textStyle(19, "#d7c7a6")).setOrigin(0.5);
       words.setScale(Math.min(1, (CARD_W - 28) / words.width));
       this.cover = { mark, box: scene.add.container(0, 0, [mark, words]) };
       card.add(this.cover.box);
@@ -122,7 +124,7 @@ export class UpgradeCard {
     this.update = (family, extraUses) => {
       if (upgrade.kind === "active") {
         const uses = (upgrade.charges ?? 0) * (owned + 1) + extraUses;
-        usesLine.setText(`${uses} use${uses > 1 ? "s" : ""} per level`);
+        usesLine.setText(t(uses > 1 ? "{n} uses per level" : "{n} use per level", { n: uses }));
       }
       // The description gets the room between the name and the lines below it, as large as fits.
       const top = NAME_Y + 22;
@@ -134,10 +136,9 @@ export class UpgradeCard {
       about.setY(first + about.height / 2);
       match.setY(first + about.height + 8 + match.height / 2);
       familyLines.removeAll(true);
-      family.forEach((line, k) => {
-        const ready = line.endsWith("TRANSFORM!");
+      family.forEach(({ text, ready }, k) => {
         const style = textStyle(17, ready ? "#ffd54f" : "#ce93d8", { fontStyle: ready ? "bold" : "normal" });
-        familyLines.add(scene.add.text(mid, bottom + 12 + k * 24, `★ ${line}`, style).setOrigin(0.5));
+        familyLines.add(scene.add.text(mid, bottom + 12 + k * 24, `★ ${text}`, style).setOrigin(0.5));
       });
     };
   }
@@ -146,7 +147,7 @@ export class UpgradeCard {
   warn(asking: boolean): void {
     const { scene } = this;
     this.ribbon?.destroy();
-    const label = scene.add.text(0, 0, asking ? `Pick it again to give up ${this.loses}` : `Replaces your ${this.loses}`, textStyle(17, asking ? "#ffffff" : "#ffe3d8", { fontStyle: "bold", strokeThickness: 4 })).setOrigin(0.5);
+    const label = scene.add.text(0, 0, t(asking ? "Pick it again to give up {item}" : "Replaces your {item}", { item: this.loses }), textStyle(17, asking ? "#ffffff" : "#ffe3d8", { fontStyle: "bold", strokeThickness: 4 })).setOrigin(0.5);
     label.setScale(Math.min(1, (CARD_W - 70) / label.width));
     const w = Math.max(250, label.displayWidth + 40);
     const h = 32;
@@ -193,7 +194,7 @@ export class UpgradeCard {
 
   /** "New", or a row of pips: the levels you have, and the one you'd get. */
   private levelMark(x: number, y: number, owned: number, max: number): void {
-    const label = this.scene.add.text(x, y, owned === 0 ? "New" : `Level ${owned + 1}`, textStyle(17, "#a5d6a7", { fontStyle: "bold" })).setOrigin(0.5);
+    const label = this.scene.add.text(x, y, owned === 0 ? t("New") : t("Level {n}#of an item", { n: owned + 1 }), textStyle(17, "#a5d6a7", { fontStyle: "bold" })).setOrigin(0.5);
     this.face.add(label);
     if (max < 2) return;
     const pips = this.scene.add.graphics();

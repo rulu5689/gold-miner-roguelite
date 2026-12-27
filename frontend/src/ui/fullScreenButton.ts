@@ -2,11 +2,13 @@ import type Phaser from "phaser";
 import { BoardImage } from "../art/plates";
 import { sound } from "../audio/sound";
 import { UI_WIDTH } from "../config";
+import { t } from "../i18n";
 import { isApp, isFull, onRelease, toggleFull } from "./sideways";
 import { textStyle } from "./style";
 import { TOUCH } from "./touch";
 
-const W = 246;
+export const FULL_SCREEN_W = 246;
+const W = FULL_SCREEN_W;
 const H = 72;
 
 /** Phones, at the top right of the title and the pause menu: hide the browser's bars (or bring them back). */
@@ -19,7 +21,7 @@ export function fullScreenButton(scene: Phaser.Scene, parent: Phaser.GameObjects
   const words = scene.add.text(x + 74, y + H / 2, "", textStyle(24, "#fff3d6", { fontStyle: "bold" })).setOrigin(0, 0.5);
   const paint = () => {
     const full = isFull();
-    words.setText(full ? "Show bars" : "Full screen");
+    words.setText(t(full ? "Show bars" : "Full screen"));
     // Four corners: pointing out to fill the screen, in to leave it
     sign.clear();
     const [cx, cy, far, arm] = [x + 42, y + H / 2, 16, 9];

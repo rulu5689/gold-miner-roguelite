@@ -18,14 +18,16 @@ import { arrival, luggage } from "../game/homeScreen";
 import { SaveCodes } from "../game/saveCode";
 import { continueWith, loadSavedRun, storeSavedRun, type SavedRun } from "../game/savedRun";
 import type { Mineral } from "../game/types";
+import { isDense, language, LANGUAGES, t } from "../i18n";
 import type { ToastScene } from "./ToastScene";
-import { fullScreenButton } from "../ui/fullScreenButton";
+import { FULL_SCREEN_W, fullScreenButton } from "../ui/fullScreenButton";
+import { globe } from "../ui/globe";
 import { askForCode, bringAlong, isSettled, offerHomeGuide, settle, welcomeAboard } from "../ui/homeGuide";
 import { MenuButton } from "../ui/menu";
 import { isApp } from "../ui/sideways";
 import { backendStatusLabel } from "../ui/statusText";
 import { backdrop, fadeAway, uiCamera, textStyle } from "../ui/style";
-import { forTouch } from "../ui/touch";
+import { forTouch, TOUCH } from "../ui/touch";
 import { nextScene } from "./flow";
 
 type MenuItem = [label: string, key: string, onPress: (button: MenuButton) => void];
@@ -91,10 +93,10 @@ export class BootScene extends Phaser.Scene {
 
     new TitleShow(this, width / 2, 298, GROUND_Y / UI_SCALE);
     const sign = new BoardImage(this, width / 2 - 205, 432, 410, 46, "panel").image.setDepth(12);
-    const label = this.add.text(width / 2 + 3, 455, "A ROGUELITE GAME", textStyle(24, "#ffe0b2", { fontStyle: "bold", letterSpacing: 7 })).setOrigin(0.5).setDepth(12);
+    const label = this.add.text(width / 2 + 3, 455, t("A ROGUELITE GAME"), textStyle(24, "#ffe0b2", { fontStyle: "bold", letterSpacing: isDense ? 5 : 7 })).setOrigin(0.5).setDepth(12);
     for (const part of [sign, label]) this.tweens.add({ targets: part, alpha: { from: 0, to: 1 }, duration: 500 });
 
-    const prompt = this.add.text(width / 2, height / 2 + 232, "Loading...", textStyle(30, "#ffffff", { fontStyle: "bold" })).setOrigin(0.5);
+    const prompt = this.add.text(width / 2, height / 2 + 232, t("Loading..."), textStyle(30, "#ffffff", { fontStyle: "bold" })).setOrigin(0.5);
     void this.open(prompt);
   }
 
@@ -108,7 +110,7 @@ export class BootScene extends Phaser.Scene {
       try {
         const going = await fetched;
         if (!this.scene.isActive()) return;
-        prompt.setText("Loading...").setColor("#ffffff");
+        prompt.setText(t("Loading...")).setColor("#ffffff");
         await this.paintAll(going, (share) => bar.set(0.4 + 0.6 * share));
         bar.destroy();
         status?.destroy();
@@ -116,7 +118,7 @@ export class BootScene extends Phaser.Scene {
         return;
       } catch {
         if (!this.scene.isActive()) return;
-        prompt.setText(IS_DEV ? "Start the backend: this page is waiting for it" : "Can't reach the game server. Trying again...").setColor("#ffcc80");
+        prompt.setText(IS_DEV ? "Start the backend: this page is waiting for it" : t("Can't reach the game server. Trying again...")).setColor("#ffcc80");
         await new Promise((done) => setTimeout(done, RETRY_MS));
         if (!this.scene.isActive()) return;
       }
@@ -180,14 +182,18 @@ export class BootScene extends Phaser.Scene {
   private showMenu(going: GoingOn | null, prompt: Phaser.GameObjects.Text): void {
     const api = this.registry.get("api") as GameApi;
     this.showcase(this.registry.get("minerals") as Mineral[]);
-    fullScreenButton(this, this.add.container(0, 0));
+    const corner = this.add.container(0, 0);
+    fullScreenButton(this, corner);
     paintAhead(this, going ?? { seed: this.nextSeed, level: 1 }); // the pictures of items: not needed to start
 
-    const press = forTouch("Tap", "Press SPACE or click");
-    prompt.setText(going ? `${press} to continue   ·   Level ${going.level}` : `${press} to start`);
+    prompt.setText(
+      going
+        ? `${t(forTouch("Tap to continue", "Press SPACE or click to continue"))}   ·   ${t("Level {n}", { n: going.level })}`
+        : t(forTouch("Tap to start", "Press SPACE or click to start")),
+    );
     const saved = going?.saved ?? null;
     const tracker = this.registry.get("tracker") as AchievementTracker;
-    const open = (view: "items" | "achievements" | "options") => {
+    const open = (view: "items" | "achievements" | "options" | "language") => {
       this.scene.pause();
       this.scene.launch("PauseScene", { view });
     };
@@ -195,15 +201,16 @@ export class BootScene extends Phaser.Scene {
     const newRun = (button: MenuButton) => {
       if (sure) return void start(null);
       sure = true;
-      button.setText(`Give up level ${going?.level}?`);
+      button.setText(t("Give up level {n}?", { n: going?.level ?? 1 }));
     };
     this.addMenu([
-      ...(saved ? [["New run", "N", newRun] as MenuItem] : []),
+      ...(saved ? [[t("New run"), "N", newRun] as MenuItem] : []),
       ...(IS_DEV ? [["Practice", "P", () => this.scene.start("PracticeScene")] as MenuItem] : []),
-      ["Items", "I", () => open("items")],
-      [`Achievements ${tracker.unlockedIds().length}/${tracker.definitions.length}`, "A", () => open("achievements")],
-      ["Options", "O", () => open("options")],
+      [t("Items"), "I", () => open("items")],
+      [`${t("Achievements")} ${tracker.unlockedIds().length}/${tracker.definitions.length}`, "A", () => open("achievements")],
+      [t("Options"), "O", () => open("options")],
     ]);
+    this.languageButton(corner, () => open("language"));
     this.tweens.add({ targets: prompt, alpha: 0.35, duration: 700, yoyo: true, repeat: -1 });
     if (this.greet) this.greet();
     else if (!isApp()) offerHomeGuide();
@@ -232,7 +239,7 @@ export class BootScene extends Phaser.Scene {
           this.scene.restart();
           return;
         }
-        prompt.setText(IS_DEV ? "Could not start a run. Is the backend running?" : "Could not start a run. Try again in a moment.").setColor("#ff8a80");
+        prompt.setText(IS_DEV ? "Could not start a run. Is the backend running?" : t("Could not start a run. Try again in a moment.")).setColor("#ff8a80");
       }
     };
     this.input.keyboard?.on("keydown-SPACE", () => void start(saved));
@@ -287,6 +294,17 @@ export class BootScene extends Phaser.Scene {
     }
     storeSavedRun(null);
     return null;
+  }
+
+  /** At the top right (on a phone beside the full screen button): the language, in that language. */
+  private languageButton(corner: Phaser.GameObjects.Container, onPress: () => void): void {
+    const [w, h, r] = forTouch([204, 72, 16], [172, 48, 12]);
+    const x = UI_WIDTH - 18 - w - (TOUCH && !isApp() ? FULL_SCREEN_W + 14 : 0);
+    const button = new MenuButton(this, corner, x, 18, w, h, LANGUAGES.find((l) => l.id === language)!.name, onPress, forTouch(24, 20), undefined, r * 2 + 8);
+    corner.add(globe(this, x + r + 17, 18 + h / 2, r));
+    button.zone.on("pointerover", () => button.setFocus(true));
+    button.zone.on("pointerout", () => button.setFocus(false));
+    this.input.keyboard?.on("keydown-L", onPress);
   }
 
   /** The row of buttons along the bottom; each one has a key too. */

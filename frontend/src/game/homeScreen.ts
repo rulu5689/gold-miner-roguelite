@@ -3,6 +3,7 @@
  * storage of its own, so progress has to be brought along. The guide (ui/homeGuide.ts) saves it under a code and
  * puts that in the address the app opens with; an app that comes without one asks for it, once.
  */
+import { t, type Phrase } from "../i18n";
 import type { Profile } from "./profile";
 import { tidyCode } from "./saveCode";
 import type { SavedRun } from "./savedRun";
@@ -35,14 +36,14 @@ export const isPad = (userAgent: string): boolean => /iPad|Macintosh/.test(userA
 
 /** What there is to bring along, in words ("4 achievements and your run on level 7"); null if nothing. */
 export function luggage(profile: Profile, run: SavedRun | null): string | null {
-  const count = (n: number, one: string, more: string) => (n ? [`${n} ${n === 1 ? one : more}`] : []);
+  const count = (n: number, one: Phrase, more: Phrase) => (n ? [t(n === 1 ? one : more, { n })] : []);
   const parts = [
-    ...count(Object.keys(profile.achievements).length, "achievement", "achievements"),
-    ...count(profile.discovered.length, "found item", "found items"),
-    ...(run ? [`your run on level ${run.level}`] : []),
+    ...count(Object.keys(profile.achievements).length, "{n} achievement", "{n} achievements"),
+    ...count(profile.discovered.length, "{n} found item", "{n} found items"),
+    ...(run ? [t("your run on level {n}", { n: run.level })] : []),
   ];
-  if (parts.length === 0) return Object.keys(profile.lifetime).length ? "what you've done so far" : null;
-  return parts.length === 1 ? parts[0] : `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1]}`;
+  if (parts.length === 0) return Object.keys(profile.lifetime).length ? t("what you've done so far") : null;
+  return parts.length === 1 ? parts[0] : t("{list} and {last}", { list: parts.slice(0, -1).join(t(", ")), last: parts[parts.length - 1] });
 }
 
 /** In the address the app opens with, instead of a code: there was nothing to bring, so don't ask. */

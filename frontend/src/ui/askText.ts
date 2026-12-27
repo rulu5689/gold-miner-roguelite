@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { UI_FONT } from "./style";
 
 /**
@@ -35,7 +36,7 @@ export function askText(title: string, action: string, maxLength: number): Promi
       cover.remove();
       resolve(value);
     };
-    button("Cancel", "button").onclick = () => done(null);
+    button(t("Cancel"), "button").onclick = () => done(null);
     button(action, "submit");
     form.append(label, input, row);
     form.onsubmit = (e) => {
