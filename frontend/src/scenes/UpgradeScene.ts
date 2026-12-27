@@ -11,10 +11,12 @@ import { forTouch } from "../ui/touch";
 import { TRINKET_BAR_W } from "../ui/trinketBar";
 import { noteNewUpgrade } from "./flow";
 import { trinketSwaps } from "./trinketSwaps";
-import { CARD_GAP, CARD_H, CARD_W, cardsWidth, MEDAL_Y, UpgradeCard } from "../ui/upgradeCard";
+import { CARD_GAP, CARD_H, CARD_W, cardsScale, cardsWidth, MEDAL_Y, UpgradeCard } from "../ui/upgradeCard";
 
 /** A card that costs you your active asks once more; a double click is too quick to be an answer, ms. */
 const THINK_MS = 300;
+/** Cards without a Pact of Echoes. */
+const CHOICES = 3;
 /** The chosen card gets this long before the screen goes dark. */
 const CELEBRATE_MS = 420;
 
@@ -27,6 +29,8 @@ export class UpgradeScene extends Phaser.Scene {
   private run!: RunState;
   private error: Phaser.GameObjects.Text | null = null;
   private cards: UpgradeCard[] = [];
+  /** Four cards are drawn smaller than three. */
+  private scaling = 1;
   /** The last pick didn't get through: say so. */
   private failed = false;
 
@@ -77,10 +81,13 @@ export class UpgradeScene extends Phaser.Scene {
 
     const transformations = (this.registry.get("transformations") as Transformation[] | undefined) ?? [];
     const cardY = hasTrinkets ? forTouch(172, 198) : height / 2 - CARD_H / 2 + 50;
+    const scale = cardsScale(choices.length, width - 44);
+    this.scaling = scale;
     this.cards = choices.map(
       (upgrade, i) =>
-        new UpgradeCard(this, (width - cardsWidth(choices.length)) / 2 + i * (CARD_W + CARD_GAP), cardY, upgrade, {
+        new UpgradeCard(this, width / 2 + (i * (CARD_W + CARD_GAP) - cardsWidth(choices.length) / 2) * scale, cardY + (CARD_H * (1 - scale)) / 2, upgrade, {
           index: i,
+          scale,
           owned: run.upgrades[upgrade.id] ?? 0,
           bosses: this.bosses,
           nextBoss: run.boss?.id,
@@ -92,6 +99,7 @@ export class UpgradeScene extends Phaser.Scene {
     // Transformation progress and uses per level depend on which trinkets are in use.
     const paintCards = () => this.cards.forEach((card) => card.update(familyProgress(card.upgrade, this.run, transformations), this.run.effects.extra_charges));
     paintCards();
+    if (choices.length > CHOICES) this.echo(this.cards.slice(CHOICES - 1));
     if (hasTrinkets) {
       const swaps = trinketSwaps(this, (width - TRINKET_BAR_W) / 2, cardY + CARD_H + forTouch(16, 22), run, {
         locked: () => this.choosing,
@@ -139,6 +147,26 @@ export class UpgradeScene extends Phaser.Scene {
     this.error = this.add.text(this.cameras.main.midPoint.x, this.run.trinkets.length > 0 ? forTouch(146, 146) : 206, t("Could not reach the game server. Try again."), textStyle(22, "#ff8a80")).setOrigin(0.5);
   }
 
+  /** Pact of Echoes: the card after the third is its echo. Ghosts of it slide out until the last one stays. */
+  private echo([third, ...more]: UpgradeCard[]): void {
+    const w = CARD_W * this.scaling;
+    const h = CARD_H * this.scaling;
+    for (const card of more) {
+      const mid = { x: card.x + w / 2, y: card.y + h / 2 };
+      for (let k = 0; k < 3; k++) {
+        const ghost = this.add.graphics({ x: third.x + w / 2, y: mid.y }).fillStyle(0x8a4fe0, 0.45).fillRoundedRect(-w / 2, -h / 2, w, h, 16).lineStyle(4, 0xd9b8ff).strokeRoundedRect(-w / 2, -h / 2, w, h, 16).setBlendMode("ADD").setAlpha(0);
+        this.children.moveBelow(ghost, card.card);
+        this.tweens.add({ targets: ghost, x: mid.x, delay: 330 + k * 120, duration: 420, ease: "Cubic.out" });
+        this.tweens.add({ targets: ghost, alpha: { from: 0.55 - k * 0.12, to: 0 }, delay: 330 + k * 120, duration: 760, ease: "Quad.in", onComplete: () => ghost.destroy() });
+      }
+      const aura = this.add.image(mid.x, mid.y, "fx:glow").setTint(0x9a5cff).setBlendMode("ADD").setAlpha(0).setDisplaySize(w * 1.7, h * 1.6);
+      this.children.moveBelow(aura, card.card);
+      this.tweens.add({ targets: aura, alpha: 0.5, delay: 420, duration: 500 });
+      this.tweens.add({ targets: aura, alpha: 0.28, delay: 950, duration: 1400, yoyo: true, repeat: -1, ease: "Sine.inOut" });
+      this.time.delayedCall(360, () => sound.echo());
+    }
+  }
+
   /** The chosen card comes forward in a burst of light; the others drop away. */
   private celebrate(index: number): void {
     this.cards.forEach(({ card, picture, halo, x, y }, i) => {
@@ -148,7 +176,7 @@ export class UpgradeScene extends Phaser.Scene {
         this.tweens.add({ targets: card, y: y + 90, alpha: 0, angle: i < index ? -5 : 5, duration: 260, ease: "Quad.in" });
         return;
       }
-      const at = { x: x + CARD_W / 2, y: y + MEDAL_Y };
+      const at = { x: x + (CARD_W / 2) * this.scaling, y: y + MEDAL_Y * this.scaling };
       const rays = this.add.image(at.x, at.y, "fx:rays").setBlendMode("ADD").setTint(0xffe08a).setAlpha(0).setScale(1);
       this.children.moveBelow(rays, card);
       this.tweens.add({ targets: rays, alpha: 0.8, scale: 3.4, angle: 70, duration: 520, ease: "Cubic.out" });

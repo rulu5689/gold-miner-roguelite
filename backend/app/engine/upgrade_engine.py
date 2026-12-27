@@ -66,6 +66,7 @@ SUPPORTED_EFFECTS = frozenset(HookModifiers.model_fields) | {
     "flip_win",
     "flip_loss",
     "chest_gold",
+    "extra_cards",
     "insurance",
     "rock_shrink",
     "rock_lighten",
@@ -106,6 +107,8 @@ SUPPORTED_ACTIONS: dict[str, frozenset[str]] = {
     "smelt_carried": frozenset({"per_weight"}),
     "smash_rock": frozenset({"nuggets", "disarm"}),
     "thunderbolt": frozenset(),
+    "deliver_tnt": frozenset({"barrels", "boss_barrels"}),
+    "quake": frozenset({"rise", "sink", "boss_seconds"}),
 }
 
 
@@ -149,10 +152,11 @@ def offer_upgrades(
     odds: Odds,
     hook_form: str | None = None,
     crits_disabled: bool = False,
+    extra: int = 0,
 ) -> list[Enhancement]:
-    """The 3 upgrades to choose from after a level. Deterministic per (seed, level)."""
+    """The 3 upgrades to choose from after a level, and `extra` more. Deterministic per (seed, level)."""
     pool = available_upgrades(level, owned, upgrades, hook_form, crits_disabled)
-    return draw_upgrades(pool, CHOICES_PER_LEVEL, odds, make_rng(seed, "upgrades", level))
+    return draw_upgrades(pool, CHOICES_PER_LEVEL + extra, odds, make_rng(seed, "upgrades", level))
 
 
 def goods_for_sale(pool: Sequence[Enhancement], count: int, odds: Odds, rng: random.Random) -> list[Enhancement]:

@@ -6,7 +6,7 @@ export interface Mineral {
   /** "boss": a boss's heart (backend app/data/bosses.json). */
   category: "gold" | "gem" | "chest" | "rock" | "explosive" | "creature" | "hazard" | "crystal" | "pot" | "boss";
   size: "small" | "medium" | "large" | "huge";
-  shape: "circle" | "diamond" | "ruby" | "chest" | "barrel" | "mole" | "mole_gem" | "snake" | "scarab" | "crystal" | "shard" | "pot" | "plate" | "heart" | "stone_scale" | "snake_head" | "goblin" | "idol" | "coins" | "rex_tail" | "rex_rib" | "rex_leg" | "rex_arm" | "rex_jaw" | "rex_skull" | "rex_amber";
+  shape: "circle" | "diamond" | "ruby" | "chest" | "barrel" | "keg" | "mole" | "mole_gem" | "snake" | "scarab" | "crystal" | "shard" | "pot" | "plate" | "heart" | "stone_scale" | "snake_head" | "goblin" | "idol" | "coins" | "rex_tail" | "rex_rib" | "rex_leg" | "rex_arm" | "rex_jaw" | "rex_skull" | "rex_amber";
   radius: number;
   weight: number;
   value: number;
@@ -15,6 +15,8 @@ export interface Mineral {
   spawn_weight: number;
   min_level: number;
   explosion_radius: number | null;
+  /** Any hook flies straight through it (a powder keg bursts). */
+  brittle: boolean;
   crit_bonus: number;
   spawns: boolean;
   motion: { sway_min: number; sway_max: number; bob: number; speed_min: number; speed_max: number } | null;
@@ -113,6 +115,7 @@ export interface Effects {
   flip_win: number;
   flip_loss: number;
   chest_gold: number;
+  extra_cards: number;
   insurance: number;
   rock_shrink: number;
   rock_lighten: number;
@@ -148,7 +151,7 @@ export interface Against {
   effect: string;
 }
 
-export type ActiveAction = "destroy_carried" | "add_time" | "boost_reel" | "slow_swing" | "value_boost" | "explode_at_hook" | "smelt_carried" | "smash_rock" | "thunderbolt";
+export type ActiveAction = "destroy_carried" | "add_time" | "boost_reel" | "slow_swing" | "value_boost" | "explode_at_hook" | "smelt_carried" | "smash_rock" | "thunderbolt" | "deliver_tnt" | "quake";
 
 /** How strong an item is, from B to SS: the stronger, the rarer. */
 export type Grade = "B" | "A" | "S" | "SS";
@@ -568,6 +571,8 @@ export interface UseActiveResult {
   gold_rush_items: number;
   /** Smelter: item id -> new value. */
   revalued: Record<string, number>;
+  /** Seismograph: where the items lie now that the quake moved: item id -> [x, y]. */
+  moved: Record<string, [number, number]>;
   paid: number;
   money: number;
   burglar: BurglarState | null;

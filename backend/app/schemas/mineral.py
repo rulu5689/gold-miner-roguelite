@@ -31,7 +31,7 @@ class Mineral(BaseModel):
     name: str
     category: MineralCategory
     size: MineralSize
-    shape: Literal["circle", "diamond", "ruby", "chest", "barrel", "mole", "mole_gem", "snake", "scarab", "crystal", "shard", "pot", "plate", "heart", "stone_scale", "snake_head", "goblin", "idol", "coins", "rex_tail", "rex_rib", "rex_leg", "rex_arm", "rex_jaw", "rex_skull", "rex_amber"]
+    shape: Literal["circle", "diamond", "ruby", "chest", "barrel", "keg", "mole", "mole_gem", "snake", "scarab", "crystal", "shard", "pot", "plate", "heart", "stone_scale", "snake_head", "goblin", "idol", "coins", "rex_tail", "rex_rib", "rex_leg", "rex_arm", "rex_jaw", "rex_skull", "rex_amber"]
     radius: float = Field(gt=0)
     weight: float = Field(gt=0)
     value: int = Field(ge=0)
@@ -57,8 +57,12 @@ class Mineral(BaseModel):
     #: Crystals: what they shatter into, and how many.
     shatter_into: str | None = None
     shatter_count: int = Field(default=0, ge=0)
-    #: Loose rocks: the gold a Phoenix melts them into. A boss's stones leave nothing.
+    #: Loose rocks: the gold a Phoenix melts them into, and a powder keg leaves behind. A boss's stones leave nothing.
     melts_into: str | None = None
+    #: Explosives: every loose rock they blow up leaves gold behind, its `melts_into` (Special Delivery's kegs).
+    rubble: bool = False
+    #: Any hook goes straight through it and keeps going (a powder keg bursts).
+    brittle: bool = False
 
     @model_validator(mode="after")
     def check_fields(self) -> "Mineral":

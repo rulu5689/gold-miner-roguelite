@@ -2,7 +2,7 @@
 
 Generated from `backend/app/data/enhancements.json` and `trinkets.json` by `python -m app.registers --markdown ../docs/enhancements.md`. Edit the JSON, then regenerate.
 
-70 live and 112 planned enhancements; 48 are game changers. Grade: how strong a live item is (B, A, S, SS); the stronger, the rarer. Offer: `L3+` = offered from level 3.
+73 live and 110 planned enhancements; 48 are game changers. Grade: how strong a live item is (B, A, S, SS); the stronger, the rarer. Offer: `L3+` = offered from level 3.
 
 ## Game changers
 
@@ -91,6 +91,7 @@ Ideas that change how the game plays, not just its numbers.
 | Handbrake | B | live | active, 2/level | 2 | Slow the swing to a crawl for 4 seconds, to line up the perfect shot |  | Ends when you throw. |
 | Smelter | S | live | active, 2/level | 2 | Smelt the rocks on your hook: they turn into gold of the same weight |  | Balance: a large rock becomes worth $360, a boulder $800 (needs Heavy Duty). A targeted, temporary Midas Claw. |
 | Pickaxe Throw | B | live | active, 2/level | 2 | Throw your pickaxe where the hook points: it smashes the first rock it hits and knocks a small nugget loose |  | The frontend finds the rock, the backend checks it is one. Balance: clears a path; Bore Drill lite. |
+| Special Delivery | A | live | active, 1/level | 2 | Toss 3 powder kegs next to the biggest rocks. Your hook flies through the blast, and each rock it breaks leaves gold: the bigger, the more |  | Counts toward Demolitionist, which makes the blasts bigger and adds 2 nuggets to each; Demolition Expert pays for the rocks on top. Unlike a TNT barrel, a keg doesn't stop the hook: aim through it at the treasure behind the rocks. In a boss fight 2 kegs land next to the boss. |
 | Serpentine Line | A | live | passive | 1 | The hook snakes along a wave, sweeping a band about 90 px wide, and flies 25% faster to make up for the longer path. Against a boss it flies almost straight |  | Needs: sine offset across the throw direction. Balance: a wide band is great with anything that triggers on contact. Live. The weave alone left gaps on the aim line (42% of small nuggets aimed at were missed), so it also snaps at treasure on the line you aimed along. Simulated: 1.05x (was 0.95x). In a boss fight the frontend shrinks the wave to 0.25 (hookParams.ts, BOSS_WAVE): a playtest found bosses hard with it, and a bot in the real game hit something it didn't aim at with 30% of its throws at the golem (now 7%; a plain hook 1%). |
 | Orbiting Pebbles | S | live | passive | 1 | 3 pebbles circle the hook. When one of them touches a small item beside your path, you get it as an extra (1 a throw) |  | Live. Balance: the ring is 34 px wide, or 2 px wider than a magnet reaches (inside its reach, the magnet takes everything first), and leaves what the hook is about to hit to the hook. It catches something in about 1 throw in 6, with or without a magnet: +26% money on levels 4-13, +11% on levels 1-3. 2 pebbles at 36 px: 1 in 8, +18%, too weak in play. Its item has a slot of its own, except in a Magnetron. |
 | Chain Hook | A | live | passive | 1 | After grabbing something, the hook has a 20% chance to leap to the nearest item within 90 px and grab that too |  | Needs: a second grab target chosen after the first. Balance: rocks count too, so it is double-edged. Leaping every time was too strong in play, so it became a coin flip; still too strong, so now 1 in 5. A Black Hole sucks things in before the hook touches them, so there is nothing to leap from: not offered with it. Live. |
@@ -114,9 +115,11 @@ Ideas that change how the game plays, not just its numbers.
 | Magpie | B | live | passive | 1 | Come back with nothing on the hook, and a magpie fetches the small nugget nearest to where you missed |  | Counts toward Beastmaster (it then fetches two). Pays like the mole: not a haul. |
 | Mimic Pup | S | live | passive | 1 | A tiny chest mimic lives at the winch: every 3 rocks you bring back, it coughs up a golden chest roll (trinket or gold) |  | Balance: rocks become a currency. Live (the simulator does not model it). |
 | Gold Rain Totem | B | live | passive | 1 | Every 20 seconds, 2 small gold nuggets fall from the sky and settle into the field |  | Balance: ~+$300 per level. Live (the simulator does not model it). |
+| Seismograph | S | live | active, 1/level | 2 | Shake the ground: treasure rises toward you, and rocks sink. Even a boss loses its footing |  | Everything moves as far as there's room, so nothing ends up on top of anything else; creatures, and what's on the hook, stay where they are. In a boss fight the boss loses its footing for 5 seconds: it stands still and doesn't attack. |
 | Crystal Garden | B | live | passive | 1 | When you collect a crystal's last shard, a new cluster grows somewhere else (once per crystal) |  | Balance: crystals pay ~1.5x over a level. Live (the simulator does not model it). |
 | Snake Charmer | B | live | passive | 1 | Snakes don't bite you any more: hook them and sell them for $80 |  | Balance: removes a danger and adds a little income; double with Beastmaster. Live (the simulator does not model it). |
 | Deep Diver | A | live | passive | 1 | Whatever you bring up from the lowest third of the ground is worth 30% more |  | Below a faint line in the ground. Not on boss levels. |
+| Pact of Echoes | B | live | passive | 1 | After every level, you choose from 4 enhancements instead of 3 |  | Live. It was going to cost something (a random passive asleep every level), but you couldn't see what you'd lost. The first 3 cards are the ones you'd have had anyway. An investment: worth about +10 points by the end if you take it in the first levels, next to nothing late. The market after a boss still sells one. |
 | Family Heirloom | S | live | passive | 1 | Every level you finish without using an active adds +5% to all values for the rest of the run (up to +30%) |  | Balance: an anti-synergy with actives, on purpose. Live (the simulator does not model it). |
 | Jackpot Bell | B | live | passive | 1 | If a single throw brings back 3 or more items, the bell rings and the whole haul is worth 50% more |  | Balance: only multi-grab builds trigger it; that's the point. +50% (it was double, which was +45% to +82% money for the builds that ring it often). Live (the simulator does not model it). |
 | Scrap Baron | A | live | passive | 1 | Rocks you bring back are melted into scrap: every 5 scrap pays $250 and adds +1% to all values |  | Balance: turns rocks from junk into a slow-burn investment. Live (the simulator does not model it). |
@@ -147,7 +150,6 @@ Ideas that change how the game plays, not just its numbers.
 | Name | Grade | Status | Kind | Max | Effect | Offer | Notes |
 |---|---|---|---|---|---|---|---|
 | Pact of Shadows |  | planned | passive | 1 | For the first 5 seconds of every level the field is hidden (only shapes show); everything is worth 30% more | L3+ | Needs: level-start mask. Balance: memory and patience; a modest price for +30%. |
-| Pact of Echoes |  | planned | passive | 1 | Upgrade screens offer 4 cards instead of 3, but every level one random passive you own goes dormant for that level | L3+ | Needs: 4-card offers + dormant flag. Balance: more choice for less reliability. |
 
 ## Planned: charm
 
@@ -231,7 +233,6 @@ Ideas that change how the game plays, not just its numbers.
 | Shockwave |  | planned | active, 1/level | 2 | Push every item within 150 px of the hook tip 60 px toward the surface |  | Needs: move items (frontend + backend sync). Balance: shortens later throws. |
 | Seismic Charge |  | planned | active, 1/level | 1 | Shake the ground: every item moves 40 px toward the surface |  | Needs: move all items + backend sync. Balance: ~10% shorter throws for the rest of the level. |
 | Bait |  | planned | active, 1/level | 1 | Drop bait: for 6 seconds, living gold and creatures move toward the hook |  | Needs: creatures (Living Gold, Goblin, Bird). Balance: only useful with those; offer only then. |
-| Seismograph |  | planned | passive | 1 | At the start of each level the ground shakes: heavy items sink 40 px and light ones rise 40 px |  | Needs: generation-time shift by weight. Balance: small stuff gets easier, big stuff harder. |
 
 ## Planned: crit
 
@@ -275,7 +276,7 @@ Own enough different items of one family and you transform.
 | Transformation | Family | Needs | Members | Effect | Notes |
 |---|---|---|---|---|---|
 | Magnetron | magnet | 3 of 6 | Magnetic Hook, Magnet Pulse, Magnetic Field, Lodestone Core, Orbiting Pebbles, Magnet Ring | The magnet pulls medium gold too, not just small, and it reaches further (up to 80 px) | Visual: blue sparks along the rope. The first transformation to build: magnet code already exists. |
-| Demolitionist | boom | 3 of 8 | Dynamite, Detonator, Blasting Cap, Demolition Expert, Unstable Ground, Pact of Ash, Pickaxe Throw, Blast Goggles | Every explosion is 30% bigger, and every blast that destroys a rock leaves 2 small gold nuggets behind | Visual: the miner wears a hard hat with a fuse. Explosions are already backend-validated. |
+| Demolitionist | boom | 3 of 9 | Dynamite, Detonator, Blasting Cap, Demolition Expert, Unstable Ground, Pact of Ash, Pickaxe Throw, Special Delivery, Blast Goggles | Every explosion is 30% bigger, and every blast that destroys a rock leaves 2 small gold nuggets behind | Visual: the miner wears a hard hat with a fuse. Explosions are already backend-validated. |
 | Beastmaster | beast | 3 of 12 | Mole Companion, Pebble the Golem, Snake Charmer, Mimic Pup, Beast Whistle, Golden Goose, Magpie, Pack Mule, Prospector Bat, Lucky Ferret, Mole Sapper, Firefly Swarm | Creatures move 50% slower and are worth double, and your companions work twice as fast | Visual: a bear-skin hat. |
 | Tycoon | greed | 3 of 8 | Midas Touch, Greedy Gut, Tithe Shrine, Coin Fountain, Interest, Gold Rush, Jackpot Bell, Scrap Baron | Every $1,000 you earn in a level adds 2 seconds to the clock | Visual: top hat and monocle on the miner. Pure value, so balance with the simulator. |
 | Chronomancer | time | 3 of 9 | Overtime, Time Freeze, Leech Line, Clock Stopper, Hourglass Sand, Sand of Time, Old Camera, Miner's Watch, Hourglass of Ages | The timer pauses while the hook is reeling in treasure | Visual: the timer bar becomes a sand-glass. Strong: maybe only while reeling gems or big gold. |
@@ -323,7 +324,6 @@ Specific pairs that do something extra together.
 | Idol Hunter | Mole Sapper + Treasure Map | The sapper always goes for the Golden Idol first. |
 | Lantern Bugs | Firefly Swarm + Night Shift | In the dark, the fireflies light up the 6 most valuable items. |
 | Feeding Frenzy | Mimic Pup + Kraken Tentacle | It only needs 2 rocks per chest. |
-| Bedrock Haul | Seismograph + Heavy Duty | Sunk heavy items reel 20% faster. |
 | Spawning Run | Underground River + Living Gold | Living gold swims upstream and gathers at the river's edge. |
 | Crystal Harvest | Crystal Garden + Black Hole | New clusters grow in groups of two. |
 | Cold Blooded | Snake Charmer + Frost Claw | Charmed snakes caught while frozen are worth $160. |
@@ -334,7 +334,6 @@ Specific pairs that do something extra together.
 | Glass Drill | Pact of Glass + Bore Drill | The drill never brings rocks back, so the curse can't touch you. |
 | Creature of the Night | Pact of Shadows + Night Shift | Night Shift's lantern circle doubles in size. |
 | Abyssal Winch | Pact of the Deep + Heavy Duty | No reel penalty in the Deep. |
-| Ascetic | Pact of Echoes + Minimalist | With 3 or fewer passives, nothing ever goes dormant. |
 | Firestorm | Pact of Ash + Blasting Cap | Every grab is a paid explosion. |
 | Lucky Cannon | Horseshoe + Glass Cannon | Guaranteed crits pay x4. |
 | Old Ways | Family Heirloom + Minimalist | +8% per level instead. |

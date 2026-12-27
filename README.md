@@ -7,7 +7,7 @@ up gold and gems, dodge rocks and TNT, and build a run out of upgrades and trink
 the backend app name); check a name's availability before publishing. The repository and folder
 keep their original name.*
 
-**Status: playable.** Four bosses (levels 5, 10, 15 and 20), 70 enhancements, 28 trinkets, 7 transformations, 45 achievements.
+**Status: playable.** Four bosses (levels 5, 10, 15 and 20), 73 enhancements, 28 trinkets, 7 transformations, 45 achievements.
 
 ## How to play
 
@@ -28,7 +28,7 @@ Money from an item = value × (1 + value bonus), then ×2 on a critical hit (×3
 
 ## Upgrades
 
-After each level you pick 1 of 3 from all **live** enhancements in register 1, passive and active. Only after a boss you don't: there you can buy one at the [market](#the-market-after-a-boss).
+After each level you pick 1 of 3 (1 of 4 with the Pact of Echoes) from all **live** enhancements in register 1, passive and active. Only after a boss you don't: there you can buy one at the [market](#the-market-after-a-boss).
 
 **Passive**
 
@@ -50,6 +50,7 @@ After each level you pick 1 of 3 from all **live** enhancements in register 1, p
 | Safety Net | With nothing on it, the hook springs back three times as fast (misses, snake bites, barrels, rocks too heavy to lift) | 1 |
 | Deep Diver | Everything from the bottom third of the ground (below the dashed line) is worth 30% more | 1 |
 | Sandstone | Rocks are 25% smaller and half as heavy, and still worth the same; a boss's stones stay as they are | 1 |
+| Pact of Echoes | After every level you choose from 4 enhancements instead of 3. The three you would have had are still among them | 1 |
 
 **Active** (uses per level = uses × levels owned; one at a time)
 
@@ -63,6 +64,8 @@ After each level you pick 1 of 3 from all **live** enhancements in register 1, p
 | Pickaxe Throw | Throws your pickaxe where the hook points: it smashes the first rock it hits and knocks a small nugget loose | 2 | 2 | While the hook swings |
 | Thunderbolt | Lightning shoots out where the hook points: loose rocks in its way burst, and the first treasure it reaches flies straight up to you (see [Lightning](#lightning)) | 1 | 2 | While the hook swings |
 | Detonator | Explosion at the hook tip destroys rocks within 100 px (including a rock on the hook) | 1 | 2 | While the hook is out |
+| Special Delivery | Three powder kegs land next to the biggest rocks. The hook flies straight through them and their blast (110 px), and every loose rock they break leaves gold: the bigger the rock, the more. In a boss fight two land beside the boss | 1 | 2 | Any time (not without rocks) |
+| Seismograph | An earthquake: treasure rises 120 px toward the surface and rocks sink 60 px, as far as there's room. In a boss fight nothing moves; the boss can't find its feet for 5 seconds | 1 | 2 | Any time |
 | Handbrake | The swing slows to a crawl (a quarter of its speed) for 4 seconds, or until you throw | 2 | 2 | While the hook swings |
 
 **Hook forms** (passives that transform the hook; one per run, and most of them graded SS or S, so they are rare; see [Grades](#grades))
@@ -155,7 +158,7 @@ After any bounce the hook snaps toward the nearest treasure ahead, so bank shots
 | Transformation | Family members (any 3) | Effect |
 |---|---|---|
 | Magnetron | Magnetic Hook, Lodestone Core, Orbiting Pebbles, Magnet Ring (trinket), ... | The magnet pulls medium gold too, not just small (never gems, chests, pots, creatures or rocks) and reaches further (up to 80 px) |
-| Demolitionist | Dynamite, Detonator, Blasting Cap, ... | Explosions are 30% bigger; every blast that destroys a rock leaves 2 nuggets behind |
+| Demolitionist | Dynamite, Detonator, Blasting Cap, Special Delivery, ... | Explosions are 30% bigger; every blast that destroys a rock leaves 2 nuggets behind |
 | Beastmaster | Mole Companion, Pebble the Golem, Snake Charmer, Mimic Pup, Magpie, Pack Mule, Beast Whistle (trinket), Golden Goose (trinket), ... | Creatures move 50% slower and are worth double, and companions work twice as fast (the magpie fetches two nuggets, the mule pulls twice as many loads) |
 | Tycoon | Midas Touch, Greedy Gut, Tithe Shrine, Coin Fountain, Gold Rush, Jackpot Bell, Scrap Baron, ... | Every $1,000 earned in a level adds 2 s to the clock |
 | Chronomancer | Overtime, Time Freeze, Leech Line, Hourglass Sand, Old Camera, Miner's Watch, Hourglass of Ages, ... | The timer stops while the hook is reeling in treasure |
@@ -173,9 +176,9 @@ Every enhancement and trinket has a grade for how much it helps a run: **SS**, *
 | Grade | Enhancements, strongest first | Chance per card | One or more among 3 cards |
 |---|---|---|---|
 | **SS** | Bore Drill, Phoenix, Black Hole, Phase Hook, Midas Claw, Gravity Well, Lucky Seven, Lead Line | 5% | 14% |
-| **S** | Sandworm, Orbiting Pebbles, Storm Cloud, Thunderbolt, Precision, Time Freeze, Smelter, Mimic Pup, Ricochet Hook, Family Heirloom, Hourglass Sand, Leech Line, Mole Companion | 14% | 36% |
-| **A** | Static Charge, Kraken Tentacle, Gambler's Coin, Greedy Gut, Sandstone, Heavy Duty, Gem Spark, Dynamo, Gold Rush, Magnetic Hook, Chain Hook, Serpentine Line, Interest, Mixed Bag, Deep Diver, Double Hook, Lucky Strike, Midas Touch, Quick Reel, Overtime, Scrap Baron, Pack Mule, Alchemist's Touch | 31% | 67% |
-| **B** | Rush Hour, Hot Streak, Safety Net, Snake Charmer, Coin Fountain, Prism Claw, Treasure Map, Lodestone Core, Tithe Shrine, Handbrake, Blasting Cap, Pickaxe Throw, Pebble the Golem, Turbo Reel, Magpie, Echo Grab, Bounty Board, Knockout Coin, Pinball Claw, Detonator, Demolition Expert, Crystal Garden, Gold Rain Totem, Crit Cascade, Jackpot Bell, Dynamite | 50% | 88% |
+| **S** | Sandworm, Orbiting Pebbles, Storm Cloud, Thunderbolt, Precision, Time Freeze, Smelter, Mimic Pup, Ricochet Hook, Family Heirloom, Hourglass Sand, Leech Line, Seismograph, Mole Companion | 14% | 36% |
+| **A** | Static Charge, Kraken Tentacle, Gambler's Coin, Greedy Gut, Sandstone, Heavy Duty, Gem Spark, Dynamo, Gold Rush, Magnetic Hook, Chain Hook, Serpentine Line, Interest, Mixed Bag, Deep Diver, Double Hook, Special Delivery, Lucky Strike, Midas Touch, Quick Reel, Overtime, Scrap Baron, Pack Mule, Alchemist's Touch | 31% | 67% |
+| **B** | Pact of Echoes, Rush Hour, Hot Streak, Safety Net, Snake Charmer, Coin Fountain, Prism Claw, Treasure Map, Lodestone Core, Tithe Shrine, Handbrake, Blasting Cap, Pickaxe Throw, Pebble the Golem, Turbo Reel, Magpie, Echo Grab, Bounty Board, Knockout Coin, Pinball Claw, Detonator, Demolition Expert, Crystal Garden, Gold Rain Totem, Crit Cascade, Jackpot Bell, Dynamite | 50% | 88% |
 
 | Grade | Trinkets, strongest first | Chance per trinket |
 |---|---|---|
@@ -192,7 +195,9 @@ Every enhancement and trinket has a grade for how much it helps a run: **SS**, *
 - **The shaky hand shows what easier aiming is worth:** Black Hole +16% → +32%, Gravity Well +13% → +27%, Precision +5% → +18%, while pure money items stay where they are (Lucky Seven +28% both times).
 - **Judged by hand**, because the bot can't play them properly: Tithe Shrine, Dynamite Belt, Smelling Salts, Loose Change, Insurance Policy, and what the Handbrake is worth beyond two well-aimed throws. Family Heirloom, Greedy Gut, Scrap Baron and Lead Line rest on an assumed average effect. Transformations have no grade: you can't be offered one.
 - **B doesn't mean bad:** Jackpot Bell, Crit Cascade and Demolition Expert earn next to nothing on their own and a lot in the right build, and Blasting Cap, Pickaxe Throw, Snake Boots and Loose Change are what you want against a certain boss.
-- **The ten newest** (Safety Net, Mixed Bag, Gambler's Coin, Sandstone, Pack Mule, Handbrake, Magpie, Deep Diver, Skeleton Key, Insurance Policy) were measured on 240 maps, Sandstone and Pack Mule on 480. The Dynamite Belt went from A to B when only one active could be carried: it used to fill up all of them.
+- **Special Delivery and the Seismograph** were measured on 160 maps, with a simple and a planning player. Kegs that end the throw like a TNT barrel earned nothing (+1%): the throw that sets one off is a throw without a catch. With the hook flying through them, and gold left behind, they bring about +7% (and +9% on top of a Demolitionist build). An earthquake of 80 px brings +4%, 100 px +8%, 120 px (this one) +11%; Time Freeze brings +14%.
+- **Pact of Echoes** brings no money itself: one more card to choose from is worth about 12% over a whole run if you take it at the start, and 4% if you take it late.
+- **The ten newest at the time** (Safety Net, Mixed Bag, Gambler's Coin, Sandstone, Pack Mule, Handbrake, Magpie, Deep Diver, Skeleton Key, Insurance Policy) were measured on 240 maps, Sandstone and Pack Mule on 480. The Dynamite Belt went from A to B when only one active could be carried: it used to fill up all of them.
 - **What changed:** before, almost everything was equally likely (an SS item came up on 11% of cards from level 4 on, and Rock Hammer was a common trinket). Taking the strongest of three cards every time, the upgrades of a whole run now add up to about 8% less.
 
 After changing an item, measure it again (see [Balancing](#balancing)) and move its grade if it crosses a line.
@@ -502,6 +507,8 @@ The other keys, with what they do, are in `Effects` (`backend/app/schemas/upgrad
 | `smash_rock` | `nuggets`, `disarm` | Yes |
 | `thunderbolt` | – | Yes |
 | `slow_swing` | `mult`, `seconds` | Yes |
+| `deliver_tnt` | `barrels`, `boss_barrels` | Yes |
+| `quake` | `rise`, `sink`, `boss_seconds` | Yes |
 
 Any other action name (e.g. `magnet_pulse`, `reveal_values`) can be logged as `planned`.
 
@@ -690,7 +697,7 @@ Endpoints (full list at `/docs`):
 | `POST /game/runs/{id}/trinkets` | Between levels: the trinkets to use, `{"trinket_ids": [...]}` (owned ones, at most `trinket_slots`); returns the run with its effects updated |
 | `POST /game/runs/{id}/drill` | Bore Drill shredded rock `{"item_id"}` |
 | `POST /game/runs/{id}/shatter` | Hook hit crystal `{"item_id"}`; returns the shards it broke into |
-| `POST /game/runs/{id}/actives` | Use an active `{"enhancement_id", "item_ids"?, "x"?, "y"?, "arm"?}` (`arm` = the shoulder of the Rock Golem a pickaxe hit); returns uses left and destroyed items |
+| `POST /game/runs/{id}/actives` | Use an active `{"enhancement_id", "item_ids"?, "x"?, "y"?, "arm"?}` (`arm` = the shoulder of the Rock Golem a pickaxe hit); returns uses left, destroyed and new items, and where things lie after an earthquake (`moved`) |
 | `POST /game/runs/{id}/resume` | Continue a saved run: what was on the hook is back in the field, and items do what they do in the current version |
 | `GET /player/saves` | Whether this server keeps save codes |
 | `POST /player/saves` | Save progress under a new code |

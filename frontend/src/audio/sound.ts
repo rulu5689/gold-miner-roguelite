@@ -407,6 +407,28 @@ class Sound {
     this.tone(2637, 0.16, { gain: 0.04, at: 0.06 });
   }
 
+  /** Seismograph: the ground rolls, and everything in it rattles. */
+  quake(): void {
+    this.noise(1.7, { type: "lowpass", freq: 70, to: 260, gain: 0.6, attack: 0.12 });
+    this.tone(48, 1.5, { type: "sine", gain: 0.42, to: 31, attack: 0.08 });
+    for (let k = 0; k < 13; k++) this.noise(0.05, { type: "bandpass", freq: 500 + 1500 * Math.random(), q: 3, gain: 0.05 + 0.05 * Math.random(), attack: 0.002, at: 0.12 + k * 0.1 });
+    for (let k = 0; k < 9; k++) this.noise(0.035, { type: "highpass", freq: 3400, gain: 0.05, attack: 0.001, at: 0.05 + k * 0.075 }); // the needle, scratching away
+  }
+
+  /** A keg lands: wood on earth, and something in it rolls. */
+  thud(): void {
+    this.noise(0.12, { type: "lowpass", freq: 700, to: 140, gain: 0.36, attack: 0.002 });
+    this.tone(150, 0.14, { type: "triangle", gain: 0.2, to: 70 });
+  }
+
+  /** Pact of Echoes: a card, and its echo. */
+  echo(): void {
+    for (const [k, gain] of [0.075, 0.04, 0.02].entries()) {
+      this.tone(740, 0.5, { type: "triangle", gain, at: k * 0.17, attack: 0.02, to: 1109 });
+      this.tone(1480, 0.4, { gain: gain * 0.4, at: k * 0.17, attack: 0.03 });
+    }
+  }
+
   /** Active enhancement used. */
   power(): void {
     this.tone(440, 0.25, { type: "triangle", gain: 0.12, to: 880 });

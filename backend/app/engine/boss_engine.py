@@ -27,7 +27,7 @@ from app.engine import burglar, fossil
 from app.engine.boss_parts import TNT, BossActionResult, BossRuleError
 from app.engine.boss_parts import new_items as _new_items
 from app.engine.game_content import GameContent
-from app.engine.level_engine import FIELD_AREA, HOOK_X, reachable
+from app.engine.level_engine import FIELD_AREA, HOOK_X, into_reach, reachable
 from app.engine.snake_path import distance_to_path, make_path, point_at, winch_side
 from app.schemas.boss import Boss, BossState, PlateLayer, SnakeState
 from app.schemas.run import FieldItem, RunState
@@ -50,6 +50,8 @@ FOOD_AHEAD = (450, 1300)
 FIRST_FOOD_AHEAD = (650, 2200)
 #: Rocks on the path may lie this close to a barrel beside it.
 NEAR_BARREL = 66
+#: Special Delivery: a keg lands this far from the outside of a golem (px).
+DELIVERY_FROM_GOLEM = 44
 #: Slack when checking that the head has reached a rock (px).
 MOUTH_SLACK = 15
 #: Rock Hammer cracks plates up to this many times the distance between neighbours away.
@@ -413,6 +415,29 @@ def _barrel_spots(run: RunState, rng: random.Random, count: int) -> list[tuple[f
                 spots.append(spot)
                 break
     return spots
+
+
+def delivery_spots(run: RunState, content: GameContent, count: int) -> list[tuple[float, float]]:
+    """Special Delivery: where kegs land in a boss fight, close enough for the blast to hurt."""
+    state = run.boss
+    rng = make_rng(run.seed, run.level, "delivery", run.next_item_id)
+    if state.burglar:
+        spots: list[tuple[float, float]] = []
+        for _ in range(count):
+            spot = burglar.barrel_spot(run, content, rng, others=tuple(spots))
+            spots += [spot] if spot else []
+    elif state.fossil:
+        spots = fossil.barrel_spots(run, rng, count)
+    elif state.snake:
+        spots = _barrel_spots(run, rng, count)
+    else:  # over his shoulders, first on one side, then on the other
+        side = rng.choice((-1, 1))
+        spots = []
+        for k in range(count):
+            a = math.radians(rng.uniform(22, 62)) * side * (-1) ** k
+            away = state.radius + DELIVERY_FROM_GOLEM
+            spots.append((state.x + math.sin(a) * away, state.y - math.cos(a) * away))
+    return spots or [into_reach(state.x + rng.uniform(-260, 260), FIELD_AREA.top + 150)]
 
 
 def _free_spot(run: RunState, rng: random.Random) -> tuple[float, float] | None:

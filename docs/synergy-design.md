@@ -14,7 +14,7 @@ the best combos, and what to build first. The full list lives in [`enhancements.
 | **Trigger** | What happens when loot reaches you? | Coin Fountain, Greedy Gut, Hot Streak, Tithe Shrine, Crit Cascade, Jackpot Bell, Scrap Baron |
 | **Familiar** | Who helps without being asked? | Prospector Bat, Rock Golem, Lucky Ferret, Mole Sapper, Firefly Swarm, Mimic Pup |
 | **Field** | How is the level itself different? | Underground River, Gold Rain Totem, Seismograph, Crystal Garden, Snake Charmer |
-| **Pact** | What would you give up for power? | Pact of Hunger, Glass, Shadows, the Deep, Echoes, Ash |
+| **Pact** | What would you give up for power? | Pact of Hunger, Glass, Shadows, the Deep, Ash (Echoes lost its price and is in the game) |
 
 Plus **charms** (one-shot consumables from chests and pots: Reroll Die, Vault Key, Sand of Time,
 Horseshoe, Strange Compass).
@@ -67,6 +67,10 @@ Pacts are rare (from level 3, 30% as often as a normal card) and get their own c
 breaks a core rule for a real cost: two hook forms at once (Pact of Hunger), rocks that cost money
 (Pact of Glass), explosions that hit gold (Pact of Ash). They are where runs get memorable.
 
+The first one in the game, the **Pact of Echoes** (4 cards instead of 3), has no price: its old one
+(chosen upgrades slept through every third level) was hard to trace, so it would only have upset people.
+Keep that in mind for the others: a player must see what a pact costs them at the moment it does.
+
 ## What to build first: shared mechanics
 
 Most of the 50 designs reuse a handful of engine features. Building these unlocks many items at once:
@@ -77,7 +81,7 @@ Most of the 50 designs reuse a handful of engine features. Building these unlock
 | **Composable trajectories** (the hook path as a stack of modifiers) ✅ | All 8 trajectories, Wanderer, Ricochet Hook |
 | **Grab events** (`POST /game/runs/{id}/grab`) ✅ | Blasting Cap, Alchemist's Touch, Leech Line, Static Charge, Prism Claw, Frost Claw |
 | **Familiar system** (small agents with a timer and a target) ✅ | Mole Companion, Pebble the Golem, Golden Goose, Beastmaster; still to come: the other familiars |
-| **Item moves synced to the backend** | Mole Sapper, Firefly Swarm, Treasure Sense, Seismograph, Excavator, Shockwave |
+| **Item moves synced to the backend** ✅ (`engine/ground.py`) | Seismograph; still to come: Mole Sapper, Firefly Swarm, Treasure Sense, Excavator, Shockwave |
 | **Charm slot** (one consumable, press C) | All 5 charms |
 | **Transformation tracker** (count family members, apply a rule change) ✅ | All 6 transformations |
 

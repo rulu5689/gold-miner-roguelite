@@ -14,6 +14,7 @@ import { Miner } from "../components/miner";
 import { LIVE_DEPTH, Photo } from "../components/photo";
 import { Spectacle } from "../components/spectacle";
 import { Storm, type BoltLook, type StormScene } from "../components/storm";
+import { Tremor } from "../components/tremor";
 import { GAME_HEIGHT, GAME_WIDTH, IS_DEV, UI_HEIGHT, UI_SCALE, UI_WIDTH } from "../config";
 import { Hook, MAGNET_ALL_MAX_WEIGHT, ORBIT_SPIN, type HookState } from "../entities/Hook";
 import { sound } from "../audio/sound";
@@ -60,6 +61,7 @@ type HookItem = FieldItem & {
   vacuumable: boolean;
   drillable: boolean;
   brittle: boolean;
+  bursts: boolean;
   solid: boolean;
   metal: boolean;
 };
@@ -109,6 +111,8 @@ const HAT_VALUE = 800;
 const HOT_REEL = 3;
 /** Gold Rain Totem: seconds between showers (the backend caps showers per level). */
 const GOLD_RAIN_EVERY = 20;
+/** What a Special Delivery drops. */
+const KEG = "tnt_keg";
 const GOLD_RAINS_PER_LEVEL = 3;
 /** The Nugget Burglar's first heist starts this long after the level does. */
 const FIRST_HEIST_SECONDS = 1;
@@ -170,6 +174,7 @@ export class GameScene extends Phaser.Scene {
   private magnetView!: MagnetView;
   private auras!: Auras;
   private companions!: Companions<HookItem>;
+  private tremor!: Tremor;
   private show!: Spectacle;
   private ambience!: Ambience;
   /** The most a throw has carried so far (each one more gets a count). */
@@ -404,6 +409,7 @@ export class GameScene extends Phaser.Scene {
       rumble: () => sound.rumble(),
       strike: (item, from) => this.cloudStrikes(item, from),
     });
+    this.tremor = new Tremor(this, { x: HOOK_ORIGIN.x, y: GROUND_Y }, GAME_WIDTH, HOOK_DEPTH + 0.8, this.effects);
     this.show = new Spectacle(this, this.effects, this.tracker.profile.settings);
     this.storm = new Storm(this, HOOK_DEPTH + 1, ITEM_DEPTH - 0.4, this.effects, this.tracker.profile.settings);
 
@@ -532,7 +538,10 @@ export class GameScene extends Phaser.Scene {
       this.effects.sparkle(b.x, b.y);
       this.effects.dust(b.x, b.y, 0xffe082, 5);
     }
-    for (const rock of drilled) this.shred(rock);
+    for (const item of drilled) {
+      if (this.mineral(item).category === "explosive") this.flyThrough(item);
+      else this.shred(item);
+    }
     for (const item of bumped) {
       if (this.mineral(item).category !== "explosive") continue;
       this.field = this.field.filter((i) => i !== item);
@@ -595,6 +604,11 @@ export class GameScene extends Phaser.Scene {
     const grip = this.hook.carried.length > 0 ? 1 : this.hook.state === "shooting" ? 0 : 0.55;
     this.clawGrip += (grip - this.clawGrip) * Math.min(1, dt * (grip > this.clawGrip ? 35 : 9));
     this.companions.update(dt, this.crew);
+    this.burnFuses(dt);
+    if (this.tremor.dizzy) {
+      const { head, hidden } = this.dizzyHead();
+      this.tremor.update(dt, this.bossWon ? null : head, hidden && !this.bossWon);
+    }
     this.followBounty();
     this.miner.update(dt, this.hook.state, this.reelStrain(), { x: this.hook.tipX, y: this.hook.tipY });
     if (!this.photo) this.ambience.update(dt);
@@ -859,7 +873,8 @@ export class GameScene extends Phaser.Scene {
       homingTarget: TREASURE.has(m.category) || charmed,
       vacuumable: m.category !== "explosive" && m.category !== "hazard",
       drillable: m.category === "rock",
-      brittle: item.cracked ?? false,
+      brittle: m.brittle || (item.cracked ?? false),
+      bursts: m.brittle,
       solid: !charmed && isSolid(m.category, item, this.run.boss, this.run.hook.phase > 0),
       metal: m.category === "gold",
     };
@@ -2013,7 +2028,7 @@ export class GameScene extends Phaser.Scene {
     const boss = this.run.boss;
     if (!boss || this.bossWon || this.timerPaused) return;
     if (this.goblin && (this.goblin.caught || this.goblin.heist.phase !== "hidden" || this.goblin.heist.waiting)) return;
-    if (this.rex?.dazed || this.snake?.slither.confused) return;
+    if (this.rex?.dazed || this.snake?.slither.confused || (this.golem && this.tremor.dizzy)) return;
     this.bossClock += dt;
     if (this.bossClock < boss.action_every) return;
     this.bossClock -= boss.action_every;
@@ -2227,6 +2242,100 @@ export class GameScene extends Phaser.Scene {
     });
   }
 
+  /** A powder keg goes off as the hook flies through it. The loose rocks it takes with it are gone right away (the backend says the same): the hook would run into them before the answer is here. */
+  private flyThrough(keg: HookItem): void {
+    const blast = (this.mineral(keg).explosion_radius ?? 0) * (1 + this.run.effects.blast_mult);
+    const rubble = this.field.filter((item) => this.isLooseRock(item) && Math.hypot(item.x - keg.x, item.y - keg.y) <= blast + item.radius);
+    this.field = this.field.filter((item) => item !== keg && !rubble.includes(item));
+    for (const rock of rubble) {
+      this.gone.add(rock.id);
+      this.crumble(rock);
+    }
+    this.detonate(keg);
+  }
+
+  /** Special Delivery: the miner hurls the kegs one after another; they spin through the air, thump down and lie there with their fuses lit. */
+  private tossKegs(kegs: FieldItem[]): void {
+    if (kegs.length === 0) return;
+    this.miner.hurl(kegs[0].x < this.miner.hand.x);
+    const { x: fromX, y: fromY } = this.miner.hand;
+    kegs.forEach((spawned, i) => {
+      const item = this.toHookItem(spawned);
+      const sprite = this.makeSprite(item).setPosition(fromX, fromY).setDepth(HOOK_DEPTH + 0.6).setVisible(false);
+      this.sprites.set(item.id, sprite);
+      const { x, y } = item;
+      const high = 90 + Math.random() * 40;
+      const spin = (x < fromX ? -1 : 1) * Math.PI * 4;
+      this.tweens.addCounter({
+        from: 0,
+        to: 1,
+        delay: 210 + i * 170,
+        duration: 420 + Math.hypot(x - fromX, y - fromY) * 0.35,
+        ease: "Sine.in",
+        onStart: () => {
+          sprite.setVisible(true);
+          sound.throwHook();
+        },
+        onUpdate: (tween) => {
+          const k = tween.getValue() ?? 1;
+          sprite.setPosition(fromX + (x - fromX) * k, fromY + (y - fromY) * k - 4 * high * k * (1 - k)).setRotation(spin * (1 - k));
+        },
+        onComplete: () => {
+          if (this.ended || this.gone.has(item.id)) return;
+          this.field.push(item);
+          sprite.setPosition(x, y).setRotation(0).setDepth(ITEM_DEPTH);
+          this.tweens.add({ targets: sprite, scaleX: { from: sprite.scaleX * 1.3, to: sprite.scaleX }, scaleY: { from: sprite.scaleY * 0.7, to: sprite.scaleY }, duration: 260, ease: "Back.out" });
+          this.effects.dust(x, y + item.radius, 0x8d6e63, 12);
+          sound.thud();
+        },
+      });
+    });
+  }
+
+  /** Their fuses burn down slowly: sparks fly off them. */
+  private burnFuses(dt: number): void {
+    for (const item of this.field) {
+      if (item.mineral_id === KEG && Math.random() < dt * 7) this.effects.fuse(item.x + item.radius * 0.5, item.y - item.radius * 1.15);
+    }
+  }
+
+  /** Seismograph: the wave is on its way. A boss it runs into can't find its feet for a while. */
+  private shakeGround(seconds: number): void {
+    sound.quake();
+    this.miner.flinch();
+    this.tremor.start();
+    if (!this.run.boss || this.bossWon) return;
+    this.tremor.daze(seconds);
+    this.snake?.slither.daze(seconds);
+    this.goblin?.heist.daze(seconds);
+    this.rex?.daze(seconds);
+    this.golem?.struggle();
+  }
+
+  /** ...and everything it reaches goes to its new place. */
+  private settle(moved: Record<string, [number, number]>): void {
+    for (const [id, [x, y]] of Object.entries(moved)) {
+      const item = this.field.find((other) => other.id === Number(id));
+      if (!item) continue;
+      this.tremor.move(item, { x, y }, () => {
+        if (!this.field.includes(item)) return false;
+        this.sprites.get(item.id)?.setPosition(item.x, item.y);
+        return true;
+      });
+    }
+  }
+
+  /** Where a dizzy boss gets its stars (the snake and King Rex have their own way to show it), and whether it's out of sight. */
+  private dizzyHead(): { head: { x: number; y: number; reach: number } | null; hidden: boolean } {
+    const boss = this.run.boss;
+    if (this.goblin) {
+      const { heist } = this.goblin;
+      const { x, y } = heist.position;
+      return { head: heist.hidden || this.goblin.caught ? null : { x, y: y - 40, reach: 24 }, hidden: heist.hidden };
+    }
+    return { head: this.golem && boss ? { x: boss.x, y: boss.y - 225, reach: 54 } : null, hidden: false };
+  }
+
   /** Midas Claw: a grabbed rock turns to gold (the backend pays it like gold). */
   private goldify(rock: HookItem): void {
     const sprite = this.sprites.get(rock.id);
@@ -2325,6 +2434,10 @@ export class GameScene extends Phaser.Scene {
       this.popup(t("Nothing to strike that way"), "#ffcc80", HOOK_ORIGIN.x, GROUND_Y - 55, 24);
       return;
     }
+    if (active.action === "deliver_tnt" && !this.run.boss && !this.field.some((item) => this.isLooseRock(item))) {
+      this.popup(t("No rock left to blow up"), "#ffcc80", HOOK_ORIGIN.x, GROUND_Y - 55, 24);
+      return;
+    }
     if (active.action === "destroy_carried" && this.hook.carried.some((item) => this.isHeart(item))) {
       this.popup(t("Not that one: reel it in!"), "#ffcc80", HOOK_ORIGIN.x, GROUND_Y - 55, 26);
       return;
@@ -2386,6 +2499,15 @@ export class GameScene extends Phaser.Scene {
         ({ hit: landed, home } = this.throwBolt(bolt!, caught));
         this.tracker.add("lightning_pulls", caught.length);
         break;
+      case "deliver_tnt":
+        body.boss_at = this.bossAt;
+        this.popup(t("Special delivery!"), "#ffcc80", HOOK_ORIGIN.x, GROUND_Y - 55, 30);
+        break;
+      case "quake":
+        body.boss_at = this.bossAt;
+        this.shakeGround(p.boss_seconds);
+        this.popup(t("Earthquake!"), "#ffcc80", HOOK_ORIGIN.x, GROUND_Y - 55, 30);
+        break;
     }
 
     void this.send(() => this.api.useActive(this.run.run_id, body)).then((res) => {
@@ -2400,6 +2522,8 @@ export class GameScene extends Phaser.Scene {
         });
         return;
       }
+      if (res.action === "deliver_tnt") return this.tossKegs(res.spawned);
+      if (res.action === "quake") return this.settle(res.moved);
       if (bolt) {
         void landed.then(() => this.payRubble(res.paid, res.money, bolt.end));
         return;

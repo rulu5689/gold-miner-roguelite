@@ -238,15 +238,21 @@ def _free_spot(run: RunState, rng: random.Random) -> Point | None:
 
 def _add_barrel(run: RunState, content: GameContent, rng: random.Random, near: Point | None) -> list[FieldItem]:
     """TNT beside a nugget, so a blast catches him when he comes for it (`near`: beside this spot)."""
+    spot = barrel_spot(run, content, rng, near)
+    return new_items(run, content, TNT, [spot], exact=True) if spot else []
+
+
+def barrel_spot(run: RunState, content: GameContent, rng: random.Random, near: Point | None = None, others: tuple[Point, ...] = ()) -> Point | None:
+    """Room for something explosive beside a nugget (`near`: beside this spot), and not right next to `others`."""
     for _ in range(60):
         spot = near
         if spot is None:
             nugget = rng.choice([i for i in run.items if _is_nugget(i, content)] or [None])
             if nugget is None:
-                return []
+                return None
             spot = (nugget.x, nugget.y)
         a = rng.uniform(-0.6, 0.6) + (math.pi if spot[0] < HOOK_X else 0)  # on the far side, out of the way of a throw
         at = (spot[0] + math.cos(a) * TNT_FROM_NUGGET, spot[1] + math.sin(a) * TNT_FROM_NUGGET)
-        if _clear(run, at, 70):
-            return new_items(run, content, TNT, [at], exact=True)
-    return []
+        if _clear(run, at, 70) and all(math.hypot(at[0] - x, at[1] - y) >= 70 for x, y in others):
+            return at
+    return None

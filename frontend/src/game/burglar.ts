@@ -27,6 +27,8 @@ export class Heist {
   private yelp = 0;
   private scared = false;
   private stopped = false;
+  /** The ground shook: he can't find his feet for this long (it starts once he's out). */
+  private dizzyLeft = 0;
 
   constructor(public state: BurglarState) {
     this.travelled = state.travelled;
@@ -34,6 +36,15 @@ export class Heist {
 
   get hidden(): boolean {
     return this.phase === "hidden" || this.phase === "peeking";
+  }
+
+  /** The ground shakes under him. */
+  daze(seconds: number): void {
+    this.dizzyLeft = seconds;
+  }
+
+  get dizzy(): boolean {
+    return this.dizzyLeft > 0;
   }
 
   /** What to tell the backend. Undefined while the next route is on its way: the old distance means nothing on it. */
@@ -44,7 +55,7 @@ export class Heist {
   /** Current speed, px/s. */
   get speed(): number {
     const { speed, tired_mult, flee_mult } = this.state;
-    if (this.phase !== "running" || this.yelp > 0) return 0;
+    if (this.phase !== "running" || this.yelp > 0 || this.dizzy) return 0;
     if (this.tired) return speed * tired_mult;
     return this.scared ? speed * flee_mult : speed;
   }
@@ -78,6 +89,10 @@ export class Heist {
     if (this.phase === "hidden") return null;
     if (this.yelp > 0) {
       this.yelp -= dt;
+      return null;
+    }
+    if (this.dizzy && !this.hidden) {
+      this.dizzyLeft -= dt;
       return null;
     }
     if (this.phase !== "running") {

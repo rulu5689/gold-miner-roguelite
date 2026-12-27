@@ -205,14 +205,19 @@ def act(run: RunState, boss: Boss, action: str, content: GameContent, rng: rando
 
 def _add_barrels(run: RunState, content: GameContent, rng: random.Random, wanted: int) -> list[FieldItem]:
     """TNT on his beat, so it goes off beside him when he walks by."""
+    return new_items(run, content, TNT, barrel_spots(run, rng, wanted), exact=True)
+
+
+def barrel_spots(run: RunState, rng: random.Random, wanted: int) -> list[tuple[float, float]]:
+    """Room for something explosive on his beat."""
     state = run.boss.fossil
-    out: list[FieldItem] = []
+    out: list[tuple[float, float]] = []
     for _ in range(max(0, wanted)):
         for _ in range(200):
             spot = (rng.uniform(state.left - 260, state.right + 260), rng.uniform(*BARREL_AREA))
-            lying = [i for i in run.items if i.bone is None]
+            lying = [(i.x, i.y) for i in run.items if i.bone is None] + out
             on_him = any(math.hypot(spot[0] - i.x, spot[1] - i.y) < BARREL_CLEAR for i in run.items if i.bone is not None)
-            if reachable(*spot) and not on_him and all(math.hypot(spot[0] - i.x, spot[1] - i.y) >= BARRELS_APART for i in lying):
-                out += new_items(run, content, TNT, [spot], exact=True)
+            if reachable(*spot) and not on_him and all(math.hypot(spot[0] - x, spot[1] - y) >= BARRELS_APART for x, y in lying):
+                out.append(spot)
                 break
     return out

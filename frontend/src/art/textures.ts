@@ -11,7 +11,7 @@ import { TITLE_FONT, UI_FONT } from "../i18n/fonts";
 import { t } from "../i18n";
 import { ART_SCALE, fillPoly, glow, hashString, LINE, oval, paint, polygon, ramp, rounded, seeded, shade, solid, sparkle, withShadow, type Ctx } from "./canvas";
 import { drawCoins, drawIdol } from "./companionArt";
-import { drawBarrel, drawChest, drawCrystal, drawCrystalCluster, drawMole, drawPot, drawScarab, drawSnake } from "./itemArt";
+import { drawBarrel, drawChest, drawCrystal, drawCrystalCluster, drawKeg, drawMole, drawPot, drawScarab, drawSnake } from "./itemArt";
 import { rexTexture, type RexPart } from "./rexArt";
 
 export { ART_SCALE } from "./canvas";
@@ -897,6 +897,8 @@ export function mineralTexture(scene: Phaser.Scene, mineral: Mineral, shape = 0,
         return drawChest(ctx, c, c, r);
       case "barrel":
         return drawBarrel(ctx, c, c, r);
+      case "keg":
+        return drawKeg(ctx, c, c, r);
       case "mole":
         return drawMole(ctx, c, c, r);
       case "mole_gem":

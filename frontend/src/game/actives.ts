@@ -5,7 +5,7 @@ import type { ActiveAction, Upgrade } from "./types";
 export const ACTIVE_KEY = "Q";
 
 /** What makes no sense once an Old Camera has taken its picture: time is up, and nothing in the ground can be reached. */
-const NOT_IN_A_PHOTO: readonly ActiveAction[] = ["add_time", "slow_swing", "destroy_carried", "explode_at_hook", "smash_rock", "thunderbolt"];
+const NOT_IN_A_PHOTO: readonly ActiveAction[] = ["add_time", "slow_swing", "destroy_carried", "explode_at_hook", "smash_rock", "thunderbolt", "deliver_tnt", "quake"];
 
 /**
  * Whether an active can be used right now, given what the hook is doing (`rocks`: how many of the carried

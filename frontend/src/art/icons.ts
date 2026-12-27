@@ -8,7 +8,7 @@ import {
   hourglass, letters, lightning, MAGNET_CLAW, nugget, RED, rock, rope, shape, slant, speedLines, star, STEEL, stroke, tag, VIOLET, winch, WOOD,
 } from "./iconParts";
 import { drawHat, GEAR_ART, OVER_HAT, type Gear } from "./minerArt";
-import { drawBarrel, drawChest, drawCrystalCluster } from "./itemArt";
+import { drawBarrel, drawChest, drawCrystalCluster, drawKeg } from "./itemArt";
 import { drawDiamond, drawFlipCoin, drawGem, drawPickaxe, drawPoster, drawSandstone } from "./textures";
 
 type Draw = (ctx: Ctx) => void;
@@ -384,6 +384,37 @@ const ENHANCEMENTS: Record<string, Draw> = {
     glint(ctx, -23.5, -20.4, 2, 1.3, -0.7, 0.8);
     solid(ctx, oval(-13, 23, 4, 4), slant(ctx, -13, 23, 4, GOLD), 2);
     for (const [x, y] of [[4, -16], [13, -19], [21, -14]]) star(ctx, x, y, 4.4);
+  },
+  special_delivery: (ctx) => {
+    // Three kegs on their way, the last one in front
+    speedLines(ctx, -27, -13, -6, 7);
+    for (const [x, y, r, turn] of [[-13, 9, 10, -0.5], [13, 11, 10, 0.4], [1, -2, 14, -0.12]]) at(ctx, x, y, 1, turn, () => drawKeg(ctx, 0, 0, r));
+  },
+  seismograph: (ctx) => {
+    // A roll of paper on a drum, and a needle that has just had a fright
+    solid(ctx, rounded(-25, 14, 50, 11, 3), ramp(ctx, 0, 14, 0, 25, ...WOOD), 2.4);
+    solid(ctx, rounded(-21, -15, 42, 29, 4), ramp(ctx, 0, -15, 0, 14, "#fffdf0", "#f3e4bd", "#c9ae78"), 2.4);
+    for (const x of [-21, 17]) solid(ctx, rounded(x, -18, 5, 34, 2), ramp(ctx, x, 0, x + 5, 0, ...GOLD), 1.8);
+    for (const y of [-7, 0, 7]) stroke(ctx, `M-15 ${y} H16`, "rgba(120,90,50,0.35)", 0.9, 0);
+    stroke(ctx, "M-15 0 H-9 L-7 -5 L-4 7 L-1 -12 L3 12 L6 -7 L9 4 L11 0 H16", "#d8261a", 2.3, 0);
+    stroke(ctx, "M24 -25 L10 1", STEEL[1], 3.4, 2);
+    solid(ctx, oval(24, -25, 3.6, 3.6), slant(ctx, 24, -25, 3.6, RED), 1.8);
+  },
+  pact_of_echoes: (ctx) => {
+    // A hand of three cards, and a fourth that is still an echo
+    const card = (x: number, y: number, turn: number, colors: readonly [string, string, string]) =>
+      at(ctx, x, y, 1, turn, () => {
+        solid(ctx, rounded(-9, -14, 18, 28, 3.4), ramp(ctx, -9, -14, 9, 14, ...colors), 2.4);
+        star(ctx, 0, 0, 5.4);
+      });
+    glow(ctx, 14, -4, 24, "rgba(185,120,255,0.75)", 0.2);
+    for (const r of [15, 20.5]) stroke(ctx, new Path2D(`M${14 + r * 0.72} ${-6 - r * 0.72} A${r} ${r} 0 0 1 ${14 + r} ${2 + r * 0.42}`), "#c99bff", 2.2, 1.4);
+    ctx.globalAlpha = 0.62;
+    card(14, 0, 0.42, VIOLET);
+    ctx.globalAlpha = 1;
+    card(-17, 4, -0.42, WOOD);
+    card(-7.5, 0.5, -0.14, WOOD);
+    card(3, 0, 0.14, WOOD);
   },
   echo_grab: (ctx) => {
     for (const [i, alpha] of [[2, 0.3], [1, 0.55], [0, 1]]) {

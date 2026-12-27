@@ -19,6 +19,8 @@ export interface Grabbable {
   drillable: boolean;
   /** Crumbles when any hook touches it (a cracked plate). */
   brittle?: boolean;
+  /** It goes off when the hook goes through it (a powder keg): the update ends right there, so the caller can clear away what it took with it before the hook flies on. */
+  bursts?: boolean;
   /** Obstacles (rocks, barrels, snakes): Phase Hook passes through them, Pinball Claw bounces off all but rocks. */
   solid: boolean;
   /** Gold of any size: Magnetron's magnet pulls it, up to MAGNET_ALL_MAX_WEIGHT. */
@@ -329,6 +331,7 @@ export class Hook<T extends Grabbable> {
     while (remaining > 0) {
       const step = Math.min(remaining, MAX_STEP);
       this.step(step, items, events);
+      if (events.drilled.some((item) => item.bursts)) break;
       remaining -= step;
     }
     return events;

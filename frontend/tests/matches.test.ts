@@ -108,6 +108,17 @@ describe("Snake Boots and Snake Charmer", () => {
     expect(s.travelled - from).toBeCloseTo(100, 0);
   });
 
+  it("an earthquake stops it, even in the middle of a dash", () => {
+    const s = new Slither(snake);
+    s.dash();
+    s.daze(5);
+    run(s, 4.9);
+    expect(s.travelled).toBe(0);
+    expect(s.confused).toBe(true);
+    run(s, 1.1);
+    expect(s.travelled).toBeCloseTo(100, -1);
+  });
+
   it("without the charm it never stops", () => {
     const s = new Slither(snake);
     run(s, 60);
@@ -212,5 +223,30 @@ describe("what the game says about them", () => {
   it("practice offers them only on boss levels", () => {
     expect(buildsFor(true)).toContain("matched");
     expect(buildsFor(false)).not.toContain("matched");
+  });
+});
+
+describe("Special Delivery: powder kegs", () => {
+  const thing = (y: number, over: Partial<Grabbable> = {}): Grabbable => ({ x: 480, y, radius: 16, weight: 3, small: false, magnetic: false, homingTarget: false, vacuumable: true, drillable: false, solid: false, ...over });
+
+  it("the hook flies through a keg and takes what lies behind it, once the caller has cleared the rock away", () => {
+    const hook = new Hook<Grabbable>(480, 90, { ...DEFAULT_HOOK_PARAMS }, { width: 960, height: 1053 });
+    const keg = thing(300, { brittle: true, bursts: true, solid: true });
+    const rock = thing(336, { drillable: true, solid: true });
+    const gold = thing(420, { homingTarget: true });
+    let field = [keg, rock, gold];
+    hook.angle = 0;
+    hook.fire();
+    const drilled: Grabbable[] = [];
+    let grabbed: Grabbable[] = [];
+    // One slow frame after another: far enough to reach the rock in the same frame as the keg
+    for (let k = 0; k < 60 && grabbed.length === 0; k++) {
+      const events = hook.update(0.12, field);
+      grabbed = events.grabbed;
+      drilled.push(...events.drilled);
+      if (events.drilled.length > 0) field = [gold]; // the blast
+    }
+    expect(drilled).toEqual([keg]);
+    expect(grabbed).toEqual([gold]);
   });
 });

@@ -110,6 +110,34 @@ export function drawBarrel(ctx: Ctx, cx: number, cy: number, r: number): void {
   });
 }
 
+/** A powder keg: black where a TNT barrel is red, with red hoops and hazard stripes, and its fuse is lit. */
+export function drawKeg(ctx: Ctx, cx: number, cy: number, r: number): void {
+  const body = new Path2D("M-6.8 -8.8 Q0 -10.2 6.8 -8.8 Q11 0.6 6.8 10.2 Q0 11.6 -6.8 10.2 Q-11 0.6 -6.8 -8.8 Z");
+  inUnits(ctx, cx, cy, r, body, () => {
+    line(ctx, "M1.5 -9 Q0.5 -13.8 5.6 -14", LINE, 2.8);
+    line(ctx, "M1.5 -9 Q0.5 -13.8 5.6 -14", "#f0e2bd", 1.4);
+    solid(ctx, body, ramp(ctx, -9, 0, 9, 0, "#17191f", "#565c6b", "#8a92a3", "#444957", "#121419"), 1.8);
+    clipped(ctx, body, () => {
+      for (const [x, bow] of [[-5, -7.4], [-1.8, -2.7], [1.8, 2.7], [5, 7.4]]) line(ctx, `M${x} -11 Q${bow} 0.6 ${x} 12`, "rgba(6,8,12,0.6)", 0.6);
+      // Hazard stripes around the belly
+      ctx.fillStyle = "#ffc928";
+      ctx.fillRect(-12, -3.3, 24, 8);
+      ctx.fillStyle = "#17130e";
+      for (let x = -14; x < 14; x += 5.6) fillPoly(ctx, [[x, 4.7], [x + 2.8, 4.7], [x + 6.4, -3.3], [x + 3.6, -3.3]], "#17130e");
+      line(ctx, "M-12 -3.3 H12 M-12 4.7 H12", LINE, 0.9);
+      ctx.fillStyle = "rgba(0,0,0,0.28)";
+      ctx.fillRect(5.6, -11, 6, 24);
+    });
+    solid(ctx, oval(0, -9, 6.4, 1.5), ramp(ctx, 0, -10.6, 0, -7.6, "#5b6170", "#2b2f39"), 1.1);
+    for (const y of [-6.2, 7.4]) {
+      const hoop = new Path2D(`M-8 ${y - 1.1} Q0 ${y + 0.7} 8 ${y - 1.1} L8.1 ${y + 1.1} Q0 ${y + 2.9} -8.1 ${y + 1.1} Z`);
+      solid(ctx, hoop, ramp(ctx, -9, 0, 9, 0, "#7d140c", "#ff6a4d", "#c62a1d", "#6a0f09"), 0.9);
+    }
+    glow(ctx, 6, -14, 4.2, "rgba(255,150,50,0.9)");
+    sparkle(ctx, 6, -14, 3.2);
+  });
+}
+
 /** A clay pot, so full of coins that they stick out of the top. */
 export function drawPot(ctx: Ctx, cx: number, cy: number, r: number): void {
   const body = new Path2D("M-4.6 -5.6 Q-11.6 -1.6 -9.4 5 Q-8 9.6 -4.6 10 H4.6 Q8 9.6 9.4 5 Q11.6 -1.6 4.6 -5.6 Z");

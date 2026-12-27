@@ -97,6 +97,12 @@ export class Slither {
     this.dashLeft = this.snake.dash_seconds;
   }
 
+  /** The ground shook under it: it stays where it is for this long. */
+  daze(seconds: number): void {
+    this.confusedLeft = Math.max(this.confusedLeft, seconds);
+    this.dashLeft = 0;
+  }
+
   /** Snake Boots: it can't go anywhere for this long. */
   pin(seconds: number): void {
     this.pinLeft = seconds;

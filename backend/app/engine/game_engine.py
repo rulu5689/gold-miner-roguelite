@@ -11,7 +11,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 
 from app.core.rng import make_rng
-from app.engine import boss_engine, burglar, fossil, grades, market
+from app.engine import boss_engine, burglar, fossil, grades, ground, market
 from app.engine.difficulty_engine import LEVEL_DURATION_SECONDS
 from app.engine.game_content import GameContent
 from app.engine.level_engine import DEEP_Y, FIELD_AREA, WORLD_WIDTH, LevelLayout, build_level, into_reach, pick_archetype, shatter_positions
@@ -42,6 +42,8 @@ TREASURE = frozenset({"gold", "gem", "chest", "creature", "pot"})
 HIGH_VALUE = 500
 #: What spawned nuggets are.
 NUGGET = "gold_small"
+#: What a Special Delivery drops: TNT that doesn't stop the hook.
+KEG = "tnt_keg"
 #: Alchemist's Touch stone is priced like a rock: this much per unit of weight (rocks are ~$6.7/weight).
 STONE_VALUE_PER_WEIGHT = 7
 STONE_MIN_VALUE = 10
@@ -131,6 +133,7 @@ class ActiveResult:
     destroyed_ids: list[int]
     spawned: list[FieldItem] = field(default_factory=list)
     revalued: dict[int, int] = field(default_factory=dict)
+    moved: dict[int, tuple[float, float]] = field(default_factory=dict)
     paid: int = 0
 
 
@@ -597,7 +600,7 @@ def explode(run: RunState, item_id: int, content: GameContent, boss_at: float | 
         raise GameRuleError("Item is not an explosive")
     boss_engine.move_to(run, boss_at)
     run.items.remove(barrel)
-    return _blast(run, barrel.x, barrel.y, mineral.explosion_radius, content)
+    return _blast(run, barrel.x, barrel.y, mineral.explosion_radius, content, rubble=mineral.rubble)
 
 
 def shatter(run: RunState, item_id: int, content: GameContent) -> list[FieldItem]:
@@ -753,6 +756,22 @@ def use_active(
             result.paid = _pay_for_rubble(run, rocks)
             for item in treasure:
                 item.hooked = True
+        case "deliver_tnt":
+            boss_engine.move_to(run, boss_at)
+            keg = content.minerals_by_id[KEG]
+            if run.boss:
+                spots = boss_engine.delivery_spots(run, content, int(params["boss_barrels"]))
+            else:
+                blast = keg.explosion_radius * (1 + run.effects.blast_mult)
+                spots = ground.barrel_spots(run.items, content.minerals_by_id, int(params["barrels"]), keg.radius, blast)
+            if not spots:
+                raise GameRuleError("There is nothing left to blow up")
+            result.spawned = _spawn(run, content, KEG, spots)
+        case "quake":
+            boss_engine.move_to(run, boss_at)
+            if run.boss is None:
+                moved = ground.quake(run.items, content.minerals_by_id, params["rise"], params["sink"])
+                result.moved = {item.id: (item.x, item.y) for item in moved}
         case "add_time" | "boost_reel" | "slow_swing":
             pass  # The clock, the reel and the swing live in the frontend; the backend only counts the use.
         case _:
@@ -810,7 +829,8 @@ def finish_level(run: RunState, content: GameContent) -> LevelEnd:
             _open_market(run, max(spare, loot), content)
         else:
             run.upgrade_choices = offer_upgrades(
-                run.seed, run.level, run.upgrades, content.upgrades, content.grades.upgrades, run.hook_form, run.crits_disabled
+                run.seed, run.level, run.upgrades, content.upgrades, content.grades.upgrades, run.hook_form, run.crits_disabled,
+                extra=int(run.effects.extra_cards),
             )
         if run.market or run.upgrade_choices:
             run.status = "choosing_upgrade"
@@ -1010,7 +1030,7 @@ def _roll_chest_trinket(run: RunState, chest: FieldItem, content: GameContent) -
 
 
 def _blast(
-    run: RunState, x: float, y: float, radius: float, content: GameContent, keep: FieldItem | None = None
+    run: RunState, x: float, y: float, radius: float, content: GameContent, keep: FieldItem | None = None, rubble: bool = False
 ) -> BlastResult:
     """Destroy every rock within `radius` of (x, y) (gold and gems are safe). Demolitionist makes blasts
     bigger, and blasts that destroy a rock leave nuggets behind (an empty blast leaves nothing, so
@@ -1032,6 +1052,10 @@ def _blast(
         off, fallen = fossil.shake_loose(run, content, bones, x, y, radius)
         destroyed += off
         spawned += fallen
+    if rubble:  # a keg from a Special Delivery: every loose rock leaves gold where it lay
+        for rock in destroyed:
+            gold = content.minerals_by_id[rock.mineral_id].melts_into
+            spawned += _spawn(run, content, gold, [(rock.x, rock.y)]) if gold else []
     if run.effects.blast_gold > 0 and destroyed:
         rng = make_rng(run.seed, run.level, "blast", run.next_item_id)
         spots = []

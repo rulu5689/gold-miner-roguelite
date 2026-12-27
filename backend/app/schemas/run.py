@@ -361,6 +361,8 @@ class UseActiveResponse(BaseModel):
     gold_rush_items: int
     #: Smelter: items whose value changed: item id -> new value.
     revalued: dict[int, int] = Field(default_factory=dict)
+    #: Seismograph: where the items lie that the quake moved.
+    moved: dict[int, tuple[float, float]] = Field(default_factory=dict)
     #: Demolition Expert: what the blast paid, and the money after it.
     paid: int = 0
     money: int = 0

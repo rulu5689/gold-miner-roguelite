@@ -103,6 +103,15 @@ describe("Nugget Burglar's heist", () => {
     h.begin(state());
     expect(h.at).toBe(0);
   });
+
+  it("an earthquake keeps him where he is, from the moment he's out", () => {
+    const [usual, shaken] = [heist(), heist()];
+    shaken.daze(5);
+    // Behind his burrow's edge the seconds don't run down: he peeks out as always
+    expect(run(shaken).seconds).toBeCloseTo(run(usual).seconds, 5);
+    expect(run(shaken).seconds).toBeCloseTo(run(usual).seconds + 5, 1);
+    expect(shaken.dizzy).toBe(false);
+  });
 });
 
 describe("the burglar level's goal", () => {

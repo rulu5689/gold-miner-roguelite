@@ -22,6 +22,8 @@ const MYSTERY_Y = 186;
 
 /** How wide a row of cards is. */
 export const cardsWidth = (count: number): number => count * CARD_W + (count - 1) * CARD_GAP;
+/** How large the cards are drawn so that a row of them fits (Pact of Echoes: four). */
+export const cardsScale = (count: number, room: number): number => Math.min(1, room / cardsWidth(count));
 
 function cardTheme(upgrade: Upgrade): { tag: string; color: number; text: string } {
   const color = kindColor(upgrade);
@@ -38,6 +40,8 @@ export interface UpgradeCardOptions {
   bosses: BossInfo[];
   /** The boss of the next level. */
   nextBoss?: string;
+  /** Drawn smaller than it is: there are many. */
+  scale?: number;
   /** Extra room under the card that belongs to it (a price tag). */
   below?: number;
   /** Show a question mark instead, until `reveal()`. What kind of enhancement it is stays visible. */
@@ -71,12 +75,12 @@ export class UpgradeCard {
     readonly x: number,
     readonly y: number,
     readonly upgrade: Upgrade,
-    { index, owned, bosses, nextBoss, below = 0, mystery = false, replaces = null, locked, onPick }: UpgradeCardOptions,
+    { index, owned, bosses, nextBoss, below = 0, scale = 1, mystery = false, replaces = null, locked, onPick }: UpgradeCardOptions,
   ) {
     const theme = cardTheme(upgrade);
     const mid = CARD_W / 2;
     this.loses = !replaces ? "" : replaces.levels > 1 ? t("{name} (level {n})", { name: replaces.name, n: replaces.levels }) : replaces.name;
-    const card = (this.card = scene.add.container(x, y + 46).setAlpha(0));
+    const card = (this.card = scene.add.container(x, y + 46).setAlpha(0).setScale(scale));
     scene.tweens.add({ targets: card, y, alpha: 1, delay: 60 + index * 110, duration: 380, ease: "Back.out" });
 
     const board = (this.board = new BoardImage(scene, 0, 0, CARD_W, CARD_H, "card", theme.color));
@@ -115,7 +119,7 @@ export class UpgradeCard {
 
     if (replaces && !mystery) this.warn(false);
 
-    const zone = scene.add.zone(x, y, CARD_W, CARD_H + below).setOrigin(0).setInteractive({ useHandCursor: true });
+    const zone = scene.add.zone(x, y, CARD_W * scale, (CARD_H + below) * scale).setOrigin(0).setInteractive({ useHandCursor: true });
     zone.on("pointerover", () => !locked() && this.light(true));
     zone.on("pointerout", () => !locked() && this.light(false));
     zone.on("pointerdown", onPick);
@@ -129,7 +133,7 @@ export class UpgradeCard {
       // The description gets the room between the name and the lines below it, as large as fits.
       const top = NAME_Y + 22;
       const bottom = CARD_H - (upgrade.kind === "active" ? 76 : 52) - family.length * 24;
-      let size = forTouch(23, 20);
+      let size = Math.round(forTouch(23, 20) / scale); // (as large as it can be: a small card is harder to read)
       const height = () => about.setFontSize(size).height + (note ? match.setFontSize(Math.max(12, size - 3)).height + 8 : 0);
       while (height() > bottom - top && size > 12) size--;
       const first = (top + bottom - height()) / 2;
