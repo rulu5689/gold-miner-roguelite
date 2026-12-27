@@ -26,14 +26,16 @@ import { askForCode, bringAlong, isSettled, offerHomeGuide, settle, welcomeAboar
 import { MenuButton } from "../ui/menu";
 import { isApp } from "../ui/sideways";
 import { backendStatusLabel } from "../ui/statusText";
-import { backdrop, fadeAway, uiCamera, textStyle } from "../ui/style";
+import { backdrop, uiCamera, textStyle } from "../ui/style";
 import { forTouch, TOUCH } from "../ui/touch";
-import { nextScene } from "./flow";
+import { leaveWith, nextScene } from "./flow";
 
 type MenuItem = [label: string, key: string, onPress: (button: MenuButton) => void];
 
 /** Can't reach the backend: try again this often. */
 const RETRY_MS = 2500;
+/** Loading usually takes less: from here on it's the server that isn't answering. */
+const LONG_MS = 4000;
 /** Painting ahead on the title screen: time per frame, ms (nothing much moves there yet). */
 const PAINT_MS = 12;
 
@@ -106,9 +108,10 @@ export class BootScene extends Phaser.Scene {
     const bar = new LoadingBar(this, UI_WIDTH / 2, UI_HEIGHT / 2 + 268);
     for (;;) {
       const fetched = this.fetchAll((share) => bar.set(0.4 * share));
+      const long = setTimeout(() => prompt.active && prompt.setText(t("Waiting for the game server...")), LONG_MS);
       if (status) void checkBackendHealth(API_BASE_URL).then((s) => status.active && status.setText(backendStatusLabel(s)).setColor(s === "connected" ? "#a5d6a7" : "#ff8a80"));
       try {
-        const going = await fetched;
+        const going = await fetched.finally(() => clearTimeout(long));
         if (!this.scene.isActive()) return;
         prompt.setText(t("Loading...")).setColor("#ffffff");
         await this.paintAll(going, (share) => bar.set(0.4 + 0.6 * share));
@@ -219,20 +222,17 @@ export class BootScene extends Phaser.Scene {
     const start = async (from: SavedRun | null) => {
       if (starting) return;
       starting = true;
-      const dark = fadeAway(this); // covers the trip to the server
       try {
         if (from) {
-          const [run] = await Promise.all([api.resumeRun(from.run_id), dark]);
+          const run = await leaveWith(this, () => api.resumeRun(from.run_id));
           tracker.continueRun(from);
           this.scene.start(nextScene(run), continueWith(run, from));
           return;
         }
-        const [run] = await Promise.all([api.createRun(this.nextSeed, tracker.unlockedIds()), dark]);
+        const run = await leaveWith(this, () => api.createRun(this.nextSeed, tracker.unlockedIds()));
         tracker.startRun();
         this.scene.start("GameScene", run);
       } catch (e) {
-        await dark;
-        this.cameras.main.fadeIn(200, 0, 0, 0);
         starting = false;
         if (from && isGone(e)) {
           storeSavedRun(null);

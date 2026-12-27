@@ -4,15 +4,19 @@ import type { Achievement } from "../game/types";
 import { t } from "../i18n";
 import { SKY_X } from "../ui/hud";
 import { trophy } from "../ui/icon";
+import { serverNotice } from "../ui/serverNotice";
 import { panel, textStyle, uiCamera } from "../ui/style";
-import { UI_WIDTH } from "../config";
+import { UI_HEIGHT, UI_WIDTH } from "../config";
 
 const HOLD_MS = 2600;
 
-/** Always-on-top overlay that announces unlocked achievements, one at a time, over any scene. */
+/** Always-on-top overlay, over any scene: announces unlocked achievements, one at a time, and says when the server keeps the game waiting. */
 export class ToastScene extends Phaser.Scene {
   private queue: Achievement[] = [];
   private showing = false;
+  /** Answers that are overdue. */
+  private overdue = 0;
+  private notice: Phaser.GameObjects.Container | null = null;
 
   constructor() {
     super("ToastScene");
@@ -22,6 +26,18 @@ export class ToastScene extends Phaser.Scene {
     uiCamera(this);
     this.queue = [];
     this.showing = false;
+    this.overdue = 0;
+    this.notice = null;
+  }
+
+  /** Between levels: an answer is overdue (true), or that's over (false). */
+  waiting(waiting: boolean): void {
+    this.overdue += waiting ? 1 : -1;
+    if (this.overdue > 0) this.notice ??= serverNotice(this).setPosition(UI_WIDTH / 2, UI_HEIGHT / 2);
+    else {
+      this.notice?.destroy();
+      this.notice = null;
+    }
   }
 
   show(a: Achievement): void {

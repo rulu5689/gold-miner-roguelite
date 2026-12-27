@@ -6,10 +6,10 @@ import { replacedActive } from "../game/actives";
 import { familyProgress } from "../game/transformations";
 import type { BossInfo, RunState, Transformation, Upgrade } from "../game/types";
 import { t } from "../i18n";
-import { backdrop, fadeAway, uiCamera, textStyle, titleStyle } from "../ui/style";
+import { backdrop, uiCamera, textStyle, titleStyle } from "../ui/style";
 import { forTouch } from "../ui/touch";
 import { TRINKET_BAR_W } from "../ui/trinketBar";
-import { noteNewUpgrade } from "./flow";
+import { isPlaying, leaveWith, noteNewUpgrade, takeStep } from "./flow";
 import { trinketSwaps } from "./trinketSwaps";
 import { CARD_GAP, CARD_H, CARD_W, cardsScale, cardsWidth, MEDAL_Y, UpgradeCard } from "../ui/upgradeCard";
 
@@ -64,13 +64,8 @@ export class UpgradeScene extends Phaser.Scene {
       this.choosing = true;
       sound.fanfare([72, 79]);
       this.celebrate(choices.indexOf(upgrade));
-      const seen = new Promise<void>((done) => this.time.delayedCall(CELEBRATE_MS, done));
-      const chosen = saved().then(() => api.chooseUpgrade(run.run_id, upgrade.id)); // meanwhile
-      chosen.catch(() => undefined); // dealt with below
-      await seen;
-      await fadeAway(this);
       try {
-        const next = await chosen;
+        const next = await leaveWith(this, () => saved().then(() => takeStep(api, run.run_id, () => api.chooseUpgrade(run.run_id, upgrade.id), isPlaying)), CELEBRATE_MS);
         noteNewUpgrade(this, upgrade.id);
         this.scene.start("GameScene", next);
       } catch {

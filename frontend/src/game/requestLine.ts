@@ -7,13 +7,11 @@ import { ApiError } from "../api/client";
 
 /** A call taking longer than this holds the game (the clock shouldn't run while nothing can be paid out). */
 export const SLOW_MS = 1500;
-/** An answer this late isn't coming any more: ask again. */
-export const GIVE_UP_MS = 20_000;
 /** Pauses before each new try; about a minute in all, long enough for a sleeping server to wake up. */
 export const RETRY_MS = [400, 800, 1500, 3000, 5000, 8000, 12_000, 15_000, 15_000];
 
 export interface LineEvents {
-  /** true: an answer is overdue. false: it's here. */
+  /** true: an answer is overdue. false: it isn't any more (it's here, or the line stops). */
   onWaiting: (waiting: boolean) => void;
   /**
    * The line stopped for good, and no call in it will be answered.
@@ -25,6 +23,32 @@ export interface LineEvents {
 
 /** No answer, or a stand-in's answer (a proxy in front of a server that's starting or restarting). */
 export const isUnreachable = (e: unknown): boolean => !(e instanceof ApiError) || [429, 502, 503, 504].includes(e.status);
+
+/**
+ * Make this call, again and again if there's no getting through. `onWaiting`: true once the answer is overdue,
+ * false when that's over. Fails when the backend refuses, or stays out of reach.
+ */
+export async function persist<T>(call: () => Promise<T>, onWaiting: (waiting: boolean) => void): Promise<T> {
+  let waiting = false;
+  const wait = () => {
+    if (!waiting) onWaiting((waiting = true));
+  };
+  const slow = setTimeout(wait, SLOW_MS);
+  try {
+    for (let tries = 0; ; tries++) {
+      try {
+        return await call();
+      } catch (e) {
+        if (!isUnreachable(e) || tries >= RETRY_MS.length) throw e;
+        wait();
+        await sleep(RETRY_MS[tries]);
+      }
+    }
+  } finally {
+    clearTimeout(slow);
+    if (waiting) onWaiting(false);
+  }
+}
 
 const never = new Promise<never>(() => undefined);
 const sleep = (ms: number) => new Promise<void>((done) => setTimeout(done, ms));
@@ -57,27 +81,16 @@ export class RequestLine {
   }
 
   private async attempt<T>(call: () => Promise<T>): Promise<T> {
-    let waiting = false;
-    const wait = () => {
-      if (waiting || this.muted) return;
-      waiting = true;
-      this.events.onWaiting(true);
+    let told = false;
+    const tell = (waiting: boolean) => {
+      if (this.muted || waiting === told) return;
+      told = waiting;
+      this.events.onWaiting(waiting);
     };
-    const slow = setTimeout(wait, SLOW_MS);
     try {
-      for (let tries = 0; ; tries++) {
-        try {
-          return await inTime(call());
-        } catch (e) {
-          if (!isUnreachable(e)) return this.stop("out-of-step");
-          if (tries >= RETRY_MS.length) return this.stop("unreachable");
-          wait();
-          await sleep(RETRY_MS[tries]);
-        }
-      }
-    } finally {
-      clearTimeout(slow);
-      if (waiting && !this.stopped && !this.muted) this.events.onWaiting(false);
+      return await persist(call, tell);
+    } catch (e) {
+      return this.stop(isUnreachable(e) ? "unreachable" : "out-of-step");
     }
   }
 
@@ -86,12 +99,4 @@ export class RequestLine {
     if (!this.muted) this.events.onStopped(why);
     return never;
   }
-}
-
-/** Fails when the answer takes too long. */
-function inTime<T>(answer: Promise<T>): Promise<T> {
-  return new Promise<T>((resolve, reject) => {
-    const timer = setTimeout(() => reject(new Error("No answer")), GIVE_UP_MS);
-    answer.then(resolve, reject).finally(() => clearTimeout(timer));
-  });
 }

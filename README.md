@@ -760,6 +760,7 @@ Good to know:
 
 - **The database** is any Postgres. Create one near the server (the free plan of [Neon](https://neon.com/pricing) in AWS US West 2 fits; Render's own free Postgres is deleted after 30 days) and put its connection address in `DATABASE_URL` on the host: *Environment* in the Render dashboard. It contains the password, so it never goes in this repository. The tables are created on the first use.
 - With a database, runs survive a restart, a new version and a free server falling asleep. While the database is unreachable, games go on; only runs the server doesn't have in memory can't be continued.
+- While the server wakes up or restarts, the game keeps trying for about a minute and says what it's waiting for, on every screen (`frontend/src/game/requestLine.ts`, `frontend/src/scenes/flow.ts`). If there's no getting through, the run is saved and a button leads back to the title. Coming back to the game after a break wakes the server right away.
 - **One server process only**, because runs are read from memory first (the last 24 hours, at most 2,000). In a test container with half a CPU and a database next to it, 100 simulated players at once got answers in about 30 ms (95% within 0.6 s) and used 100 MB.
 - `THIRD_PARTY_NOTICES.md` ships with the game as `/THIRD_PARTY_NOTICES.txt`, as Phaser's licence asks.
 

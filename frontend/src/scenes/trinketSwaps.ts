@@ -4,6 +4,7 @@ import { sound } from "../audio/sound";
 import { matchesFor, matchNote, theBoss } from "../game/against";
 import type { BossInfo, RunState, Transformation, Trinket } from "../game/types";
 import { TrinketBar, type TrinketBarOptions } from "../ui/trinketBar";
+import { ask } from "./flow";
 
 interface Hooks {
   shape?: TrinketBarOptions["shape"];
@@ -50,7 +51,7 @@ export function trinketSwaps(scene: Phaser.Scene, x: number, y: number, run: Run
       const change = ++changes;
       saving = saving.then(async () => {
         try {
-          run = await api.equipTrinkets(run_id, equipped);
+          run = await ask(scene, () => api.equipTrinkets(run_id, equipped));
           hooks.onRun(run);
         } catch {
           hooks.onError();

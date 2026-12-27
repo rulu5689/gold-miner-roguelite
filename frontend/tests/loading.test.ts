@@ -1,7 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { ApiError } from "../src/api/client";
+import { ApiError, GIVE_UP_MS, requestJson } from "../src/api/client";
 import { hurriedSlice, Slices } from "../src/art/slices";
-import { GIVE_UP_MS, RequestLine, RETRY_MS, SLOW_MS } from "../src/game/requestLine";
+import { persist, RequestLine, RETRY_MS, SLOW_MS } from "../src/game/requestLine";
+import type { GameApi } from "../src/api/game";
+import type { RunState } from "../src/game/types";
+import { isPlaying, takeStep } from "../src/scenes/flow";
 import { FrameWatch, sharpnessFor } from "../src/ui/screen";
 
 describe("Slices", () => {
@@ -97,7 +100,9 @@ describe("RequestLine", () => {
     const { line } = setup();
     let tries = 0;
     const got = vi.fn();
-    void line.send(() => (++tries === 1 ? new Promise<number>(() => undefined) : Promise.resolve(5))).then(got);
+    const silent = (init?: RequestInit) => new Promise<Response>((_, fail) => init?.signal?.addEventListener("abort", () => fail(new DOMException("Aborted", "AbortError"))));
+    const fakeFetch = ((_: string, init?: RequestInit) => (++tries === 1 ? silent(init) : Promise.resolve({ ok: true, status: 200, json: async () => 5 } as Response))) as typeof fetch;
+    void line.send(() => requestJson<number>("", "/x", {}, fakeFetch)).then(got);
     await vi.advanceTimersByTimeAsync(GIVE_UP_MS + RETRY_MS[0] + 1);
     expect(got).toHaveBeenCalledWith(5);
   });
@@ -118,7 +123,7 @@ describe("RequestLine", () => {
     const { line, events } = setup();
     void line.send(() => Promise.reject(new TypeError("Failed to fetch")));
     await vi.advanceTimersByTimeAsync(RETRY_MS.reduce((a, b) => a + b) + 10);
-    expect(events).toEqual(["waiting", "unreachable"]);
+    expect(events).toEqual(["waiting", "back", "unreachable"]);
   });
 
   it("once muted, still makes the calls but tells nobody", async () => {
@@ -131,6 +136,48 @@ describe("RequestLine", () => {
     expect(call).toHaveBeenCalled();
     expect(got).not.toHaveBeenCalled();
     expect(events).toEqual([]);
+  });
+});
+
+describe("persist", () => {
+  beforeEach(() => void vi.useFakeTimers());
+  afterEach(() => void vi.useRealTimers());
+
+  it("gets there while the server wakes up, and says so meanwhile", async () => {
+    const waiting: boolean[] = [];
+    let awake = false;
+    setTimeout(() => (awake = true), 5000);
+    const got = persist(async () => (awake ? "run" : Promise.reject(new ApiError("starting", 502))), (w) => waiting.push(w));
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(await got).toBe("run");
+    expect(waiting).toEqual([true, false]);
+  });
+
+  it("says nothing when the answer is quick, and passes a refusal on at once", async () => {
+    const waiting = vi.fn();
+    expect(await persist(async () => 1, waiting)).toBe(1);
+    await expect(persist(() => Promise.reject(new ApiError("gone", 404)), waiting)).rejects.toThrow("gone");
+    expect(waiting).not.toHaveBeenCalled();
+  });
+});
+
+describe("A step between levels", () => {
+  const run = (status: RunState["status"]) => ({ run_id: "r", status }) as RunState;
+  const api = (now: RunState) => ({ getRun: vi.fn(async () => now) }) as unknown as GameApi & { getRun: ReturnType<typeof vi.fn> };
+  const refused = () => Promise.reject(new ApiError("Not now", 400));
+
+  it("counts as taken when only its answer got lost", async () => {
+    expect(await takeStep(api(run("playing")), "r", refused, isPlaying)).toEqual(run("playing"));
+  });
+
+  it("fails when the backend really refuses", async () => {
+    await expect(takeStep(api(run("choosing_upgrade")), "r", refused, isPlaying)).rejects.toThrow("Not now");
+  });
+
+  it("isn't looked up while the backend is out of reach: it's tried again first", async () => {
+    const a = api(run("playing"));
+    await expect(takeStep(a, "r", () => Promise.reject(new TypeError("Failed to fetch")), isPlaying)).rejects.toThrow("Failed to fetch");
+    expect(a.getRun).not.toHaveBeenCalled();
   });
 });
 

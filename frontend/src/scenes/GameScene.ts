@@ -16,7 +16,7 @@ import { LIVE_DEPTH, Photo } from "../components/photo";
 import { Spectacle } from "../components/spectacle";
 import { Storm, type BoltLook, type StormScene } from "../components/storm";
 import { Tremor } from "../components/tremor";
-import { GAME_HEIGHT, GAME_WIDTH, IS_DEV, UI_HEIGHT, UI_SCALE, UI_WIDTH } from "../config";
+import { GAME_HEIGHT, GAME_WIDTH, IS_DEV, UI_SCALE, UI_WIDTH } from "../config";
 import { Hook, MAGNET_ALL_MAX_WEIGHT, ORBIT_SPIN, type HookState } from "../entities/Hook";
 import { sound } from "../audio/sound";
 import type { AchievementTracker } from "../game/achievements";
@@ -29,7 +29,7 @@ import { meetingSpot } from "../game/lead";
 import { bestAround, boltPath, isGem, leapFrom, MAX_PULLS, nearestFirst, underCloud, type BoltPath } from "../game/lightning";
 import { ARMS, firstRockInLine, golemArms, type Arm } from "../game/pickaxe";
 import { inBag } from "../game/trinkets";
-import { RequestLine } from "../game/requestLine";
+import { persist, RequestLine } from "../game/requestLine";
 import { levelHook } from "../game/hookParams";
 import { DEEP_Y, GROUND_Y, HOOK_ORIGIN } from "../game/layout";
 import { saveProfile } from "../game/profile";
@@ -40,7 +40,9 @@ import { t } from "../i18n";
 import { ActiveButton, FinishButton, Hud, pauseButton } from "../ui/hud";
 import { TOUCH } from "../ui/touch";
 import { gradeColor, kindColor } from "../ui/icon";
+import { MenuButton } from "../ui/menu";
 import { aim, FrameWatch, setGraphics, sharpness } from "../ui/screen";
+import { serverNotice } from "../ui/serverNotice";
 import { panel, textStyle } from "../ui/style";
 import type { BossBody } from "../components/bossBody";
 import { Goblin } from "../components/goblin";
@@ -1345,10 +1347,7 @@ export class GameScene extends Phaser.Scene {
     this.waitingNotice?.destroy();
     this.waitingNotice = null;
     if (!waiting) return;
-    this.waitingNotice = this.add.container(GAME_WIDTH / 2, GAME_HEIGHT / 2).setDepth(50).setScale(UI_SCALE);
-    const label = this.add.text(0, 0, t("Waiting for the game server..."), textStyle(24, "#ffe0b2")).setOrigin(0.5);
-    this.waitingNotice.add([panel(this, -240, -40, 480, 80, 0.95), label]);
-    this.tweens.add({ targets: label, alpha: 0.4, duration: 600, yoyo: true, repeat: -1 });
+    this.waitingNotice = serverNotice(this).setPosition(GAME_WIDTH / 2, GAME_HEIGHT / 2).setDepth(50).setScale(UI_SCALE);
   }
 
   /** An answer got lost, so the backend is ahead of this screen: go on from the run as the backend has it. */
@@ -1359,7 +1358,7 @@ export class GameScene extends Phaser.Scene {
     this.hold(true);
     const saved = this.snapshot();
     try {
-      const run = await this.api.resumeRun(this.run.run_id);
+      const run = await persist(() => this.api.resumeRun(this.run.run_id), () => undefined); // (it's holding still already)
       if (!this.scene.isActive()) return;
       if (run.status === "playing") this.scene.restart(continueWith(run, saved));
       else this.scene.start(nextScene(run), run); // the answer to "level finished" was the lost one
@@ -2742,12 +2741,17 @@ export class GameScene extends Phaser.Scene {
   private showError(): void {
     this.hold(false);
     this.ended = true;
-    panel(this, UI_WIDTH / 2 - 330, UI_HEIGHT / 2 - 70, 660, 140, 0.95).setDepth(50).setScale(UI_SCALE);
-    this.add
-      .text(GAME_WIDTH / 2, GAME_HEIGHT / 2, IS_DEV ? "Lost connection to the backend.\nRestart it and refresh the page." : t("Lost connection to the game server.\nYour run is saved: refresh the page to continue."), textStyle(28, "#ff8a80", { align: "center" }))
-      .setOrigin(0.5)
-      .setScale(UI_SCALE)
-      .setDepth(51);
+    this.remember();
+    const box = this.add.container(GAME_WIDTH / 2, GAME_HEIGHT / 2).setDepth(50).setScale(UI_SCALE);
+    const text = IS_DEV ? "Lost connection to the backend.\nRestart it, then continue from the title." : t("Lost connection to the game server.\nYour run is saved.");
+    box.add([panel(this, -330, -110, 660, 220, 0.95), this.add.text(0, -42, text, textStyle(28, "#ff8a80", { align: "center" })).setOrigin(0.5)]);
+    const leave = () => {
+      this.tracker.flush();
+      sound.stopMusic();
+      this.scene.start("BootScene");
+    };
+    new MenuButton(this, box, -170, 24, 340, 64, t("Back to title"), leave, 26).setFocus(true);
+    this.input.keyboard?.on("keydown-SPACE", leave).on("keydown-ENTER", leave);
   }
 
   private updateHud(): void {

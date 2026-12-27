@@ -10,11 +10,11 @@ import { familyProgress } from "../game/transformations";
 import type { BossInfo, RunState, Transformation, Upgrade } from "../game/types";
 import { t } from "../i18n";
 import { MenuButton } from "../ui/menu";
-import { backdrop, fadeAway, inLanguage, panel, textStyle, titleStyle, UI_FONT, uiCamera } from "../ui/style";
+import { backdrop, inLanguage, panel, textStyle, titleStyle, UI_FONT, uiCamera } from "../ui/style";
 import { forTouch, TOUCH } from "../ui/touch";
 import { TRINKET_SHELVES_W } from "../ui/trinketBar";
 import { CARD_GAP, CARD_H, CARD_W, cardsWidth, MEDAL_Y, UpgradeCard } from "../ui/upgradeCard";
-import { noteNewUpgrade } from "./flow";
+import { ask, isPlaying, leaveWith, noteNewUpgrade, takeStep } from "./flow";
 import { trinketSwaps, type TrinketSwaps } from "./trinketSwaps";
 
 const AWNING = 74;
@@ -223,7 +223,9 @@ export class MarketScene extends Phaser.Scene {
     this.busy = true;
     try {
       await this.swaps?.saved();
-      this.run = await api.buy(this.run.run_id, offer.upgrade.id);
+      const { run_id } = this.run;
+      const sold = (now: RunState) => Boolean(now.market?.offers.some((o) => o.sold && o.upgrade.id === offer.upgrade.id));
+      this.run = await ask(this, () => takeStep(api, run_id, () => api.buy(run_id, offer.upgrade.id), sold));
     } catch {
       if (!this.scene.isActive()) return;
       this.busy = false;
@@ -282,11 +284,9 @@ export class MarketScene extends Phaser.Scene {
     if (this.busy) return;
     this.busy = true;
     const api = this.registry.get("api") as GameApi;
-    const next = Promise.resolve(this.swaps?.saved()).then(() => api.leaveMarket(this.run.run_id)); // while it gets dark
-    next.catch(() => undefined); // dealt with below
-    await fadeAway(this);
+    const { run_id } = this.run;
     try {
-      this.scene.start("GameScene", await next);
+      this.scene.start("GameScene", await leaveWith(this, () => Promise.resolve(this.swaps?.saved()).then(() => takeStep(api, run_id, () => api.leaveMarket(run_id), isPlaying))));
     } catch {
       this.lost = true;
       this.scene.restart(this.run);
