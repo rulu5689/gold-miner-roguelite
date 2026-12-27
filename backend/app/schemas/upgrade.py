@@ -251,6 +251,8 @@ class Effects(BaseModel):
     creature_value: float = 0
     #: Mole Companion: 1 = a mole fetches a small nugget every few seconds.
     mole: float = 0
+    #: Mole Sapper: a mole with a shovel heaves the most valuable treasure this much closer to the winch, px.
+    sapper: float = 0
     #: Rock Golem companion: 1 = a little golem stomps a rock to pieces every few seconds.
     golem: float = 0
     #: Storm Cloud: every this many seconds a little cloud strikes the treasure below it and pulls it onto the hook.

@@ -176,9 +176,9 @@ TimeLeft = Annotated[float, Field(ge=0, allow_inf_nan=False)]
 
 class CompanionRequest(BaseModel):
     """A companion got to work: the mole or the magpie on a small nugget, the golem on a rock, the pup on a boss's loose
-    bone."""
+    bone, the sapper on a treasure."""
 
-    who: Literal["mole", "magpie", "golem", "pup"]
+    who: Literal["mole", "magpie", "golem", "pup", "sapper"]
     item_id: int
 
 
@@ -190,6 +190,8 @@ class CompanionResponse(BaseModel):
     money: int
     #: What the golem left behind.
     spawned: list[FieldItem] = Field(default_factory=list)
+    #: Where the sapper left the treasure (None: there was no room to move it).
+    moved: tuple[float, float] | None = None
 
 
 class ItemRequest(BaseModel):

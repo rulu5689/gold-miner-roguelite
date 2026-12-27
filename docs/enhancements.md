@@ -2,7 +2,7 @@
 
 Generated from `backend/app/data/enhancements.json` and `trinkets.json` by `python -m app.registers --markdown ../docs/enhancements.md`. Edit the JSON, then regenerate.
 
-73 live and 110 planned enhancements; 48 are game changers. Grade: how strong a live item is (B, A, S, SS); the stronger, the rarer. Offer: `L3+` = offered from level 3.
+74 live and 109 planned enhancements; 48 are game changers. Grade: how strong a live item is (B, A, S, SS); the stronger, the rarer. Offer: `L3+` = offered from level 3.
 
 ## Game changers
 
@@ -112,6 +112,7 @@ Ideas that change how the game plays, not just its numbers.
 | Crit Cascade | B | live | passive | 1 | A critical hit gives your active enhancement one more use |  | Balance: only good with crit and actives; the bridge between them. Live (the simulator does not model it). |
 | Knockout Coin | B | live | passive | 1 | Hauls worth $300 or more fling a coin that knocks the nearest rock to the winch out of the field |  | Balance: a slow, steady field cleaner tied to good play. Live (the simulator does not model it). |
 | Pebble the Golem | B | live | passive | 1 | A little stone golem walks the surface: every 10 seconds it stomps the rock nearest the surface to pieces, leaving a small nugget |  | Balance: ~5 rocks a level become nuggets. Leaves boss plates alone. Live (the simulator does not model it). |
+| Mole Sapper | A | live | passive | 1 | Every 8 seconds a mole with a shovel digs out your most valuable treasure and pushes it 120 px closer to the winch |  | Straight toward the winch, so you still aim where you aimed; past a rock if there is one in the way. Goes on to the next treasure once one lies close (230 px). Creatures, and what the hook can't lift, are left alone; it rests in boss fights. |
 | Magpie | B | live | passive | 1 | Come back with nothing on the hook, and a magpie fetches the small nugget nearest to where you missed |  | Counts toward Beastmaster (it then fetches two). Pays like the mole: not a haul. |
 | Mimic Pup | S | live | passive | 1 | A tiny chest mimic lives at the winch: every 3 rocks you bring back, it coughs up a golden chest roll (trinket or gold) |  | Balance: rocks become a currency. Live (the simulator does not model it). |
 | Gold Rain Totem | B | live | passive | 1 | Every 20 seconds, 2 small gold nuggets fall from the sky and settle into the field |  | Balance: ~+$300 per level. Live (the simulator does not model it). |
@@ -142,7 +143,6 @@ Ideas that change how the game plays, not just its numbers.
 | Name | Grade | Status | Kind | Max | Effect | Offer | Notes |
 |---|---|---|---|---|---|---|---|
 | Lucky Ferret |  | planned | passive | 1 | A ferret chases the nearest creature underground; whatever it touches is stunned for 5 seconds |  | Needs: familiar pathing + creature stun. Balance: makes moving treasure catchable. |
-| Mole Sapper |  | planned | passive | 1 | A friendly mole digs under the most valuable item every 8 seconds and lifts it 80 px toward the surface |  | Needs: familiar + item move + backend sync. Balance: big gold drifts into reach over a level. |
 | Firefly Swarm |  | planned | passive | 1 | Fireflies hover over the 3 most valuable items on screen and slowly lift them (10 px per second) |  | Needs: familiar visuals + slow item move. Balance: information plus a gentle lift. |
 
 ## Planned: pact

@@ -1,4 +1,4 @@
-/** The companions as textures, in parts so they can walk: mole, little golem, goose, chest pup, mule and magpie. All face right. */
+/** The companions as textures, in parts so they can walk: mole, mole with a shovel, little golem, goose, chest pup, mule and magpie. All face right. */
 import type Phaser from "phaser";
 import { ART_SCALE, fillPoly, LINE, oval, paint, ramp, rounded, seeded, shade, solid, sparkle, type Ctx } from "./canvas";
 
@@ -6,6 +6,9 @@ import { ART_SCALE, fillPoly, LINE, oval, paint, ramp, rounded, seeded, shade, s
 export const COMPANION_PARTS = {
   moleBody: { w: 52, h: 44, px: 24, py: 38 },
   moleDigging: { w: 60, h: 34, px: 30, py: 28 }, // the heap of earth moving along
+  sapperBody: { w: 52, h: 44, px: 24, py: 38 },
+  sapperDigging: { w: 60, h: 34, px: 30, py: 28 },
+  sapperShovel: { w: 18, h: 52, px: 9, py: 38 }, // pivot: where he holds it; the blade is up
   golemBody: { w: 48, h: 48, px: 24, py: 34 }, // pivot: between the hips
   golemArm: { w: 18, h: 28, px: 9, py: 5 },
   golemLeg: { w: 18, h: 18, px: 9, py: 4 },
@@ -29,6 +32,10 @@ export const COMPANION_PARTS = {
 export type CompanionPart = keyof typeof COMPANION_PARTS;
 
 const FUR = ["#a9805f", "#755340", "#43291f"] as const;
+/** The sapper: slate fur and a red hat, so nobody mistakes him for the others. */
+const SLATE = ["#a4aac2", "#666c86", "#363a50"] as const;
+const HAT = ["#fff0a0", "#ffc928", "#d08a0a"] as const;
+const RED_HAT = ["#ffb199", "#ee4a34", "#a11d13"] as const;
 const FEATHER = ["#ffffff", "#f2ecdd", "#c9bfa8"] as const;
 const BEAK = ["#ffc65a", "#f08a1c", "#b4570a"] as const;
 
@@ -44,17 +51,17 @@ function eye(ctx: Ctx, x: number, y: number, r: number): void {
   ctx.fill();
 }
 
-export function hardHat(ctx: Ctx, x: number, y: number, s: number): void {
+export function hardHat(ctx: Ctx, x: number, y: number, s: number, colors: readonly string[] = HAT): void {
   ctx.save();
   ctx.translate(x, y);
   ctx.scale(s, s);
-  solid(ctx, new Path2D("M-10 0 Q-10 -12 0 -12 Q10 -12 10 0 Z"), ramp(ctx, 0, -12, 0, 1, "#fff0a0", "#ffc928", "#d08a0a"), 2);
-  solid(ctx, rounded(-12.5, -2, 25, 3.6, 1.8), ramp(ctx, 0, -2, 0, 2, "#ffe07a", "#c98208"), 1.8);
+  solid(ctx, new Path2D("M-10 0 Q-10 -12 0 -12 Q10 -12 10 0 Z"), ramp(ctx, 0, -12, 0, 1, ...colors), 2);
+  solid(ctx, rounded(-12.5, -2, 25, 3.6, 1.8), ramp(ctx, 0, -2, 0, 2, shade(colors[1], 0.25), colors[2]), 1.8);
   solid(ctx, oval(6, -6, 3, 3), "#fffbe0", 1.4);
   ctx.restore();
 }
 
-function moleBody(ctx: Ctx): void {
+function mole(ctx: Ctx, fur: readonly string[], hat: readonly string[]): void {
   ctx.strokeStyle = LINE;
   ctx.lineCap = "round";
   ctx.lineWidth = 3.6;
@@ -65,7 +72,7 @@ function moleBody(ctx: Ctx): void {
   ctx.stroke(tail);
   for (const x of [-8, 6]) solid(ctx, oval(x, -1.6, 4.4, 2.4), "#f3a8b8", 1.6);
   const body = new Path2D("M-16 -8 Q-17 -24 -1 -25 Q10 -25 14 -17 Q24 -13 24 -8.5 Q23 -4 14 -4 Q2 -1 -10 -3 Q-16 -4 -16 -8 Z");
-  solid(ctx, body, ramp(ctx, 0, -26, 0, 0, ...FUR), 2);
+  solid(ctx, body, ramp(ctx, 0, -26, 0, 0, ...fur), 2);
   ctx.save();
   ctx.clip(body);
   ctx.fillStyle = "rgba(255,226,190,0.45)";
@@ -77,10 +84,31 @@ function moleBody(ctx: Ctx): void {
   eye(ctx, 13.5, -14.5, 2);
   // Big digging claws
   for (const dx of [0, 3.4, 6.8]) solid(ctx, new Path2D(`M${5 + dx} -8 Q${9 + dx} -5 ${8 + dx} -0.5 Q${5 + dx} -3 ${3.5 + dx} -6 Z`), "#ffe6d2", 1.2);
-  hardHat(ctx, 5, -22, 0.82);
+  hardHat(ctx, 5, -22, 0.82, hat);
 }
 
-function moleDigging(ctx: Ctx): void {
+const moleBody = (ctx: Ctx) => mole(ctx, FUR, HAT);
+
+function sapperBody(ctx: Ctx): void {
+  mole(ctx, SLATE, RED_HAT);
+  // A kerchief, knotted at the back
+  solid(ctx, new Path2D("M-5 -22 Q3 -15 10 -9 Q5 -6 1 -9 Q-5 -14 -9 -19 Z"), ramp(ctx, 0, -22, 0, -6, "#ffd86a", "#e0921c"), 1.4);
+  solid(ctx, new Path2D("M-7 -20 L-15 -23 L-12 -17 Z"), "#f0ab2e", 1.2);
+}
+
+function sapperShovel(ctx: Ctx): void {
+  solid(ctx, rounded(-1.6, -20, 3.2, 28, 1.4), ramp(ctx, -2, 0, 2, 0, "#e2ab6a", "#8a5526"), 1.5);
+  solid(ctx, rounded(-4.6, 6.4, 9.2, 3.4, 1.6), ramp(ctx, 0, 6, 0, 10, "#d6d9e0", "#7b8290"), 1.4);
+  solid(ctx, new Path2D("M-6 -19 L6 -19 L6.4 -28 Q4 -34 0 -36.5 Q-4 -34 -6.4 -28 Z"), ramp(ctx, -6, 0, 6, 0, "#f4f7fb", "#b3bcc9", "#6f7988"), 1.7);
+  ctx.strokeStyle = "rgba(60,70,84,0.7)";
+  ctx.lineWidth = 1;
+  ctx.stroke(new Path2D("M0 -20 V-29"));
+}
+
+const moleDigging = (ctx: Ctx) => diggingHeap(ctx, HAT);
+const sapperDigging = (ctx: Ctx) => diggingHeap(ctx, RED_HAT);
+
+function diggingHeap(ctx: Ctx, hat: readonly string[]): void {
   const rand = seeded(7);
   solid(ctx, new Path2D("M-26 2 Q-20 -10 -9 -13 Q0 -20 10 -13 Q20 -9 26 2 Z"), ramp(ctx, 0, -18, 0, 2, "#a9744a", "#774a2b", "#4a2a16"), 2);
   for (let i = 0; i < 16; i++) {
@@ -88,7 +116,7 @@ function moleDigging(ctx: Ctx): void {
     const y = -1 - rand() * 12 * (1 - Math.abs(x) / 26);
     solid(ctx, oval(x, y, 1.4 + rand() * 2, 1.2 + rand() * 1.4), rand() < 0.5 ? "#8b5a35" : "#c0895a", 0.8);
   }
-  hardHat(ctx, 1, -14, 0.7);
+  hardHat(ctx, 1, -14, 0.7, hat);
 }
 
 const STONE = ["#c7c2b8", "#8f897f", "#565049"] as const;
@@ -404,6 +432,9 @@ export const companionTexture = (part: CompanionPart): string => `companion:${pa
 export const COMPANION_ART: Record<CompanionPart, (ctx: Ctx) => void> = {
   moleBody,
   moleDigging,
+  sapperBody,
+  sapperDigging,
+  sapperShovel,
   golemBody,
   golemArm,
   golemLeg,

@@ -415,6 +415,13 @@ class Sound {
     for (let k = 0; k < 9; k++) this.noise(0.035, { type: "highpass", freq: 3400, gain: 0.05, attack: 0.001, at: 0.05 + k * 0.075 }); // the needle, scratching away
   }
 
+  /** The Mole Sapper heaves: the shovel bites, earth slides, and up it goes. */
+  heave(): void {
+    this.noise(0.09, { type: "bandpass", freq: 2100, to: 900, q: 1.4, gain: 0.16, attack: 0.003 });
+    this.noise(0.42, { type: "lowpass", freq: 260, to: 900, gain: 0.2, attack: 0.12, at: 0.12 });
+    this.tone(120, 0.3, { type: "triangle", gain: 0.12, to: 235, attack: 0.05, at: 0.16 });
+  }
+
   /** A keg lands: wood on earth, and something in it rolls. */
   thud(): void {
     this.noise(0.12, { type: "lowpass", freq: 700, to: 140, gain: 0.36, attack: 0.002 });

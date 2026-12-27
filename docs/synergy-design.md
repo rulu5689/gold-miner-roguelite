@@ -80,8 +80,8 @@ Most of the 50 designs reuse a handful of engine features. Building these unlock
 | **Mid-level spawns** (backend creates items, like crystal shards already do) ✅ | Coin Fountain, Echo Grab, Gold Rain Totem, Crystal Garden, Mimic Pup, Demolitionist, Gold Rain (active) |
 | **Composable trajectories** (the hook path as a stack of modifiers) ✅ | All 8 trajectories, Wanderer, Ricochet Hook |
 | **Grab events** (`POST /game/runs/{id}/grab`) ✅ | Blasting Cap, Alchemist's Touch, Leech Line, Static Charge, Prism Claw, Frost Claw |
-| **Familiar system** (small agents with a timer and a target) ✅ | Mole Companion, Pebble the Golem, Golden Goose, Beastmaster; still to come: the other familiars |
-| **Item moves synced to the backend** ✅ (`engine/ground.py`) | Seismograph; still to come: Mole Sapper, Firefly Swarm, Treasure Sense, Excavator, Shockwave |
+| **Familiar system** (small agents with a timer and a target) ✅ | Mole Companion, Mole Sapper, Pebble the Golem, Golden Goose, Beastmaster; still to come: the other familiars |
+| **Item moves synced to the backend** ✅ (`engine/ground.py`) | Seismograph, Mole Sapper; still to come: Firefly Swarm, Treasure Sense, Excavator, Shockwave |
 | **Charm slot** (one consumable, press C) | All 5 charms |
 | **Transformation tracker** (count family members, apply a rule change) ✅ | All 6 transformations |
 

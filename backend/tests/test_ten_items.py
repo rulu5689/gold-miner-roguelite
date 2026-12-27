@@ -155,6 +155,16 @@ def test_three_different_kinds_in_a_row_pay():
     assert kinds_paid("gold_small", "rock_small", "rock_small", "ruby") == ([0, 0, 0, 0], ["rock", "gem"])
 
 
+def test_a_diamond_mole_is_a_creature_or_a_gem_whichever_the_bag_needs():
+    pay = int(fx("mixed_bag").mixed_bag)
+    assert kinds_paid("mole", "mole_diamond", "gold_small") == ([0, 0, pay], [])
+    assert kinds_paid("ruby", "mole_diamond", "gold_small") == ([0, 0, pay], [])
+    # Both are in there already: then the bag loses as little as possible
+    assert kinds_paid("mole", "ruby", "mole_diamond") == ([0, 0, 0], ["gem", "creature"])
+    assert kinds_paid("ruby", "mole", "mole_diamond") == ([0, 0, 0], ["creature", "gem"])
+    assert kinds_paid("mole", "mole", "gold_small") == ([0, 0, 0], ["creature", "gold"])
+
+
 def test_the_mixed_bag_goes_with_you_to_the_next_level():
     run = make_run([item(0, "gold_small", 300, 400), item(1, "rock_small", 500, 400)], {"mixed_bag": 1})
     for i in range(2):

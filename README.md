@@ -7,7 +7,7 @@ up gold and gems, dodge rocks and TNT, and build a run out of upgrades and trink
 the backend app name); check a name's availability before publishing. The repository and folder
 keep their original name.*
 
-**Status: playable.** Four bosses (levels 5, 10, 15 and 20), 73 enhancements, 28 trinkets, 7 transformations, 45 achievements.
+**Status: playable.** Four bosses (levels 5, 10, 15 and 20), 74 enhancements, 28 trinkets, 7 transformations, 45 achievements.
 
 ## How to play
 
@@ -139,6 +139,7 @@ After any bounce the hook snaps toward the nearest treasure ahead, so bank shots
 | Companion | What it does |
 |---|---|
 | Mole Companion | Fetches the nearest small nugget |
+| Mole Sapper | Every 8 s it digs out the most valuable treasure the hook can lift and pushes it 120 px straight toward the winch, past a rock if one is in the way. Once a treasure lies close (230 px), it goes on to the next. Not in boss fights |
 | Pebble the Golem | Walks the surface and stomps the rock nearest to it to pieces, leaving a small nugget |
 | Golden Goose (trinket) | Lays a golden egg worth $200 for every 10 items you bring back |
 | Mimic Pup | Snaps up the rocks you bring back (see above) |
@@ -159,7 +160,7 @@ After any bounce the hook snaps toward the nearest treasure ahead, so bank shots
 |---|---|---|
 | Magnetron | Magnetic Hook, Lodestone Core, Orbiting Pebbles, Magnet Ring (trinket), ... | The magnet pulls medium gold too, not just small (never gems, chests, pots, creatures or rocks) and reaches further (up to 80 px) |
 | Demolitionist | Dynamite, Detonator, Blasting Cap, Special Delivery, ... | Explosions are 30% bigger; every blast that destroys a rock leaves 2 nuggets behind |
-| Beastmaster | Mole Companion, Pebble the Golem, Snake Charmer, Mimic Pup, Magpie, Pack Mule, Beast Whistle (trinket), Golden Goose (trinket), ... | Creatures move 50% slower and are worth double, and companions work twice as fast (the magpie fetches two nuggets, the mule pulls twice as many loads) |
+| Beastmaster | Mole Companion, Mole Sapper, Pebble the Golem, Snake Charmer, Mimic Pup, Magpie, Pack Mule, Beast Whistle (trinket), Golden Goose (trinket), ... | Creatures move 50% slower and are worth double, and companions work twice as fast (the magpie fetches two nuggets, the mule pulls twice as many loads) |
 | Tycoon | Midas Touch, Greedy Gut, Tithe Shrine, Coin Fountain, Gold Rush, Jackpot Bell, Scrap Baron, ... | Every $1,000 earned in a level adds 2 s to the clock |
 | Chronomancer | Overtime, Time Freeze, Leech Line, Hourglass Sand, Old Camera, Miner's Watch, Hourglass of Ages, ... | The timer stops while the hook is reeling in treasure |
 | Superconductor | Static Charge, Gem Spark, Storm Cloud, Dynamo, Thunderbolt, Storm in a Bottle (trinket) | Lightning leaps on to the nearest other treasure within 120 px and pulls it in too, once a throw |
@@ -177,7 +178,7 @@ Every enhancement and trinket has a grade for how much it helps a run: **SS**, *
 |---|---|---|---|
 | **SS** | Bore Drill, Phoenix, Black Hole, Phase Hook, Midas Claw, Gravity Well, Lucky Seven, Lead Line | 5% | 14% |
 | **S** | Sandworm, Orbiting Pebbles, Storm Cloud, Thunderbolt, Precision, Time Freeze, Smelter, Mimic Pup, Ricochet Hook, Family Heirloom, Hourglass Sand, Leech Line, Seismograph, Mole Companion | 14% | 36% |
-| **A** | Static Charge, Kraken Tentacle, Gambler's Coin, Greedy Gut, Sandstone, Heavy Duty, Gem Spark, Dynamo, Gold Rush, Magnetic Hook, Chain Hook, Serpentine Line, Interest, Mixed Bag, Deep Diver, Double Hook, Special Delivery, Lucky Strike, Midas Touch, Quick Reel, Overtime, Scrap Baron, Pack Mule, Alchemist's Touch | 31% | 67% |
+| **A** | Static Charge, Kraken Tentacle, Gambler's Coin, Greedy Gut, Sandstone, Heavy Duty, Gem Spark, Dynamo, Gold Rush, Magnetic Hook, Chain Hook, Serpentine Line, Interest, Mixed Bag, Deep Diver, Double Hook, Special Delivery, Lucky Strike, Midas Touch, Quick Reel, Overtime, Scrap Baron, Mole Sapper, Pack Mule, Alchemist's Touch | 31% | 67% |
 | **B** | Pact of Echoes, Rush Hour, Hot Streak, Safety Net, Snake Charmer, Coin Fountain, Prism Claw, Treasure Map, Lodestone Core, Tithe Shrine, Handbrake, Blasting Cap, Pickaxe Throw, Pebble the Golem, Turbo Reel, Magpie, Echo Grab, Bounty Board, Knockout Coin, Pinball Claw, Detonator, Demolition Expert, Crystal Garden, Gold Rain Totem, Crit Cascade, Jackpot Bell, Dynamite | 50% | 88% |
 
 | Grade | Trinkets, strongest first | Chance per trinket |
@@ -196,6 +197,7 @@ Every enhancement and trinket has a grade for how much it helps a run: **SS**, *
 - **Judged by hand**, because the bot can't play them properly: Tithe Shrine, Dynamite Belt, Smelling Salts, Loose Change, Insurance Policy, and what the Handbrake is worth beyond two well-aimed throws. Family Heirloom, Greedy Gut, Scrap Baron and Lead Line rest on an assumed average effect. Transformations have no grade: you can't be offered one.
 - **B doesn't mean bad:** Jackpot Bell, Crit Cascade and Demolition Expert earn next to nothing on their own and a lot in the right build, and Blasting Cap, Pickaxe Throw, Snake Boots and Loose Change are what you want against a certain boss.
 - **Special Delivery and the Seismograph** were measured on 160 maps, with a simple and a planning player. Kegs that end the throw like a TNT barrel earned nothing (+1%): the throw that sets one off is a throw without a catch. With the hook flying through them, and gold left behind, they bring about +7% (and +9% on top of a Demolitionist build). An earthquake of 80 px brings +4%, 100 px +8%, 120 px (this one) +11%; Time Freeze brings +14%.
+- **Mole Sapper**, on 160 maps: pushing 80 px every 8 seconds brings +4%, 120 px (this one) +9%, and 80 px every 4 seconds would bring +13%.
 - **Pact of Echoes** brings no money itself: one more card to choose from is worth about 12% over a whole run if you take it at the start, and 4% if you take it late.
 - **The ten newest at the time** (Safety Net, Mixed Bag, Gambler's Coin, Sandstone, Pack Mule, Handbrake, Magpie, Deep Diver, Skeleton Key, Insurance Policy) were measured on 240 maps, Sandstone and Pack Mule on 480. The Dynamite Belt went from A to B when only one active could be carried: it used to fill up all of them.
 - **What changed:** before, almost everything was equally likely (an SS item came up on 11% of cards from level 4 on, and Rock Hammer was a common trinket). Taking the strongest of three cards every time, the upgrades of a whole run now add up to about 8% less.
@@ -603,7 +605,7 @@ The world is 1872 × 1053 game units (backend `level_engine.py` and frontend `co
 | Clay pot | $20–$250 | Random coins, light |
 | Crystal cluster | 3 × $300 | Shatters into 3 shards when hooked, from level 2 |
 | Mole | $40 | Moves back and forth, from level 2 |
-| Diamond Mole | $650 | A mole carrying a diamond; rarer, from level 3 |
+| Diamond Mole | $650 | A mole carrying a diamond; rarer, from level 3. It counts as a gem for everything that's about gems (Gem Pouch, Gem Spark, Storm in a Bottle, Prism Claw, Echo Grab), and as either of the two in a Mixed Bag |
 | Golden Scarab | $500 | Small, fast, zig-zags; rare, from level 3 |
 | Snake | – | Bites: the hook comes back empty and you lose 4 s, from level 2 |
 | Boulder | $150 | Needs Heavy Duty, from level 3 |

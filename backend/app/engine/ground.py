@@ -18,6 +18,11 @@ PER_WEIGHT = 0.2
 QUAKE_STEPS = 12
 #: Treasure rises no higher than this below the top of the ground, px.
 QUAKE_TOP = 26
+#: What the Mole Sapper digs out. It never pushes anything closer to the winch than this, px.
+SAPPED = frozenset({"gold", "gem", "chest", "pot", "crystal"})
+SAPPER_STOPS = 230
+#: With something in the way it goes on until it's past it, this much further at most, px.
+SAPPER_DETOUR = 90
 
 
 def is_loose_rock(item: FieldItem, by_id: dict[str, Mineral]) -> bool:
@@ -79,6 +84,8 @@ def barrel_spots(items: Sequence[FieldItem], by_id: dict[str, Mineral], count: i
         x, y = best
         rocks = [r for r in rocks if math.hypot(r.x - x, r.y - y) > blast + r.radius]
     return spots
+
+
 def quake(items: Sequence[FieldItem], by_id: dict[str, Mineral], rise: float, sink: float) -> list[FieldItem]:
     """The ground shakes: treasure rises by up to `rise` px and rocks sink by up to `sink`, as far as there's room.
     Moves the items and returns the ones that moved. Creatures, and what's on the hook, stay."""
@@ -107,3 +114,21 @@ def quake(items: Sequence[FieldItem], by_id: dict[str, Mineral], rise: float, si
     for item in sorted(stuck, key=lambda i: i.y):
         shift(item, -rise, lambda y, top=FIELD_AREA.top + QUAKE_TOP: y >= top)
     return moved
+
+
+def push(item: FieldItem, items: Sequence[FieldItem], by_id: dict[str, Mineral], far: float) -> bool:
+    """The Mole Sapper heaves a treasure `far` px straight toward the winch, so you still aim where you aimed. With
+    something in the way it stops before it, or else goes on until it's past it. False: there's no room for it."""
+    if by_id[item.mineral_id].category not in SAPPED or item.motion or item.hooked or item.petrified:
+        return False
+    others = [o for o in items if o is not item and not o.hooked]
+    dx, dy = HOOK_X - item.x, HOOK_Y - item.y
+    away = math.hypot(dx, dy)
+    short = [far * (1 - k / 6) for k in range(5)]
+    past = [far + SAPPER_DETOUR * k / 9 for k in range(1, 10)]
+    for by in (*short, *past):
+        x, y = item.x + dx * by / away, item.y + dy * by / away
+        if away - by >= SAPPER_STOPS and _fits(x, y, item.radius, others, gap=3):
+            item.x, item.y = x, y
+            return True
+    return False

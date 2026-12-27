@@ -11,9 +11,13 @@ const HEAD_START = 6;
 /** The backend's limit per level (twice that for a Beastmaster). */
 const JOBS_PER_LEVEL = 10;
 /** Where each one hangs out on the surface, x. */
-const HOME = { mole: 735, golem: 640, goose: 1230, pup: 1112, cloud: 1130, mule: 600 };
+const HOME = { mole: 735, sapper: 530, golem: 640, goose: 1230, pup: 1112, cloud: 1130, mule: 600 };
 const WANDER = { golem: [540, 760], goose: [1165, 1390] } as const;
 const DIG_SPEED = 520;
+/** The sapper: seconds between its jobs (the way there and back included), how long it heaves at something, and its pace underground. */
+const SAPPER_EVERY = 8;
+const HEAVING = 1.05;
+const SAPPER_SPEED = 720;
 /** The pup is after a bone, so it's quicker. */
 const PUP_SPEED = 640;
 /** Its first bone comes this many seconds sooner. */
@@ -61,6 +65,10 @@ export interface CompanionWork<T extends Target> {
   dropped(item: T): void;
   /** Still lying there? */
   isThere(item: T): boolean;
+  /** What the sapper would dig out, where it gets its shovel under it, and: heave! */
+  treasure(): T | null;
+  behind(item: T): { x: number; y: number };
+  heave(item: T): void;
   /** The mole has it: off the field with it. Returns its picture, which the mole carries home. */
   take(item: T): Phaser.GameObjects.Image | undefined;
   /** The mole is home with it. */
@@ -78,6 +86,7 @@ export interface CompanionWork<T extends Target> {
 
 export interface CompanionCrew {
   mole: boolean;
+  sapper: boolean;
   golem: boolean;
   goose: boolean;
   pup: boolean;
@@ -117,10 +126,16 @@ class Shift {
     this.wait = 0;
     this.done++;
   }
+
+  /** Time that counts while it's out. */
+  pass(dt: number, pace: number): void {
+    this.wait += dt * pace;
+  }
 }
 
 /**
- * The animals (and one stone golem, and some weather) that help out: a mole that fetches nuggets, a little golem
+ * The animals (and one stone golem, and some weather) that help out: a mole that fetches nuggets, one with a
+ * shovel that pushes treasure closer, a little golem
  * that stomps rocks, a goose that lays golden eggs, a chest pup that eats rocks, a storm cloud that strikes
  * treasure, a mule that pulls at the rope and a magpie that turns a miss into a nugget. They live on the
  * surface, or just above it.
@@ -128,6 +143,7 @@ class Shift {
 export class Companions<T extends Target> {
   private time = 0;
   private mole: Mole<T> | null = null;
+  private sapper: Sapper<T> | null = null;
   private golem: LittleGolem<T> | null = null;
   private goose: Goose | null = null;
   private pup: ChestPup<T> | null = null;
@@ -143,9 +159,9 @@ export class Companions<T extends Target> {
     private readonly work: CompanionWork<T>,
   ) {}
 
-  /** Someone is in the middle of a job: the mole is underground, the golem has a rock in mind, an egg is on its way, the magpie is out. */
+  /** Someone is in the middle of a job: the moles are underground, the golem has a rock in mind, an egg is on its way, the magpie is out. */
   get busy(): boolean {
-    return !!(this.mole?.busy || this.golem?.busy || this.goose?.busy || this.magpie?.busy);
+    return !!(this.mole?.busy || this.sapper?.busy || this.golem?.busy || this.goose?.busy || this.magpie?.busy);
   }
 
   update(dt: number, crew: CompanionCrew): void {
@@ -155,6 +171,7 @@ export class Companions<T extends Target> {
     const pace = crew.lastJob ? 0 : crew.pace;
     const quick = crew.lastJob ? dt * HURRY : dt;
     if (crew.mole) (this.mole ??= new Mole(scene, ground, depths, effects, work)).update(quick, this.time, pace);
+    if (crew.sapper) (this.sapper ??= new Sapper(scene, ground, depths, effects, work)).update(quick, this.time, pace);
     if (crew.golem) (this.golem ??= new LittleGolem(scene, ground, depths.surface, effects, work)).update(quick, this.time, pace);
     if (crew.goose) (this.goose ??= new Goose(scene, ground, depths.surface)).update(dt, this.time);
     if (crew.pup) (this.pup ??= new ChestPup(scene, ground, depths, effects, work, crew.boneEvery)).update(dt, this.time, crew.boneEvery > 0 ? pace : 0);
@@ -180,6 +197,18 @@ export class Companions<T extends Target> {
   }
 }
 
+/** What a digger does down there. */
+interface Digging<T extends Target> {
+  find(): T | null;
+  isThere(item: T): boolean;
+  /** It has it: the picture to carry home (none: it comes home without). */
+  take(item: T): Phaser.GameObjects.Image | undefined;
+  home(item: T, loot: Phaser.GameObjects.Image): void;
+  /** Where to dig to, and how long to stay there (not said: to the thing itself, and straight back). One that stays has its next job due by the clock. */
+  spot?(item: T): { x: number; y: number };
+  stay?: number;
+}
+
 /** An animal that digs its way down to something in the ground and brings it home. */
 class Digger<T extends Target> {
   x: number;
@@ -187,8 +216,9 @@ class Digger<T extends Target> {
   /** Which way it's digging. */
   left = false;
   tilt = 0;
-  private state: "home" | "out" | "back" = "home";
+  private state: "home" | "out" | "there" | "back" = "home";
   private target: T | null = null;
+  private staying = 0;
   private loot: Phaser.GameObjects.Image | undefined;
   private crumbs = 0;
 
@@ -199,7 +229,7 @@ class Digger<T extends Target> {
     private readonly underground: number,
     private readonly effects: Effects,
     private readonly shift: Shift,
-    private readonly job: { find(): T | null; isThere(item: T): boolean; take(item: T): Phaser.GameObjects.Image | undefined; home(item: T, loot: Phaser.GameObjects.Image): void },
+    private readonly job: Digging<T>,
   ) {
     this.x = home;
     this.y = ground;
@@ -207,6 +237,11 @@ class Digger<T extends Target> {
 
   get busy(): boolean {
     return this.state !== "home";
+  }
+
+  /** How far along its work it is, 0 to 1 (null: it's not at it). */
+  get working(): number | null {
+    return this.state === "there" && this.job.stay ? 1 - this.staying / this.job.stay : null;
   }
 
   /** Whether it's just going in or coming out. */
@@ -224,7 +259,9 @@ class Digger<T extends Target> {
       this.state = "out";
       this.effects.dust(this.x, this.ground, 0x8d6e63, 14);
     }
-    const goal = this.state === "out" && this.target ? this.target : { x: this.home, y: this.ground };
+    if (this.job.stay) this.shift.pass(dt, pace);
+    if (this.state === "there") return this.stayThere(dt);
+    const goal = this.state === "out" && this.target ? (this.job.spot?.(this.target) ?? this.target) : { x: this.home, y: this.ground };
     const dx = goal.x - this.x;
     const dy = goal.y - this.y;
     const far = Math.hypot(dx, dy);
@@ -250,6 +287,21 @@ class Digger<T extends Target> {
     return true;
   }
 
+  /** At work: it stays with the thing, wherever that goes. */
+  private stayThere(dt: number): boolean {
+    this.staying -= dt;
+    if (!this.target || this.staying <= 0 || !this.job.isThere(this.target)) {
+      this.state = "back";
+      return true;
+    }
+    const spot = this.job.spot?.(this.target) ?? this.target;
+    this.x = spot.x;
+    this.y = spot.y;
+    this.left = this.target.x < spot.x;
+    this.tilt = Math.atan2(this.target.y - spot.y, Math.abs(this.target.x - spot.x) + 0.01) * 0.8;
+    return true;
+  }
+
   /** Its body while it digs. */
   pose(body: Phaser.GameObjects.Image, time: number): void {
     body.setDepth(this.underground).setPosition(this.x, this.y + 12).setFlipX(this.left).setRotation(this.left ? -this.tilt : this.tilt);
@@ -270,7 +322,8 @@ class Digger<T extends Target> {
       this.target = this.job.find();
       if (this.target) return;
     }
-    this.state = "back";
+    this.state = this.target && this.job.stay ? "there" : "back";
+    this.staying = this.job.stay ?? 0;
     if (!this.target) return;
     this.loot = this.job.take(this.target);
     this.effects.burst(this.x, this.y, 0xffe082, 5);
@@ -309,6 +362,61 @@ class Mole<T extends Target> {
     if (away) return this.digger.pose(this.body, time);
     this.body.setPosition(HOME.mole, this.ground + 1).setRotation(0).setFlipX(false).setDepth(this.depths.surface);
     this.body.setScale(K * (1 + 0.02 * Math.sin(time * 4)), K * (1 - 0.03 * Math.sin(time * 4)));
+  }
+}
+
+/** The mole with the shovel: it digs its way under a treasure, and heaves. */
+class Sapper<T extends Target> {
+  private readonly body: Phaser.GameObjects.Image;
+  private readonly shovel: Phaser.GameObjects.Image;
+  private readonly heap: Phaser.GameObjects.Image;
+  private readonly digger: Digger<T>;
+
+  constructor(
+    scene: Phaser.Scene,
+    private readonly ground: number,
+    private readonly depths: { surface: number; underground: number },
+    effects: Effects,
+    work: CompanionWork<T>,
+  ) {
+    this.body = companionPart(scene, "sapperBody").setDepth(depths.surface);
+    this.shovel = companionPart(scene, "sapperShovel").setDepth(depths.surface + 0.02);
+    this.heap = companionPart(scene, "sapperDigging").setDepth(depths.surface + 0.01).setVisible(false);
+    this.digger = new Digger<T>(HOME.sapper, ground, SAPPER_SPEED, depths.underground, effects, new Shift(SAPPER_EVERY, 5), {
+      find: () => work.treasure(),
+      isThere: (item) => work.isThere(item),
+      spot: (item) => work.behind(item),
+      stay: HEAVING,
+      take: (item) => {
+        work.heave(item);
+        return undefined;
+      },
+      home: () => undefined,
+    });
+  }
+
+  get busy(): boolean {
+    return this.digger.busy;
+  }
+
+  update(dt: number, time: number, pace: number): void {
+    const { digger, body, shovel } = this;
+    const away = digger.update(dt, time, pace);
+    this.heap.setVisible(away && digger.busy && digger.atSurface).setPosition(digger.x, this.ground + 2);
+    if (away) digger.pose(body, time);
+    else {
+      body.setPosition(HOME.sapper, this.ground + 1).setRotation(0).setFlipX(false).setDepth(this.depths.surface);
+      body.setScale(K * (1 + 0.02 * Math.sin(time * 4 + 1)), K * (1 - 0.03 * Math.sin(time * 4 + 1)));
+    }
+    // The shovel: over the shoulder at home, out in front underground, and under the treasure it heaves at
+    const side = body.flipX ? -1 : 1;
+    const at = digger.working;
+    const heave = at === null ? 0 : Math.sin(Math.min(1, at * 1.6) * Math.PI);
+    const lean = away ? 1.15 - 0.95 * heave + (at === null ? 0.35 * Math.sin(time * 16) : 0) : -0.42 + 0.03 * Math.sin(time * 4 + 1);
+    const turn = body.rotation;
+    const [dx, dy] = away ? [15 * side, -13 - 6 * heave] : [3 * side, -11];
+    shovel.setPosition(body.x + dx * Math.cos(turn) - dy * Math.sin(turn), body.y + dx * Math.sin(turn) + dy * Math.cos(turn));
+    shovel.setRotation(turn + side * lean).setDepth(body.depth + 0.02);
   }
 }
 

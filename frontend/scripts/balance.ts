@@ -20,7 +20,7 @@ import { Hook, type Grabbable } from "../src/entities/Hook";
 import { applyModifiers, DEFAULT_HOOK_PARAMS, type HookParams } from "../src/game/hookParams";
 import { GAME_HEIGHT, GAME_WIDTH } from "../src/config";
 import { HOOK_ORIGIN } from "../src/game/layout";
-import { bestAround, boltPath, leapFrom, MAX_PULLS, nearestFirst, underCloud } from "../src/game/lightning";
+import { bestAround, boltPath, isGem, leapFrom, MAX_PULLS, nearestFirst, underCloud } from "../src/game/lightning";
 import { motionAt } from "../src/game/motion";
 import type { FieldItem, HookModifiers, Mineral } from "../src/game/types";
 
@@ -149,7 +149,7 @@ function money(item: SimItem, run: RunEffects): number {
   if (m.category === "explosive" || m.category === "hazard" || m.category === "crystal") return 0;
   let base = m.category === "chest" ? item.value * CHEST_GOLD_SHARE : item.value;
   if (m.category === "rock" && run.rock_value_per_weight > 0) base = Math.max(base, run.rock_value_per_weight * item.weight);
-  const gem = m.category === "gem" || m.holds_gem ? run.gem_value : 0;
+  const gem = isGem(m) ? run.gem_value : 0;
   return base * (1 + run.value_mult + gem) * (1 + run.crit_chance * (1 + run.crit_mult)) * (1 - run.loot_eaten) * (1 - run.swallow_chance);
 }
 
@@ -211,9 +211,9 @@ function frame(
   }
   if (gone.size) field.items = field.items.filter((i) => !gone.has(i));
   if (added.length) field.items = [...field.items, ...added];
-  const gem = ev.grabbed.find((i) => i.mineral.category === "gem");
+  const gem = ev.grabbed.find((i) => isGem(i.mineral));
   if (gem && run.gem_lightning > 0 && !now.gemJumped) {
-    const [next] = pullable(gem, hook, field).filter((i) => i.mineral.category === "gem");
+    const [next] = pullable(gem, hook, field).filter((i) => isGem(i.mineral));
     if (next && Math.hypot(next.x - gem.x, next.y - gem.y) <= run.gem_lightning) now.gemJumped = pullIn(next, hook, field, run, now);
   }
   return { money: ev.delivered.reduce((sum, i) => sum + money(i, run), 0), weight: ev.delivered.reduce((sum, i) => sum + i.weight, 0), penalty, shattered, grabbed: ev.grabbed };
@@ -381,7 +381,7 @@ function playLevel(build: Build, level: Level): { money: number; throws: number;
     const now: Throw = { pulled: 0, gemJumped: false, conducted: false };
     if (throws === 1 && run.opening_bolts > 0) {
       const near = pullable(ORIGIN, hook, field);
-      pullIn(near.find((i) => i.mineral.category === "gem") ?? near[0], hook, field, run, now);
+      pullIn(near.find((i) => isGem(i.mineral)) ?? near[0], hook, field, run, now);
     }
     if (pending) {
       const [first] = pullable(ORIGIN, hook, field);
@@ -404,7 +404,7 @@ function playLevel(build: Build, level: Level): { money: number; throws: number;
       t += DT + r.penalty;
       // Echo Grab: something precious may leave a copy behind (the bot doesn't count on it)
       for (const { mineral, id, mineral_id, x, y, radius, weight, value } of r.grabbed) {
-        const precious = mineral.category === "gem" || mineral.category === "chest" || (mineral.value >= input.high_value && mineral.category !== "crystal");
+        const precious = isGem(mineral) || mineral.category === "chest" || (mineral.value >= input.high_value && mineral.category !== "crystal");
         if (run.echo_chance > 0 && precious && rand() < run.echo_chance) field.items = [...field.items, ...toSimItems([{ id: -100 - id, mineral_id, x, y, radius, weight, value, motion: null } as FieldItem])];
       }
       if (earned >= level.quota && toQuota === Infinity) toQuota = t;

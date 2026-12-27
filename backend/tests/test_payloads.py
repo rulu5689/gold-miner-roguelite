@@ -161,6 +161,16 @@ def test_prism_claw_boosts_the_nearest_gold_when_grabbing_a_gem():
     assert next(o for o in run.items if o.id == 4).value == base
 
 
+def test_a_diamond_mole_is_a_gem_for_prism_claw_and_echo_grab():
+    nuggets = [item(i, "gold_small", 500 + 40 * i, 500) for i in range(1, 4)]
+    run = make_run([item(0, "mole_diamond", 500, 500), *nuggets], {"prism_claw": 1})
+    assert set(game_engine.grab(run, 0, content).boosted) == {1, 2, 3}
+    run = make_run([item(0, "mole", 500, 500), *nuggets], {"prism_claw": 1})
+    assert game_engine.grab(run, 0, content).boosted == {}
+    mole = content.minerals_by_id["mole_diamond"]
+    assert game_engine.is_high_value(item(0, "mole_diamond", 0, 0), mole.model_copy(update={"value": 1}))
+
+
 def test_lodestone_reaches_the_hook_modifiers():
     run = make_run([], {"lodestone_core": 1})
     assert run.hook.lodestone_radius == fx("lodestone_core").lodestone_radius

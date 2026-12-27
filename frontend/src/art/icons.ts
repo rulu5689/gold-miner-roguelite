@@ -221,6 +221,13 @@ const ENHANCEMENTS: Record<string, Draw> = {
     shape(ctx, "M-19 26 Q-8 15 0 15 Q9 15 19 26 Z", ramp(ctx, 0, 15, 0, 26, "#ffe59a", "#d99a2e"), 2.2);
     clock(ctx, 16, -10, 11);
   },
+  mole_sapper: (ctx) => {
+    // Heave! A nugget on its way up
+    speedLines(ctx, 12, 14, 17, 25);
+    at(ctx, 4, 10, 1.05, 0.42, () => COMPANION_ART.sapperShovel(ctx));
+    nugget(ctx, 17, -19, 8);
+    at(ctx, -9, 24, 1.2, 0, () => COMPANION_ART.sapperBody(ctx));
+  },
   mole_companion: (ctx) => at(ctx, -4, 21, 1.28, 0, () => COMPANION_ART.moleBody(ctx)),
   smelter: (ctx) => {
     // A brick furnace, gold running out

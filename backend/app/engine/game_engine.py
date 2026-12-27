@@ -125,6 +125,8 @@ class BlastResult:
     destroyed: list[int]
     spawned: list[FieldItem]
     paid: int = 0
+    #: Mole Sapper: where the treasure is now.
+    moved: tuple[float, float] | None = None
 
 
 @dataclass
@@ -315,7 +317,7 @@ def grab(run: RunState, item_id: int, content: GameContent, boss_at: float | Non
         motion = item.motion.model_copy(update={"phase": item.motion.phase + math.pi}) if item.motion else None
         result.spawned += _spawn(run, content, item.mineral_id, [(item.x, item.y)], motion=motion, value=item.value)
         result.echoed = True
-    if mineral.category == "gem" and e.prism_boost > 0:
+    if mineral.is_gem and e.prism_boost > 0:
         nuggets = sorted(
             (o for o in run.items if o is not item and content.minerals_by_id[o.mineral_id].category == "gold"),
             key=lambda o: math.hypot(o.x - item.x, o.y - item.y),
@@ -348,7 +350,7 @@ def is_high_value(item: FieldItem, mineral: Mineral) -> bool:
     """A gem (gold turned into one included), a chest, or another find worth a lot. Not a boss's heart."""
     if item.petrified or mineral.category == "boss":
         return False
-    return item.transmuted or mineral.category in ("gem", "chest") or mineral.value >= HIGH_VALUE
+    return item.transmuted or mineral.is_gem or mineral.category == "chest" or mineral.value >= HIGH_VALUE
 
 
 def collect_item(
@@ -392,7 +394,9 @@ def collect_item(
         result.bounty = True
         result.add_bonus(int(e.bounty), "Bounty")
     if e.mixed_bag > 0 and category != "boss":
-        _mix(run, category, result)
+        # A Diamond Mole is a creature and a gem: it counts as the one that isn't in the bag yet (or is there the longest)
+        ways = [category, "gem"] if mineral.holds_gem else [category]
+        _mix(run, min(ways, key=lambda kind: run.kinds.index(kind) if kind in run.kinds else -1), result)
 
     if mineral.category == "chest":
         trinket = _roll_chest_trinket(run, item, content)
@@ -462,7 +466,7 @@ def _worth(run: RunState, item: FieldItem, mineral: Mineral, time_left: float | 
         base *= 1 + e.rock_value
     if category == "rock" and run.rock_value_per_weight > 0:
         base = max(base, round(run.rock_value_per_weight * mineral.weight))  # Sandstone is lighter, but pays the same
-    gem = mineral.category == "gem" or mineral.holds_gem or item.transmuted
+    gem = mineral.is_gem or item.transmuted
     extra = e.gem_value if gem else 0
     if category == "creature":
         extra += e.creature_value
@@ -632,11 +636,12 @@ def drill_item(run: RunState, item_id: int, content: GameContent, boss_at: float
 def companion(run: RunState, who: str, item_id: int, content: GameContent) -> BlastResult:
     """A companion got to work on an item the hook doesn't have: the mole and the magpie bring a small nugget
     home (it pays what it's worth, and doesn't count as a haul), the golem stomps a rock and leaves a nugget,
-    and the mimic pup runs off with a loose bone of King Rex's (to chew on: it pays nothing)."""
+    the mimic pup runs off with a loose bone of King Rex's (to chew on: it pays nothing), and the sapper heaves a
+    treasure closer to the winch (never in a boss fight: what lies there is part of the fight)."""
     item = _find_item(run, item_id)
     mineral = content.minerals_by_id[item.mineral_id]
     e = run.effects
-    if {"mole": e.mole, "magpie": e.magpie, "golem": e.golem, "pup": e.fetch_bones}[who] <= 0:
+    if {"mole": e.mole, "magpie": e.magpie, "golem": e.golem, "pup": e.fetch_bones, "sapper": e.sapper}[who] <= 0:
         raise GameRuleError(f"No {who} on this run")
     used = run.companion_uses.get(who, 0)
     if used >= COMPANION_USES * (1 + e.companion_speed):
@@ -649,7 +654,12 @@ def companion(run: RunState, who: str, item_id: int, content: GameContent) -> Bl
         raise GameRuleError("The golem only stomps loose rocks")
     if who == "pup" and not fossil.is_loose_bone(run, item):
         raise GameRuleError("The pup only wants loose bones")
+    if who == "sapper" and (run.boss or mineral.category not in ground.SAPPED):
+        raise GameRuleError("The sapper only digs out treasure that lies still")
     run.companion_uses[who] = used + 1
+    if who == "sapper":
+        moved = ground.push(item, run.items, content.minerals_by_id, e.sapper)
+        return BlastResult(destroyed=[], spawned=[], moved=(item.x, item.y) if moved else None)
     run.items.remove(item)
     if who == "golem":
         return BlastResult(destroyed=[item.id], spawned=_spawn(run, content, NUGGET, [(item.x, item.y)]))

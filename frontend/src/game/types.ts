@@ -15,6 +15,8 @@ export interface Mineral {
   spawn_weight: number;
   min_level: number;
   explosion_radius: number | null;
+  /** A mole with a gem in its paws: it counts as a gem for everything that's about gems. */
+  holds_gem: boolean;
   /** Any hook flies straight through it (a powder keg bursts). */
   brittle: boolean;
   crit_bonus: number;
@@ -127,6 +129,8 @@ export interface Effects {
   creature_slow: number;
   creature_value: number;
   mole: number;
+  /** Mole Sapper: px a treasure is pushed toward the winch. */
+  sapper: number;
   golem: number;
   storm_cloud: number;
   goose_every: number;
@@ -580,11 +584,13 @@ export interface UseActiveResult {
 
 /** What a companion did: the mole's or magpie's nugget paid `value`, the golem left `spawned` behind, the pup has a bone to chew on. */
 export interface CompanionResult {
-  who: "mole" | "magpie" | "golem" | "pup";
+  who: "mole" | "magpie" | "golem" | "pup" | "sapper";
   item_id: number;
   value: number;
   money: number;
   spawned: FieldItem[];
+  /** Where the sapper left the treasure (null: there was no room). */
+  moved: [number, number] | null;
 }
 
 export interface LevelResult {

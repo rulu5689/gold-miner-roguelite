@@ -1,4 +1,4 @@
-import type { FieldItem } from "./types";
+import type { FieldItem, Mineral } from "./types";
 
 type Spot = { x: number; y: number };
 
@@ -10,6 +10,11 @@ export const DYNAMO_REACH = 200;
 const UNDER = 170;
 /** Half the width of a Thunderbolt's path, px. */
 const BOLT_RADIUS = 9;
+
+/** What every effect about gems means by one: a cut gem, or a mole with one in its paws (the backend's `is_gem`). */
+export function isGem(mineral: Pick<Mineral, "category" | "holds_gem">): boolean {
+  return mineral.category === "gem" || mineral.holds_gem;
+}
 
 /** What a cloud at `x` strikes: the first thing below it, or else the nearest to either side. */
 export function underCloud<T extends Spot>(x: number, items: readonly T[]): T | null {

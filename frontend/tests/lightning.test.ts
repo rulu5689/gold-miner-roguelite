@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bestAround, boltPath, DYNAMO_REACH, leapFrom, nearestFirst, underCloud } from "../src/game/lightning";
+import { bestAround, boltPath, DYNAMO_REACH, isGem, leapFrom, nearestFirst, underCloud } from "../src/game/lightning";
 
 const thing = (name: string, x: number, y: number, radius = 20) => ({ name, x, y, radius });
 type Thing = ReturnType<typeof thing>;
@@ -12,6 +12,13 @@ describe("the storm cloud", () => {
     expect(underCloud(600, field)?.name).toBe("deep");
     expect(underCloud(600, [])).toBeNull();
   });
+});
+
+it("a mole carrying a gem is a gem too; other moles and golden finds aren't", () => {
+  expect(isGem({ category: "gem", holds_gem: false })).toBe(true);
+  expect(isGem({ category: "creature", holds_gem: true })).toBe(true);
+  expect(isGem({ category: "creature", holds_gem: false })).toBe(false);
+  expect(isGem({ category: "gold", holds_gem: false })).toBe(false);
 });
 
 it("a full Dynamo pulls in the most valuable thing around the hook", () => {

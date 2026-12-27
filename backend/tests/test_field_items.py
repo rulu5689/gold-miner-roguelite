@@ -6,7 +6,7 @@ import pytest
 
 from app.engine import game_engine, ground
 from app.engine.game_engine import GameRuleError
-from app.engine.level_engine import FIELD_AREA, reachable
+from app.engine.level_engine import FIELD_AREA, HOOK_X, HOOK_Y, reachable
 from tests.test_game_engine import content, item, make_run
 
 
@@ -142,3 +142,68 @@ def test_a_quake_moves_nothing_in_a_boss_fight(level):
     before = [(i.x, i.y) for i in run.items]
     assert game_engine.use_active(run, "seismograph", content, boss_at=0).moved == {}
     assert [(i.x, i.y) for i in run.items] == before and run.active_charges["seismograph"] == 0
+
+
+# --- Mole Sapper ---------------------------------------------------------------------------------
+
+
+def dig(run, item_id):
+    return game_engine.companion(run, "sapper", item_id, content).moved
+
+
+def from_the_winch(x, y):
+    return math.hypot(x - HOOK_X, y - HOOK_Y), math.atan2(x - HOOK_X, y - HOOK_Y)
+
+
+def test_the_sapper_pushes_a_treasure_straight_toward_the_winch():
+    run = make_run([item(0, "gold_large", 1400, 800), item(1, "rock_large", 700, 500)], {"mole_sapper": 1})
+    far, aim = from_the_winch(1400, 800)
+    moved = dig(run, 0)
+    assert (run.items[0].x, run.items[0].y) == moved
+    assert from_the_winch(*moved) == pytest.approx((far - content.upgrades_by_id["mole_sapper"].effects.sapper, aim))
+
+
+def test_it_stops_before_what_is_in_the_way_and_then_goes_past_it():
+    def lying_behind_a_rock(gap):
+        rock = item(1, "rock_small", HOOK_X, 500)
+        return make_run([item(0, "ruby", HOOK_X, 500 + rock.radius + 11 + gap), rock], {"mole_sapper": 1})
+
+    run = lying_behind_a_rock(90)
+    assert 500 < dig(run, 0)[1] and apart(run, *run.items) >= 3
+    run = lying_behind_a_rock(20)
+    assert dig(run, 0)[1] < 500 and apart(run, *run.items) >= 3
+
+
+def test_it_leaves_alone_what_lies_close_and_whatever_is_not_treasure():
+    things = [item(0, "gold_small", HOOK_X, HOOK_Y + 240), item(1, "rock_small", 700, 700), item(2, "mole", 1200, 700), item(3, "tnt_barrel", 500, 800)]
+    run = make_run(things, {"mole_sapper": 1})
+    assert dig(run, 0) is None
+    for other in (1, 2, 3):
+        with pytest.raises(GameRuleError):
+            dig(run, other)
+
+
+@pytest.mark.parametrize("seed", range(8))
+@pytest.mark.parametrize("level", [4, 11, 18])
+def test_wherever_it_pushes_things_they_can_be_reached_and_touch_nothing(seed, level):
+    run = make_run(game_engine.new_field(seed, level, content), {"mole_sapper": 1})
+    gold = sorted((i for i in run.items if i.motion is None and content.minerals_by_id[i.mineral_id].category in ground.SAPPED), key=lambda i: -i.value)
+    pushed = 0
+    for treasure in gold[:9]:
+        before = (treasure.x, treasure.y)
+        if dig(run, treasure.id) is None:
+            assert (treasure.x, treasure.y) == before
+            continue
+        pushed += 1
+        assert reachable(treasure.x, treasure.y)
+        assert all(apart(run, treasure, other) >= 3 for other in run.items if other is not treasure)
+    assert pushed >= 5
+
+
+def test_the_sapper_rests_in_a_boss_fight_and_counts_as_a_beast():
+    run = boss_run(15, "seismograph")
+    run.effects.sapper = 120
+    loot = next(i for i in run.items if content.minerals_by_id[i.mineral_id].category == "gold")
+    with pytest.raises(GameRuleError):
+        dig(run, loot.id)
+    assert "mole_sapper" in next(t for t in content.transformations if t.id == "beastmaster").members

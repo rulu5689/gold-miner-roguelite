@@ -8,6 +8,7 @@ import { ART_SCALE, effectTextures, mineralTexture } from "../art/textures";
 import { Ambience } from "../components/ambience";
 import { Auras } from "../components/auras";
 import { Companions } from "../components/companions";
+import { beyond, Glides } from "../components/glide";
 import { HookView, type Lash } from "../components/hookView";
 import { MagnetView } from "../components/magnetView";
 import { Miner } from "../components/miner";
@@ -25,7 +26,7 @@ import { matchesFor, matchNote } from "../game/against";
 import { ACTIVE_KEY, canUseActive } from "../game/actives";
 import { canFinish, FINISH_KEY } from "../game/finish";
 import { meetingSpot } from "../game/lead";
-import { bestAround, boltPath, leapFrom, MAX_PULLS, nearestFirst, underCloud, type BoltPath } from "../game/lightning";
+import { bestAround, boltPath, isGem, leapFrom, MAX_PULLS, nearestFirst, underCloud, type BoltPath } from "../game/lightning";
 import { ARMS, firstRockInLine, golemArms, type Arm } from "../game/pickaxe";
 import { inBag } from "../game/trinkets";
 import { RequestLine } from "../game/requestLine";
@@ -146,7 +147,9 @@ const RUSH_SECONDS = 10;
 const LUCKY_EVERY = 7;
 /** Categories the lightning can pull (crystals would just shatter). */
 const LIFTABLE_TREASURE = new Set(["gold", "gem", "chest", "creature", "pot"]);
-const ONLY_GEMS = new Set(["gem"]);
+/** What the Mole Sapper digs out (it lies still), and how close to the winch he leaves it alone, px. */
+const SAPPED = new Set(["gold", "gem", "chest", "pot", "crystal"]);
+const SAPPER_LEAVES = 270;
 
 /**
  * Plays one level. The frontend handles the hook, collisions and drawing;
@@ -175,6 +178,10 @@ export class GameScene extends Phaser.Scene {
   private auras!: Auras;
   private companions!: Companions<HookItem>;
   private tremor!: Tremor;
+  /** Things on their way to a new place in the ground. */
+  private glides!: Glides<HookItem>;
+  /** Treasure the sapper couldn't move: no room. */
+  private wedged = new Set<number>();
   private show!: Spectacle;
   private ambience!: Ambience;
   /** The most a throw has carried so far (each one more gets a count). */
@@ -312,6 +319,7 @@ export class GameScene extends Phaser.Scene {
     this.hotNext = false;
     this.hotThrow = false;
     this.pendingLightning = this.gemJumped = this.conducted = this.dynamoSpent = false;
+    this.wedged.clear();
     this.pulled = 0;
     this.bottled = this.run.effects.opening_bolts > 0 && !this.run.first_haul_done;
     this.caught.clear();
@@ -392,11 +400,19 @@ export class GameScene extends Phaser.Scene {
     this.effects = new Effects(this, this.tracker.profile.settings);
     this.magnetView = new MagnetView(this, HOOK_DEPTH - 0.5, ITEM_DEPTH - 0.5, this.tracker.profile.settings);
     this.auras = new Auras(this, HOOK_DEPTH - 0.4, CREATURE_DEPTH - 0.5, this.tracker.profile.settings);
+    this.glides = new Glides<HookItem>(this, (item) => {
+      if (!this.field.includes(item)) return false;
+      this.sprites.get(item.id)?.setPosition(item.x, item.y);
+      return true;
+    });
     this.companions = new Companions(this, GROUND_Y, { surface: 9.5, underground: LIVE_DEPTH }, this.effects, {
       nugget: () => this.nearest((i) => i.mineral_id === "gold_small" && !i.petrified, (i) => Math.hypot(i.x - HOOK_ORIGIN.x, i.y - HOOK_ORIGIN.y)),
       rock: () => this.nearest((i) => this.isLooseRock(i), (i) => i.y),
       isThere: (item) => this.field.includes(item),
       take: (item) => this.carriedOff(item, "mole"),
+      treasure: () => this.buriedTreasure(),
+      behind: (item) => beyond(HOOK_ORIGIN, item, item.radius + 15),
+      heave: (item) => this.sapperHeaves(item),
       delivered: (item) => this.moleDelivers(item),
       stomp: (item) => this.golemStomps(item),
       bone: () => this.nearest((i) => this.isStray(i), (i) => Math.hypot(i.x - HOOK_ORIGIN.x, i.y - HOOK_ORIGIN.y)),
@@ -1430,9 +1446,9 @@ export class GameScene extends Phaser.Scene {
   // --- Lightning: every bolt pulls treasure in ------------------------------------------------
 
   /** Treasure that lightning can pull onto the hook, nearest first. */
-  private pullable(from: { x: number; y: number }, categories = LIFTABLE_TREASURE): HookItem[] {
+  private pullable(from: { x: number; y: number }): HookItem[] {
     const max = this.hook.params.maxLiftWeight;
-    return nearestFirst(from, this.withinReach, (item) => categories.has(this.mineral(item).category) && item.weight <= max);
+    return nearestFirst(from, this.withinReach, (item) => LIFTABLE_TREASURE.has(this.mineral(item).category) && item.weight <= max);
   }
 
   /** Superconductor: the treasure that a bolt which hit `struck` leaps on to. */
@@ -1485,8 +1501,8 @@ export class GameScene extends Phaser.Scene {
   /** Gem Spark: once a throw, a gem on the hook sends a bolt to the nearest other gem. */
   private jumpToGem(gem: HookItem): void {
     const reach = this.run.effects.gem_lightning;
-    if (reach <= 0 || this.gemJumped || this.photo || this.mineral(gem).category !== "gem") return;
-    const [next] = this.pullable(gem, ONLY_GEMS);
+    if (reach <= 0 || this.gemJumped || this.photo || !isGem(this.mineral(gem))) return;
+    const next = this.pullable(gem).find((item) => isGem(this.mineral(item)));
     if (!next || Math.hypot(next.x - gem.x, next.y - gem.y) > reach || !this.pullIn(next, () => gem)) return;
     this.gemJumped = true;
     sound.zap();
@@ -1522,8 +1538,8 @@ export class GameScene extends Phaser.Scene {
   /** Storm in a Bottle: on the first throw of a level, out it comes. */
   private uncork(): void {
     this.bottled = false;
-    const [gem] = this.pullable(HOOK_ORIGIN, ONLY_GEMS);
-    const target = gem ?? this.pullable(HOOK_ORIGIN)[0];
+    const near = this.pullable(HOOK_ORIGIN);
+    const target = near.find((item) => isGem(this.mineral(item))) ?? near[0];
     if (!target) return;
     const sky = { x: target.x + (Math.random() - 0.5) * 160, y: -30 };
     this.hud.hop("storm_bottle");
@@ -1855,7 +1871,7 @@ export class GameScene extends Phaser.Scene {
   private get crew() {
     const e = this.run.effects;
     const mule = e.mule_loads > 0 ? { left: this.mulesLeft, pulling: this.hook.hauled && this.hook.state === "reeling" } : null;
-    return { mule, magpie: e.magpie > 0, mole: e.mole > 0, golem: e.golem > 0, goose: e.goose_every > 0, pup: e.mimic_rocks > 0, cloud: e.storm_cloud, boneEvery: this.rex && !this.bossWon ? e.fetch_bones : 0, pace: 1 + e.companion_speed, lastJob: this.photo !== null && this.hook.state === "swinging" };
+    return { mule, magpie: e.magpie > 0, mole: e.mole > 0, sapper: e.sapper > 0, golem: e.golem > 0, goose: e.goose_every > 0, pup: e.mimic_rocks > 0, cloud: e.storm_cloud, boneEvery: this.rex && !this.bossWon ? e.fetch_bones : 0, pace: 1 + e.companion_speed, lastJob: this.photo !== null && this.hook.state === "swinging" };
   }
 
   private nearest(which: (item: HookItem) => boolean, distance: (item: HookItem) => number): HookItem | null {
@@ -1873,6 +1889,31 @@ export class GameScene extends Phaser.Scene {
   private isLooseRock(item: HookItem): boolean {
     const m = this.mineral(item);
     return m.category === "rock" && m.spawns;
+  }
+
+  /** What the Mole Sapper digs out next: the most valuable treasure the hook can lift, until it lies close to the winch. Nothing in a boss fight. */
+  private buriedTreasure(): HookItem | null {
+    if (this.run.boss) return null;
+    const most = this.hook.params.maxLiftWeight;
+    const far = (item: HookItem) => Math.hypot(item.x - HOOK_ORIGIN.x, item.y - HOOK_ORIGIN.y);
+    const deep = (item: HookItem) => !this.wedged.has(item.id) && !item.motion && !item.petrified && item.weight <= most && far(item) > SAPPER_LEAVES && SAPPED.has(this.mineral(item).category);
+    return this.nearest(deep, (item) => far(item) / 1e4 - item.value); // the most valuable, and of two alike the nearer
+  }
+
+  /** ...and up it goes, straight toward the winch. */
+  private sapperHeaves(item: HookItem): void {
+    sound.heave();
+    this.effects.dust(item.x, item.y + item.radius, 0x8d6e63, 10);
+    void this.send(() => this.api.companion(this.run.run_id, "sapper", item.id)).then(({ moved }) => {
+      if (!moved) {
+        this.wedged.add(item.id);
+        return;
+      }
+      const from = { x: item.x, y: item.y };
+      const [x, y] = moved;
+      this.glides.move(item, { x, y }, { duration: 620, ease: "Back.out", onDone: () => this.effects.sparkle(x, y) });
+      for (const k of [0.25, 0.5, 0.75]) this.time.delayedCall(260 * k, () => this.effects.dust(from.x + (x - from.x) * k, from.y + (y - from.y) * k, 0x8d6e63, 6));
+    });
   }
 
   /** The mole (or the magpie) reached a nugget: it's theirs now. */
@@ -2316,12 +2357,7 @@ export class GameScene extends Phaser.Scene {
   private settle(moved: Record<string, [number, number]>): void {
     for (const [id, [x, y]] of Object.entries(moved)) {
       const item = this.field.find((other) => other.id === Number(id));
-      if (!item) continue;
-      this.tremor.move(item, { x, y }, () => {
-        if (!this.field.includes(item)) return false;
-        this.sprites.get(item.id)?.setPosition(item.x, item.y);
-        return true;
-      });
+      if (item) this.tremor.move(item, { x, y }, this.glides);
     }
   }
 
@@ -2650,8 +2686,8 @@ export class GameScene extends Phaser.Scene {
   private trackBuild(): void {
     const held = [...Object.keys(this.run.upgrades).map((id) => this.upgradeDefs.get(id)), ...this.run.trinkets.map((id) => this.trinketDefs.get(id))];
     this.tracker.best("ss_items", held.filter((item) => item?.grade === "SS").length);
-    const { mule, magpie, mole, golem, goose, pup } = this.crew;
-    this.tracker.best("companions", [mule, magpie, mole, golem, goose, pup].filter(Boolean).length);
+    const { mule, magpie, mole, sapper, golem, goose, pup } = this.crew;
+    this.tracker.best("companions", [mule, magpie, mole, sapper, golem, goose, pup].filter(Boolean).length);
   }
 
   /** Stats for one collected item (called with the backend's answer). */

@@ -78,6 +78,7 @@ SUPPORTED_EFFECTS = frozenset(HookModifiers.model_fields) | {
     "creature_slow",
     "creature_value",
     "mole",
+    "sapper",
     "golem",
     "storm_cloud",
     "goose_every",

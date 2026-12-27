@@ -1,6 +1,7 @@
 import type Phaser from "phaser";
 import type { Effects } from "../art/effects";
 import { drawStars } from "./bossBody";
+import type { Glides } from "./glide";
 
 /** The wave runs through the ground this fast, px per millisecond. */
 const WAVE_SPEED = 1.15;
@@ -94,30 +95,16 @@ export class Tremor {
     }
   }
 
-  /**
-   * The wave reaches `item` and moves it to (x, y): treasure hops up, a rock drops with a thump.
-   * `follow` puts its picture where it is; it says false once someone took it.
-   */
-  move(item: Shaken, to: Shaken, follow: () => boolean): void {
+  /** The wave reaches `item` and moves it to (x, y): treasure hops up, a rock drops with a thump. */
+  move<T extends Shaken>(item: T, to: Shaken, glides: Glides<T>): void {
     const from = { x: item.x, y: item.y };
     const up = to.y < from.y;
-    this.scene.tweens.addCounter({
-      from: 0,
-      to: 1,
+    glides.move(item, to, {
       delay: Math.hypot(from.x - this.origin.x, from.y - this.origin.y) / WAVE_SPEED,
       duration: MOVE_MS,
       ease: up ? "Back.out" : "Bounce.out",
       onStart: () => this.effects.dust(from.x, from.y, 0x8d6e63, up ? 5 : 8),
-      onUpdate: (tween) => {
-        const t = tween.getValue() ?? 1;
-        const before = { x: item.x, y: item.y };
-        item.x = from.x + (to.x - from.x) * t;
-        item.y = from.y + (to.y - from.y) * t;
-        if (follow()) return;
-        [item.x, item.y] = [before.x, before.y]; // it's on its way up already
-        tween.stop();
-      },
-      onComplete: () => up && this.effects.sparkle(to.x, to.y),
+      onDone: () => up && this.effects.sparkle(to.x, to.y),
     });
   }
 }

@@ -200,7 +200,7 @@ def companion(run_id: str, body: CompanionRequest) -> CompanionResponse:
     result = game_engine.companion(run, body.who, body.item_id, game_content())
     store.save(run)
     return CompanionResponse(
-        who=body.who, item_id=body.item_id, value=result.paid, money=run.money, spawned=result.spawned
+        who=body.who, item_id=body.item_id, value=result.paid, money=run.money, spawned=result.spawned, moved=result.moved
     )
 
 

@@ -23,8 +23,10 @@ describe("companions in a photo finish", () => {
   let struck: number[];
   let from: number[];
   let out: boolean;
+  let gold: Thing[];
+  let heaved: number[];
   let companions: InstanceType<typeof Companions<Thing>>;
-  const crew = (lastJob: boolean) => ({ mole: true, golem: true, goose: false, pup: false, magpie: false, mule: null, cloud: 0, boneEvery: 0, pace: 1, lastJob });
+  const crew = (lastJob: boolean) => ({ mole: true, sapper: false, golem: true, goose: false, pup: false, magpie: false, mule: null, cloud: 0, boneEvery: 0, pace: 1, lastJob });
   const run = (seconds: number, lastJob: boolean) => {
     for (let t = 0; t < seconds; t += DT) companions.update(DT, crew(lastJob));
   };
@@ -40,11 +42,19 @@ describe("companions in a photo finish", () => {
     struck = [];
     from = [];
     out = true;
+    gold = [{ id: 41, x: 1300, y: 900 }];
+    heaved = [];
     const take = (list: Thing[], item: Thing) => void list.splice(list.indexOf(item), 1);
     companions = new Companions<Thing>({ tweens: stub, time: stub, add: stub } as never, GROUND, { surface: 9.5, underground: 7.6 }, stub as never, {
       nugget: () => nuggets[0] ?? null,
       rock: () => rocks[0] ?? null,
-      isThere: (item) => [nuggets, rocks, bones].some((list) => list.includes(item)),
+      treasure: () => gold[0] ?? null,
+      behind: (item) => ({ x: item.x, y: item.y + 40 }),
+      heave: (item) => {
+        heaved.push(item.id);
+        item.y -= 120;
+      },
+      isThere: (item) => [nuggets, rocks, bones, gold].some((list) => list.includes(item)),
       take: (item) => (take(nuggets, item), stub as never),
       delivered: (item) => home.push(item.id),
       nuggetNear: (spot) => [...nuggets].sort((a, b) => Math.hypot(a.x - spot.x, a.y - spot.y) - Math.hypot(b.x - spot.x, b.y - spot.y))[0] ?? null,
@@ -84,6 +94,29 @@ describe("companions in a photo finish", () => {
     };
     run(6.3, false);
     expect(until(true)).toBeLessThan(3);
+  });
+
+  const withSapper = (seconds: number, pace = 1, lastJob = false) => {
+    for (let t = 0; t < seconds; t += DT) companions.update(DT, { ...crew(lastJob), mole: false, golem: false, sapper: true, pace });
+  };
+
+  it("the sapper heaves at a treasure every 8 seconds, twice as often for a Beastmaster", () => {
+    withSapper(60);
+    expect(heaved).toHaveLength(7); // the first one after 5 s
+    heaved = [];
+    gold[0] = { id: 41, x: 700, y: 600 };
+    withSapper(24, 2);
+    expect(heaved.length).toBeGreaterThanOrEqual(5);
+  });
+
+  it("someone takes the treasure while he's at it: he goes home", () => {
+    withSapper(7);
+    expect(heaved).toEqual([41]);
+    gold = [];
+    withSapper(2.4);
+    expect(companions.busy).toBe(false);
+    withSapper(20);
+    expect(heaved).toEqual([41]);
   });
 
   const withMagpie = (seconds: number, lastJob = false) => {

@@ -45,6 +45,11 @@ class Mineral(BaseModel):
     crit_bonus: float = Field(default=0, ge=0, le=1)
     #: It isn't a gem itself but carries one (Diamond Mole): Gem Pouch counts it.
     holds_gem: bool = False
+
+    @property
+    def is_gem(self) -> bool:
+        """What every effect about gems means by one: a cut gem, or a mole with one in its paws."""
+        return self.category == "gem" or self.holds_gem
     #: False for items that only appear from something else (crystal shards).
     spawns: bool = True
     #: How much of this item's value counts toward a level's quota (1 = all). Creatures are bonus money (0);
