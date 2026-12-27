@@ -224,7 +224,7 @@ class Effects(BaseModel):
     flip_loss: float = 0
     #: Pact of Echoes: this many more enhancements to choose from after a level.
     extra_cards: float = 0
-    #: Skeleton Key: golden chests hold this much more gold, and pay it even when there's a trinket inside.
+    #: Skeleton Key: golden chests (the Mimic Pup's too) hold this much more gold, and pay it even when there's a trinket inside.
     chest_gold: float = 0
     #: Insurance Policy: a level that ends at most this share of its quota short of the target is paid up, once.
     insurance: float = 0

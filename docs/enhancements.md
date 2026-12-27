@@ -324,6 +324,7 @@ Specific pairs that do something extra together.
 | Idol Hunter | Mole Sapper + Treasure Map | The sapper always goes for the Golden Idol first. |
 | Lantern Bugs | Firefly Swarm + Night Shift | In the dark, the fireflies light up the 6 most valuable items. |
 | Feeding Frenzy | Mimic Pup + Kraken Tentacle | It only needs 2 rocks per chest. |
+| Locksmith's Pet | Mimic Pup + Skeleton Key | Live: its chests hold 50% more gold too, and pay it even when there's a trinket inside. |
 | Spawning Run | Underground River + Living Gold | Living gold swims upstream and gathers at the river's edge. |
 | Crystal Harvest | Crystal Garden + Black Hole | New clusters grow in groups of two. |
 | Cold Blooded | Snake Charmer + Frost Claw | Charmed snakes caught while frozen are worth $160. |
@@ -381,7 +382,7 @@ What these do on that boss's level, on top of their normal effect. No boss needs
 | Ruby Amulet | S | live | Critical hits pay x3 instead of x2 | 模拟：普通局约 +6%；3 层 Lucky Strike 时约 +23% |
 | Dynamite Belt | B | live | Your active enhancement has 1 more use per level | 每个主动强化 +1 次，不按层数叠加 |
 | Smelling Salts | A | live | Once a level, if time runs out before you've reached the goal, you get 8 more seconds |  |
-| Skeleton Key | A | live | Golden chests have a false bottom: they hold 50% more gold, and you get it even when there's a trinket inside | Without it, a chest holds a trinket or gold, never both. |
+| Skeleton Key | A | live | Golden chests (the Mimic Pup's too) have a false bottom: they hold 50% more gold, and you get it even when there's a trinket inside | Without it, a chest holds a trinket or gold, never both. |
 | Insurance Policy | A | live | If a level ends with you a little short (by up to 25% of what it asked for), it pays the difference. Then it's used up | It leaves your trinkets when it pays, so chests can hold a new one. Not for boss levels: those are won by beating the boss. |
 | Golden Goose | A | live | A goose waddles along the surface and lays a golden egg worth $200 for every 10 items you bring back |  |
 | Storm in a Bottle | SS | live | Uncorked on the first throw of every level: lightning strikes the nearest gem and pulls it onto your hook | Counts toward Superconductor. Without a gem that the hook can lift: the nearest treasure. |

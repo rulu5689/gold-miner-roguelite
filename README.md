@@ -127,7 +127,7 @@ After any bounce the hook snaps toward the nearest treasure ahead, so bank shots
 | Family Heirloom | Every level you finish without using an active adds +5% to all values (up to +30%) |
 | Gold Rain Totem | Every 20 s, 2 nuggets fall into the field (3 showers per level) |
 | Crystal Garden | Collecting a crystal's last shard grows a new crystal somewhere else (once per crystal) |
-| Mimic Pup | Every 3 rocks you bring back, it coughs up a golden chest roll (trinket or $100–700) |
+| Mimic Pup | Every 3 rocks you bring back, it coughs up a golden chest roll (trinket or $100–700; with a Skeleton Key $150–1,050, and that even when there's a trinket too) |
 | Bounty Board | Every level a poster hangs over one treasure: bring it back for $300 extra (twice as much with 2) |
 | Lucky Seven | Every 7th item you bring back is worth triple |
 | Treasure Map | Every level hides a heavy Golden Idol near the bottom, worth a quarter of that level's quota |
@@ -220,7 +220,7 @@ Live trinkets in register 2. Where they come from: golden chests, bosses, the Ti
 | Golden Gloves | S | Reel speed +10%, all items worth 10% more |
 | Magnet Ring | A | Small gold within 45 px of the hook is pulled in (1 item a throw) |
 | Smelling Salts | A | Once a level, if time runs out before you've reached the goal, you get 8 more seconds |
-| Skeleton Key | A | Golden chests hold 50% more gold, and you get it even when there's a trinket inside |
+| Skeleton Key | A | Golden chests (the Mimic Pup's too) hold 50% more gold, and you get it even when there's a trinket inside |
 | Insurance Policy | A | If a level ends with you up to 25% of its quota short, it pays the difference and is used up (not on boss levels) |
 | Iron Winch | A | Heavy loads slow you less |
 | Miner's Watch | A | Every level lasts 5 seconds longer |

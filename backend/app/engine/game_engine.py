@@ -545,9 +545,9 @@ def _feed_rock(run: RunState, rock: FieldItem, content: GameContent, result: Col
                 result.charges_added = _gain_trinket(run, trinket)
                 result.trinket = trinket
                 _recompute(run, content)
-            else:
+            if trinket is None or e.chest_gold > 0:  # a Skeleton Key opens the pup's chests too
                 chest = content.minerals_by_id[MIMIC_CHEST]
-                gold = rng.randint(chest.value, chest.value_max or chest.value)
+                gold = round(rng.randint(chest.value, chest.value_max or chest.value) * (1 + e.chest_gold))
                 run.money += gold
                 result.add_bonus(gold, "Mimic Pup")
 

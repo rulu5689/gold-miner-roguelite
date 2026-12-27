@@ -259,6 +259,25 @@ def test_mimic_pup_rolls_a_chest_every_few_rocks():
     assert results[-1].trinket is not None or results[-1].bonus >= 100
 
 
+def test_skeleton_key_opens_the_mimic_pups_chests_too():
+    n = int(fx("mimic_pup").mimic_rocks)
+
+    def feed(seed, *trinkets):
+        run = make_run([item(i, "rock_small", 300 + 40 * i, 600) for i in range(n)], {"mimic_pup": 1})
+        run.seed, run.trinkets, run.equipped = seed, list(trinkets), list(trinkets)
+        game_engine._recompute(run, content)
+        return [game_engine.collect_item(run, i, content) for i in range(n)][-1]
+
+    pairs = [(feed(seed), feed(seed, "skeleton_key")) for seed in range(40)]
+    assert {plain.trinket is None for plain, _ in pairs} == {True, False}
+    for plain, keyed in pairs:
+        assert (plain.trinket is None) == (keyed.trinket is None)  # the key changes nothing about that
+        if plain.trinket:
+            assert plain.bonus == 0 and 150 <= keyed.bonus <= 1050 and keyed.bonus_reason == "Mimic Pup"
+        else:
+            assert keyed.bonus == round(plain.bonus * 1.5)
+
+
 def test_family_heirloom_rewards_levels_without_actives():
     bonus = fx("family_heirloom").heirloom_bonus
     run = make_run([], {"family_heirloom": 1, "time_freeze": 1})

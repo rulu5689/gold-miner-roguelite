@@ -28,7 +28,7 @@ sprays nuggets back into the field.
 1. **Emergent:** items from different parts just work together, with no special code.
    Example: Orbiting Pebbles + Lodestone Core + Featherweight means small gold sticks everywhere and
    weighs nothing.
-2. **Named synergies** (54, in each item's `synergies`): specific pairs that do something extra and
+2. **Named synergies** (55, in each item's `synergies`): specific pairs that do something extra and
    get a name when they trigger, like *Golden Shrapnel* (Blasting Cap + Midas Claw: blasted rocks leave
    gold dust) or *Round Trip* (Boomerang Line + Double Hook).
 3. **Transformations** (6, in `transformations.json`): own 3 items of one family and you transform,
@@ -90,7 +90,7 @@ Most of the 50 designs reuse a handful of engine features. Building these unlock
 2. ~~Composable trajectories~~ (done: 7 trajectories; Forked Line still planned, Boomerang Line set aside after playtests).
 3. ~~Transformations~~ (done: 5 live).
 4. Familiars, then pacts.
-5. Named synergies (the pair bonuses are still descriptions only).
+5. Named synergies (still descriptions only, except *Locksmith's Pet*: the Skeleton Key works on the Mimic Pup's chests).
 
 The balance simulator measures trajectories and hook forms. Payloads, triggers and transformations
 are economy rules it doesn't model yet; teaching it those is the next balance task.
