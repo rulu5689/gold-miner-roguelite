@@ -1,5 +1,8 @@
 """What the published game needs: the backend serving the built frontend, and a run store that can't fill up."""
 
+import struct
+from pathlib import Path
+
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
@@ -40,6 +43,24 @@ def test_new_versions_show_up_at_once_and_hashed_files_are_kept(client):
     assert script.headers["content-encoding"] == "gzip"
     missing = client.get("/assets/old.js")
     assert missing.status_code == 404 and "immutable" not in missing.headers.get("cache-control", "")
+
+
+def test_on_a_home_screen_it_opens_like_an_app():
+    """Added to a phone's home screen, the game opens sideways without the browser's bars."""
+    frontend = Path(__file__).parents[2] / "frontend"
+    page = (frontend / "index.html").read_text()
+    assert 'rel="manifest" href="/manifest.json"' in page and 'rel="apple-touch-icon" href="/icon-180.png"' in page
+    app = FastAPI()
+    serve_frontend(app, frontend / "public")  # Vite copies this folder as it is
+    client = TestClient(app)
+    manifest = client.get("/manifest.json")
+    assert manifest.headers["content-type"].startswith("application/json")
+    about = manifest.json()
+    assert (about["orientation"], about["display"], about["display_override"][0]) == ("landscape", "standalone", "fullscreen")
+    for icon in [*about["icons"], {"src": "/icon-180.png", "sizes": "180x180"}]:
+        png = client.get(icon["src"])
+        assert png.status_code == 200 and png.headers["content-type"] == "image/png"
+        assert "{}x{}".format(*struct.unpack(">II", png.content[16:24])) == icon["sizes"]
 
 
 @pytest.mark.parametrize("published", [True, False])

@@ -365,13 +365,25 @@ Every sound is synthesised in code with Web Audio (`frontend/src/audio/`), like 
 
 Press **Esc** in a level to pause: Resume, Items, Achievements, Options, Save and quit. On the title screen, the buttons along the bottom open Items, Achievements and Options (keys **I**, **A**, **O**), and in the development version [Practice](#practice) (**P**).
 
-**Phones and tablets** need no keyboard: the pause button next to the level panel does what Esc does, a tap throws the hook, and enhancements with uses are buttons at the bottom right. Texts and button sizes adapt through `frontend/src/ui/touch.ts` (`TOUCH`, `forTouch(touch, desktop)`): use it for any new hint that names a key, and for small buttons.
+**Phones and tablets** need no keyboard: a tap throws the hook (beside the picture too, where the thumbs rest), the pause button next to the level panel does what Esc does, and your active enhancement is the button at the bottom right. What a mouse only has to point at, a finger taps: an item's picture or a transformation's badge during a level pauses it and opens the Items screen on that item, and a trinket between levels opens a card with what it does and a button to swap it. Menus have larger buttons and text there. All of this adapts through `frontend/src/ui/touch.ts` (`TOUCH`, `forTouch(touch, desktop)`): use it for any new hint that names a key, for small buttons, and never leave something behind a hover only.
 
-- **Items:** every live enhancement, trinket and transformation. Items you've owned in any run are revealed; the rest show as ???. Bright tiles are what you own this run (for trinkets, the ones in use; a faded one is in your bag), and locked trinkets say which achievement unlocks them. The Transformations tab shows every family with the pieces you have lit up.
+- **Items:** during a run it opens on *Yours*, everything you own. The other pages have every live enhancement, trinket and transformation. Items you've owned in any run are revealed; the rest show as ???. Bright tiles are what you own this run (for trinkets, the ones in use; a faded one is in your bag), and locked trinkets say which achievement unlocks them. The Transformations tab shows every family with the pieces you have lit up.
 - **Achievements:** 30 of them in four groups (Progress, Skill, Builds, Odd Jobs), with progress bars. Some are hidden until unlocked. An unlock shows a toast over whatever screen you're on.
 - **Options:** volume, music and sound effects levels (Left/Right), screen shake, particle effects (full or reduced), graphics (sharp or fast), the controls, and reset progress.
 
 Three trinkets start **locked** and only drop from chests once their achievement is unlocked: Golden Gloves (Deep Pockets: $20,000 in a run), Hourglass of Ages (Into the Dark: reach level 6) and Titan Winch (Rock Bottom: 8 rocks in one level).
+
+### Sideways and full screen on phones
+
+Held upright, a phone shows a **Play sideways** button; the title, the pause menu and Options have **Full screen**. The choice is remembered on the device (`frontend/src/ui/sideways.ts`), and Options can undo it.
+
+| | What happens | Browser bars |
+| --- | --- | --- |
+| Android | Real full screen, with the screen locked sideways. On the next visit the first tap goes back to it | Gone |
+| iPhone | Web pages can't go full screen or lock the screen there, so the page turns the game itself while the phone is upright. That works with the rotation lock on too | Stay |
+| Opened from the home screen (Share → *Add to Home Screen*) | Opens like an app, sideways (`frontend/public/manifest.json`) | Gone |
+
+On an iPhone the button also explains the home screen way. The game may keep separate progress there: a save code brings it along. When the page turns the game, Phaser still thinks it's upright, so `attachGame` corrects its size and `unturn` every touch.
 
 ### Saved runs and save codes
 

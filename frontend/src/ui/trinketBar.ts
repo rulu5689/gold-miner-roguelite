@@ -2,6 +2,7 @@ import type Phaser from "phaser";
 import { clickTrinket, inBag } from "../game/trinkets";
 import type { RunState, Trinket } from "../game/types";
 import { gradeColor, icon } from "./icon";
+import { readCard } from "./readCard";
 import { panel, textStyle, UI_FONT } from "./style";
 import { forTouch, TOUCH } from "./touch";
 
@@ -88,7 +89,7 @@ export interface TrinketBarOptions {
   onChange: (equipped: string[]) => void;
 }
 
-/** Your trinkets between levels: the slots in use on the left, the bag on the right. Click to swap. */
+/** Your trinkets between levels: the slots in use on the left, the bag on the right. Click to swap (a tap shows what it does first). */
 export class TrinketBar {
   private readonly at: Layout;
   private readonly root: Phaser.GameObjects.Container;
@@ -156,6 +157,18 @@ export class TrinketBar {
     if (equipped !== before) this.options.onChange(equipped);
   }
 
+  /** Touch screens: what a trinket does, and a button to swap it. Halfway through a swap, a tap picks the one that goes. */
+  private tap(id: string): void {
+    if (this.options.locked()) return;
+    const { run } = this;
+    const used = run.equipped.includes(id);
+    if (this.picked === id || (this.picked && used)) return this.click(id);
+    const def = this.options.defs.get(id);
+    const label = used ? "Put it in the bag" : run.equipped.length < run.trinket_slots ? "Use it" : "Swap it in...";
+    const text = [def?.description ?? "", this.options.note(id)].filter(Boolean).join("\n");
+    readCard(this.scene, { id, name: this.name(id), grade: def?.grade, color: gradeColor(def), state: used ? "In use" : "In your bag: no effect", text }, { label, go: () => this.click(id) }, this.root.y);
+  }
+
   private setFocus(id: string | null, byKeys = false): void {
     const last = this.focus;
     const wasKeyed = this.keyed;
@@ -182,12 +195,12 @@ export class TrinketBar {
     const { run, picked, focus } = this;
     const shown = focus ?? picked;
     if (shown) return `${this.name(shown)}: ${this.options.defs.get(shown)?.description ?? ""}. ${this.options.note(shown)}`;
-    if (inBag(run).length === 0) return "";
+    if (inBag(run).length === 0) return forTouch("Tap a trinket to see what it does.", "");
     const { wanted } = this.options;
     const helper = wanted && inBag(run).find((id) => wanted.ids.includes(id));
     if (helper) return `Next is ${wanted.boss}: ${this.name(helper)} is a match for it! ${forTouch("Tap", "Click")} it to put it in a slot.`;
     if (run.equipped.length < run.trinket_slots) return `You have a free slot: ${forTouch("tap", "click")} a trinket in your bag to use it.`;
-    return `Every slot is taken. ${forTouch("Tap", "Click")} a trinket in your bag to swap it in.`;
+    return forTouch("Tap a trinket to see what it does, or to swap it.", "Every slot is taken. Click a trinket in your bag to swap it in.");
   }
 
   private draw(): void {
@@ -286,10 +299,7 @@ export class TrinketBar {
     const reach = forTouch(active ? 12 : 2, 0);
     const zone = scene.add.zone(x, y - reach, w, h + 2 * reach).setOrigin(0).setInteractive({ useHandCursor: true });
     if (TOUCH) {
-      zone.on("pointerdown", () => {
-        this.focus = id; // no hover: what it does stays on show after the tap
-        this.click(id);
-      });
+      zone.on("pointerdown", () => this.tap(id));
       this.content.add(zone);
       return;
     }

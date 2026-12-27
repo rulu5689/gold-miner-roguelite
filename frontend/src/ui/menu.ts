@@ -99,33 +99,37 @@ export class ButtonList {
   }
 }
 
-/** A row of tabs; the active one is highlighted. Returns nothing: rebuild the view to switch. */
+const TAB_H = forTouch(54, 38);
+
+/** A row of tabs around `cx`; the active one is highlighted. Returns nothing: rebuild the view to switch. */
 export function tabs(
   scene: Phaser.Scene,
   parent: Phaser.GameObjects.Container,
-  x: number,
+  cx: number,
   y: number,
   labels: string[],
   active: number,
   onPick: (i: number) => void,
 ): void {
-  let cx = x;
-  labels.forEach((label, i) => {
-    const text = scene.add.text(0, 0, label, textStyle(20, i === active ? "#2a1607" : "#f3e5c0", { fontStyle: "bold", strokeThickness: i === active ? 0 : 3 }));
+  const texts = labels.map((label, i) => scene.add.text(0, 0, label, textStyle(forTouch(24, 20), i === active ? "#2a1607" : "#f3e5c0", { fontStyle: "bold", strokeThickness: i === active ? 0 : 3 })));
+  const h = TAB_H;
+  const r = h / 2;
+  let x = cx - (texts.reduce((sum, text) => sum + text.width + 46, 0) - 10) / 2;
+  texts.forEach((text, i) => {
     const w = text.width + 36;
     const g = scene.add.graphics();
-    g.fillStyle(0x000000, 0.35).fillRoundedRect(cx + 1, y + 4, w, 38, 19);
-    g.fillStyle(i === active ? 0xffca28 : 0x4d2e16, 1).fillRoundedRect(cx, y, w, 38, 19);
-    g.fillStyle(0xffffff, i === active ? 0.35 : 0.08).fillRoundedRect(cx + 4, y + 3, w - 8, 14, 9);
-    g.lineStyle(2, i === active ? 0xfff0b0 : 0x8d6e63).strokeRoundedRect(cx, y, w, 38, 19);
-    text.setPosition(cx + w / 2, y + 19).setOrigin(0.5);
-    const zone = scene.add.zone(cx, y - 2 * REACH, w, 38 + 4 * REACH).setOrigin(0).setInteractive({ useHandCursor: true });
+    g.fillStyle(0x000000, 0.35).fillRoundedRect(x + 1, y + 4, w, h, r);
+    g.fillStyle(i === active ? 0xffca28 : 0x4d2e16, 1).fillRoundedRect(x, y, w, h, r);
+    g.fillStyle(0xffffff, i === active ? 0.35 : 0.08).fillRoundedRect(x + 4, y + 3, w - 8, h * 0.37, r / 2);
+    g.lineStyle(2, i === active ? 0xfff0b0 : 0x8d6e63).strokeRoundedRect(x, y, w, h, r);
+    text.setPosition(x + w / 2, y + r).setOrigin(0.5);
+    const zone = scene.add.zone(x, y - REACH, w, h + 2 * REACH).setOrigin(0).setInteractive({ useHandCursor: true });
     zone.on("pointerdown", () => {
       sound.click();
       onPick(i);
     });
     parent.add([g, text, zone]);
-    cx += w + 10;
+    x += w + 10;
   });
 }
 

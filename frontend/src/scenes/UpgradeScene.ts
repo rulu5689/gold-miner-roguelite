@@ -106,7 +106,7 @@ export class UpgradeScene extends Phaser.Scene {
     }
 
     const hint = hasTrinkets
-      ? forTouch("Tap a card to pick it     ·     Tap trinkets to swap them", "Click a card to pick it     ·     Swap trinkets: click, or ← → and Enter")
+      ? forTouch("Tap a card to pick it     ·     Tap a trinket to read or swap it", "Click a card to pick it     ·     Swap trinkets: click, or ← → and Enter")
       : forTouch("Tap a card to pick it", "Click a card to pick it");
     if (this.failed) this.showError();
     this.add.text(width / 2, hasTrinkets ? height - 36 : height - 60, hint, textStyle(hasTrinkets ? 19 : 22, "#d7ccc8")).setOrigin(0.5);

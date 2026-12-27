@@ -34,6 +34,7 @@ import { saveProfile } from "../game/profile";
 import { motionAt } from "../game/motion";
 import type { BurglarState, CollectResult, CompanionResult, FieldItem, GrabResult, Mineral, RunState, Transformation, Trinket, Upgrade } from "../game/types";
 import { ActiveButton, FinishButton, Hud, pauseButton } from "../ui/hud";
+import { TOUCH } from "../ui/touch";
 import { gradeColor, kindColor } from "../ui/icon";
 import { aim, FrameWatch, setGraphics, sharpness } from "../ui/screen";
 import { panel, textStyle } from "../ui/style";
@@ -394,7 +395,10 @@ export class GameScene extends Phaser.Scene {
     this.show = new Spectacle(this, this.effects, this.tracker.profile.settings);
     this.storm = new Storm(this, HOOK_DEPTH + 1, ITEM_DEPTH - 0.4, this.effects, this.tracker.profile.settings);
 
-    this.hud = new Hud(this);
+    this.hud = new Hud(this, (item) => {
+      sound.click();
+      this.pause({ view: "items", item });
+    });
     this.showBuild();
     this.hud.setTransformations(this.transformationBadges());
     this.hud.setTheme(this.run.practice ? `${this.run.archetype_name} · Practice` : this.run.archetype_name);
@@ -423,6 +427,8 @@ export class GameScene extends Phaser.Scene {
     this.input.on("pointerdown", (_p: Phaser.Input.Pointer, over: Phaser.GameObjects.GameObject[]) => {
       if (over.length === 0) fire();
     });
+    // On a phone the thumbs rest beside the picture: that counts too
+    if (TOUCH) this.input.on("pointerdownoutside", fire);
     this.input.keyboard?.on(`keydown-${ACTIVE_KEY}`, () => this.useActive());
     this.input.keyboard?.on(`keydown-${FINISH_KEY}`, (event: KeyboardEvent) => !event.repeat && this.finishEarly());
 
@@ -2136,8 +2142,8 @@ export class GameScene extends Phaser.Scene {
 
   // --- Transformations ------------------------------------------------------------------------
 
-  private transformationBadges(): { id: string; name: string }[] {
-    return this.run.transformations.map((id) => ({ id, name: this.transformationDefs.get(id)?.name ?? id }));
+  private transformationBadges(): { id: string; name: string; description: string }[] {
+    return this.run.transformations.map((id) => ({ id, name: this.transformationDefs.get(id)?.name ?? id, description: this.transformationDefs.get(id)?.description ?? "" }));
   }
 
   /** The level number, its theme and a line about it, fading out over the first seconds. */

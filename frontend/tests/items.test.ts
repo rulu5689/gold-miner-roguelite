@@ -4,7 +4,7 @@ import transformations from "../../backend/app/data/transformations.json";
 import trinkets from "../../backend/app/data/trinkets.json";
 import { hasIcon } from "../src/art/icons";
 import type { Grade } from "../src/game/types";
-import { byGrade, tileSize } from "../src/ui/itemsView";
+import { byGrade, tileSize, yours } from "../src/ui/itemsView";
 import { GRADE_COLOR } from "../src/ui/style";
 
 describe("item pictures", () => {
@@ -47,5 +47,14 @@ describe("tileSize", () => {
       expect(Math.ceil(count / columns) * (size + 10) - 10).toBeLessThanOrEqual(room.height);
       expect(columns * (size + 10) - 10).toBeLessThanOrEqual(room.width);
     }
+  });
+});
+
+describe("yours", () => {
+  it("lists what you own, group by group, with the trinkets in your bag last", () => {
+    const item = (id: string, owned = 1, bagged = false) => ({ id, owned, bagged });
+    const groups = [[item("magnetron")], [item("thunderbolt"), item("rocket", 0)], [item("lamp"), item("coin", 1, true)], [item("reel", 2)]];
+    expect(yours(groups).map((e) => e.id)).toEqual(["magnetron", "thunderbolt", "lamp", "reel", "coin"]);
+    expect(yours([[item("rocket", 0)]])).toEqual([]);
   });
 });

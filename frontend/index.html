@@ -2,27 +2,40 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <title>One More Rock</title>
     <meta name="description" content="A mining roguelite in your browser: swing the hook, haul up the gold, pick an upgrade, dig deeper." />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <!-- Added to a phone's home screen, it opens like an app: sideways and without the browser's bars -->
+    <link rel="manifest" href="/manifest.json" />
+    <link rel="apple-touch-icon" href="/icon-180.png" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="One More Rock" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="theme-color" content="#0b0603" />
     <style>
       html, body { margin: 0; height: 100%; background: #0b0603; }
       /* Phones: no scrolling, pull-to-refresh, or text selection while tapping away */
       body { position: fixed; inset: 0; overflow: hidden; overscroll-behavior: none; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
-      #turn { display: none; position: fixed; left: 0; right: 0; bottom: 14%; text-align: center; color: #ffe082; font: bold 18px "Trebuchet MS", "Segoe UI", Verdana, sans-serif; pointer-events: none; }
-      @media (orientation: portrait) and (pointer: coarse) { #turn { display: block; } }
+      #stage { position: absolute; top: 0; left: 0; width: 100%; height: 100%; }
+      /* A phone held upright, playing sideways: a quarter turn (ui/sideways.ts sets the size) */
+      .turned #stage { left: 100%; transform: rotate(90deg); transform-origin: 0 0; }
+      #turn { display: none; position: fixed; left: 50%; bottom: 12%; transform: translateX(-50%); padding: 18px 26px; white-space: nowrap; color: #fff3d6; background: #6d4321; border: 2px solid #ffe082; border-radius: 14px; font: bold 20px "Trebuchet MS", "Segoe UI", Verdana, sans-serif; touch-action: manipulation; }
+      @media (orientation: portrait) and (pointer: coarse) { html:not(.turned) #turn { display: block; } }
       #game { height: 100%; } /* Phaser centres the canvas */
       /* Until the game's code is here (the title screen removes it) */
-      #loading { position: fixed; inset: 0; display: grid; place-content: center; text-align: center; color: #ffd54f; font: bold 44px Georgia, "Times New Roman", serif; }
+      #loading { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; color: #ffd54f; font: bold 44px Georgia, "Times New Roman", serif; }
       #loading small { margin-top: 14px; font: 18px "Trebuchet MS", "Segoe UI", Verdana, sans-serif; color: #f3e5c0; animation: breathe 1.2s ease-in-out infinite alternate; }
       @keyframes breathe { to { opacity: 0.35; } }
     </style>
   </head>
   <body>
-    <div id="loading">One More Rock<small>Loading...</small></div>
-    <div id="game"></div>
-    <div id="turn">Turn your screen sideways for a bigger game</div>
+    <div id="stage">
+      <div id="loading">One More Rock<small>Loading...</small></div>
+      <div id="game"></div>
+    </div>
+    <button id="turn" type="button">Play sideways</button>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

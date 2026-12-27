@@ -9,19 +9,23 @@ import { showCode, storeCode, tidyCode, type SaveCodes } from "../game/saveCode"
 import type { BossInfo, Achievement, RunState, Transformation, Trinket, Upgrade } from "../game/types";
 import { achievementsView } from "../ui/achievementsView";
 import { askText } from "../ui/askText";
+import { fullScreenButton } from "../ui/fullScreenButton";
 import { itemsView } from "../ui/itemsView";
 import { ButtonList, MenuButton } from "../ui/menu";
 import { setGraphics } from "../ui/screen";
+import { isApp, onRelease, screenChoice, setSideways, toggleFull } from "../ui/sideways";
 import { panel, textStyle, titleStyle, uiCamera } from "../ui/style";
-import { forTouch } from "../ui/touch";
+import { forTouch, TOUCH } from "../ui/touch";
 
-type View = "menu" | "items" | "achievements" | "options" | "save" | "finish";
+type View = "menu" | "items" | "achievements" | "options" | "controls" | "save" | "finish";
 
 export interface PauseData {
   /** The run in progress; absent when opened from the title screen. */
   run?: RunState;
   /** Open straight on this view (title screen shortcuts, "finish the level?"). */
   view?: View;
+  /** For the "items" view: the item to begin with. */
+  item?: string;
   /** For the "finish" view: the seconds that would be given up, and what a yes does. */
   finish?: { secondsLeft: number; go: () => void };
 }
@@ -32,6 +36,7 @@ const CONTROLS: [string, string][] = forTouch<[string, string][]>(
     ["Button at the bottom right", "Use your active enhancement"],
     ["The ▶❚❚ button", "Finish the level, once you've reached the target"],
     ["The ❚❚ button", "Pause menu"],
+    ["Tap an item's picture", "See what it does (the game waits)"],
     ["Tap a card", "Pick that upgrade"],
   ],
   [
@@ -88,6 +93,7 @@ export class PauseScene extends Phaser.Scene {
     this.resetArmed = false;
     if (view === "menu") this.menu();
     else if (view === "options") this.options();
+    else if (view === "controls") this.controls();
     else if (view === "save") this.saveCode();
     else if (view === "finish") this.askToFinish();
     else if (view === "achievements") {
@@ -103,7 +109,9 @@ export class PauseScene extends Phaser.Scene {
         profile: this.profile,
         run: this.data_.run ?? null,
       };
-      itemsView(this, this.layer, ctx, tab, (i) => this.show("items", i), UI_WIDTH);
+      const { item } = this.data_;
+      this.data_ = { ...this.data_, item: undefined }; // only the first time
+      itemsView(this, this.layer, ctx, tab, (i) => this.show("items", i), UI_WIDTH, item);
       this.backButton();
     }
   }
@@ -111,9 +119,11 @@ export class PauseScene extends Phaser.Scene {
   private menu(): void {
     const cx = UI_WIDTH / 2;
     const run = this.data_.run;
-    this.layer.add(panel(this, cx - 260, 120, 520, 560, 0.92));
-    this.layer.add(this.add.text(cx, 180, run ? "Paused" : "Collection", titleStyle(60)).setOrigin(0.5));
-    if (run) this.layer.add(this.add.text(cx, 232, `Level ${run.level}   ·   $${run.money} of $${run.target}`, textStyle(22, "#f3e5c0")).setOrigin(0.5));
+    fullScreenButton(this, this.layer);
+    const at = forTouch({ y: 50, h: 710, title: 112, line: 166, first: 208, step: 104, bw: 440, bh: 84, size: 32 }, { y: 120, h: 560, title: 180, line: 232, first: 280, step: 74, bw: 380, bh: 58, size: 26 });
+    this.layer.add(panel(this, cx - at.bw / 2 - 70, at.y, at.bw + 140, at.h, 0.92));
+    this.layer.add(this.add.text(cx, at.title, run ? "Paused" : "Collection", titleStyle(60)).setOrigin(0.5));
+    if (run) this.layer.add(this.add.text(cx, at.line, `Level ${run.level}   ·   $${run.money} of $${run.target}`, textStyle(forTouch(26, 22), "#f3e5c0")).setOrigin(0.5));
     const done = this.tracker.unlockedIds().length;
     const items: [string, () => void][] = [
       [run ? "Resume" : "Back", () => this.close()],
@@ -122,7 +132,7 @@ export class PauseScene extends Phaser.Scene {
       ["Options", () => this.show("options")],
     ];
     if (run) items.push([run.practice ? "Quit to title" : "Save and quit", () => this.quitToTitle()]);
-    const buttons = items.map(([label, fn], i) => new MenuButton(this, this.layer, cx - 190, 280 + i * 74, 380, 58, label, fn));
+    const buttons = items.map(([label, fn], i) => new MenuButton(this, this.layer, cx - at.bw / 2, at.first + i * at.step, at.bw, at.bh, label, fn, at.size));
     this.list = new ButtonList(this, buttons);
   }
 
@@ -133,7 +143,8 @@ export class PauseScene extends Phaser.Scene {
     const seconds = Math.ceil(this.data_.finish!.secondsLeft);
     const over = run.money - run.target;
     const reached = over > 0 ? `Target reached, with $${over} to spare.` : "Target reached.";
-    this.layer.add(panel(this, cx - 290, 200, 580, 400, 0.95));
+    const at = forTouch({ first: 392, step: 104, h: 84, size: 30, board: 410 }, { first: 404, step: 82, h: 58, size: 26, board: 400 });
+    this.layer.add(panel(this, cx - 290, 200, 580, at.board, 0.95));
     this.layer.add(this.add.text(cx, 258, "Finish the level?", titleStyle(48)).setOrigin(0.5));
     this.layer.add(this.add.text(cx, 318, reached, textStyle(22, "#a5d6a7")).setOrigin(0.5));
     this.layer.add(this.add.text(cx, 352, `You'd give up the last ${seconds} second${seconds === 1 ? "" : "s"}.`, textStyle(22, "#f3e5c0")).setOrigin(0.5));
@@ -141,7 +152,7 @@ export class PauseScene extends Phaser.Scene {
       [forTouch("Keep digging", "Keep digging  (Esc)"), () => this.close()],
       [forTouch("Finish level", `Finish level  (${FINISH_KEY})`), () => this.finish()],
     ];
-    this.list = new ButtonList(this, items.map(([label, fn], i) => new MenuButton(this, this.layer, cx - 190, 404 + i * 82, 380, 58, label, fn)));
+    this.list = new ButtonList(this, items.map(([label, fn], i) => new MenuButton(this, this.layer, cx - 210, at.first + i * at.step, 420, at.h, label, fn, at.size)));
   }
 
   private finish(): void {
@@ -152,18 +163,27 @@ export class PauseScene extends Phaser.Scene {
   private options(): void {
     const cx = UI_WIDTH / 2;
     const s = this.profile.settings;
-    this.layer.add(panel(this, cx - 560, 60, 1120, 700, 0.92));
-    this.layer.add(this.add.text(cx, 112, "Options", titleStyle(54)).setOrigin(0.5));
+    // On a phone: large buttons in two columns, and the controls on a page of their own
+    this.layer.add(TOUCH ? panel(this, cx - 640, 24, 1280, 762, 0.92) : panel(this, cx - 560, 60, 1120, 700, 0.92));
+    this.layer.add(this.add.text(cx, forTouch(76, 112), "Options", titleStyle(54)).setOrigin(0.5));
     const save = () => {
       saveProfile(this.profile);
       sound.setVolumes({ master: s.masterVolume, music: s.musicVolume, sfx: s.sfxVolume });
     };
     const left = cx - 530;
-    const w = 520;
+    const w = forTouch(596, 520);
     const row = (i: number) => 164 + i * 58;
+    const buttons: MenuButton[] = [];
+    const add = (text: string, press: () => void, step?: (dir: -1 | 1) => void) => {
+      const i = buttons.length;
+      const [x, y] = TOUCH ? [cx - 606 + (i % 2) * 616, 130 + Math.floor(i / 2) * 102] : [left, row(i)];
+      const button = new MenuButton(this, this.layer, x, y, w, forTouch(84, 52), text, press, forTouch(27, 22), step);
+      buttons.push(button);
+      return button;
+    };
 
     // Volume: Left/Right in 10% steps; Enter or a press in the middle cycles up and wraps to 0 after 100%
-    const volume = (i: number, label: string, key: "masterVolume" | "musicVolume" | "sfxVolume") => {
+    const volume = (label: string, key: "masterVolume" | "musicVolume" | "sfxVolume") => {
       const text = () => `${label}:  ${Math.round(s[key] * 100)}%`;
       const set = (v: number) => {
         s[key] = Math.round(Math.max(0, Math.min(1, v)) * 10) / 10;
@@ -175,36 +195,43 @@ export class PauseScene extends Phaser.Scene {
         set(s[key] + dir * 0.1);
         sound.click();
       };
-      const button = new MenuButton(this, this.layer, left, row(i), w, 52, text(), cycle, 22, step);
-      return button;
+      const button = add(text(), cycle, step);
     };
-    const master = volume(0, "Volume", "masterVolume");
-    const music = volume(1, "Music", "musicVolume");
-    const sfx = volume(2, "Sound effects", "sfxVolume");
+    volume("Volume", "masterVolume");
+    volume("Music", "musicVolume");
+    volume("Sound effects", "sfxVolume");
 
     const shakeText = () => `Screen shake:  ${s.screenShake ? "On" : "Off"}`;
-    const shake = new MenuButton(this, this.layer, left, row(3), w, 52, shakeText(), () => {
+    const shake = add(shakeText(), () => {
       s.screenShake = !s.screenShake;
       save();
       shake.setText(shakeText());
-    }, 22);
+    });
     const fxText = () => `Particle effects:  ${s.effects === "full" ? "Full" : "Reduced"}`;
-    const fx = new MenuButton(this, this.layer, left, row(4), w, 52, fxText(), () => {
+    const fx = add(fxText(), () => {
       s.effects = s.effects === "full" ? "reduced" : "full";
       save();
       fx.setText(fxText());
-    }, 22);
-    const sharpText = () => `Graphics:  ${s.graphics === "sharp" ? "Sharp" : "Fast (for slower computers)"}`;
-    const sharp = new MenuButton(this, this.layer, left, row(5), w, 52, sharpText(), () => {
+    });
+    const sharpText = () => `Graphics:  ${s.graphics === "sharp" ? "Sharp" : forTouch("Fast (for slower phones)", "Fast (for slower computers)")}`;
+    const sharp = add(sharpText(), () => {
       s.graphics = s.graphics === "sharp" ? "fast" : "sharp";
       save();
       setGraphics(this.game, s.graphics);
       sharp.setText(sharpText());
-    }, 22);
-    const reset = new MenuButton(this, this.layer, left, row(6), w, 52, "Reset all progress", () => {
+    });
+    if (TOUCH) {
+      const wideText = () => `Play sideways:  ${screenChoice().sideways ? "Always" : "As I hold it"}`;
+      const wide = add(wideText(), () => {
+        setSideways(!screenChoice().sideways);
+        wide.setText(wideText());
+      });
+      if (!isApp()) add("Full screen", () => onRelease(toggleFull));
+    }
+    const reset = add("Reset all progress", () => {
       if (!this.resetArmed) {
         this.resetArmed = true;
-        reset.setText("Really erase achievements and items? Again");
+        reset.setText("Erase achievements and items? Press again");
         return;
       }
       Object.assign(this.profile, { ...newProfile(), settings: this.profile.settings });
@@ -212,19 +239,37 @@ export class PauseScene extends Phaser.Scene {
       save();
       reset.setText("Progress erased");
       this.resetArmed = false;
-    }, 22);
-    const buttons = [master, music, sfx, shake, fx, sharp, reset];
-    if (this.saveCodes) buttons.push(new MenuButton(this, this.layer, left, row(7), w, 52, "Save code: play on another device", () => this.show("save"), 22));
-    this.layer.add(this.add.text(left + w / 2, row(buttons.length) + 4, forTouch("Tap ◀ or ▶ to change volume", "Up/Down to choose, Left/Right to change volume"), textStyle(15, "#a1887f")).setOrigin(0.5, 0));
+    });
+    if (this.saveCodes) add("Save code: play on another device", () => this.show("save"));
+    if (TOUCH) {
+      const controls = new MenuButton(this, this.layer, cx - 340, 672, 330, 84, "Controls", () => this.show("controls"), 28);
+      const back = new MenuButton(this, this.layer, cx + 10, 672, 330, 84, "Back", () => this.back(), 28);
+      this.list = new ButtonList(this, [...buttons, controls, back]);
+      return;
+    }
+    this.layer.add(this.add.text(left + w / 2, row(buttons.length) + 4, "Up/Down to choose, Left/Right to change volume", textStyle(15, "#a1887f")).setOrigin(0.5, 0));
 
     const rx = cx + 40;
     this.layer.add(this.add.text(rx + 230, 170, "Controls", textStyle(28, "#ffe082", { fontStyle: "bold" })).setOrigin(0.5, 0));
-    CONTROLS.forEach(([keys, what], i) => {
-      this.layer.add(this.add.text(rx, 230 + i * 70, keys, textStyle(20, "#ffe0b2", { fontStyle: "bold" })));
-      this.layer.add(this.add.text(rx, 258 + i * 70, what, textStyle(18, "#f3e5c0")));
-    });
+    this.listControls(rx, 230, 70, 20);
     const back = new MenuButton(this, this.layer, cx - 150, 680, 300, 54, "Back", () => this.back());
     this.list = new ButtonList(this, [...buttons, back]);
+  }
+
+  private listControls(x: number, y: number, step: number, size: number): void {
+    CONTROLS.forEach(([keys, what], i) => {
+      this.layer.add(this.add.text(x, y + i * step, keys, textStyle(size, "#ffe0b2", { fontStyle: "bold" })));
+      this.layer.add(this.add.text(x, y + i * step + size * 1.4, what, textStyle(size - 2, "#f3e5c0")));
+    });
+  }
+
+  /** Phones: the controls on a page of their own. */
+  private controls(): void {
+    const cx = UI_WIDTH / 2;
+    this.layer.add(panel(this, cx - 480, 24, 960, 762, 0.92));
+    this.layer.add(this.add.text(cx, 76, "Controls", titleStyle(54)).setOrigin(0.5));
+    this.listControls(cx - 360, 128, 88, 28);
+    this.list = new ButtonList(this, [new MenuButton(this, this.layer, cx - 165, 672, 330, 84, "Back", () => this.back(), 28)]);
   }
 
   /** Undefined when the server has nowhere to keep saves. */
@@ -237,23 +282,27 @@ export class PauseScene extends Phaser.Scene {
     const saves = this.saveCodes!;
     const { code } = saves;
     const top = code ? 440 : 320;
-    this.layer.add(panel(this, cx - 400, 90, 800, top + 230, 0.95));
+    this.layer.add(panel(this, cx - 400, 90, 800, top + forTouch(150, 230), 0.95));
     this.layer.add(this.add.text(cx, 146, "Save code", titleStyle(50)).setOrigin(0.5));
     const about = code
       ? "Enter this code on another device to go on there with your achievements, the items you found and your run. This browser keeps it up to date after every level."
       : "Get a code to go on with your achievements, the items you found and your run on another device. No account needed.";
-    this.layer.add(this.add.text(cx, 190, about, textStyle(20, "#f3e5c0", { align: "center", wordWrap: { width: 700 } })).setOrigin(0.5, 0));
+    this.layer.add(this.add.text(cx, forTouch(180, 190), about, textStyle(forTouch(25, 20), "#f3e5c0", { align: "center", wordWrap: { width: forTouch(740, 700) } })).setOrigin(0.5, 0));
     if (code) {
       this.layer.add(this.add.text(cx, 324, showCode(code), textStyle(60, "#ffe082", { fontStyle: "bold", fontFamily: "monospace" })).setOrigin(0.5));
-      this.layer.add(this.add.text(cx, 376, "Keep it to yourself: whoever has it can load your progress.", textStyle(17, "#bcaaa4")).setOrigin(0.5));
+      this.layer.add(this.add.text(cx, 376, "Keep it to yourself: whoever has it can load your progress.", textStyle(forTouch(22, 17), "#bcaaa4")).setOrigin(0.5));
     }
-    this.layer.add(this.add.text(cx, top - 28, this.note, textStyle(20, "#a5d6a7")).setOrigin(0.5));
+    this.layer.add(this.add.text(cx, top - 28, this.note, textStyle(forTouch(24, 20), "#a5d6a7")).setOrigin(0.5));
     const items: [string, () => void][] = [[code ? "Save now" : "Get a save code", () => void this.useCode("Saved.", () => saves.save())]];
     if (code && navigator.clipboard) items.push(["Copy the code", () => void this.useCode("Copied.", () => navigator.clipboard.writeText(showCode(code)))]);
     // Only from the title: loading replaces the run that's being played.
     if (!this.data_.run) items.push(["Enter a code", () => void this.enterCode()]);
     items.push(["Back", () => this.back()]);
-    this.list = new ButtonList(this, items.map(([label, fn], i) => new MenuButton(this, this.layer, cx - 190, top + i * 66, 380, 54, label, fn, 24)));
+    const at = (i: number) => (TOUCH ? ([cx - 370 + (i % 2) * 375, top + Math.floor(i / 2) * 100, 365, 84, 28] as const) : ([cx - 190, top + i * 66, 380, 54, 24] as const));
+    this.list = new ButtonList(this, items.map(([label, fn], i) => {
+      const [x, y, w, h, size] = at(i);
+      return new MenuButton(this, this.layer, x, y, w, h, label, fn, size);
+    }));
   }
 
   /** Do something with the save code and say how it went. True if it worked. */
@@ -284,12 +333,13 @@ export class PauseScene extends Phaser.Scene {
   }
 
   private backButton(): void {
-    const b = new MenuButton(this, this.layer, UI_WIDTH - 200, 30, 170, 48, "Back", () => this.back(), 22);
+    const label = this.data_.run && this.data_.view === this.view ? "Dig on" : "Back";
+    const b = TOUCH ? new MenuButton(this, this.layer, UI_WIDTH - 236, 18, 216, 80, label, () => this.back(), 28) : new MenuButton(this, this.layer, UI_WIDTH - 200, 30, 170, 48, label, () => this.back(), 22);
     this.list = new ButtonList(this, [b]);
   }
 
   private back(): void {
-    if (this.view === "save") this.show("options");
+    if (this.view === "save" || this.view === "controls") this.show("options");
     else if (this.data_.view && this.data_.view === this.view) this.close();
     else this.show("menu");
   }

@@ -18,6 +18,7 @@ import { SaveCodes } from "../game/saveCode";
 import { continueWith, loadSavedRun, storeSavedRun, type SavedRun } from "../game/savedRun";
 import type { Mineral } from "../game/types";
 import type { ToastScene } from "./ToastScene";
+import { fullScreenButton } from "../ui/fullScreenButton";
 import { MenuButton } from "../ui/menu";
 import { backendStatusLabel } from "../ui/statusText";
 import { backdrop, fadeAway, uiCamera, textStyle } from "../ui/style";
@@ -174,6 +175,7 @@ export class BootScene extends Phaser.Scene {
   private showMenu(going: GoingOn | null, prompt: Phaser.GameObjects.Text): void {
     const api = this.registry.get("api") as GameApi;
     this.showcase(this.registry.get("minerals") as Mineral[]);
+    fullScreenButton(this, this.add.container(0, 0));
     paintAhead(this, going ?? { seed: this.nextSeed, level: 1 }); // the pictures of items: not needed to start
 
     const press = forTouch("Tap", "Press SPACE or click");

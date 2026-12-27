@@ -12,10 +12,12 @@ const MONEY_W = 370;
 const LEVEL_W = 310;
 const LEVEL_X = UI_WIDTH - 16 - LEVEL_W;
 /** The row of icons at the bottom left. */
-const BUILD_Y = UI_HEIGHT - 31;
+const BUILD_Y = UI_HEIGHT - forTouch(34, 31);
 const BUILD_X = 38;
-const BUILD_R = 18;
-const BUILD_STEP = 42;
+const BUILD_R = forTouch(23, 18);
+const BUILD_STEP = forTouch(54, 42);
+/** The transformation badges under the money panel. */
+const FORM_Y = 156;
 
 export interface HudState {
   money: number;
@@ -71,15 +73,20 @@ export class Hud {
   private forms: Phaser.GameObjects.Container;
   private hint: Phaser.GameObjects.Container;
   private hinted: BuildItem | null = null;
-  /** Where the icons are, for the mouse. */
+  /** Where the icons are, for the mouse or a finger. */
   private spots: { x: number; item: BuildItem }[] = [];
+  private formSpots: { x: number; w: number; item: BuildItem }[] = [];
   private buttonSpot: { x: number; item: BuildItem } | null = null;
   private coin: Phaser.GameObjects.Image;
   private last = "";
   /** The money shown, rolling toward the real amount. */
   private shownMoney = 0;
 
-  constructor(private scene: Phaser.Scene) {
+  /** `onAsk`: an icon was tapped on a touch screen (a mouse only has to point at it). */
+  constructor(
+    private scene: Phaser.Scene,
+    private readonly onAsk: (id: string) => void,
+  ) {
     this.root = scene.add.container(0, 0).setScale(UI_SCALE).setDepth(DEPTH);
     const add = <T extends Phaser.GameObjects.GameObject>(o: T): T => {
       this.root.add(o);
@@ -120,7 +127,14 @@ export class Hud {
     }
     const end = this.spots.length > 0 ? this.spots[this.spots.length - 1].x + BUILD_R + 10 : BUILD_X - BUILD_R;
     this.buttonSpot = active && { item: active, x: UI_WIDTH - 16 - ACTIVE_SIZE / 2 };
-    if (bagged > 0) this.build.add(scene.add.text(end, BUILD_Y, `+${bagged} in your bag`, textStyle(15, "#bcaaa4")).setOrigin(0, 0.5));
+    const bag = bagged > 0 ? scene.add.text(end, BUILD_Y, `+${bagged} in your bag`, textStyle(forTouch(19, 15), "#bcaaa4")).setOrigin(0, 0.5) : null;
+    if (bag) this.build.add(bag);
+    if (!TOUCH || this.spots.length === 0) return;
+    // One strip for the lot: the nearest icon is meant
+    const top = BUILD_Y - BUILD_R - 12;
+    const row = scene.add.zone(0, top, end + (bag?.width ?? 0), UI_HEIGHT - top).setOrigin(0).setInteractive();
+    row.on("pointerdown", (_p: Phaser.Input.Pointer, x: number) => this.onAsk(this.spots.reduce((a, b) => (Math.abs(b.x - x) < Math.abs(a.x - x) ? b : a)).item.id));
+    this.build.add(row);
   }
 
   /** The icon of something new hops. */
@@ -138,7 +152,7 @@ export class Hud {
   /** Where a transformation's badge is, world coordinates. */
   formSpot(id: string): { x: number; y: number } {
     const badge = this.forms.list.find((o) => o.name === id) as Phaser.GameObjects.Container | undefined;
-    return { x: (badge?.x ?? 40) * UI_SCALE, y: 156 * UI_SCALE };
+    return { x: (badge?.x ?? 40) * UI_SCALE, y: FORM_Y * UI_SCALE };
   }
 
   /** The level's theme ("Gem Cave"), in the level panel. */
@@ -147,13 +161,21 @@ export class Hud {
   }
 
   /** Active transformations, shown as gold badges under the money panel. */
-  setTransformations(forms: readonly { id: string; name: string }[]): void {
+  setTransformations(forms: readonly { id: string; name: string; description: string }[]): void {
     this.forms.removeAll(true);
+    this.formSpots = [];
     let x = 40;
-    for (const { id, name } of forms) {
-      const label = this.scene.add.text(x + 28, 156, name, textStyle(20, "#ffd54f", { fontStyle: "bold" })).setOrigin(0, 0.5);
-      this.forms.add([medal(this.scene, id, x, 156, 22, TRANSFORMATION_COLOR).setName(id), label]);
-      x += 28 + label.width + 36;
+    for (const { id, name, description } of forms) {
+      const label = this.scene.add.text(x + 28, FORM_Y, name, textStyle(20, "#ffd54f", { fontStyle: "bold" })).setOrigin(0, 0.5);
+      this.forms.add([medal(this.scene, id, x, FORM_Y, 22, TRANSFORMATION_COLOR).setName(id), label]);
+      const w = 28 + label.width;
+      this.formSpots.push({ x, w, item: { id, name, description, count: 1, color: TRANSFORMATION_COLOR } });
+      if (TOUCH) {
+        const zone = this.scene.add.zone(x - 26, FORM_Y - 28, w + 40, 58).setOrigin(0).setInteractive();
+        zone.on("pointerdown", () => this.onAsk(id));
+        this.forms.add(zone);
+      }
+      x += w + 36;
     }
   }
 
@@ -196,21 +218,22 @@ export class Hud {
     this.scene.tweens.add({ targets: this.coin, scale: { from: COIN_SCALE * 1.25, to: COIN_SCALE }, duration: 220, ease: "Back.out" });
   }
 
-  /** The mouse over an icon: say what it is. (On a phone the pause menu's Items screen does that.) */
+  /** The mouse over an icon: say what it is. (A tap on a touch screen opens the Items screen on it instead.) */
   private pointAtIcons(): void {
     if (TOUCH) return;
     const pointer = this.scene.input.activePointer;
     const x = pointer.worldX / UI_SCALE;
     const y = pointer.worldY / UI_SCALE;
     const button = this.buttonSpot && y > UI_HEIGHT - 14 - ACTIVE_SIZE && Math.abs(this.buttonSpot.x - x) < ACTIVE_SIZE / 2 ? this.buttonSpot : null;
-    const over = button ?? (Math.abs(y - BUILD_Y) < BUILD_R + 5 ? this.spots.find((s) => Math.abs(s.x - x) < BUILD_R + 2) : null) ?? null;
+    const form = Math.abs(y - FORM_Y) < 24 ? this.formSpots.find((s) => x > s.x - 24 && x < s.x + s.w) : null;
+    const over = button ?? form ?? (Math.abs(y - BUILD_Y) < BUILD_R + 5 ? this.spots.find((s) => Math.abs(s.x - x) < BUILD_R + 2) : null) ?? null;
     if ((over?.item ?? null) === this.hinted) return;
     this.hinted = over?.item ?? null;
     this.hint.removeAll(true).setVisible(over !== null);
-    if (over) this.showHint(over.item, over.x);
+    if (over) this.showHint(over.item, over.x, over === form);
   }
 
-  private showHint({ name, description, count }: BuildItem, at: number): void {
+  private showHint({ name, description, count }: BuildItem, at: number, below: boolean): void {
     const { scene } = this;
     const title = scene.add.text(16, 10, count > 1 ? `${name}  ×${count}` : name, textStyle(20, "#ffd54f", { fontStyle: "bold" }));
     const about = scene.add.text(16, 38, description, textStyle(16, "#f3e5c0", { wordWrap: { width: 420 } }));
@@ -218,7 +241,7 @@ export class Hud {
     const h = about.y + about.height + 12;
     const box = scene.add.graphics();
     box.fillStyle(0x000000, 0.35).fillRoundedRect(3, 6, w, h, 12).fillStyle(0x2b190b, 0.97).fillRoundedRect(0, 0, w, h, 12).lineStyle(2.5, 0xe0a526).strokeRoundedRect(0, 0, w, h, 12);
-    this.hint.add([box, title, about]).setPosition(Math.max(12, Math.min(GAME_WIDTH / UI_SCALE - w - 12, at - 40)), UI_HEIGHT - ACTIVE_SIZE - 28 - h);
+    this.hint.add([box, title, about]).setPosition(Math.max(12, Math.min(GAME_WIDTH / UI_SCALE - w - 12, at - 40)), below ? FORM_Y + 30 : UI_HEIGHT - ACTIVE_SIZE - 28 - h);
   }
 }
 

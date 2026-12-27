@@ -10,6 +10,9 @@ import { PracticeScene } from "./scenes/PracticeScene";
 import { ToastScene } from "./scenes/ToastScene";
 import { UpgradeScene } from "./scenes/UpgradeScene";
 import { canvasSize } from "./ui/screen";
+import { attachGame, prepareScreen } from "./ui/sideways";
+
+prepareScreen();
 
 const game = new Phaser.Game({
   type: Phaser.AUTO,
@@ -25,6 +28,7 @@ const game = new Phaser.Game({
   // ToastScene last so achievement toasts draw over everything, the pause menu included.
   scene: [BootScene, GameScene, LevelEndScene, MarketScene, UpgradeScene, ...(IS_DEV ? [PracticeScene] : []), PauseScene, ToastScene],
 });
+attachGame(game);
 
 // Development only: lets you inspect the game from the browser console (window.game).
 if (import.meta.env.DEV) (window as unknown as { game: Phaser.Game }).game = game;

@@ -6,6 +6,7 @@ import { fillBar } from "./hud";
 import { trophy } from "./icon";
 import { shortNumber, tabs } from "./menu";
 import { textStyle, titleStyle } from "./style";
+import { forTouch } from "./touch";
 
 const CATEGORIES: { key: Achievement["category"]; label: string }[] = [
   { key: "progress", label: "Progress" },
@@ -13,8 +14,9 @@ const CATEGORIES: { key: Achievement["category"]; label: string }[] = [
   { key: "build", label: "Builds" },
   { key: "fun", label: "Odd Jobs" },
 ];
-const TILE_W = 600;
-const TILE_H = 84;
+const TILE_W = forTouch(650, 600);
+const TILE_H = forTouch(100, 84);
+const WORDS = forTouch(20, 15);
 
 /** The Achievements screen: unlocked count, category tabs, and a tile per achievement with progress. */
 export function achievementsView(
@@ -37,12 +39,11 @@ export function achievementsView(
     const list = all.filter((a) => a.category === c.key);
     return `${c.label} ${list.filter((a) => tracker.isUnlocked(a.id)).length}/${list.length}`;
   });
-  const tabsWidth = labels.reduce((w, l) => w + l.length * 11 + 46, 0);
-  tabs(scene, parent, width / 2 - tabsWidth / 2, 162, labels, tab, onTab);
+  tabs(scene, parent, width / 2, forTouch(154, 162), labels, tab, onTab);
 
   const list = all.filter((a) => a.category === CATEGORIES[tab].key);
   const left = width / 2 - TILE_W - 10;
-  list.forEach((a, i) => tile(scene, parent, tracker, a, left + (i % 2) * (TILE_W + 20), 220 + Math.floor(i / 2) * (TILE_H + 12)));
+  list.forEach((a, i) => tile(scene, parent, tracker, a, left + (i % 2) * (TILE_W + 20), forTouch(226, 220) + Math.floor(i / 2) * (TILE_H + forTouch(10, 12))));
 }
 
 function tile(scene: Phaser.Scene, parent: Phaser.GameObjects.Container, tracker: AchievementTracker, a: Achievement, x: number, y: number): void {
@@ -51,13 +52,13 @@ function tile(scene: Phaser.Scene, parent: Phaser.GameObjects.Container, tracker
   parent.add(new BoardImage(scene, x, y, TILE_W, TILE_H, p.unlocked ? "buttonLit" : "buttonOff").image);
   parent.add(trophy(scene, x + 42, y + TILE_H / 2, 30, p.unlocked));
 
-  parent.add(scene.add.text(x + 86, y + 12, secret ? "???" : a.name, textStyle(21, p.unlocked ? "#ffe082" : "#e0d6c8", { fontStyle: "bold" })));
+  parent.add(scene.add.text(x + 86, y + 12, secret ? "???" : a.name, textStyle(forTouch(25, 21), p.unlocked ? "#ffe082" : "#e0d6c8", { fontStyle: "bold" })));
   parent.add(
-    scene.add.text(x + 86, y + 40, secret ? "Hidden achievement: keep playing to find it" : a.description, textStyle(15, "#cfc3b4", { wordWrap: { width: TILE_W - 106 } })),
+    scene.add.text(x + 86, y + forTouch(45, 40), secret ? "Hidden achievement: keep playing to find it" : a.description, textStyle(WORDS, "#cfc3b4", { wordWrap: { width: TILE_W - 106 } })),
   );
 
   if (p.unlocked) {
-    parent.add(scene.add.text(x + TILE_W - 14, y + 12, "UNLOCKED", textStyle(14, "#a5d6a7", { fontStyle: "bold" })).setOrigin(1, 0));
+    parent.add(scene.add.text(x + TILE_W - 14, y + 12, "UNLOCKED", textStyle(forTouch(18, 14), "#a5d6a7", { fontStyle: "bold" })).setOrigin(1, 0));
   } else if (a.compare === "at_least" && !secret) {
     // Progress bar: lifetime total, or the best single level / run so far
     const share = Math.min(1, p.value / Math.max(1, a.goal));
@@ -68,9 +69,9 @@ function tile(scene: Phaser.Scene, parent: Phaser.GameObjects.Container, tracker
     parent.add(pg);
     const label = a.scope === "lifetime" ? "" : a.scope === "level" ? " best" : " best run";
     const text = `${shortNumber(Math.min(p.value, a.goal))}/${shortNumber(a.goal)}${label}`;
-    parent.add(scene.add.text(bx - 8, y + 12, text, textStyle(13, "#c5e1a5")).setOrigin(1, 0));
+    parent.add(scene.add.text(bx - 8, y + 12, text, textStyle(forTouch(18, 13), "#c5e1a5")).setOrigin(1, 0));
   }
   if (a.reward && !secret) {
-    parent.add(scene.add.text(x + TILE_W - 14, y + TILE_H - 10, `★ ${a.reward}`, textStyle(13, p.unlocked ? "#ffd54f" : "#bcaaa4")).setOrigin(1, 1));
+    parent.add(scene.add.text(x + TILE_W - 14, y + TILE_H - forTouch(6, 10), `★ ${a.reward}`, textStyle(forTouch(17, 13), p.unlocked ? "#ffd54f" : "#bcaaa4")).setOrigin(1, 1));
   }
 }

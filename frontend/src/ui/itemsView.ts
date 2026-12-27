@@ -6,7 +6,7 @@ import type { Achievement, BossInfo, Grade, RunState, Transformation, Trinket, U
 import { gradeBadge, gradeColor, icon, kindColor, medal, TRANSFORMATION_COLOR } from "./icon";
 import { tabs } from "./menu";
 import { panel, textStyle, titleStyle } from "./style";
-import { forTouch } from "./touch";
+import { forTouch, TOUCH } from "./touch";
 
 export interface ItemsContext {
   upgrades: Upgrade[];
@@ -37,9 +37,10 @@ interface Entry {
   locked: string;
 }
 
-/** The room for tiles. */
-const GRID = { top: 192, height: 434, width: 1200 };
-const TILE_MAX = 112;
+/** The room for tiles, and the board under them that says what the chosen one does (more of it on a phone: larger words). */
+const GRID = forTouch({ top: 192, height: 396, width: 1240 }, { top: 192, height: 434, width: 1200 });
+const BOARD = forTouch({ y: 602, h: 196, w: 1240, title: 28, words: 27 }, { y: 648, h: 128, w: 1200, title: 23, words: 18 });
+const TILE_MAX = forTouch(124, 112);
 const TILE_GAP = 9;
 
 /** The largest tiles that all fit, and how many go in a row. */
@@ -51,7 +52,23 @@ export function tileSize(count: number, { width, height }: { width: number; heig
   return { size: 24, columns: Math.floor((width + gap) / (24 + gap)) };
 }
 
-/** The Items screen: every live enhancement, trinket and transformation, what you own this run, and what you've found so far. */
+interface Page {
+  label: string;
+  entries: Entry[];
+  /** The line under the title. */
+  about: string;
+}
+
+/** What you own in this run, what's in use first. */
+export function yours<T extends Pick<Entry, "owned" | "bagged">>(groups: readonly T[][]): T[] {
+  const all = groups.flat().filter((e) => e.owned > 0);
+  return [...all.filter((e) => !e.bagged), ...all.filter((e) => e.bagged)];
+}
+
+/**
+ * The Items screen: every live enhancement, trinket and transformation, and what you've found so far.
+ * During a run it opens on what you own. `start`: the item to begin with.
+ */
 export function itemsView(
   scene: Phaser.Scene,
   parent: Phaser.GameObjects.Container,
@@ -59,22 +76,34 @@ export function itemsView(
   tab: number,
   onTab: (i: number) => void,
   width: number,
+  start?: string,
 ): void {
-  const groups = [enhancementEntries(ctx), trinketEntries(ctx), transformationEntries(ctx)];
-  const entries = groups[tab];
-  const known = entries.filter((e) => e.known).length;
-  parent.add(scene.add.text(width / 2, 50, "Items", titleStyle(54)).setOrigin(0.5));
-  parent.add(scene.add.text(width / 2, 100, `Found ${known} / ${entries.length}${ctx.run ? (tab === 1 ? "   ·   bright = in use, dim = in your bag" : "   ·   bright = owned this run") : ""}`, textStyle(20, "#f3e5c0")).setOrigin(0.5));
-  const labels = ["Enhancements", "Trinkets", "Transformations"].map((l, i) => `${l} ${groups[i].filter((e) => e.known).length}/${groups[i].length}`);
-  tabs(scene, parent, width / 2 - 330, 130, labels, tab, onTab);
+  const [enhancements, trinkets, transformations] = [enhancementEntries(ctx), trinketEntries(ctx), transformationEntries(ctx)];
+  const found = (entries: Entry[]) => entries.filter((e) => e.known).length;
+  const page = (label: string, entries: Entry[], bright = "bright = owned this run"): Page => ({
+    label: `${label} ${found(entries)}/${entries.length}`,
+    entries,
+    about: `Found ${found(entries)} / ${entries.length}${ctx.run ? `   ·   ${bright}` : ""}`,
+  });
+  const pages = [page("Enhancements", enhancements), page("Trinkets", trinkets, "bright = in use, dim = in your bag"), page("Transformations", transformations)];
+  if (ctx.run) {
+    const own = yours([transformations, enhancements.filter((e) => e.kind === "Active"), trinkets, enhancements.filter((e) => e.kind !== "Active")]);
+    pages.unshift({ label: `Yours ${own.length}`, entries: own, about: own.length ? "What you have in this run" : "Nothing yet: finish a level to pick your first upgrade" });
+  }
+  const { entries, about } = pages[tab];
+  const familyPage = entries === transformations;
+  parent.add(scene.add.text(width / 2, forTouch(46, 50), "Items", titleStyle(54)).setOrigin(0.5));
+  parent.add(scene.add.text(width / 2, forTouch(94, 100), about, textStyle(forTouch(22, 20), "#f3e5c0")).setOrigin(0.5));
+  tabs(scene, parent, width / 2, forTouch(120, 130), pages.map((p) => p.label), tab, onTab);
 
-  // What the item under the mouse does, at the bottom
-  const dy = 648;
-  const dx = width / 2 - 600;
-  parent.add(panel(scene, dx, dy, 1200, 128));
-  const picture = scene.add.container(dx + 70, dy + 64);
-  const title = scene.add.text(dx + 132, dy + 16, tab === 2 ? `Own ${ctx.transformations[0]?.needs ?? 3} pieces of a family and you transform` : forTouch("Tap an item to see what it does", "Point at an item to see what it does"), textStyle(23, "#ffe082", { fontStyle: "bold" }));
-  const body = scene.add.text(dx + 132, dy + 48, "", textStyle(18, "#f3e5c0", { wordWrap: { width: 1040 } }));
+  // What the item under the mouse (or the one that was tapped) does, at the bottom
+  const { y: dy, h: boardH, w: boardW } = BOARD;
+  const dx = width / 2 - boardW / 2;
+  parent.add(panel(scene, dx, dy, boardW, boardH));
+  const picture = scene.add.container(dx + 70, dy + boardH / 2);
+  const hint = familyPage ? `Own ${ctx.transformations[0]?.needs ?? 3} pieces of a family and you transform${forTouch(": tap one to see what it does", "")}` : forTouch("Tap an item to see what it does", "Point at an item to see what it does");
+  const title = scene.add.text(dx + 132, dy + 16, entries.length ? hint : "", textStyle(BOARD.title, "#ffe082", { fontStyle: "bold" }));
+  const body = scene.add.text(dx + 132, dy + 16 + title.height + 2, "", textStyle(BOARD.words, "#f3e5c0", { wordWrap: { width: boardW - 160 } }));
   parent.add([picture, title, body]);
   const show = (e: Entry) => {
     picture.removeAll(true);
@@ -86,31 +115,38 @@ export function itemsView(
       name = `${e.name}   ·   ${e.grade ? `Grade ${e.grade}   ·   ` : ""}${e.kind}${e.bagged ? "   ·   in your bag" : e.owned ? `   ·   owned${e.owned > 1 ? ` ×${e.owned}` : ""}` : ""}`;
       text = `${e.description}${e.bagged ? ". No effect while it's in your bag: swap it in on the upgrade screen after a level." : ""}${e.note ? `\n${e.note}` : ""}`;
     }
-    title.setText(name);
+    title.setText(name).setScale(1);
+    title.setScale(Math.min(1, (boardW - 160) / title.width));
     body.setText(text);
-    let size = forTouch(20, 18);
-    while (body.setFontSize(size).height > 72 && size > 12) size--;
+    let size = BOARD.words;
+    while (body.setFontSize(size).height > dy + boardH - 8 - body.y && size > 12) size--;
   };
 
   const cursor = scene.add.graphics();
-  const point = (x: number, y: number, size: number, e: Entry) => {
-    cursor.clear().lineStyle(4, 0xfff3d6).strokeRoundedRect(x - 2, y - 2, size + 4, size + 4, 13);
+  const point: OnPoint = (x, y, w, h, e) => {
+    cursor.clear().lineStyle(4, 0xfff3d6).strokeRoundedRect(x - 2, y - 2, w + 4, h + 4, 13);
     show(e);
   };
-  if (tab === 2) families(scene, parent, ctx, entries, new Map([...groups[0], ...groups[1]].map((e) => [e.id, e])), width, point);
+  if (familyPage) families(scene, parent, ctx, entries, new Map([...enhancements, ...trinkets].map((e) => [e.id, e])), width, point);
   else {
     const { size, columns } = tileSize(entries.length);
     const step = size + TILE_GAP;
     const rows = Math.ceil(entries.length / columns);
     const left = width / 2 - (columns * step - TILE_GAP) / 2;
     const top = GRID.top + (GRID.height - (rows * step - TILE_GAP)) / 2;
-    entries.forEach((e, i) => tile(scene, parent, e, left + (i % columns) * step, top + Math.floor(i / columns) * step, size, point));
+    const place = (i: number) => [left + (i % columns) * step, top + Math.floor(i / columns) * step] as const;
+    entries.forEach((e, i) => tile(scene, parent, e, ...place(i), size, point));
+    // Yours: straight to what the first one does (or the one that was asked about)
+    const first = entries.findIndex((e) => e.id === start);
+    if (first >= 0 || (ctx.run && tab === 0 && entries.length > 0)) point(...place(Math.max(0, first)), size, size, entries[Math.max(0, first)]);
   }
   parent.add(cursor);
 }
 
+type OnPoint = (x: number, y: number, w: number, h: number, e: Entry) => void;
+
 /** One item: its picture on a wooden tile, lit if it's owned. */
-function tile(scene: Phaser.Scene, parent: Phaser.GameObjects.Container, e: Entry, x: number, y: number, size: number, onPoint: (x: number, y: number, size: number, e: Entry) => void): void {
+function tile(scene: Phaser.Scene, parent: Phaser.GameObjects.Container, e: Entry, x: number, y: number, size: number, onPoint: OnPoint): void {
   const board = new BoardImage(scene, x, y, size, size, e.owned && !e.bagged ? "buttonLit" : e.known ? "tile" : "slot", e.known ? e.color : undefined);
   const image = icon(scene, e.id, x + size / 2, y + size / 2, size * 0.78);
   if (!e.known) hide(image);
@@ -122,31 +158,44 @@ function tile(scene: Phaser.Scene, parent: Phaser.GameObjects.Container, e: Entr
   const zone = scene.add.zone(x, y, size, size).setOrigin(0).setInteractive();
   zone.on("pointerover", () => {
     scene.tweens.add({ targets: image, angle: { from: -6, to: 0 }, duration: 260, ease: "Back.out" });
-    onPoint(x, y, size, e);
+    onPoint(x, y, size, size, e);
   });
   parent.add(zone);
 }
 
-/** The transformations, each with the pieces that lead to it: what you have is lit. */
-function families(scene: Phaser.Scene, parent: Phaser.GameObjects.Container, ctx: ItemsContext, entries: Entry[], items: ReadonlyMap<string, Entry>, width: number, onPoint: (x: number, y: number, size: number, e: Entry) => void): void {
-  const [w, h, gap] = [392, 211, 12];
+/** The transformations, two rows of them, each with the pieces that lead to it: what you have is lit. (On a phone the board below has the words: here they'd be too small.) */
+function families(scene: Phaser.Scene, parent: Phaser.GameObjects.Container, ctx: ItemsContext, entries: Entry[], items: ReadonlyMap<string, Entry>, width: number, onPoint: OnPoint): void {
+  const gap = 12;
+  const columns = Math.ceil(entries.length / 2);
+  const w = (GRID.width - (columns - 1) * gap) / columns;
+  const h = (GRID.height - gap) / 2;
   entries.forEach((e, i) => {
-    const x = width / 2 - 600 + (i % 3) * (w + gap);
-    const y = GRID.top + Math.floor(i / 3) * (h + gap);
+    const inRow = i < columns ? columns : entries.length - columns;
+    const x = width / 2 - (inRow * (w + gap) - gap) / 2 + (i % columns) * (w + gap);
+    const y = GRID.top + Math.floor(i / columns) * (h + gap);
     const t = ctx.transformations.find((other) => other.id === e.id)!;
     const members = t.members.flatMap((id) => items.get(id) ?? []);
     const have = members.filter((m) => m.owned && !m.bagged).length;
     parent.add(new BoardImage(scene, x, y, w, h, e.owned ? "cardLit" : "card", e.owned ? undefined : 0x8d6e53).image);
-    parent.add(medal(scene, e.id, x + 58, y + 60, 38, e.color));
-    parent.add(scene.add.text(x + 108, y + 18, e.name, textStyle(24, e.owned ? "#ffe082" : "#fff3d6", { fontStyle: "bold" })));
+    const zone = scene.add.zone(x, y, w, h).setOrigin(0).setInteractive();
+    zone.on("pointerover", () => onPoint(x, y, w, h, { ...e, note: `Pieces: ${members.map((m) => (m.known ? m.name : "???")).join(", ")}` }));
+    parent.add(zone);
+    const r = forTouch(38, 31);
+    const side = 17 + 2 * r + 11;
+    parent.add(medal(scene, e.id, x + 17 + r, y + 17 + r, r, e.color));
+    const name = scene.add.text(x + side, y + forTouch(40, 34), e.name, textStyle(forTouch(27, 23), e.owned ? "#ffe082" : "#fff3d6", { fontStyle: "bold" })).setOrigin(0, 0.5);
+    parent.add(name.setScale(Math.min(1, (w - side - 18) / name.width)));
     const progress = e.owned ? "Active!" : `${have} of ${t.needs}`;
-    parent.add(scene.add.text(x + w - 22, y + 33, progress, textStyle(17, e.owned ? "#a5d6a7" : have > 0 ? "#ffd54f" : "#a1887f", { fontStyle: "bold" })).setOrigin(1, 0.5));
-    const about = scene.add.text(x + 108, y + 50, t.description, textStyle(16, "#f3e5c0", { wordWrap: { width: w - 128 } }));
-    for (let size = 16; about.height > 70 && size > 11; ) about.setFontSize(--size);
-    parent.add(about);
-    const size = Math.min(48, (w - 40 + 6) / members.length - 6);
-    const left = x + w / 2 - (members.length * (size + 6) - 6) / 2;
-    members.forEach((m, k) => tile(scene, parent, m, left + k * (size + 6), y + 134 + (48 - size) / 2, size, onPoint));
+    parent.add(scene.add.text(x + side, y + forTouch(72, 61), progress, textStyle(forTouch(22, 17), e.owned ? "#a5d6a7" : have > 0 ? "#ffd54f" : "#a1887f", { fontStyle: "bold" })).setOrigin(0, 0.5));
+    const size = Math.min(46, (w - 36 + 5) / members.length - 5);
+    const tiles = y + h - forTouch(28, 16) - 46 + (46 - size) / 2;
+    if (!TOUCH) {
+      const about = scene.add.text(x + w / 2, y + 84, t.description, textStyle(18, "#f3e5c0", { align: "center", wordWrap: { width: w - 36 } })).setOrigin(0.5, 0);
+      for (let font = 18; about.height > h - 84 - 16 - 46 - 6 && font > 11; ) about.setFontSize(--font);
+      parent.add(about);
+    }
+    const left = x + w / 2 - (members.length * (size + 5) - 5) / 2;
+    members.forEach((m, k) => tile(scene, parent, m, left + k * (size + 5), tiles, size, onPoint));
   });
 }
 
