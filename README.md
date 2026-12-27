@@ -7,7 +7,7 @@ up gold and gems, dodge rocks and TNT, and build a run out of upgrades and trink
 the backend app name); check a name's availability before publishing. The repository and folder
 keep their original name.*
 
-**Status: playable.** Four bosses (levels 5, 10, 15 and 20), 70 enhancements, 28 trinkets, 7 transformations, 30 achievements.
+**Status: playable.** Four bosses (levels 5, 10, 15 and 20), 70 enhancements, 28 trinkets, 7 transformations, 45 achievements.
 
 ## How to play
 
@@ -74,7 +74,7 @@ After each level you pick 1 of 3 from all **live** enhancements in register 1, p
 | Bore Drill | Shreds every rock it touches (boulders too) and keeps going | Shredded rocks earn nothing | 3 |
 | Kraken Tentacle | Grabs everything in its path, up to 2 items of any size; once a throw lashes out to snatch a small item up to 12 px from the tip | Squirms while you aim; shoots 25% slower, reels 30% slower; rocks in the path get grabbed too | 3 |
 | Midas Claw | Grabbed rocks turn to gold: they pay $24 per unit of weight (small $72, large $216, boulder $480) | Critical hits are disabled for the run (crit upgrades stop being offered) | 4 |
-| Phoenix | Burns straight through rocks and melts each one into a small nugget for a later throw | Reels 15% slower | 4 |
+| Phoenix | Burns straight through rocks and melts them into gold for later throws: a small rock into small gold ($50), a large one into medium gold ($150), a boulder into large gold ($400). The gold is too hot to take until the hook is home | Reels 15% slower | 4 |
 
 The Black Hole never pulls TNT barrels. If it hits one directly, the barrel explodes but the hook keeps the rest of its load (rocks on the hook can be blown up).
 
@@ -89,7 +89,7 @@ Double Hook adds +1 capacity to the Black Hole and the Kraken.
 | Pinball Claw | Bounces off TNT barrels (and sets them off) and snakes, up to 3 bounces; rocks are grabbed as usual | 3 |
 | Gravity Well | Bends gently toward the heaviest liftable treasure within 150 px; strength +1.5 | 1 |
 | Chain Hook | After a grab, a 20% chance to leap to the nearest item within 90 px and grab it too. Does nothing with a Black Hole, so it isn't offered once you have one | 1 |
-| Orbiting Pebbles | 2 pebbles circle the hook, 36 px out. When one of them touches a small item beside the path (gold, gem, pot or creature), it cracks and the item takes its place in the ring: an extra, 1 a throw. What the hook is about to hit is left to the hook | 1 |
+| Orbiting Pebbles | 3 pebbles circle the hook, 34 px out (with a magnet, just past its reach). When one of them touches a small item beside the path (gold, gem, pot or creature), it cracks and the item takes its place in the ring: an extra, 1 a throw. What the hook is about to hit is left to the hook | 1 |
 | Phase Hook | Passes through rocks, barrels and snakes (but catches a boss's plates and TNT); shoots 10% slower | 4 |
 
 After any bounce the hook snaps toward the nearest treasure ahead, so bank shots find gold. **Lead Line** (a separate upgrade) draws the path while you aim; it helps most with the hooks that don't fly straight. It shows where the hook would go if nothing stopped it, so rocks in the way, Pinball bounces and Chain Hook leaps aren't drawn. Forked Line (two tips at once) is still planned, and Boomerang Line is set aside: it was hard to tell which way it would curl, and it couldn't reach some of the ground.
@@ -103,7 +103,7 @@ After any bounce the hook snaps toward the nearest treasure ahead, so bank shots
 | Echo Grab | Grabbing something precious (a gem, a chest, or a find worth $500 or more) has a 25% chance to leave a copy in the same spot |
 | Leech Line | Every treasure grabbed adds 0.6 s to the clock (max 2) |
 | Static Charge | Every 5th grab fires lightning that pulls the nearest treasure onto the hook |
-| Gem Spark | Grabbing a gem sends lightning to the nearest other gem within 250 px, and it comes along (1 a throw) |
+| Gem Spark | Grabbing a gem sends lightning to the nearest other gem within 110 px, and it comes along (1 a throw) |
 | Prism Claw | Grabbing a gem makes the 3 nearest gold nuggets worth +50% |
 | Lodestone Core | On the way back, the carried item pulls one small nugget within 30 px onto itself |
 
@@ -128,7 +128,7 @@ After any bounce the hook snaps toward the nearest treasure ahead, so bank shots
 | Bounty Board | Every level a poster hangs over one treasure: bring it back for $300 extra (twice as much with 2) |
 | Lucky Seven | Every 7th item you bring back is worth triple |
 | Treasure Map | Every level hides a heavy Golden Idol near the bottom, worth a quarter of that level's quota |
-| Dynamo | Reeling in 40 weight (a small nugget is 1, a large rock 9) fills it; then your next grab sends lightning down the rope that pulls in the most valuable treasure within 200 px (none there: it waits) |
+| Dynamo | Reeling in 80 weight (a small nugget is 1, a large rock 9) fills it; then your next grab sends lightning down the rope that pulls in the most valuable treasure within 200 px (none there: it waits) |
 | Hourglass Sand | Every rock you bring back adds 1.5 s to the clock (3 s with 2) |
 
 **Companions** (they work on their own, most of them one job every 10 s; `frontend/src/components/companions.ts` plays them, `POST /game/runs/{id}/companion` settles what a job is worth)
@@ -172,9 +172,9 @@ Every enhancement and trinket has a grade for how much it helps a run: **SS**, *
 
 | Grade | Enhancements, strongest first | Chance per card | One or more among 3 cards |
 |---|---|---|---|
-| **SS** | Bore Drill, Black Hole, Phase Hook, Midas Claw, Gravity Well, Lucky Seven, Lead Line | 5% | 14% |
-| **S** | Sandworm, Storm Cloud, Phoenix, Thunderbolt, Dynamo, Orbiting Pebbles, Gem Spark, Precision, Time Freeze, Smelter, Mimic Pup, Ricochet Hook, Family Heirloom, Hourglass Sand, Leech Line, Mole Companion | 17% | 43% |
-| **A** | Static Charge, Kraken Tentacle, Gambler's Coin, Greedy Gut, Sandstone, Heavy Duty, Gold Rush, Magnetic Hook, Chain Hook, Serpentine Line, Interest, Mixed Bag, Deep Diver, Double Hook, Lucky Strike, Midas Touch, Quick Reel, Overtime, Scrap Baron, Pack Mule, Alchemist's Touch | 28% | 63% |
+| **SS** | Bore Drill, Phoenix, Black Hole, Phase Hook, Midas Claw, Gravity Well, Lucky Seven, Lead Line | 5% | 14% |
+| **S** | Sandworm, Orbiting Pebbles, Storm Cloud, Thunderbolt, Precision, Time Freeze, Smelter, Mimic Pup, Ricochet Hook, Family Heirloom, Hourglass Sand, Leech Line, Mole Companion | 14% | 36% |
+| **A** | Static Charge, Kraken Tentacle, Gambler's Coin, Greedy Gut, Sandstone, Heavy Duty, Gem Spark, Dynamo, Gold Rush, Magnetic Hook, Chain Hook, Serpentine Line, Interest, Mixed Bag, Deep Diver, Double Hook, Lucky Strike, Midas Touch, Quick Reel, Overtime, Scrap Baron, Pack Mule, Alchemist's Touch | 31% | 67% |
 | **B** | Rush Hour, Hot Streak, Safety Net, Snake Charmer, Coin Fountain, Prism Claw, Treasure Map, Lodestone Core, Tithe Shrine, Handbrake, Blasting Cap, Pickaxe Throw, Pebble the Golem, Turbo Reel, Magpie, Echo Grab, Bounty Board, Knockout Coin, Pinball Claw, Detonator, Demolition Expert, Crystal Garden, Gold Rain Totem, Crit Cascade, Jackpot Bell, Dynamite | 50% | 88% |
 
 | Grade | Trinkets, strongest first | Chance per trinket |
@@ -368,7 +368,7 @@ Press **Esc** in a level to pause: Resume, Items, Achievements, Options, Save an
 **Phones and tablets** need no keyboard: a tap throws the hook (beside the picture too, where the thumbs rest), the pause button next to the level panel does what Esc does, and your active enhancement is the button at the bottom right. What a mouse only has to point at, a finger taps: an item's picture or a transformation's badge during a level pauses it and opens the Items screen on that item, and a trinket between levels opens a card with what it does and a button to swap it. Menus have larger buttons and text there. All of this adapts through `frontend/src/ui/touch.ts` (`TOUCH`, `forTouch(touch, desktop)`): use it for any new hint that names a key, for small buttons, and never leave something behind a hover only.
 
 - **Items:** during a run it opens on *Yours*, everything you own. The other pages have every live enhancement, trinket and transformation. Items you've owned in any run are revealed; the rest show as ???. Bright tiles are what you own this run (for trinkets, the ones in use; a faded one is in your bag), and locked trinkets say which achievement unlocks them. The Transformations tab shows every family with the pieces you have lit up.
-- **Achievements:** 30 of them in four groups (Progress, Skill, Builds, Odd Jobs), with progress bars. Some are hidden until unlocked. An unlock shows a toast over whatever screen you're on.
+- **Achievements:** 45 of them in five groups (Progress, Skill, Builds, Bosses, Odd Jobs; ten at most fit on a page), with progress bars. Every boss has its own. Some are hidden until unlocked. An unlock shows a toast over whatever screen you're on.
 - **Options:** volume, music and sound effects levels (Left/Right), screen shake, particle effects (full or reduced), graphics (sharp or fast), the controls, reset progress, and the language (the globe at the top right).
 
 Three trinkets start **locked** and only drop from chests once their achievement is unlocked: Golden Gloves (Deep Pockets: $20,000 in a run), Hourglass of Ages (Into the Dark: reach level 6) and Titan Winch (Rock Bottom: 8 rocks in one level).
@@ -800,7 +800,7 @@ A player who aims very well (0.04 rad) gets next to nothing out of either one no
 
 **Kraken, slower both ways:** it now shoots 25% slower (it went out at full speed) and reels 30% slower (was 15%). In the same measurement that takes it from +20% to +13%; at 40% both ways it would earn less than a plain hook. It wins 70% of its boss fights instead of 78% (96 each, all four bosses); the same build without it wins 89%. (Simulator: `--aim 0.08` sets the shakier hand.)
 
-**Orbiting Pebbles, a ring you notice:** there used to be one pebble, 30 px out. It looked strong on paper (+17% money), but in play it hardly ever brought anything extra: often it caught the very thing you were aiming at, and its slot went to the magnet. A real extra came in about 1 throw in 25 (1 in 11 without a magnet). Now 2 pebbles, 36 px out, leave the target to the hook and have a slot of their own: about 1 throw in 8 brings an extra (1 in 6 without a magnet), +18% money (aim error 0.08 and 0.13 rad, 160 maps each). The first version had 3 pebbles that reached 5 px further: 1 throw in 5 and +28%, an SS, which was too strong. Wider rings gave even more (+32% at 75 px).
+**Orbiting Pebbles, a ring you notice:** there used to be one pebble, 30 px out. It looked strong on paper (+17% money), but in play it hardly ever brought anything extra: often it caught the very thing you were aiming at, and its slot went to the magnet. A real extra came in about 1 throw in 25 (1 in 11 without a magnet). Now 3 pebbles, 34 px out, leave the target to the hook and have a slot of their own, and "Pebble catch!" says so. With a magnet the ring opens 2 px wider than the magnet reaches (67 px with one level of Magnetic Hook): a ring inside its reach only gets what the magnet can't pull, which is next to nothing in the first levels, before there are gems and creatures. So about 1 throw in 6 brings an extra, with or without a magnet and on every level (aim error 0.08 and 0.13 rad, 120 maps on levels 4-13 and 84 on levels 1-3). That's +26% money on levels 4-13 and +11% on the first three, +22% over a run: a strong S, close to an SS. 2 pebbles in a 36 px ring (1 throw in 8, +18%) hardly caught anything in play, and 3 that reached a little further (1 in 5, +29%) were too strong.
 
 **Black Hole, half the pull:** sucking things in from 35 px made up for almost any miss, so with the shakier hand it was by far the strongest single pick (+50% money). At 18 px it's worth +22% (with a good aim +33% → +20%), like the Bore Drill; its speeds stayed as they were. It wins 75% of its boss fights instead of 84% (96 each).
 
@@ -809,16 +809,20 @@ A player who aims very well (0.04 rad) gets next to nothing out of either one no
 | | Money |
 |---|---|
 | Storm in a Bottle | +15% |
-| Gem Spark | +13% |
 | Storm Cloud | +11% |
 | Thunderbolt (1 level, used at the start of every level) | +10% |
-| Dynamo | +9% |
+| Gem Spark | +6% |
 | Static Charge | +5% |
+| Dynamo | +5% |
 | Static Charge, Storm Cloud and Dynamo | +31%, and +46% with Superconductor |
 | All five passive ones with Superconductor | +69% (another five good picks, Black Hole among them: +66%) |
 | The same and Thunderbolt | +86% |
 
 The first version of Storm Cloud, Dynamo, Thunderbolt and the bottle made treasure worth 50% more where it lay; pulling it in is easier to see and more fun. A pull is worth much more, though, so they had to come less often: a cloud that takes the best treasure under it every 11 s makes +59%, a Dynamo that is full after 15 weight and reaches 300 px +44%, and two Thunderbolts a level +29%.
+
+**Gem Spark and Dynamo, weaker:** nearly all lightning was an S. Gem Spark now jumps 110 px instead of 250 (+16% → +6% money), and Dynamo fills up after 80 weight instead of 40 (+14% → +5%), so both are an A like Static Charge (160 maps, aim error 0.08 and 0.13 rad). In between, 130 px (+10%) and 60 weight (+8%) would still have been an S. The two rows about sets of lightning items above were measured before this.
+
+**Phoenix, worth its fire:** its gold used to lie where the rock had been while the hook was still out, so the hook grabbed the nugget it had just made, turned round, and never got past the first rock. That gold is now too hot to take until the hook is home, and a rock melts into gold of its own size instead of always a small nugget: +22% → +31% money (160 maps, aim error 0.08 and 0.13 rad), an SS next to the Bore Drill (+23%, but easier to aim with and better against bosses).
 
 **Known gaps** (from the latest run):
 - Double Hook (0.96×) and Precision (1.06×) are below target and need a redesign rather than new numbers.

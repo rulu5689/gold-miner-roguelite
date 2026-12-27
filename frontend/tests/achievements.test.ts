@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { AchievementTracker } from "../src/game/achievements";
+import register from "../../backend/app/data/achievements.json";
+import bosses from "../../backend/app/data/bosses.json";
+import { AchievementTracker, BEATEN } from "../src/game/achievements";
 import { DEFAULT_SETTINGS, loadProfile, newProfile, PROFILE_KEY, saveProfile, type KeyValueStore } from "../src/game/profile";
 import type { Achievement } from "../src/game/types";
 
@@ -25,6 +27,61 @@ function setup(defs: Achievement[]) {
   const tracker = new AchievementTracker(defs, newProfile(), () => saves++, (a) => unlocked.push(a.id));
   return { tracker, unlocked, saves: () => saves };
 }
+
+/** The achievements players really get, with nothing unlocked yet. */
+const real = () => {
+  const s = setup(register.map((a) => def(a.id, a as Partial<Achievement>)));
+  s.tracker.startRun();
+  s.tracker.startLevel();
+  return s;
+};
+
+describe("Beating a boss", () => {
+  it.each(bosses.bosses.filter((b) => b.status === "live").map((b) => b.id))("%s has an achievement of its own", (id) => {
+    const { tracker, unlocked } = real();
+    tracker.bossBeaten(id, 5, false);
+    const own = register.find((a) => a.stat === BEATEN[id]);
+    expect(own?.category).toBe("boss");
+    expect(unlocked.filter((a) => a !== "crash_diet")).toEqual([own?.id]);
+  });
+
+  it("quickly, or with something made for it, counts as that too", () => {
+    const { tracker, unlocked } = real();
+    tracker.bossBeaten("rock_golem", 19.9, false);
+    expect(unlocked).toEqual(["heart_of_gold"]);
+    tracker.bossBeaten("rock_golem", 20, true);
+    expect(unlocked).toEqual(["heart_of_gold", "quick_work", "right_tool"]);
+  });
+
+  it("the snake on an empty stomach: only if it ate nothing on this level, also after a break", () => {
+    const fed = real();
+    fed.tracker.add("snake_meals");
+    const { level_tally, run_tally } = fed.tracker.tallies();
+    const later = real();
+    later.tracker.continueRun({ level_tally, run_tally });
+    later.tracker.bossBeaten("rock_snake", 5, false);
+    expect(later.unlocked).toEqual(["off_with_its_head"]);
+    later.tracker.startLevel();
+    later.tracker.bossBeaten("rock_snake", 5, false);
+    expect(later.unlocked).toEqual(["off_with_its_head", "crash_diet"]);
+  });
+
+  it("ten times, over many runs", () => {
+    const { tracker, unlocked } = real();
+    for (let i = 0; i < 9; i++) tracker.bossBeaten("rock_golem", 5, false);
+    tracker.startRun();
+    expect(unlocked).not.toContain("boss_hunter");
+    tracker.bossBeaten("rock_golem", 5, false);
+    expect(unlocked).toContain("boss_hunter");
+  });
+
+  it("in Practice counts for nothing", () => {
+    const { tracker, unlocked } = real();
+    tracker.paused = true;
+    tracker.bossBeaten("king_rex", 40, true);
+    expect(unlocked).toEqual([]);
+  });
+});
 
 describe("AchievementTracker", () => {
   it("level counters reset each level; run counters each run; lifetime never", () => {

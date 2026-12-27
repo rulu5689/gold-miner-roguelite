@@ -70,13 +70,16 @@ const BOUNCE_SEEK_CONE = 0.8;
 const BOUNCE_SEEK_RANGE = 420;
 /** Serpentine Line: distance between wave crests, px. */
 const WAVE_LENGTH = 280;
-/** Orbiting Pebbles: how wide the ring is while the hook flies out or brings a find home, and tucked in the rest of the time, px. */
-export const ORBIT_RADIUS = 36;
+/**
+ * Orbiting Pebbles: how wide the ring is while the hook flies out or brings a find home, and tucked in the rest of the
+ * time, px. With a magnet it opens a little wider than the magnet reaches, or there'd be nothing left for the pebbles.
+ */
+export const ORBIT_RADIUS = 34;
+export const ORBIT_PAST_MAGNET = 2;
 export const ORBIT_TUCKED = 22;
-/** ... how fast it turns (rad/s), opens and closes (per second), and how close to an item's edge a pebble has to come, px. */
+/** ... how fast it turns (rad/s), and opens and closes (per second). */
 export const ORBIT_SPIN = 8;
 const ORBIT_OPENS = 16;
-const PEBBLE_REACH = 3;
 /** A point is added to the rope's path every this many px. */
 const TRAIL_SPACING = 6;
 /** Magnetron pulls gold up to this weight: small and medium gold, not large or giant. */
@@ -194,6 +197,12 @@ export class Hook<T extends Grabbable> {
   private onRing(k: number): Point {
     const a = this.clock * ORBIT_SPIN + (k * Math.PI * 2) / this.params.orbiters;
     return { x: this.tipX + Math.cos(a) * this.ring, y: this.tipY + Math.sin(a) * this.ring };
+  }
+
+  /** How wide the pebbles' ring opens. */
+  private get openRing(): number {
+    const { magnetRadius } = this.params;
+    return magnetRadius > 0 ? Math.max(ORBIT_RADIUS, magnetRadius + ORBIT_PAST_MAGNET) : ORBIT_RADIUS;
   }
 
   /** Pebbles still have their one catch of this throw. */
@@ -328,7 +337,7 @@ export class Hook<T extends Grabbable> {
   private step(dt: number, items: readonly T[], events: HookEvents<T>): void {
     this.clock += dt;
     const wide = this.state === "shooting" || this.spent >= 0;
-    this.ring += ((wide ? ORBIT_RADIUS : ORBIT_TUCKED) - this.ring) * Math.min(1, dt * ORBIT_OPENS);
+    this.ring += ((wide ? this.openRing : ORBIT_TUCKED) - this.ring) * Math.min(1, dt * ORBIT_OPENS);
     switch (this.state) {
       case "swinging":
         this.swingTime += dt * this.swingPace;
@@ -484,7 +493,7 @@ export class Hook<T extends Grabbable> {
       const pebbles = this.pebbles;
       for (const item of items) {
         if (!item.small || item.solid || !free(item) || this.isAhead(item)) continue;
-        const touching = pebbles.find((pebble) => distance(item, pebble) <= PEBBLE_REACH);
+        const touching = pebbles.find((pebble) => distance(item, pebble) <= 0);
         if (!touching || !this.stick(item, events, true)) continue;
         this.spent = touching.k;
         this.find = item;

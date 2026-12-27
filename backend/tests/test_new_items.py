@@ -253,12 +253,27 @@ def test_beastmaster_doubles_creatures_and_hurries_companions():
 # --- Phoenix -------------------------------------------------------------------------------------
 
 
-def test_phoenix_melts_rocks_into_nuggets_but_not_boss_plates():
-    run = make_run([item(0, "boulder", 500, 400), item(1, "golem_plate", 700, 400)], {"phoenix": 1})
+@pytest.mark.parametrize(("rock", "gold"), [("rock_small", "gold_small"), ("rock_large", "gold_medium"), ("boulder", "gold_large")])
+def test_phoenix_melts_rocks_into_gold_of_their_size(rock: str, gold: str):
+    run = make_run([item(0, rock, 500, 400)], {"phoenix": 1})
     assert run.hook_form == "phoenix" and run.hook.drill > 0
     melted = game_engine.drill_item(run, 0, content)
-    assert melted.destroyed == [0] and [(s.mineral_id, s.x, s.y) for s in melted.spawned] == [("gold_small", 500, 400)]
-    assert game_engine.drill_item(run, 1, content).spawned == []
+    assert melted.destroyed == [0] and [(s.mineral_id, s.x, s.y) for s in melted.spawned] == [(gold, 500, 400)]
+
+
+def test_phoenix_gets_no_gold_out_of_a_boss_and_bore_drill_out_of_no_rock():
+    burnt = make_run([item(0, "golem_plate", 700, 400)], {"phoenix": 1})
+    assert game_engine.drill_item(burnt, 0, content).spawned == []
+    drilled = make_run([item(0, "boulder", 500, 400)], {"bore_drill": 1})
+    assert game_engine.drill_item(drilled, 0, content).spawned == []
+
+
+def test_every_loose_rock_melts_into_gold_that_fits_in_its_place():
+    for rock in (m for m in content.minerals if m.category == "rock"):
+        assert (rock.melts_into is not None) == rock.spawns, rock.id
+        if rock.melts_into:
+            gold = content.minerals_by_id[rock.melts_into]
+            assert gold.category == "gold" and gold.radius < rock.radius and gold.value > rock.value
 
 
 # --- API -----------------------------------------------------------------------------------------

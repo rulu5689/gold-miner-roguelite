@@ -1,6 +1,7 @@
 """Register 4 (achievements) and achievement-locked trinkets."""
 
 import re
+from collections import Counter
 from pathlib import Path
 
 import pytest
@@ -82,10 +83,16 @@ def test_frontend_tracker_knows_the_same_stats():
     assert frontend == STATS
 
 
-def test_thirty_live_achievements_in_every_category():
+def test_forty_five_live_achievements_in_every_category():
     live = [a for a in load_achievements() if a.status == "live"]
-    assert len(live) == 30
-    assert {a.category for a in live} == {"progress", "skill", "build", "fun"}
+    assert len(live) == 45
+    assert {a.category for a in live} == {"progress", "skill", "build", "boss", "fun"}
+
+
+def test_every_category_fits_on_its_page():
+    """The Achievements screen shows two columns of five."""
+    per_category = Counter(a.category for a in load_achievements() if a.status == "live")
+    assert max(per_category.values()) <= 10
 
 
 def test_rewards_name_the_trinket_they_unlock():

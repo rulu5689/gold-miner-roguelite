@@ -57,6 +57,8 @@ class Mineral(BaseModel):
     #: Crystals: what they shatter into, and how many.
     shatter_into: str | None = None
     shatter_count: int = Field(default=0, ge=0)
+    #: Loose rocks: the gold a Phoenix melts them into. A boss's stones leave nothing.
+    melts_into: str | None = None
 
     @model_validator(mode="after")
     def check_fields(self) -> "Mineral":

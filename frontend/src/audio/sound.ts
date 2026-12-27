@@ -282,6 +282,14 @@ class Sound {
     this.tone(1320, 0.09, { type: "triangle", gain: 0.1, to: 760, at: 0.055, attack: 0.002 });
   }
 
+  /** Phoenix: a rock goes up in flames. The bigger it is, the deeper the whoosh. */
+  melt(radius: number): void {
+    const deep = Math.min(1, radius / 50);
+    this.noise(0.34 + 0.2 * deep, { type: "lowpass", freq: 2600 - 1200 * deep, to: 260, q: 0.9, gain: 0.26 + 0.1 * deep, attack: 0.012 });
+    this.noise(0.55, { type: "highpass", freq: 5200, gain: 0.05, attack: 0.05, at: 0.08 }); // it hisses as it runs
+    this.tone(240 - 110 * deep, 0.22, { type: "sine", gain: 0.12, to: 60 });
+  }
+
   /** Snake Charmer: a few notes on the flute. */
   charm(): void {
     const tune: [freq: number, at: number, seconds: number][] = [[659, 0, 0.18], [698, 0.15, 0.13], [831, 0.26, 0.34], [698, 0.56, 0.14], [659, 0.68, 0.5]];

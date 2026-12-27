@@ -3,6 +3,7 @@ import type { GameApi } from "../api/game";
 import { marketPart, marketTexture, stall } from "../art/marketArt";
 import { paintAhead } from "../art/preload";
 import { sound } from "../audio/sound";
+import type { AchievementTracker } from "../game/achievements";
 import { replacedActive } from "../game/actives";
 import { afterBuying, canAfford, onEnter, priceFeel, remark, toGo, type Remark } from "../game/market";
 import { familyProgress } from "../game/transformations";
@@ -231,6 +232,7 @@ export class MarketScene extends Phaser.Scene {
       return;
     }
     noteNewUpgrade(this, offer.upgrade.id);
+    (this.registry.get("tracker") as AchievementTracker).add("market_buys");
     if (!this.scene.isActive()) return;
     this.busy = false;
     this.select(null);

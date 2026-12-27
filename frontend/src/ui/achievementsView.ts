@@ -13,6 +13,7 @@ const CATEGORIES: { key: Achievement["category"]; label: string }[] = [
   { key: "progress", label: t("Progress") },
   { key: "skill", label: t("Skill") },
   { key: "build", label: t("Builds") },
+  { key: "boss", label: t("Bosses") },
   { key: "fun", label: t("Odd Jobs") },
 ];
 const TILE_W = forTouch(650, 600);

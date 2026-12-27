@@ -35,10 +35,29 @@ export const STATS = {
   transformations_active: "max",
   transformations_seen: "distinct",
   hook_forms: "distinct",
+  golem_beaten: "sum",
+  snake_beaten: "sum",
+  burglar_beaten: "sum",
+  rex_beaten: "sum",
+  bosses_beaten: "sum",
+  boss_time_left: "max",
+  matched_bosses: "sum",
+  snake_meals: "sum",
+  starved_snakes: "sum",
+  ss_items: "max",
+  companions: "max",
+  early_finish: "max",
+  lightning_pulls: "sum",
+  market_buys: "sum",
+  hauls_eaten: "sum",
+  photo_saves: "sum",
 } as const satisfies Record<string, StatKind>;
 
 export type Stat = keyof typeof STATS;
 type Scope = Achievement["scope"];
+
+/** What beating each boss counts as. */
+export const BEATEN: Readonly<Record<string, Stat>> = { rock_golem: "golem_beaten", rock_snake: "snake_beaten", nugget_burglar: "burglar_beaten", king_rex: "rex_beaten" };
 
 /** One scope's numbers: "sum"/"max" values and "distinct" id sets. */
 class Tally {
@@ -142,6 +161,15 @@ export class AchievementTracker {
     const seen = this.profile.seen[stat] ?? [];
     if (!seen.includes(id)) this.profile.seen[stat] = [...seen, id];
     this.changed(stat);
+  }
+
+  /** A boss is beaten, with this many seconds left, and with something in use that's made for it (or not). */
+  bossBeaten(boss: string, secondsLeft: number, matched: boolean): void {
+    this.add("bosses_beaten");
+    if (BEATEN[boss]) this.add(BEATEN[boss]);
+    this.best("boss_time_left", Math.max(0, secondsLeft));
+    if (matched) this.add("matched_bosses");
+    if (boss === "rock_snake" && this.level.get("snake_meals") === 0) this.add("starved_snakes");
   }
 
   /** Remember items the player has owned (for the Items screen). */

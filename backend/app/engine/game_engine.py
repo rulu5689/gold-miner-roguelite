@@ -612,8 +612,8 @@ def shatter(run: RunState, item_id: int, content: GameContent) -> list[FieldItem
 
 
 def drill_item(run: RunState, item_id: int, content: GameContent, boss_at: float | None = None) -> BlastResult:
-    """The hook went straight through a rock. Bore Drill shreds it (no money); Phoenix melts it into a
-    small nugget (not a boss's plates). Any hook goes through a plate that Rock Hammer cracked."""
+    """The hook went straight through a rock. Bore Drill shreds it (no money); Phoenix melts it into gold,
+    the bigger the rock the more (not a boss's plates). Any hook goes through a plate that Rock Hammer cracked."""
     item = _find_item(run, item_id)
     mineral = content.minerals_by_id[item.mineral_id]
     if run.hook.drill <= 0 and not item.cracked:
@@ -622,7 +622,7 @@ def drill_item(run: RunState, item_id: int, content: GameContent, boss_at: float
         raise GameRuleError("Only rocks can be drilled")
     boss_engine.move_to(run, boss_at)
     run.items.remove(item)
-    melted = _spawn(run, content, NUGGET, [(item.x, item.y)]) if run.effects.melt_rocks > 0 and mineral.spawns else []
+    melted = _spawn(run, content, mineral.melts_into, [(item.x, item.y)]) if run.effects.melt_rocks > 0 and mineral.melts_into else []
     return BlastResult(destroyed=[item.id], spawned=melted)
 
 

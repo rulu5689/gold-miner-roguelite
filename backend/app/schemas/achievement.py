@@ -43,6 +43,22 @@ STATS: dict[str, StatKind] = {
     "transformations_active": "max",
     "transformations_seen": "distinct",
     "hook_forms": "distinct",
+    "golem_beaten": "sum",
+    "snake_beaten": "sum",
+    "burglar_beaten": "sum",
+    "rex_beaten": "sum",
+    "bosses_beaten": "sum",
+    "boss_time_left": "max",
+    "matched_bosses": "sum",
+    "snake_meals": "sum",
+    "starved_snakes": "sum",
+    "ss_items": "max",
+    "companions": "max",
+    "early_finish": "max",
+    "lightning_pulls": "sum",
+    "market_buys": "sum",
+    "hauls_eaten": "sum",
+    "photo_saves": "sum",
 }
 
 
@@ -52,7 +68,7 @@ class Achievement(BaseModel):
     id: str
     name: str
     description: str
-    category: Literal["progress", "skill", "build", "fun"]
+    category: Literal["progress", "skill", "build", "boss", "fun"]
     status: Status
     #: Which stat to watch (a key of STATS) and over what span.
     stat: str

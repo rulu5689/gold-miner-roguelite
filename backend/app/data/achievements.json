@@ -15,6 +15,8 @@
    "reward": "Unlocks the Hourglass of Ages trinket"},
   {"id": "bedrock", "name": "Bedrock", "category": "progress", "status": "live",
    "description": "Reach level 10", "stat": "level_reached", "scope": "run", "goal": 10},
+  {"id": "top_shelf", "name": "Top Shelf", "category": "progress", "status": "live",
+   "description": "Hold 2 SS items in one run", "stat": "ss_items", "scope": "run", "goal": 2},
 
   {"id": "bullseye", "name": "Bullseye", "category": "skill", "status": "live",
    "description": "Pass a level in 5 throws or fewer", "stat": "throws", "scope": "level", "goal": 5,
@@ -35,6 +37,8 @@
    "description": "Bring back 3 diamonds in one level (a Diamond Mole's counts)", "stat": "diamonds", "scope": "level", "goal": 3},
   {"id": "full_house", "name": "Full House", "category": "skill", "status": "live",
    "description": "Bring back 4 items in a single throw", "stat": "haul_size", "scope": "level", "goal": 4},
+  {"id": "quit_while_ahead", "name": "Quit While You're Ahead", "category": "skill", "status": "live",
+   "description": "Finish a level early, with 20 seconds or more left on the clock", "stat": "early_finish", "scope": "level", "goal": 20},
 
   {"id": "transformed", "name": "Transformed", "category": "build", "status": "live",
    "description": "Trigger a transformation (own 3 items of one family)", "stat": "transformations_active", "scope": "run", "goal": 1},
@@ -54,6 +58,25 @@
    "description": "Ring the Jackpot Bell (bring back 3+ items in one throw with the bell)", "stat": "jackpots", "scope": "lifetime", "goal": 1},
   {"id": "hoarder", "name": "Hoarder", "category": "build", "status": "live",
    "description": "Hold 4 trinkets in one run", "stat": "trinkets_held", "scope": "run", "goal": 4},
+  {"id": "thunderstruck", "name": "Thunderstruck", "category": "build", "status": "live",
+   "description": "Let lightning pull in 30 treasures across your runs", "stat": "lightning_pulls", "scope": "lifetime", "goal": 30},
+
+  {"id": "heart_of_gold", "name": "Heart of Gold", "category": "boss", "status": "live",
+   "description": "Beat the Rock Golem", "stat": "golem_beaten", "scope": "lifetime", "goal": 1},
+  {"id": "off_with_its_head", "name": "Off with Its Head", "category": "boss", "status": "live",
+   "description": "Beat the Rock Snake", "stat": "snake_beaten", "scope": "lifetime", "goal": 1},
+  {"id": "citizens_arrest", "name": "Citizen's Arrest", "category": "boss", "status": "live",
+   "description": "Catch the Nugget Burglar", "stat": "burglar_beaten", "scope": "lifetime", "goal": 1},
+  {"id": "extinct_again", "name": "Extinct Again", "category": "boss", "status": "live",
+   "description": "Beat King Rex", "stat": "rex_beaten", "scope": "lifetime", "goal": 1},
+  {"id": "boss_hunter", "name": "Boss Hunter", "category": "boss", "status": "live",
+   "description": "Beat 10 bosses across your runs", "stat": "bosses_beaten", "scope": "lifetime", "goal": 10},
+  {"id": "quick_work", "name": "Quick Work", "category": "boss", "status": "live",
+   "description": "Beat a boss with 20 seconds or more left on the clock", "stat": "boss_time_left", "scope": "level", "goal": 20},
+  {"id": "right_tool", "name": "Right Tool for the Job", "category": "boss", "status": "live",
+   "description": "Beat a boss with an item in use that's made for that boss", "stat": "matched_bosses", "scope": "lifetime", "goal": 1},
+  {"id": "crash_diet", "name": "Crash Diet", "category": "boss", "status": "live",
+   "description": "Beat the Rock Snake before it swallows a rock", "stat": "starved_snakes", "scope": "lifetime", "goal": 1},
 
   {"id": "snake_charmer", "name": "Snake Charmer", "category": "fun", "status": "live", "hidden": true,
    "description": "Get bitten by 3 snakes in one level", "stat": "snake_bites", "scope": "level", "goal": 3},
@@ -67,5 +90,13 @@
   {"id": "crystal_clear", "name": "Crystal Clear", "category": "fun", "status": "live",
    "description": "Shatter 15 crystals across your runs", "stat": "crystals", "scope": "lifetime", "goal": 15},
   {"id": "treasure_hunter", "name": "Treasure Hunter", "category": "fun", "status": "live",
-   "description": "Open 25 golden chests across your runs", "stat": "chests", "scope": "lifetime", "goal": 25}
+   "description": "Open 25 golden chests across your runs", "stat": "chests", "scope": "lifetime", "goal": 25},
+  {"id": "many_hands", "name": "Many Hands", "category": "fun", "status": "live",
+   "description": "Have 3 companions helping you at once", "stat": "companions", "scope": "run", "goal": 3},
+  {"id": "regular_customer", "name": "Regular Customer", "category": "fun", "status": "live",
+   "description": "Buy 5 mystery enhancements from Squint across your runs", "stat": "market_buys", "scope": "lifetime", "goal": 5},
+  {"id": "say_cheese", "name": "Say Cheese", "category": "fun", "status": "live",
+   "description": "Reach the target only after the Old Camera has taken its photo", "stat": "photo_saves", "scope": "lifetime", "goal": 1},
+  {"id": "gulp", "name": "GULP!", "category": "fun", "status": "live", "hidden": true,
+   "description": "Let the Sandworm swallow a whole haul", "stat": "hauls_eaten", "scope": "lifetime", "goal": 1}
 ]

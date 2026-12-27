@@ -111,6 +111,13 @@ export class Effects {
     this.burstEmitter.explode(this.count(count), x, y);
   }
 
+  /** Something burned up: sparks and drops of fire fly off it, and smoke rises. */
+  embers(x: number, y: number, radius: number): void {
+    this.fireEmitter.explode(this.count(Math.round(6 + radius / 4)), x, y);
+    this.burst(x, y, 0xffb347, Math.round(8 + radius / 4));
+    this.smokeEmitter.explode(this.count(Math.round(radius / 12)), x, y - radius * 0.4);
+  }
+
   /** A ring growing (or closing) around a spot. */
   ring(x: number, y: number, from: number, to: number, tint: number, ms = 360, alpha = 0.9): void {
     const ring = this.scene.add.image(x, y, "fx:ring").setDepth(DEPTH + 2).setBlendMode(ADD).setTint(tint).setAlpha(alpha).setScale(from / 60);

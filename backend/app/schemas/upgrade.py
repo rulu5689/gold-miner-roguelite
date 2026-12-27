@@ -193,7 +193,7 @@ class Effects(BaseModel):
     magnet_all: float = 0
     #: Kraken: once a throw, small loot within this many px of the tip gets lashed onto the hook (0 = off).
     reach: float = 0
-    #: Phoenix: 1 = a rock the hook burns through leaves a small nugget (goes with `drill`).
+    #: Phoenix: 1 = a rock the hook burns through leaves gold (`melts_into` in minerals.json; goes with `drill`).
     melt_rocks: float = 0
     # Money
     #: Bounty Board: each level one treasure is wanted; bringing it back pays this much extra.

@@ -73,6 +73,13 @@ const PAYOUT_GAP_MS = 110;
 /** Out of step with the backend again this soon after catching up: something is really wrong. */
 const CATCH_UP_EVERY_MS = 10_000;
 const ITEM_DEPTH = 5;
+
+/** A rock melting: white-hot (0), orange, dark red (1). */
+function moltenColor(k: number): number {
+  const [from, to, at] = k < 0.5 ? [0xffe9b0, 0xff8a1e, k * 2] : [0xff8a1e, 0xb32a0c, k * 2 - 1];
+  const mix = (shift: number) => Math.round(((from >> shift) & 255) * (1 - at) + ((to >> shift) & 255) * at) << shift;
+  return mix(16) | mix(8) | mix(0);
+}
 /** Pack Mule: what weighs more than this altogether is a heavy load. */
 const HEAVY_LOAD = 5;
 /** Handbrake: how fast the swing slows down and picks up again, per second. */
@@ -232,6 +239,8 @@ export class GameScene extends Phaser.Scene {
   private timeLeft = 0;
   /** ▶❚❚ was pressed: it ends as soon as the hook is home. */
   private finishing = false;
+  /** Phoenix: gold it melted out of rocks on this throw, and the light on each. */
+  private readonly hot = new Map<number, Phaser.GameObjects.Image>();
   private finishButton!: FinishButton;
   private ended = false;
   /** Where the clocks were, when this level is being continued. */
@@ -283,6 +292,7 @@ export class GameScene extends Phaser.Scene {
     this.sprites.clear();
     this.homes.clear();
     this.pulls.clear();
+    this.hot.clear();
     this.clawGrip = 0.55;
     this.rattling.clear();
     this.clock = 0;
@@ -467,6 +477,7 @@ export class GameScene extends Phaser.Scene {
       return;
     }
     if (this.finishing && this.allPaid) {
+      this.tracker.best("early_finish", this.timeLeft);
       this.endLevel(t("Level done!"));
       return;
     }
@@ -500,6 +511,7 @@ export class GameScene extends Phaser.Scene {
     // Input can fire the hook between frames, so compare with where last frame ended.
     if (this.lastHookState === "swinging" && this.hook.state !== "swinging") this.onThrow();
     if (this.lastHookState === "shooting" && this.hook.state !== "shooting") this.turnedAround();
+    if (this.hot.size > 0 && this.hook.state === "swinging") this.coolDown();
     if (this.lastHookState !== "swinging" && this.hook.state === "swinging" && delivered.length === 0) this.cameBackEmpty();
     this.lastHookState = this.hook.state;
     for (const item of stuck) snagged.includes(item) ? this.pebbleCaught(item) : this.magnetCaught(item);
@@ -652,6 +664,7 @@ export class GameScene extends Phaser.Scene {
   /** What the hook, magnets and glows can still get at: nothing, once the ground is a photo. */
   private get withinReach(): HookItem[] {
     if (this.photo) return [];
+    if (this.hot.size > 0) return this.field.filter((item) => !this.hot.has(item.id) && !(this.rex && this.isTucked(item)));
     return this.rex ? this.field.filter((item) => !this.isTucked(item)) : this.field;
   }
 
@@ -762,6 +775,7 @@ export class GameScene extends Phaser.Scene {
     this.effects.sparkle(x, y);
     const ring = this.add.image(x, y, "fx:ring").setDepth(CREATURE_DEPTH + 1).setBlendMode("ADD").setTint(0xffe2b0).setScale(0.15);
     this.tweens.add({ targets: ring, scale: 0.75, alpha: 0, duration: 320, ease: "Quad.out", onComplete: () => ring.destroy() });
+    this.popup(t("Pebble catch!"), "#ffe2b0", x, y + 54, 24); // (the haul's count goes above)
     sound.pebble();
   }
 
@@ -923,6 +937,7 @@ export class GameScene extends Phaser.Scene {
       this.tweens.add({ targets: sprite, x: head.x, y: head.y, scale: 0.35 / ART_SCALE, duration: 200, ease: "Quad.in", onComplete: () => sprite.destroy() });
     }
     snake.gulp();
+    this.tracker.add("snake_meals");
     sound.grab("rock");
     this.effects.dust(rock.x, rock.y, 0x9e9e9e, 14);
     const at = this.bossAt;
@@ -1421,6 +1436,7 @@ export class GameScene extends Phaser.Scene {
     if (next) this.conducted = true;
     const targets = next ? [first, next] : [first];
     this.pulled += targets.length;
+    this.tracker.add("lightning_pulls", targets.length);
     let last = from;
     targets.forEach((target, i) => {
       const spot = { x: target.x, y: target.y };
@@ -1618,6 +1634,7 @@ export class GameScene extends Phaser.Scene {
   /** The Sandworm swallowed the whole throw: it goes from the winch straight down its throat, and nothing is paid. */
   private eatenWhole(textures: readonly string[], worth: number): void {
     this.hookView.swallow();
+    this.tracker.add("hauls_eaten");
     this.miner.flinch();
     sound.gulp();
     textures.forEach((texture, i) => {
@@ -1667,6 +1684,7 @@ export class GameScene extends Phaser.Scene {
       this.run.trinkets.push(res.trinket.id);
       this.run.equipped = res.equipped;
       this.trinketDefs.set(res.trinket.id, res.trinket);
+      this.trackBuild();
       this.showBuild();
       const { id } = res.trinket;
       this.show.trinket(id, gradeColor(res.trinket), this.hud.iconSpot(id), () => this.hud.hop(id));
@@ -2094,6 +2112,7 @@ export class GameScene extends Phaser.Scene {
     const boss = this.run.boss;
     if (!boss || this.bossWon) return;
     this.bossWon = true;
+    this.tracker.bossBeaten(boss.id, this.timeLeft, this.matches.length > 0);
     this.photo?.putAway(); // this has to be seen
     this.heartPulse?.stop();
     // Any plates still on it crumble with it (the level is about to end anyway).
@@ -2215,17 +2234,60 @@ export class GameScene extends Phaser.Scene {
     for (let i = 0; i < 4; i++) this.effects.sparkle(rock.x + (Math.random() - 0.5) * rock.radius, rock.y + (Math.random() - 0.5) * rock.radius);
   }
 
-  /** Bore Drill: the rock crumbles and the hook keeps going. */
+  /** Bore Drill: the rock crumbles and the hook keeps going. Phoenix: it melts. */
   private shred(rock: HookItem): void {
     this.field = this.field.filter((item) => item !== rock);
-    this.removeSprite(rock.id);
-    this.effects.dust(rock.x, rock.y, parseInt(this.mineral(rock).color.slice(1), 16), 16);
-    if (this.run.effects.melt_rocks > 0) {
-      this.effects.flare(rock.x, rock.y, rock.radius * 2.4, 0xff8a2e, 320);
-      this.effects.burst(rock.x, rock.y, 0xffb347, 8);
-    } else this.effects.chips(rock.x, rock.y, 0x9e9e9e, 6);
+    const burns = this.run.effects.melt_rocks > 0;
+    if (burns) this.melt(rock);
+    else {
+      this.removeSprite(rock.id);
+      this.effects.dust(rock.x, rock.y, parseInt(this.mineral(rock).color.slice(1), 16), 16);
+      this.effects.chips(rock.x, rock.y, 0x9e9e9e, 6);
+    }
     const at = this.bossAt;
-    void this.send(() => this.api.drill(this.run.run_id, rock.id, at)).then(({ spawned }) => this.spawnItems(spawned, "pop"));
+    void this.send(() => this.api.drill(this.run.run_id, rock.id, at)).then(({ spawned }) => {
+      this.spawnItems(spawned, "pop");
+      if (burns && this.hook.state !== "swinging") spawned.forEach((gold) => this.glow(gold));
+    });
+  }
+
+  /** The firebird goes through a rock: it turns white-hot, runs, and is gone in a burst of embers. */
+  private melt(rock: HookItem): void {
+    const { x, y, radius } = rock;
+    const sprite = this.sprites.get(rock.id);
+    this.sprites.delete(rock.id);
+    if (sprite) {
+      const { scale } = sprite;
+      this.tweens.killTweensOf(sprite);
+      sprite.setTintFill(0xffe9b0).setDepth(ITEM_DEPTH + 0.5);
+      const glow = this.add.image(x, y, "fx:glow").setBlendMode("ADD").setTint(0xff7a1e).setDepth(ITEM_DEPTH + 0.4).setScale((radius / 32) * 2.4).setAlpha(0.85);
+      this.tweens.add({ targets: sprite, scaleX: scale * 1.35, scaleY: scale * 0.22, y: y + radius * 0.7, duration: 620, delay: 90, ease: "Quad.in", onComplete: () => sprite.destroy() });
+      this.tweens.add({ targets: sprite, alpha: 0, delay: 430, duration: 280 });
+      this.tweens.addCounter({ from: 0, to: 1, duration: 480, onUpdate: (c) => sprite.active && sprite.setTintFill(moltenColor(c.getValue() ?? 1)) });
+      this.tweens.add({ targets: glow, alpha: 0, y: y + radius * 0.4, duration: 900, ease: "Quad.in", onComplete: () => glow.destroy() });
+    }
+    this.effects.flare(x, y, radius * 2.6, 0xff8a2e, 300, 0.8);
+    this.effects.ring(x, y, radius * 0.6, radius * 2.3, 0xffa040, 420);
+    this.effects.embers(x, y, radius);
+    if (radius > 25) this.time.delayedCall(170, () => this.effects.embers(x, y + radius * 0.3, radius * 0.6)); // big ones burn a little longer
+    sound.melt(radius);
+  }
+
+  /** Gold that has just run out of a rock is too hot to take: it glows until the hook is home. */
+  private glow(gold: FieldItem): void {
+    const light = this.add.image(gold.x, gold.y, "fx:glow").setDepth(ITEM_DEPTH + 0.6).setBlendMode("ADD").setTint(0xff9a35).setScale((gold.radius / 32) * 2.1).setAlpha(0.95);
+    this.tweens.add({ targets: light, alpha: 0.6, duration: 190, yoyo: true, repeat: -1, ease: "Sine.inOut" });
+    this.hot.set(gold.id, light);
+  }
+
+  /** The hook is home, and the gold has cooled. */
+  private coolDown(): void {
+    for (const [id, light] of this.hot) {
+      this.tweens.killTweensOf(light);
+      this.tweens.add({ targets: light, alpha: 0, duration: 420, onComplete: () => light.destroy() });
+      if (this.sprites.has(id)) this.effects.sparkle(light.x + light.displayWidth * 0.1, light.y - light.displayHeight * 0.1);
+    }
+    this.hot.clear();
   }
 
   /** Remove destroyed items from the field, and from the hook if they were being carried. */
@@ -2322,6 +2384,7 @@ export class GameScene extends Phaser.Scene {
       case "thunderbolt":
         body.item_ids = [...bolt!.rocks, ...caught].map((item) => item.id);
         ({ hit: landed, home } = this.throwBolt(bolt!, caught));
+        this.tracker.add("lightning_pulls", caught.length);
         break;
     }
 
@@ -2410,6 +2473,7 @@ export class GameScene extends Phaser.Scene {
       if (result.boss_name && this.run.boss) result.boss_name = this.run.boss.name; // the answer has it in English
       if (result.passed) {
         this.tracker.best("level_reached", result.run.level);
+        if (this.photo && !this.targetReached && !this.run.boss) this.tracker.add("photo_saves"); // (what the photo brought may still be on its way to the counter)
         this.tracker.levelPassed();
         this.remember();
       } else {
@@ -2454,7 +2518,16 @@ export class GameScene extends Phaser.Scene {
     this.run.transformations.forEach((id) => t.see("transformations_seen", id));
     if (this.run.hook_form) t.see("hook_forms", this.run.hook_form);
     t.discover([...Object.keys(this.run.upgrades), ...this.run.trinkets]);
+    this.trackBuild();
     this.checkTargetReached(true); // a big surplus can already cover this level's target
+  }
+
+  /** How many of the best items you hold, and how many companions help you. */
+  private trackBuild(): void {
+    const held = [...Object.keys(this.run.upgrades).map((id) => this.upgradeDefs.get(id)), ...this.run.trinkets.map((id) => this.trinketDefs.get(id))];
+    this.tracker.best("ss_items", held.filter((item) => item?.grade === "SS").length);
+    const { mule, magpie, mole, golem, goose, pup } = this.crew;
+    this.tracker.best("companions", [mule, magpie, mole, golem, goose, pup].filter(Boolean).length);
   }
 
   /** Stats for one collected item (called with the backend's answer). */
@@ -2482,6 +2555,7 @@ export class GameScene extends Phaser.Scene {
   private checkTargetReached(atStart = false): void {
     if (this.targetReached || this.run.money < this.run.target) return;
     this.targetReached = true;
+    if (this.photo && !this.run.boss) this.tracker.add("photo_saves");
     this.tracker.best("time_left", Math.max(0, this.timeLeft));
     if (!atStart && !this.run.boss) this.show.targetReached();
   }

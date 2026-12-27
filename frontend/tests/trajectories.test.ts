@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { Hook, ORBIT_RADIUS, type Grabbable, type Point } from "../src/entities/Hook";
+import { Hook, ORBIT_PAST_MAGNET, ORBIT_RADIUS, type Grabbable, type Point } from "../src/entities/Hook";
 import { DEFAULT_HOOK_PARAMS, levelHook, type HookParams } from "../src/game/hookParams";
 import type { HookModifiers } from "../src/game/types";
 
@@ -207,7 +207,7 @@ describe("trajectories", () => {
   });
 
   describe("Orbiting Pebbles", () => {
-    const ring = (extra: Partial<HookParams> = {}) => makeHook({ orbiters: 2, stickCapacity: 1, ...extra });
+    const ring = (extra: Partial<HookParams> = {}) => makeHook({ orbiters: 3, stickCapacity: 1, ...extra });
     /** Items this far beside a throw straight down. */
     const beside = (name: string, aside: number, y: number, extra = {}) => item(name, 480 + aside, y, extra);
 
@@ -240,18 +240,30 @@ describe("trajectories", () => {
       expect(throwAt(ring({ ...magnet, magnetAll: true }), 0, field()).delivered).toHaveLength(2);
     });
 
+    it("circle just past a magnet's reach: it takes the gold inside, they get what's outside", () => {
+      const magnet = { magnetRadius: 65, stickCapacity: 2 };
+      const field = () => [beside("near", 40, 250, { magnetic: true }), ...Array.from({ length: 30 }, (_, k) => beside("far", -78, 220 + k * 9, { magnetic: true }))];
+      expect(throwAt(ring(magnet), 0, field()).delivered.sort()).toEqual(["far", "near"]);
+      expect(throwAt(makeHook(magnet), 0, field()).delivered).toEqual(["near"]);
+      const hook = ring(magnet);
+      hook.fire();
+      for (let f = 0; f < 22; f++) hook.update(1 / 60, []);
+      const [pebble] = hook.pebbles;
+      expect(Math.hypot(pebble.x - hook.tipX, pebble.y - hook.tipY)).toBeCloseTo(65 + ORBIT_PAST_MAGNET, 0);
+    });
+
     it("the find goes round in the place of the pebble that broke, until the hook is home", () => {
       const hook = ring();
       const ruby = beside("ruby", 30, 260);
-      expect(hook.pebbles).toHaveLength(2);
+      expect(hook.pebbles).toHaveLength(3);
       hook.fire();
       for (let f = 0; f < 60 && !hook.carried.includes(ruby); f++) hook.update(1 / 60, [ruby]);
       for (let f = 0; f < 10; f++) hook.update(1 / 60, []);
-      expect(hook.pebbles).toHaveLength(1);
-      expect(Math.hypot(ruby.x - hook.tipX, ruby.y - hook.tipY)).toBeCloseTo(ORBIT_RADIUS, 0);
-      for (const p of hook.pebbles) expect(Math.hypot(ruby.x - p.x, ruby.y - p.y)).toBeCloseTo(ORBIT_RADIUS * 2, 0); // still opposite each other
-      while (hook.state !== "swinging") hook.update(1 / 60, []);
       expect(hook.pebbles).toHaveLength(2);
+      expect(Math.hypot(ruby.x - hook.tipX, ruby.y - hook.tipY)).toBeCloseTo(ORBIT_RADIUS, 0);
+      for (const p of hook.pebbles) expect(Math.hypot(ruby.x - p.x, ruby.y - p.y)).toBeCloseTo(ORBIT_RADIUS * Math.sqrt(3), 0); // evenly spread
+      while (hook.state !== "swinging") hook.update(1 / 60, []);
+      expect(hook.pebbles).toHaveLength(3);
     });
   });
 
@@ -312,7 +324,7 @@ describe("aiming: you catch what you aim at", () => {
     pinball: { obstacleBounces: 3 },
     gravity: { gravity: 2.0 },
     chain: { chainRadius: 90, chainChance: 1 },
-    pebbles: { orbiters: 2, stickCapacity: 1 },
+    pebbles: { orbiters: 3, stickCapacity: 1 },
     phase: { phase: true },
   };
   const angles = [-64, -48, -32, -16, 0, 16, 32, 48, 64].map((d) => (d * Math.PI) / 180);

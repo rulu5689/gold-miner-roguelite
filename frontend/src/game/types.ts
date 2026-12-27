@@ -190,7 +190,7 @@ export interface Achievement {
   id: string;
   name: string;
   description: string;
-  category: "progress" | "skill" | "build" | "fun";
+  category: "progress" | "skill" | "build" | "boss" | "fun";
   status: "planned" | "live";
   stat: string;
   scope: "level" | "run" | "lifetime";
