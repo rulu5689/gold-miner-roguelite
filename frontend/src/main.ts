@@ -1,5 +1,5 @@
 import Phaser from "phaser";
-import { checkBackendHealth } from "./api/health";
+import { keepServerAwake } from "./api/keepAwake";
 import { API_BASE_URL, IS_DEV } from "./config";
 import { loadProfile } from "./game/profile";
 import { BootScene } from "./scenes/BootScene";
@@ -33,10 +33,7 @@ const game = new Phaser.Game({
 });
 attachGame(game);
 
-// A server that has gone to sleep needs up to a minute to wake: that starts as soon as the player is back.
-document.addEventListener("visibilitychange", () => {
-  if (document.visibilityState === "visible") void checkBackendHealth(API_BASE_URL);
-});
+keepServerAwake(API_BASE_URL);
 
 // Development only: lets you inspect the game from the browser console (window.game).
 if (import.meta.env.DEV) (window as unknown as { game: Phaser.Game }).game = game;

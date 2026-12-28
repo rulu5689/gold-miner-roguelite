@@ -1,3 +1,5 @@
+import { serverAnswered } from "./keepAwake";
+
 /** The server answered, but with an error. (No answer at all is a TypeError from fetch.) */
 export class ApiError extends Error {
   constructor(
@@ -25,6 +27,7 @@ export async function requestJson<T>(
       headers: init.body ? { "Content-Type": "application/json" } : undefined,
       signal: patience.signal,
     });
+    serverAnswered();
     if (!res.ok) throw new ApiError(`${init.method ?? "GET"} ${path} failed: ${res.status}`, res.status);
     return (res.status === 204 ? undefined : await res.json()) as T;
   } finally {
