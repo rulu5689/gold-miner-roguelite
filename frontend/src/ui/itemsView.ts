@@ -1,7 +1,7 @@
 import type Phaser from "phaser";
 import { BoardImage } from "../art/plates";
 import { matchNote } from "../game/against";
-import { comboNote } from "../game/combos";
+import { comboNote, nameInRun } from "../game/combos";
 import type { Profile } from "../game/profile";
 import type { Achievement, BossInfo, Grade, RunState, Transformation, Trinket, Upgrade } from "../game/types";
 import { t } from "../i18n";
@@ -223,7 +223,7 @@ export const byGrade = (a: { grade: Grade }, b: { grade: Grade }): number => STR
 function notes(item: Upgrade | Trinket, ctx: ItemsContext): string {
   const has = new Set(ctx.run ? [...Object.keys(ctx.run.upgrades), ...ctx.run.trinkets] : ctx.profile.discovered);
   const nameOf = (id: string) => [...ctx.upgrades, ...ctx.trinkets].find((other) => other.id === id)?.name ?? id;
-  return [matchNote(item, ctx.bosses), comboNote(item.id, has, ctx.upgrades, nameOf, ctx.run !== null)].filter(Boolean).join("\n");
+  return [matchNote(item, ctx.bosses), comboNote(item.id, has, ctx.upgrades, ctx.run ? nameInRun(ctx.run, nameOf) : nameOf, ctx.run !== null)].filter(Boolean).join("\n");
 }
 
 function enhancementEntries(ctx: ItemsContext): Entry[] {

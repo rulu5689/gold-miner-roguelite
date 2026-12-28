@@ -83,14 +83,12 @@ export class MarketScene extends Phaser.Scene {
 
     const offers = run.market?.offers ?? [];
     const x0 = (width - cardsWidth(offers.length)) / 2;
-    const combos = comboNotes(this.registry, run);
     offers.forEach((offer, i) => {
       const card = new UpgradeCard(this, x0 + i * (CARD_W + CARD_GAP), CARD_Y, offer.upgrade, {
         index: i,
         owned: (run.upgrades[offer.upgrade.id] ?? 0) - (offer.sold ? 1 : 0),
         bosses: (this.registry.get("bosses") as BossInfo[] | undefined) ?? [],
         nextBoss: run.boss?.id,
-        combo: combos(offer.upgrade.id),
         below: TAG_Y + TAG_H - CARD_H,
         mystery: !offer.sold,
         replaces: offer.sold ? null : this.held(offer.upgrade),
@@ -182,7 +180,7 @@ export class MarketScene extends Phaser.Scene {
       price.setText(i === this.picked ? t("Buy for {price}?", { price: fmt(o.price) }) : fmt(o.price)).setAlpha(ok || o.sold ? 1 : 0.75);
       price.setScale(Math.min(1, 166 / price.width)).setX(CARD_W / 2 + (o.sold ? -16 : 13)); // room for the stamp
       const transformations = (this.registry.get("transformations") as Transformation[] | undefined) ?? [];
-      card.update(o.sold ? [] : familyProgress(card.upgrade, this.run, transformations), this.run.effects.extra_charges);
+      card.update(o.sold ? [] : familyProgress(card.upgrade, this.run, transformations), this.run.effects.extra_charges, comboNotes(this.registry, this.run)(card.upgrade.id));
     });
   }
 

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import enhancements from "../../backend/app/data/enhancements.json";
 import trinkets from "../../backend/app/data/trinkets.json";
-import { comboNote, combosOf } from "../src/game/combos";
+import { comboNote, combosOf, nameInRun } from "../src/game/combos";
 import type { Upgrade } from "../src/game/types";
 
 const UPGRADES = (enhancements as unknown as Upgrade[]).filter((u) => u.status === "live").map((u) => ({ ...u, synergies: u.synergies ?? [] }));
@@ -24,6 +24,12 @@ describe("items that work together", () => {
     expect(note("snake_charmer", [])).toBe("");
     expect(note("snake_charmer", ["snake_boots", "quick_reel"])).toBe("Combo with your Snake Boots: snakes sell for twice as much.");
     expect(note("snake_boots", ["snake_charmer"], false)).toBe("Combo with Snake Charmer: snakes sell for twice as much.");
+  });
+
+  it("say so when the other one is a trinket in the bag, where it does nothing", () => {
+    const withKey = (equipped: string[]) => comboNote("mimic_pup", new Set(["skeleton_key"]), UPGRADES, nameInRun({ trinkets: ["skeleton_key"], equipped }, (id) => NAMES.get(id) ?? id));
+    expect(withKey([])).toMatch(/^Combo with your Skeleton Key \(in your bag\): /);
+    expect(withKey(["skeleton_key"])).toMatch(/^Combo with your Skeleton Key: /);
   });
 
   it("share a line when they do the same", () => {

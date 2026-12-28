@@ -20,6 +20,7 @@ export const ja: Words = {
   // bosses
   "Against {boss}: {effect}.": "対{boss}：{effect}。",
   "Combo with your {item}: {effect}.": "持っている{item}とのコンボ：{effect}。",
+  "{item} (in your bag)": "{item}（バッグの中）",
   "Combo with {item}: {effect}.": "{item}とのコンボ：{effect}。",
   "COMBO": "コンボ",
   "Armored! Strip the inner plates": "装甲が硬い！ 内側の装甲をはがせ",

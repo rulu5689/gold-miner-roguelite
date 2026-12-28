@@ -1,7 +1,8 @@
 /** Pairs of items that do something extra together (no Phaser, so it can be tested). They're written down on one of the two, always an enhancement. */
 
 import { t } from "../i18n";
-import type { Upgrade } from "./types";
+import { inBag } from "./trinkets";
+import type { RunState, Upgrade } from "./types";
 
 export interface Combo {
   name: string;
@@ -24,6 +25,10 @@ export function combosOf(id: string, upgrades: Iterable<Item>): Combo[] {
   }
   return found;
 }
+
+/** An item's name, with a hint if it's a trinket that waits in the bag: there it does nothing, pairs included. */
+export const nameInRun = (run: Pick<RunState, "trinkets" | "equipped">, nameOf: (id: string) => string) => (id: string): string =>
+  inBag(run).includes(id) ? t("{item} (in your bag)", { item: nameOf(id) }) : nameOf(id);
 
 /**
  * "Combo with your Deep Diver: ...", a line for each item in `has` that `id` works together with, or "". Two that

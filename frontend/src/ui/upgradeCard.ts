@@ -40,8 +40,6 @@ export interface UpgradeCardOptions {
   bosses: BossInfo[];
   /** The boss of the next level. */
   nextBoss?: string;
-  /** What it does together with something you have ("" for most). */
-  combo?: string;
   /** Drawn smaller than it is: there are many. */
   scale?: number;
   /** Extra room under the card that belongs to it (a price tag). */
@@ -60,8 +58,8 @@ export class UpgradeCard {
   readonly card: Phaser.GameObjects.Container;
   readonly picture: Phaser.GameObjects.Container;
   readonly halo: Phaser.GameObjects.Image;
-  /** Set what depends on trinkets: transformation lines and uses per level. */
-  readonly update: (family: FamilyLine[], extraUses: number) => void;
+  /** Set what depends on trinkets: transformation lines, uses per level, and what it does together with something you have ("" for most). */
+  readonly update: (family: FamilyLine[], extraUses: number, combo: string) => void;
   private readonly board: BoardImage;
   private readonly color: number;
   /** What there is to know about it: picture, name, words, level. */
@@ -77,7 +75,7 @@ export class UpgradeCard {
     readonly x: number,
     readonly y: number,
     readonly upgrade: Upgrade,
-    { index, owned, bosses, nextBoss, combo = "", below = 0, scale = 1, mystery = false, replaces = null, locked, onPick }: UpgradeCardOptions,
+    { index, owned, bosses, nextBoss, below = 0, scale = 1, mystery = false, replaces = null, locked, onPick }: UpgradeCardOptions,
   ) {
     const theme = cardTheme(upgrade);
     const mid = CARD_W / 2;
@@ -102,8 +100,7 @@ export class UpgradeCard {
     const next = upgrade.against !== null && upgrade.against.boss === nextBoss;
     const note = matchNote(upgrade, bosses);
     const match = scene.add.text(mid, 0, note, textStyle(16, next ? "#ffd54f" : "#ffb199", { align: "center", fontStyle: next ? "bold" : "normal", wordWrap: { width: CARD_W - 52 } })).setOrigin(0.5);
-    const pair = scene.add.text(mid, 0, combo, textStyle(16, "#ffd54f", { align: "center", fontStyle: "bold", wordWrap: { width: CARD_W - 52 } })).setOrigin(0.5);
-    const notes = [match, pair].filter((line) => line.text !== "");
+    const pair = scene.add.text(mid, 0, "", textStyle(16, "#ffd54f", { align: "center", fontStyle: "bold", wordWrap: { width: CARD_W - 52 } })).setOrigin(0.5);
     const usesLine = scene.add.text(mid, CARD_H - 62, "", textStyle(17, "#ffab91", { fontStyle: "bold" })).setOrigin(0.5);
     const familyLines = scene.add.container(0, 0);
     face.add([name, about, match, pair, usesLine, familyLines, gradeBadge(scene, upgrade.grade, 22, 38, 32)]);
@@ -129,7 +126,9 @@ export class UpgradeCard {
     zone.on("pointerdown", onPick);
     this.color = theme.color;
 
-    this.update = (family, extraUses) => {
+    this.update = (family, extraUses, combo) => {
+      pair.setText(combo);
+      const notes = [match, pair].filter((line) => line.text !== "");
       if (upgrade.kind === "active") {
         const uses = (upgrade.charges ?? 0) * (owned + 1) + extraUses;
         usesLine.setText(t(uses > 1 ? "{n} uses per level" : "{n} use per level", { n: uses }));
