@@ -76,6 +76,10 @@ class Database:
     def load_player(self, code: str) -> str | None:
         return self._do(lambda c: c.execute(select(_saves.c.data).where(_saves.c.id == code)).scalar())
 
+    def wake(self) -> None:
+        """Don't rest after an error: the next call is worth a try."""
+        self._rest_until = 0.0
+
     # --- Plumbing -----------------------------------------------------------------------------------
 
     def _put(self, c: Connection, table: str, key: str, data: str) -> None:

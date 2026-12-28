@@ -1,3 +1,6 @@
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
@@ -5,15 +8,22 @@ from app.api import config, game, player
 from app.core.config import Settings, settings
 from app.frontend import serve_frontend
 from app.schemas.health import HealthResponse
+from app.services import game_service
 
 
 def health() -> HealthResponse:
     return HealthResponse(status="ok")
 
 
+@asynccontextmanager
+async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+    yield
+    game_service.store.close()
+
+
 def create_app(settings: Settings) -> FastAPI:
     no_docs = {"docs_url": None, "redoc_url": None, "openapi_url": None} if settings.published else {}
-    app = FastAPI(title=settings.app_name, version=settings.version, **no_docs)
+    app = FastAPI(title=settings.app_name, version=settings.version, lifespan=lifespan, **no_docs)
     app.state.published = settings.published
     app.add_middleware(
         CORSMiddleware,

@@ -2,6 +2,7 @@
 
 import json
 import os
+import time
 from concurrent.futures import ThreadPoolExecutor
 
 import pytest
@@ -204,6 +205,95 @@ def test_the_game_goes_on_without_the_database(monkeypatch):
         RunStore(database).get("f" * 32)
     monkeypatch.setattr(game_service, "store", RunStore(database))
     assert client.get(f"/game/runs/{'f' * 32}").status_code == 503
+
+
+def forms(run: RunState) -> tuple[list[str], list[str]]:
+    return run.transformations, list(run.upgrades)
+
+
+def one_short_of_a_magnetron() -> RunState:
+    run = new_run()
+    for uid in ("magnetic_hook", "lodestone_core"):
+        game_engine._gain_upgrade(run, uid, game_content())
+    return run
+
+
+class Moody:
+    """A database that can be out of reach for a while."""
+
+    def __init__(self, url: str) -> None:
+        self.real, self.away = Database(url), False
+
+    def __getattr__(self, name: str):
+        if self.away and name in ("save_run", "delete_run", "load_run"):
+            raise StorageError("away")
+        return getattr(self.real, name)
+
+
+def soon(true, seconds=5.0) -> bool:
+    end = time.monotonic() + seconds
+    while not true():
+        if time.monotonic() > end:
+            return False
+        time.sleep(0.01)
+    return True
+
+
+def test_what_could_not_be_saved_is_saved_when_the_database_is_back(url):
+    """Otherwise a restart of the server took back the enhancement you had just picked, and with it the transformation."""
+    moody = Moody(url)
+    store = RunStore(moody, retry_seconds=0.02)
+    run = one_short_of_a_magnetron()
+    store.save(run)
+    moody.away = True
+    game_engine._gain_upgrade(run, "orbiting_pebbles", game_content())
+    store.save(run)
+    assert "magnetron" in run.transformations and forms(RunStore(Database(url)).get(run.run_id)) != forms(run)
+    moody.away = False  # nobody does anything, and still:
+    assert soon(lambda: forms(RunStore(Database(url)).get(run.run_id)) == forms(run))
+
+
+def test_a_server_that_shuts_down_saves_what_is_left(url, monkeypatch):
+    moody = Moody(url)
+    store = RunStore(moody, retry_seconds=3600)
+    run, over = one_short_of_a_magnetron(), new_run(seed=2)
+    store.save(run)
+    store.save(over)
+    moody.away = True
+    game_engine._gain_upgrade(run, "orbiting_pebbles", game_content())
+    over.status = "game_over"
+    store.save(run)
+    store.save(over)
+    monkeypatch.setattr(game_service, "store", store)
+    with TestClient(app):  # leaving this shuts the app down
+        moody.away = False
+    assert forms(RunStore(Database(url)).get(run.run_id)) == forms(run)
+    with pytest.raises(RunNotFoundError):
+        RunStore(Database(url)).get(over.run_id)
+
+
+def test_shutting_down_without_a_database_does_not_take_forever(url):
+    moody = Moody(url)
+    moody.away = True
+    store = RunStore(moody, retry_seconds=3600)
+    store.save(new_run())
+    store.close(pause=0)
+    RunStore().close()
+
+
+def test_an_old_state_never_replaces_a_newer_one(url):
+    moody = Moody(url)
+    store = RunStore(moody, retry_seconds=3600)
+    run = new_run()
+    moody.away = True
+    store.save(run)
+    stale = dict(store._unsaved)
+    moody.away = False
+    run.money = 777
+    store.save(run)
+    for run_id, data in stale.items():  # the retry was already on its way
+        store._write(run_id, data, again=True)
+    assert RunStore(Database(url)).get(run.run_id).money == 777
 
 
 def test_the_database_is_tried_again_after_a_rest(url):
