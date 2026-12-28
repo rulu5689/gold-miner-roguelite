@@ -6,7 +6,7 @@ import pytest
 
 from app.engine import game_engine, ground
 from app.engine.game_engine import GameRuleError
-from app.engine.level_engine import FIELD_AREA, HOOK_X, HOOK_Y, reachable
+from app.engine.level_engine import DEEP_Y, FIELD_AREA, HOOK_X, HOOK_Y, reachable
 from tests.test_game_engine import content, item, make_run
 
 
@@ -198,6 +198,31 @@ def test_wherever_it_pushes_things_they_can_be_reached_and_touch_nothing(seed, l
         assert reachable(treasure.x, treasure.y)
         assert all(apart(run, treasure, other) >= 3 for other in run.items if other is not treasure)
     assert pushed >= 5
+
+
+# --- Mine Elevator (with a Deep Diver) -----------------------------------------------------------
+
+
+@pytest.mark.parametrize("digger", ["mole_sapper", "seismograph"])
+def test_treasure_lifted_out_of_the_deep_keeps_its_bonus(digger):
+    def paid(y, *upgrades):
+        run = make_run([item(0, "gold_medium", HOOK_X, y)], {u: 1 for u in upgrades})
+        run.active_charges = {"seismograph": 1}
+        game_engine.use_active(run, "seismograph", content) if digger == "seismograph" else dig(run, 0)
+        assert run.items[0].y < DEEP_Y
+        return game_engine.collect_item(run, 0, content).value
+
+    plain, bonus = content.minerals_by_id["gold_medium"].value, content.upgrades_by_id["deep_diver"].effects.deep_value
+    assert paid(DEEP_Y + 20, digger) == paid(DEEP_Y - 20, digger, "deep_diver") == plain
+    assert paid(DEEP_Y + 20, digger, "deep_diver") == round(plain * (1 + bonus))
+
+
+def test_the_shards_of_a_lifted_crystal_keep_the_bonus_too():
+    run = make_run([item(0, "crystal_cluster", HOOK_X, DEEP_Y + 30)], {"mole_sapper": 1, "deep_diver": 1})
+    run.next_item_id = 1
+    dig(run, 0)
+    shards = game_engine.shatter(run, 0, content)
+    assert shards and all(s.from_deep and s.y < DEEP_Y for s in shards)
 
 
 def test_the_sapper_rests_in_a_boss_fight_and_counts_as_a_beast():

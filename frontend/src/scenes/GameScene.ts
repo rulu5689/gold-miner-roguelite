@@ -6,6 +6,8 @@ import { Effects } from "../art/effects";
 import { addScenery } from "../art/scenery";
 import { ART_SCALE, effectTextures, mineralTexture } from "../art/textures";
 import { Ambience } from "../components/ambience";
+import { BuriedIdol } from "../components/buriedIdol";
+import { DEEP_BLUE, deepLight } from "../components/deepLight";
 import { Auras } from "../components/auras";
 import { Companions } from "../components/companions";
 import { beyond, Glides } from "../components/glide";
@@ -24,6 +26,7 @@ import type { SaveCodes } from "../game/saveCode";
 import { continueWith, storeSavedRun, type LevelStart, type SavedRun } from "../game/savedRun";
 import { matchesFor, matchNote } from "../game/against";
 import { ACTIVE_KEY, canUseActive } from "../game/actives";
+import { combosOf } from "../game/combos";
 import { canFinish, FINISH_KEY } from "../game/finish";
 import { meetingSpot } from "../game/lead";
 import { bestAround, boltPath, isGem, leapFrom, MAX_PULLS, nearestFirst, underCloud, type BoltPath } from "../game/lightning";
@@ -106,6 +109,8 @@ const PULL_SPEED = 1900;
 const LASH_EXTEND = 0.07;
 /** A transformation completed between levels is shown this long after the level starts (its name comes first), ms. */
 const FIRST_BANNER_MS = 2300;
+/** The Treasure Map's treasure. */
+const IDOL = "golden_idol";
 /** Hauls worth at least this make the miner cheer. */
 const CHEER_VALUE = 300;
 /** ...and wave the hat (so do trinkets and critical hits). */
@@ -190,6 +195,8 @@ export class GameScene extends Phaser.Scene {
   private comboSeen = 0;
   /** Bounty Board: the poster over the wanted treasure. */
   private poster: Phaser.GameObjects.Container | null = null;
+  /** Treasure Map: the idol, as long as it's this level's and nobody has it. */
+  private buried: BuriedIdol | null = null;
   /** Old Camera: time is up and the ground is a photograph, but the hook and the companions still finish their work. */
   private photo: Photo | null = null;
   /** Seconds since everything in the photo finish was done. */
@@ -346,6 +353,7 @@ export class GameScene extends Phaser.Scene {
     this.waitingNotice = null;
     this.settling = SETTLING_FRAMES;
     this.poster = null;
+    this.buried = null;
     this.molePay.clear();
     this.photo = null;
     this.photoRest = 0;
@@ -447,6 +455,7 @@ export class GameScene extends Phaser.Scene {
     });
     this.introduceLevel();
     this.pinBounty();
+    this.buryIdol();
     this.trackLevelStart();
     this.welcomeNewItems();
 
@@ -628,6 +637,7 @@ export class GameScene extends Phaser.Scene {
       this.tremor.update(dt, this.bossWon ? null : head, hidden && !this.bossWon);
     }
     this.followBounty();
+    this.buried?.update(dt);
     this.miner.update(dt, this.hook.state, this.reelStrain(), { x: this.hook.tipX, y: this.hook.tipY });
     if (!this.photo) this.ambience.update(dt);
     this.show.update(dt, { timeLeft: this.timeLeft, paused: this.timerPaused, rush: this.run.effects.rush_bonus > 0 });
@@ -784,8 +794,22 @@ export class GameScene extends Phaser.Scene {
     for (const x of [62, GAME_WIDTH - 62]) this.add.image(x, DEEP_Y + 6, "fx:deepSign").setScale(1 / ART_SCALE).setOrigin(0.5, 0.94).setDepth(ITEM_DEPTH - 3.1);
   }
 
+  /** Whether it counts as from the deep: it lies there, or something lifted it out (Mine Elevator). */
+  private isDeep(item: HookItem): boolean {
+    return this.deepValue > 0 && (item.from_deep === true || (this.homes.get(item.id)?.y ?? item.y) >= DEEP_Y);
+  }
+
+  /** The Mole Sapper or an earthquake moves something to `to`: out of the deep, it takes the blue light along. */
+  private lifted(item: HookItem, to: { x: number; y: number }, by: "mole_sapper" | "seismograph", when: { delay: number; duration: number }): void {
+    if (item.y < DEEP_Y || to.y >= DEEP_Y) return;
+    item.from_deep = true;
+    if (this.deepValue <= 0) return;
+    deepLight(this, this.effects, item, when, ITEM_DEPTH - 0.1, () => this.field.includes(item));
+    this.time.delayedCall(when.delay + when.duration, () => this.combo(by, "deep_diver", to.x, to.y - item.radius - 70));
+  }
+
   private fromTheDeep(item: HookItem): void {
-    if (this.deepValue <= 0 || (this.homes.get(item.id)?.y ?? item.y) < DEEP_Y) return;
+    if (!this.isDeep(item)) return;
     this.popup(t("Deep!  +{n}%", { n: Math.round(this.deepValue * 100) }), "#9be4ff", item.x, item.y - item.radius - 26, 22);
     this.effects.ring(item.x, item.y, item.radius * 0.7, item.radius * 2.1, 0x9be4ff, 380, 0.7);
   }
@@ -1329,12 +1353,12 @@ export class GameScene extends Phaser.Scene {
   }
 
   private twinkle(): void {
-    const shiny = this.field.filter((i) => i.homingTarget);
+    const shiny = this.field.filter((i) => i.homingTarget && i !== this.buried?.idol);
     if (shiny.length === 0 || this.ended || this.photo) return;
     const item = shiny[Math.floor(Math.random() * shiny.length)];
     const a = Math.random() * Math.PI * 2;
     const d = Math.random() * item.radius * 0.7;
-    this.effects.sparkle(item.x + Math.cos(a) * d, item.y + Math.sin(a) * d);
+    this.effects.sparkle(item.x + Math.cos(a) * d, item.y + Math.sin(a) * d, this.isDeep(item) ? DEEP_BLUE : undefined);
   }
 
   private send<T>(call: () => Promise<T>): Promise<T> {
@@ -1387,6 +1411,7 @@ export class GameScene extends Phaser.Scene {
     this.run.dynamo = res.dynamo;
     if (res.transmuted) this.transmute(item);
     if (res.petrified) this.petrify(item);
+    if (this.mineral(item).category === "hazard" && this.run.effects.bite_proof > 0) this.combo("snake_charmer", "snake_boots", item.x, item.y - 70);
     if (res.time_bonus > 0) this.addTime(res.time_bonus, `+${res.time_bonus}s`, "#80d8ff", item.x, item.y - 30, 20);
     this.payRubble(res.paid, res.money, item);
     if (res.destroyed_ids.length > 0 || res.spawned.length > 0 || this.run.effects.blast_on_grab > 0) {
@@ -1651,7 +1676,11 @@ export class GameScene extends Phaser.Scene {
         const item = items.find((other) => other.id === res.item_id)!;
         this.trackHaul(item, res);
         this.applyCollect(res);
-        if (this.run.effects.mimic_rocks > 0 && this.countsAs(item) === "rock") this.companions.feedPup(res.bonus_reason.includes("Mimic Pup") || res.trinket !== null);
+        if (this.run.effects.mimic_rocks > 0 && this.countsAs(item) === "rock") {
+          const chest = res.bonus_reason.includes("Mimic Pup") || res.trinket !== null;
+          this.companions.feedPup(chest);
+          if (chest && this.run.effects.chest_gold > 0) this.combo("mimic_pup", "skeleton_key", HOOK_ORIGIN.x, GROUND_Y + 190);
+        }
         const wait = i * PAYOUT_GAP_MS + (res.coin ? FLIP_MS : 0);
         if (res.coin) this.time.delayedCall(i * PAYOUT_GAP_MS, () => this.flipCoin(res.coin === "heads", i));
         if (wait === 0) this.showPayout(res, items.length);
@@ -1858,6 +1887,29 @@ export class GameScene extends Phaser.Scene {
     else if (this.gone.has(this.run.bounty_id ?? -1)) this.poster.setVisible(false);
   }
 
+  /** Treasure Map: the idol lies under the dirt. Most Wanted: with a bounty on its head, the poster gives it away. */
+  private buryIdol(): void {
+    const idol = this.field.find((item) => item.mineral_id === IDOL);
+    const sprite = idol && this.sprites.get(idol.id);
+    if (!sprite || idol.from_deep) return;
+    const buried = (this.buried = new BuriedIdol(this, this.effects, sprite, idol));
+    if (idol.id !== this.run.bounty_id) return;
+    this.time.delayedCall(FIRST_BANNER_MS, () => {
+      buried.unearth(true);
+      this.combo("bounty_board", "treasure_map", idol.x, idol.y - idol.radius - 130);
+    });
+  }
+
+  /** Two items do something together: the first time in a run, the game says what that's called. */
+  private combo(id: string, partner: string, x: number, y: number): void {
+    const name = combosOf(id, this.upgradeDefs.values()).find((combo) => combo.partner === partner)?.name;
+    const last = this.registry.get("combosSeen") as { run: string; names: string[] } | undefined;
+    const seen = last?.run === this.run.run_id ? last.names : [];
+    if (!name || seen.includes(name) || this.ended) return;
+    this.registry.set("combosSeen", { run: this.run.run_id, names: [...seen, name] });
+    this.show.synergy(name, x, y);
+  }
+
   private bountyPaid(): void {
     this.run.bounty_id = null;
     const poster = this.poster;
@@ -1910,6 +1962,7 @@ export class GameScene extends Phaser.Scene {
       }
       const from = { x: item.x, y: item.y };
       const [x, y] = moved;
+      this.lifted(item, { x, y }, "mole_sapper", { delay: 0, duration: 620 });
       this.glides.move(item, { x, y }, { duration: 620, ease: "Back.out", onDone: () => this.effects.sparkle(x, y) });
       for (const k of [0.25, 0.5, 0.75]) this.time.delayedCall(260 * k, () => this.effects.dust(from.x + (x - from.x) * k, from.y + (y - from.y) * k, 0x8d6e63, 6));
     });
@@ -2356,7 +2409,7 @@ export class GameScene extends Phaser.Scene {
   private settle(moved: Record<string, [number, number]>): void {
     for (const [id, [x, y]] of Object.entries(moved)) {
       const item = this.field.find((other) => other.id === Number(id));
-      if (item) this.tremor.move(item, { x, y }, this.glides);
+      if (item) this.lifted(item, { x, y }, "seismograph", this.tremor.move(item, { x, y }, this.glides));
     }
   }
 

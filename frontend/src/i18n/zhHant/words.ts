@@ -17,6 +17,9 @@ export const zhHant = {
 
   // bosses
   "Against {boss}: {effect}.": "對付{boss}：{effect}。",
+  "Combo with your {item}: {effect}.": "與你的{item}連動：{effect}。",
+  "Combo with {item}: {effect}.": "與{item}連動：{effect}。",
+  "COMBO": "連動",
   "Armored! Strip the inner plates": "有護甲！先剝掉內層石板",
   "Strip the inner plates": "剝掉內層石板",
   "Heart exposed! Grab it!": "心臟露出來了！快抓！",

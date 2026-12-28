@@ -959,6 +959,23 @@ export function drawPoster(ctx: Ctx): void {
   solid(ctx, oval(20.5, 6, 2.2, 2.2), "#b8c2c8", 1.2);
 }
 
+/** Dirt with little stones in it, over what's buried there. */
+export function drawClods(ctx: Ctx): void {
+  ctx.scale(ART_SCALE, ART_SCALE);
+  const rand = seeded(11);
+  for (let i = 0; i < 24; i++) {
+    const a = i * 2.4; // (evenly all over)
+    const d = Math.sqrt((i + 0.5) / 24);
+    const [x, y, r] = [40 + Math.cos(a) * d * 24, 53 + Math.sin(a) * d * 14, 3.5 + rand() * 5];
+    ctx.globalAlpha = 0.5 + rand() * 0.3;
+    ctx.fillStyle = ["#3d2a1a", "#4a3422", "#33241a", "#574029"][i % 4];
+    ctx.fill(oval(x, y, r * 1.25, r * 0.85));
+  }
+  ctx.globalAlpha = 0.9;
+  for (let i = 0; i < 9; i++) solid(ctx, oval(18 + rand() * 44, 42 + rand() * 24, 1.6 + rand() * 1.8, 1.2 + rand() * 1.4), "#7a6a5a", 0.8);
+  ctx.globalAlpha = 1;
+}
+
 /** A pickaxe, its middle at (0, 0). */
 export function drawPickaxe(ctx: Ctx): void {
   ctx.save();
@@ -1196,6 +1213,7 @@ export function effectTextures(scene: Phaser.Scene): void {
     glow(ctx, 64, 64, 6, "rgba(255,255,255,1)", 0.5);
   });
   for (const side of ["heads", "tails"] as const) paint(scene, `fx:coin:${side}`, COIN_SIZE, COIN_SIZE, (ctx) => drawFlipCoin(ctx, side));
+  paint(scene, "fx:clods", 80 * ART_SCALE, 80 * ART_SCALE, drawClods);
   paint(scene, "fx:deepSign", 92 * ART_SCALE, 50 * ART_SCALE, drawDeepSign);
   paint(scene, "fx:coin", 60, 60, (ctx) => {
     const disc = (r: number, style: string | CanvasGradient) => {

@@ -9,6 +9,7 @@ import { t } from "../i18n";
 import { backdrop, uiCamera, textStyle, titleStyle } from "../ui/style";
 import { forTouch } from "../ui/touch";
 import { TRINKET_BAR_W } from "../ui/trinketBar";
+import { comboNotes } from "./comboNotes";
 import { isPlaying, leaveWith, noteNewUpgrade, takeStep } from "./flow";
 import { trinketSwaps } from "./trinketSwaps";
 import { CARD_GAP, CARD_H, CARD_W, cardsScale, cardsWidth, MEDAL_Y, UpgradeCard } from "../ui/upgradeCard";
@@ -78,6 +79,7 @@ export class UpgradeScene extends Phaser.Scene {
     const cardY = hasTrinkets ? forTouch(172, 198) : height / 2 - CARD_H / 2 + 50;
     const scale = cardsScale(choices.length, width - 44);
     this.scaling = scale;
+    const combos = comboNotes(this.registry, run);
     this.cards = choices.map(
       (upgrade, i) =>
         new UpgradeCard(this, width / 2 + (i * (CARD_W + CARD_GAP) - cardsWidth(choices.length) / 2) * scale, cardY + (CARD_H * (1 - scale)) / 2, upgrade, {
@@ -86,6 +88,7 @@ export class UpgradeScene extends Phaser.Scene {
           owned: run.upgrades[upgrade.id] ?? 0,
           bosses: this.bosses,
           nextBoss: run.boss?.id,
+          combo: combos(upgrade.id),
           replaces: loses[i],
           locked: () => this.choosing || this.asked?.index === i,
           onPick: () => void choose(upgrade),

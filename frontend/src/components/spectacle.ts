@@ -14,6 +14,8 @@ const DEPTH = 40;
 const EDGE_DEPTH = 29;
 /** Big digits in the earth behind the items. */
 const DIGIT_DEPTH = 1;
+/** Behind the items, so light there hides nothing. */
+const UNDER_ITEMS = 4.5;
 /** The edges glow for the last seconds of a level, and the very last ones are counted down. */
 const HURRY_SECONDS = 10;
 const COUNTDOWN_SECONDS = 5;
@@ -192,6 +194,22 @@ export class Spectacle {
     this.scene.tweens.add({ targets: label, scale: { from: 0.4, to: UI_SCALE }, duration: 180, ease: "Back.out" });
     this.scene.tweens.add({ targets: label, y: y - 74, alpha: 0, delay: 280, duration: 420, onComplete: () => label.destroy() });
     sound.combo(count);
+  }
+
+  /** Two items do something together for the first time: what that's called. */
+  synergy(name: string, x: number, y: number): void {
+    const { scene, effects } = this;
+    const at = { x: Math.min(GAME_WIDTH - 330, Math.max(330, x)), y: Math.min(GAME_HEIGHT - 90, Math.max(GROUND_Y + 60, y)) };
+    effects.rays(at.x, at.y, 170, 0xffc84a, 1700, UNDER_ITEMS);
+    const box = scene.add.container(at.x, at.y).setDepth(DEPTH);
+    box.add([
+      scene.add.text(0, -25, t("COMBO"), textStyle(15, "#fff3d6", { fontStyle: "bold", letterSpacing: 5 })).setOrigin(0.5),
+      scene.add.text(0, 6, name, titleStyle(34)).setOrigin(0.5),
+    ]);
+    scene.tweens.add({ targets: box, scale: { from: 0.3, to: UI_SCALE }, duration: 260, ease: "Back.out" });
+    scene.tweens.add({ targets: box, y: at.y - 26, alpha: 0, delay: 1500, duration: 450, ease: "Quad.in", onComplete: () => box.destroy() });
+    effects.burst(at.x, at.y, 0xffe082, 12);
+    sound.sparkle();
   }
 
   /** Three or more items came in on one throw. */

@@ -40,6 +40,8 @@ export interface UpgradeCardOptions {
   bosses: BossInfo[];
   /** The boss of the next level. */
   nextBoss?: string;
+  /** What it does together with something you have ("" for most). */
+  combo?: string;
   /** Drawn smaller than it is: there are many. */
   scale?: number;
   /** Extra room under the card that belongs to it (a price tag). */
@@ -75,7 +77,7 @@ export class UpgradeCard {
     readonly x: number,
     readonly y: number,
     readonly upgrade: Upgrade,
-    { index, owned, bosses, nextBoss, below = 0, scale = 1, mystery = false, replaces = null, locked, onPick }: UpgradeCardOptions,
+    { index, owned, bosses, nextBoss, combo = "", below = 0, scale = 1, mystery = false, replaces = null, locked, onPick }: UpgradeCardOptions,
   ) {
     const theme = cardTheme(upgrade);
     const mid = CARD_W / 2;
@@ -100,9 +102,11 @@ export class UpgradeCard {
     const next = upgrade.against !== null && upgrade.against.boss === nextBoss;
     const note = matchNote(upgrade, bosses);
     const match = scene.add.text(mid, 0, note, textStyle(16, next ? "#ffd54f" : "#ffb199", { align: "center", fontStyle: next ? "bold" : "normal", wordWrap: { width: CARD_W - 52 } })).setOrigin(0.5);
+    const pair = scene.add.text(mid, 0, combo, textStyle(16, "#ffd54f", { align: "center", fontStyle: "bold", wordWrap: { width: CARD_W - 52 } })).setOrigin(0.5);
+    const notes = [match, pair].filter((line) => line.text !== "");
     const usesLine = scene.add.text(mid, CARD_H - 62, "", textStyle(17, "#ffab91", { fontStyle: "bold" })).setOrigin(0.5);
     const familyLines = scene.add.container(0, 0);
-    face.add([name, about, match, usesLine, familyLines, gradeBadge(scene, upgrade.grade, 22, 38, 32)]);
+    face.add([name, about, match, pair, usesLine, familyLines, gradeBadge(scene, upgrade.grade, 22, 38, 32)]);
     this.levelMark(mid, CARD_H - 34, owned, upgrade.max_stacks);
     if (mystery) {
       const markY = MYSTERY_Y - (replaces ? 12 : 0);
@@ -134,11 +138,13 @@ export class UpgradeCard {
       const top = NAME_Y + 22;
       const bottom = CARD_H - (upgrade.kind === "active" ? 76 : 52) - family.length * 24;
       let size = Math.round(forTouch(23, 20) / scale); // (as large as it can be: a small card is harder to read)
-      const height = () => about.setFontSize(size).height + (note ? match.setFontSize(Math.max(12, size - 3)).height + 8 : 0);
+      const height = () => notes.reduce((sum, line) => sum + line.setFontSize(Math.max(12, size - 3)).height + 8, about.setFontSize(size).height);
       while (height() > bottom - top && size > 12) size--;
-      const first = (top + bottom - height()) / 2;
-      about.setY(first + about.height / 2);
-      match.setY(first + about.height + 8 + match.height / 2);
+      let y = (top + bottom - height()) / 2;
+      for (const line of [about, ...notes]) {
+        line.setY(y + line.height / 2);
+        y += line.height + 8;
+      }
       familyLines.removeAll(true);
       family.forEach(({ text, ready }, k) => {
         const style = textStyle(17, ready ? "#ffd54f" : "#ce93d8", { fontStyle: ready ? "bold" : "normal" });

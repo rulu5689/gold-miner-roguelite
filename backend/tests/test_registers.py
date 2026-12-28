@@ -5,7 +5,7 @@ from pydantic import ValidationError
 from app.main import app
 from app.registers import main as check_registers
 from app.schemas.trinket import Trinket
-from app.schemas.upgrade import Enhancement
+from app.schemas.upgrade import Enhancement, Synergy
 from app.services.content import (
     RegisterError,
     check_enhancement,
@@ -135,6 +135,17 @@ def test_synergy_partners_exist():
     combos = [(e.id, s.partner) for e in load_enhancements() for s in e.synergies]
     assert len(combos) >= 30
     assert all(partner in known and partner != item for item, partner in combos)
+
+
+def test_a_live_synergy_needs_two_live_items(monkeypatch):
+    live = {frozenset((e.id, s.partner)) for e in load_enhancements() for s in e.synergies if s.live}
+    assert live == {frozenset(p) for p in (("mimic_pup", "skeleton_key"), ("mole_sapper", "deep_diver"), ("seismograph", "deep_diver"), ("snake_charmer", "snake_boots"), ("bounty_board", "treasure_map"))}
+    all_of_them = load_enhancements()
+    planned = next(e for e in all_of_them if e.status == "planned")
+    broken = all_of_them[0].model_copy(update={"synergies": [Synergy(partner=planned.id, name="?", effect="?", live=True)]})
+    monkeypatch.setattr("app.services.content.load_enhancements", lambda: (broken, *all_of_them[1:]))
+    with pytest.raises(RegisterError, match="can't be live"):
+        load_transformations.__wrapped__()
 
 
 def test_transformation_needs_cannot_exceed_members():

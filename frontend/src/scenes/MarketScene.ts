@@ -14,6 +14,7 @@ import { backdrop, inLanguage, panel, textStyle, titleStyle, UI_FONT, uiCamera }
 import { forTouch, TOUCH } from "../ui/touch";
 import { TRINKET_SHELVES_W } from "../ui/trinketBar";
 import { CARD_GAP, CARD_H, CARD_W, cardsWidth, MEDAL_Y, UpgradeCard } from "../ui/upgradeCard";
+import { comboNotes } from "./comboNotes";
 import { ask, isPlaying, leaveWith, noteNewUpgrade, takeStep } from "./flow";
 import { trinketSwaps, type TrinketSwaps } from "./trinketSwaps";
 
@@ -82,12 +83,14 @@ export class MarketScene extends Phaser.Scene {
 
     const offers = run.market?.offers ?? [];
     const x0 = (width - cardsWidth(offers.length)) / 2;
+    const combos = comboNotes(this.registry, run);
     offers.forEach((offer, i) => {
       const card = new UpgradeCard(this, x0 + i * (CARD_W + CARD_GAP), CARD_Y, offer.upgrade, {
         index: i,
         owned: (run.upgrades[offer.upgrade.id] ?? 0) - (offer.sold ? 1 : 0),
         bosses: (this.registry.get("bosses") as BossInfo[] | undefined) ?? [],
         nextBoss: run.boss?.id,
+        combo: combos(offer.upgrade.id),
         below: TAG_Y + TAG_H - CARD_H,
         mystery: !offer.sold,
         replaces: offer.sold ? null : this.held(offer.upgrade),

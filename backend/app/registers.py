@@ -132,8 +132,8 @@ def catalog(enhancements, trinkets, transformations=()) -> str:
         out += [
             "## Named synergies\n",
             "Specific pairs that do something extra together.\n",
-            "| Combo | Items | Effect |\n|---|---|---|\n"
-            + "\n".join(f"| {s.name} | {e.name} + {names.get(s.partner, s.partner)} | {_cell(s.effect)} |" for e, s in combos)
+            "| Combo | Items | Status | Effect |\n|---|---|---|---|\n"
+            + "\n".join(f"| {s.name} | {e.name} + {names.get(s.partner, s.partner)} | {'live' if s.live else 'idea'} | {_cell(s.effect)} |" for e, s in sorted(combos, key=lambda c: not c[1].live))
             + "\n",
         ]
     matches = [i for i in (*enhancements, *trinkets) if i.against]

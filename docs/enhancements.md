@@ -22,7 +22,7 @@ Ideas that change how the game plays, not just its numbers.
 | Mirror Hook |  | planned | passive | 1 | Every throw also fires a ghost hook mirrored across the middle; it grabs too | L4+ | Needs: ghost Hook mirrored on angle; both deliver. Balance: ghost grabs only small and medium items, or this doubles income. |
 | Echo Throw |  | planned | passive | 1 | 3 seconds after each throw, a ghost hook repeats it at the same angle | L4+ | Needs: ghost replay of the last throw angle. Balance: ghost reels 40% slower and cannot grab gems. |
 | Gold Fever |  | planned | passive | 1 | Every gold item in a row adds +10% value (no cap); bringing back a rock or nothing resets the streak | L2+ | Needs: streak counter in the backend run state. Balance: uncapped, so a perfect run snowballs; reset on any non-gold haul is the brake. Simulate with a streak-aware bot. |
-| Treasure Map | B | live | passive | 1 | Every level hides a heavy Golden Idol near the bottom, worth a quarter of that level's quota | L2+ | Balance: weight 10, so it takes a while to reel; worth 1.5 to 2 large nuggets. Scales with the quota so it never goes stale. Not on boss levels. Live (the simulator does not model it). |
+| Treasure Map | B | live | passive | 1 | A heavy Golden Idol lies buried near the bottom of every level, worth a quarter of that level's quota. Watch for its glint | L2+ | Balance: weight 10, so it takes a while to reel; worth 1.5 to 2 large nuggets. Scales with the quota so it never goes stale. Not on boss levels. Live (the simulator does not model it). |
 | Philosopher's Stone |  | planned | passive | 1 | Diamonds are worth $2000, but gold is worth 25% less | L3+ | Needs: per-category value effects. Balance: diamonds are rare (~1 per level from level 2), so this is a gamble build; pair with Diamond Dust. |
 | Specialist |  | planned | passive | 1 | Pick a kind (gold, gems or chests) when you take this: it is worth +60%, everything else -20% | L2+ | Needs: a choice prompt on pick + per-category value effects. Balance: gold specialist is the safe pick (~1.2x); gems/chests are high-variance. |
 | Time Is Money |  | planned | passive | 1 | Once you reach the target you can end the level early and get $25 for every second left | L2+ | Needs: 'End level' button + backend payout for remaining time. Balance: makes fast play pay; at 30 s left it is +$750. Cap at $25/s and tune with the human bot. |
@@ -287,61 +287,65 @@ Own enough different items of one family and you transform.
 
 Specific pairs that do something extra together.
 
-| Combo | Items | Effect |
-|---|---|---|
-| Round Trip | Boomerang Line + Double Hook | Carries up to 3: two on the way out, one on the way back. |
-| Sweeper | Boomerang Line + Magnetic Hook | The magnet stays on during the return arc, so it sweeps two lanes. |
-| Twin Magnets | Forked Line + Magnetic Hook | Both prongs are magnetic. |
-| Event Horizon | Forked Line + Black Hole | Both prongs pull things in; a throw can clear a whole pocket. |
-| Gravity Wave | Serpentine Line + Black Hole | The pull sweeps the whole band, not just the tip. |
-| Fine Comb | Serpentine Line + Precision | Grab range applies along the whole wave. |
-| Arcade Mode | Pinball Claw + Ricochet Hook | Walls bounce too, and every bounce adds +10% to the haul instead of $10. |
-| Asteroid Belt | Orbiting Pebbles + Magnetic Hook | The pebbles become magnetic and their orbit widens to 50 px. |
-| Tentacle Orbit | Orbiting Pebbles + Kraken Tentacle | Items the pebbles catch don't use up the Kraken's capacity. |
-| Lightning Rod | Chain Hook + Static Charge | Each leap counts as 2 charges. |
-| Burrower | Phase Hook + Sandworm | The worm swims through rock and keeps homing on treasure behind it. |
-| Mother Lode Sense | Gravity Well + Heavy Duty | Giant gold counts as a target, and heavy loads reel 20% faster. |
-| Golden Shrapnel | Blasting Cap + Midas Claw | Every rock a blast destroys leaves $15 of gold dust that flies to you. |
-| Chain Reaction | Blasting Cap + Demolition Expert | Blasts can set off TNT barrels. |
-| Cold Blooded | Frost Claw + Snake Charmer | Frozen snakes are worth double. |
-| Flash Frozen | Frost Claw + Living Gold | Frozen living gold can't wander off and keeps its double value. |
-| Free Rider | Lodestone Core + Featherweight | Nuggets stuck to the lodestone weigh nothing. |
-| Great Work | Alchemist's Touch + Philosopher's Stone | Transmuted gems count as diamonds and are worth $2000. |
-| Master Jeweler | Alchemist's Touch + Gem Expert | Transmutation chance rises to 25%. |
-| Lucky Echo | Echo Grab + Lucky Strike | Critical hits double the echo chance for that grab. |
-| Borrowed Time | Leech Line + Clock Stopper | Gems add 3 seconds instead. |
-| Thunderclap | Static Charge + Detonator | Using Detonator fully charges the line. |
-| Refraction | Prism Claw + Alchemist's Touch | Shimmering nuggets always transmute into gems. |
-| Money Magnet | Coin Fountain + Magnetic Hook | Fountain nuggets land in a line right under the winch. |
-| Golden Appetite | Greedy Gut + Midas Touch | Every $400+ haul adds +2% instead. |
-| Wildfire | Hot Streak + Momentum | The streak never resets on a miss, only on a rock. |
-| Glittering Path | Treasure Sense + Diamond Dust | Diamonds are pulled 80 px instead. |
-| Pious Hoarder | Tithe Shrine + Hoarder | The shrine only needs $350. |
-| Overload | Crit Cascade + Glass Cannon | Each crit refills one use of every active. |
-| Two Talons | Prospector Bat + Double Hook | The bat carries two small items per trip. |
-| Rock Eaters | Pebble the Golem + Bore Drill | The golem stomps every 5 seconds. |
-| Pack Hunter | Lucky Ferret + Frost Claw | Stunned creatures are also frozen, so snakes can be hooked. |
-| Idol Hunter | Mole Sapper + Treasure Map | The sapper always goes for the Golden Idol first. |
-| Lantern Bugs | Firefly Swarm + Night Shift | In the dark, the fireflies light up the 6 most valuable items. |
-| Feeding Frenzy | Mimic Pup + Kraken Tentacle | It only needs 2 rocks per chest. |
-| Locksmith's Pet | Mimic Pup + Skeleton Key | Live: its chests hold 50% more gold too, and pay it even when there's a trinket inside. |
-| Spawning Run | Underground River + Living Gold | Living gold swims upstream and gathers at the river's edge. |
-| Crystal Harvest | Crystal Garden + Black Hole | New clusters grow in groups of two. |
-| Cold Blooded | Snake Charmer + Frost Claw | Charmed snakes caught while frozen are worth $160. |
-| Wyrm | Pact of Hunger + Sandworm | With Sandworm and Bore Drill: a worm that tunnels straight through rock and never stops homing. |
-| Golden Singularity | Pact of Hunger + Black Hole | With Black Hole and Midas Claw: everything sucked in turns to gold. |
-| Leviathan | Pact of Hunger + Kraken Tentacle | With Kraken and Sandworm: a giant worm with tentacles that grabs everything in its path and eats 30%. |
-| Gravedigger | Pact of Hunger + Bore Drill | With Bore Drill and Black Hole: shredded rocks become a vortex that pulls treasure in. |
-| Glass Drill | Pact of Glass + Bore Drill | The drill never brings rocks back, so the curse can't touch you. |
-| Creature of the Night | Pact of Shadows + Night Shift | Night Shift's lantern circle doubles in size. |
-| Abyssal Winch | Pact of the Deep + Heavy Duty | No reel penalty in the Deep. |
-| Firestorm | Pact of Ash + Blasting Cap | Every grab is a paid explosion. |
-| Lucky Cannon | Horseshoe + Glass Cannon | Guaranteed crits pay x4. |
-| Old Ways | Family Heirloom + Minimalist | +8% per level instead. |
-| Reflected Idol | Mirror Nugget + Treasure Map | The mirror can copy the Golden Idol. |
-| Tentacle Jackpot | Jackpot Bell + Kraken Tentacle | 4 items in one throw pays triple. |
-| Singularity Jackpot | Jackpot Bell + Black Hole | Rocks don't count against the bell. |
-| Gilded Scrap | Scrap Baron + Midas Claw | Scrap pays $400 per 5 instead. |
+| Combo | Items | Status | Effect |
+|---|---|---|---|
+| Most Wanted | Bounty Board + Treasure Map | live | the bounty is on the Golden Idol, and the poster shows where it's buried |
+| Mine Elevator | Mole Sapper + Deep Diver | live | treasure lifted out of the deep keeps its 30% bonus |
+| Locksmith's Pet | Mimic Pup + Skeleton Key | live | the pup's chests hold 50% more gold too, trinket or not |
+| Mine Elevator | Seismograph + Deep Diver | live | treasure lifted out of the deep keeps its 30% bonus |
+| Snakeskin Boots | Snake Charmer + Snake Boots | live | snakes sell for twice as much |
+| Round Trip | Boomerang Line + Double Hook | idea | Carries up to 3: two on the way out, one on the way back. |
+| Sweeper | Boomerang Line + Magnetic Hook | idea | The magnet stays on during the return arc, so it sweeps two lanes. |
+| Twin Magnets | Forked Line + Magnetic Hook | idea | Both prongs are magnetic. |
+| Event Horizon | Forked Line + Black Hole | idea | Both prongs pull things in; a throw can clear a whole pocket. |
+| Gravity Wave | Serpentine Line + Black Hole | idea | The pull sweeps the whole band, not just the tip. |
+| Fine Comb | Serpentine Line + Precision | idea | Grab range applies along the whole wave. |
+| Arcade Mode | Pinball Claw + Ricochet Hook | idea | Walls bounce too, and every bounce adds +10% to the haul instead of $10. |
+| Asteroid Belt | Orbiting Pebbles + Magnetic Hook | idea | The pebbles become magnetic and their orbit widens to 50 px. |
+| Tentacle Orbit | Orbiting Pebbles + Kraken Tentacle | idea | Items the pebbles catch don't use up the Kraken's capacity. |
+| Lightning Rod | Chain Hook + Static Charge | idea | Each leap counts as 2 charges. |
+| Burrower | Phase Hook + Sandworm | idea | The worm swims through rock and keeps homing on treasure behind it. |
+| Mother Lode Sense | Gravity Well + Heavy Duty | idea | Giant gold counts as a target, and heavy loads reel 20% faster. |
+| Golden Shrapnel | Blasting Cap + Midas Claw | idea | Every rock a blast destroys leaves $15 of gold dust that flies to you. |
+| Chain Reaction | Blasting Cap + Demolition Expert | idea | Blasts can set off TNT barrels. |
+| Cold Blooded | Frost Claw + Snake Charmer | idea | Frozen snakes are worth double. |
+| Flash Frozen | Frost Claw + Living Gold | idea | Frozen living gold can't wander off and keeps its double value. |
+| Free Rider | Lodestone Core + Featherweight | idea | Nuggets stuck to the lodestone weigh nothing. |
+| Great Work | Alchemist's Touch + Philosopher's Stone | idea | Transmuted gems count as diamonds and are worth $2000. |
+| Master Jeweler | Alchemist's Touch + Gem Expert | idea | Transmutation chance rises to 25%. |
+| Lucky Echo | Echo Grab + Lucky Strike | idea | Critical hits double the echo chance for that grab. |
+| Borrowed Time | Leech Line + Clock Stopper | idea | Gems add 3 seconds instead. |
+| Thunderclap | Static Charge + Detonator | idea | Using Detonator fully charges the line. |
+| Refraction | Prism Claw + Alchemist's Touch | idea | Shimmering nuggets always transmute into gems. |
+| Money Magnet | Coin Fountain + Magnetic Hook | idea | Fountain nuggets land in a line right under the winch. |
+| Golden Appetite | Greedy Gut + Midas Touch | idea | Every $400+ haul adds +2% instead. |
+| Wildfire | Hot Streak + Momentum | idea | The streak never resets on a miss, only on a rock. |
+| Glittering Path | Treasure Sense + Diamond Dust | idea | Diamonds are pulled 80 px instead. |
+| Pious Hoarder | Tithe Shrine + Hoarder | idea | The shrine only needs $350. |
+| Overload | Crit Cascade + Glass Cannon | idea | Each crit refills one use of every active. |
+| Two Talons | Prospector Bat + Double Hook | idea | The bat carries two small items per trip. |
+| Rock Eaters | Pebble the Golem + Bore Drill | idea | The golem stomps every 5 seconds. |
+| Pack Hunter | Lucky Ferret + Frost Claw | idea | Stunned creatures are also frozen, so snakes can be hooked. |
+| Idol Hunter | Mole Sapper + Treasure Map | idea | The sapper always goes for the Golden Idol first. |
+| Lantern Bugs | Firefly Swarm + Night Shift | idea | In the dark, the fireflies light up the 6 most valuable items. |
+| Feeding Frenzy | Mimic Pup + Kraken Tentacle | idea | It only needs 2 rocks per chest. |
+| Spawning Run | Underground River + Living Gold | idea | Living gold swims upstream and gathers at the river's edge. |
+| Crystal Harvest | Crystal Garden + Black Hole | idea | New clusters grow in groups of two. |
+| Cold Blooded | Snake Charmer + Frost Claw | idea | Charmed snakes caught while frozen are worth $160. |
+| Wyrm | Pact of Hunger + Sandworm | idea | With Sandworm and Bore Drill: a worm that tunnels straight through rock and never stops homing. |
+| Golden Singularity | Pact of Hunger + Black Hole | idea | With Black Hole and Midas Claw: everything sucked in turns to gold. |
+| Leviathan | Pact of Hunger + Kraken Tentacle | idea | With Kraken and Sandworm: a giant worm with tentacles that grabs everything in its path and eats 30%. |
+| Gravedigger | Pact of Hunger + Bore Drill | idea | With Bore Drill and Black Hole: shredded rocks become a vortex that pulls treasure in. |
+| Glass Drill | Pact of Glass + Bore Drill | idea | The drill never brings rocks back, so the curse can't touch you. |
+| Creature of the Night | Pact of Shadows + Night Shift | idea | Night Shift's lantern circle doubles in size. |
+| Abyssal Winch | Pact of the Deep + Heavy Duty | idea | No reel penalty in the Deep. |
+| Firestorm | Pact of Ash + Blasting Cap | idea | Every grab is a paid explosion. |
+| Lucky Cannon | Horseshoe + Glass Cannon | idea | Guaranteed crits pay x4. |
+| Old Ways | Family Heirloom + Minimalist | idea | +8% per level instead. |
+| Reflected Idol | Mirror Nugget + Treasure Map | idea | The mirror can copy the Golden Idol. |
+| Tentacle Jackpot | Jackpot Bell + Kraken Tentacle | idea | 4 items in one throw pays triple. |
+| Singularity Jackpot | Jackpot Bell + Black Hole | idea | Rocks don't count against the bell. |
+| Gilded Scrap | Scrap Baron + Midas Claw | idea | Scrap pays $400 per 5 instead. |
 
 ## A match for one boss
 

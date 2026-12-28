@@ -66,6 +66,8 @@ INTEREST_ON = 8000
 RUSH_SECONDS = 10
 GOOSE_EGG = 200
 IDOL = "golden_idol"
+#: Snakeskin Boots: with Snake Boots, charmed snakes sell for this many times as much.
+SNAKESKIN = 2
 #: Mixed Bag pays for this many different kinds in a row.
 MIXED_KINDS = 3
 #: How often each companion may help in one level (twice that for a Beastmaster).
@@ -291,7 +293,7 @@ def grab(run: RunState, item_id: int, content: GameContent, boss_at: float | Non
             raise GameRuleError("The dynamo isn't full")
         run.dynamo = 0
     if mineral.category == "hazard":
-        item.value = int(e.charm_snakes)
+        item.value = int(e.charm_snakes * (SNAKESKIN if e.bite_proof > 0 else 1))
     result = GrabResult(value=item.value)
     treasure = _category(item, mineral) in TREASURE
 
@@ -472,7 +474,7 @@ def _worth(run: RunState, item: FieldItem, mineral: Mineral, time_left: float | 
         extra += e.creature_value
     if category == "chest":
         extra += e.chest_gold
-    if run.boss is None and item.y >= DEEP_Y:
+    if run.boss is None and (item.y >= DEEP_Y or item.from_deep):
         extra += e.deep_value
     if time_left is not None and time_left <= RUSH_SECONDS:
         extra += e.rush_bonus
@@ -615,7 +617,10 @@ def shatter(run: RunState, item_id: int, content: GameContent) -> list[FieldItem
         raise GameRuleError("Item is not a crystal")
     run.items.remove(crystal)
     spots = shatter_positions(run.seed, run.level, crystal, mineral.shatter_count)
-    return _spawn(run, content, mineral.shatter_into, spots, parent_id=crystal.id)
+    shards = _spawn(run, content, mineral.shatter_into, spots, parent_id=crystal.id)
+    for shard in shards:
+        shard.from_deep = crystal.from_deep
+    return shards
 
 
 def drill_item(run: RunState, item_id: int, content: GameContent, boss_at: float | None = None) -> BlastResult:
@@ -658,7 +663,7 @@ def companion(run: RunState, who: str, item_id: int, content: GameContent) -> Bl
         raise GameRuleError("The sapper only digs out treasure that lies still")
     run.companion_uses[who] = used + 1
     if who == "sapper":
-        moved = ground.push(item, run.items, content.minerals_by_id, e.sapper)
+        moved = _lift(run, lambda: [item] if ground.push(item, run.items, content.minerals_by_id, e.sapper) else [])
         return BlastResult(destroyed=[], spawned=[], moved=(item.x, item.y) if moved else None)
     run.items.remove(item)
     if who == "golem":
@@ -668,6 +673,15 @@ def companion(run: RunState, who: str, item_id: int, content: GameContent) -> Bl
     value = round((stone_value(item.weight) if item.petrified else item.value) * (1 + run.value_mult))
     run.money += value
     return BlastResult(destroyed=[item.id], spawned=[], paid=value)
+
+
+def _lift(run: RunState, move: Callable[[], list[FieldItem]]) -> list[FieldItem]:
+    """Move things in the ground. What came out of the deep remembers it (Mine Elevator: a Deep Diver still gets the bonus)."""
+    deep = {item.id for item in run.items if item.y >= DEEP_Y}
+    moved = move()
+    for item in moved:
+        item.from_deep = item.from_deep or item.id in deep
+    return moved
 
 
 def gold_rain(run: RunState, content: GameContent) -> list[FieldItem]:
@@ -780,7 +794,7 @@ def use_active(
         case "quake":
             boss_engine.move_to(run, boss_at)
             if run.boss is None:
-                moved = ground.quake(run.items, content.minerals_by_id, params["rise"], params["sink"])
+                moved = _lift(run, lambda: ground.quake(run.items, content.minerals_by_id, params["rise"], params["sink"]))
                 result.moved = {item.id: (item.x, item.y) for item in moved}
         case "add_time" | "boost_reel" | "slow_swing":
             pass  # The clock, the reel and the swing live in the frontend; the backend only counts the use.
@@ -989,8 +1003,10 @@ def _start_level(run: RunState, content: GameContent) -> None:
             for i in run.items
             if i.weight <= run.hook.max_lift_weight and content.minerals_by_id[i.mineral_id].category in TREASURE and i.mineral_id != NUGGET
         ]
+        # Most Wanted: with a Treasure Map it's always the idol, and the poster gives away where that's buried
+        idol = next((i.id for i in run.items if i.mineral_id == IDOL and i.id in wanted), None)
         if wanted:
-            run.bounty_id = make_rng(run.seed, run.level, "bounty").choice(wanted)
+            run.bounty_id = make_rng(run.seed, run.level, "bounty").choice(wanted) if idol is None else idol
 
 
 def _soften(run: RunState, content: GameContent) -> None:

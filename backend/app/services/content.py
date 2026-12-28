@@ -126,7 +126,9 @@ def load_trinkets() -> tuple[Trinket, ...]:
 def load_transformations() -> tuple[Transformation, ...]:
     """Register 3: transformations. Members and synergy partners must name real items."""
     entries = _load("transformations.json", Transformation)
-    known = {e.id for e in load_enhancements()} | {t.id for t in load_trinkets()}
+    items = (*load_enhancements(), *load_trinkets())
+    known = {i.id for i in items}
+    live = {i.id for i in items if i.status == "live"}
     for t in entries:
         missing = sorted(set(t.members) - known)
         if missing:
@@ -142,6 +144,8 @@ def load_transformations() -> tuple[Transformation, ...]:
                 raise RegisterError(f"{e.id}: synergy partner {syn.partner!r} is not a known item")
             if syn.partner == e.id:
                 raise RegisterError(f"{e.id}: an item cannot synergize with itself")
+            if syn.live and not {e.id, syn.partner} <= live:
+                raise RegisterError(f"{e.id}: the synergy with {syn.partner} can't be live before both items are")
     return entries
 
 

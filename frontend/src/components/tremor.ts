@@ -95,16 +95,17 @@ export class Tremor {
     }
   }
 
-  /** The wave reaches `item` and moves it to (x, y): treasure hops up, a rock drops with a thump. */
-  move<T extends Shaken>(item: T, to: Shaken, glides: Glides<T>): void {
+  /** The wave reaches `item` and moves it to (x, y): treasure hops up, a rock drops with a thump. Returns when, in ms. */
+  move<T extends Shaken>(item: T, to: Shaken, glides: Glides<T>): { delay: number; duration: number } {
     const from = { x: item.x, y: item.y };
     const up = to.y < from.y;
+    const when = { delay: Math.hypot(from.x - this.origin.x, from.y - this.origin.y) / WAVE_SPEED, duration: MOVE_MS };
     glides.move(item, to, {
-      delay: Math.hypot(from.x - this.origin.x, from.y - this.origin.y) / WAVE_SPEED,
-      duration: MOVE_MS,
+      ...when,
       ease: up ? "Back.out" : "Bounce.out",
       onStart: () => this.effects.dust(from.x, from.y, 0x8d6e63, up ? 5 : 8),
       onDone: () => up && this.effects.sparkle(to.x, to.y),
     });
+    return when;
   }
 }

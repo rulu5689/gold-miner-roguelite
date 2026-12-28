@@ -43,7 +43,10 @@ class Synergy(BaseModel):
     partner: str
     #: Short name for the combo, e.g. "Golden Shrapnel".
     name: str
+    #: Reads well on either item's card: "Combo with your Deep Diver: ...".
     effect: str
+    #: The game does it, and tells the player. (The others are ideas.)
+    live: bool = False
 
 
 class Against(BaseModel):

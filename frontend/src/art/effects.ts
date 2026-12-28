@@ -100,8 +100,8 @@ export class Effects {
   }
 
   /** A single twinkle on treasure. */
-  sparkle(x: number, y: number): void {
-    this.sparkEmitter.setParticleTint(0xffffff);
+  sparkle(x: number, y: number, tint = 0xffffff): void {
+    this.sparkEmitter.setParticleTint(tint);
     this.sparkEmitter.explode(1, x, y);
   }
 

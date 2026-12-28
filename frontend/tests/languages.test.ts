@@ -6,6 +6,7 @@ import setpieces from "../../backend/app/data/setpieces.json";
 import transformations from "../../backend/app/data/transformations.json";
 import trinkets from "../../backend/app/data/trinkets.json";
 import type { KeyValueStore } from "../src/game/profile";
+import type { Synergy } from "../src/game/types";
 import { language, LANGUAGES, loadLanguage, match, translate, WORDS, type Phrase } from "../src/i18n";
 import { CONTENT, renameAll, renameMentions, type Content } from "../src/i18n/content";
 import { breakLines } from "../src/i18n/lines";
@@ -79,6 +80,7 @@ const THINGS: Record<keyof Content, Thing[]> = {
   achievements: live(achievements),
   bosses: live(bosses.bosses),
   themes: live(setpieces.archetypes),
+  synergies: [...new Map(enhancements.flatMap((e) => ("synergies" in e ? (e.synergies as Synergy[]) : [])).filter((s) => s.live).map((s) => [s.name, { id: s.name, name: s.name, description: s.effect }])).values()],
 };
 
 describe.each(TRANSLATED)("things from the backend in %s", (to) => {
@@ -115,6 +117,7 @@ describe("answers from the backend", () => {
       upgrade_choices: [{ id: "magpie", name: "Magpie", description: "The hook came back empty", against: null }],
       field: { archetype: "gem_cave", archetype_name: "Gem Cave", archetype_blurb: "" },
       market: { offers: [{ upgrade: { id: "lead_line", name: "Lead Line", description: "", against: { boss: "nugget_burglar", effect: "?" } } }] },
+      upgrade: { id: "seismograph", name: "Seismograph", description: "", synergies: [{ partner: "deep_diver", name: "Mine Elevator", effect: "", live: true }, { partner: "kraken", name: "Just an idea", effect: "", live: false }] },
       trinket: null,
     };
     const ja = renameMentions(structuredClone(answer), "ja");
@@ -122,6 +125,7 @@ describe("answers from the backend", () => {
     expect(ja.boss.blurb).toBe(CONTENT.ja.bosses.king_rex[1]);
     expect(ja.upgrade_choices[0].name).toBe("カササギ");
     expect(ja.field.archetype_name).toBe("宝石の洞くつ");
+    expect(ja.upgrade.synergies.map((s) => [s.name, s.effect])).toEqual([CONTENT.ja.synergies["Mine Elevator"], ["Just an idea", ""]]);
     expect(renameMentions({ archetype: "rock_golem", archetype_name: "Rock Golem" }, "zh-Hant").archetype_name).toBe("岩石魔像");
     expect(ja.market.offers[0].upgrade.against).toEqual({ boss: "nugget_burglar", effect: CONTENT.ja.enhancements.lead_line[2] });
     expect(renameMentions(structuredClone(answer), "en")).toEqual(answer);

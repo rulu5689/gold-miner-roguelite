@@ -130,7 +130,7 @@ After any bounce the hook snaps toward the nearest treasure ahead, so bank shots
 | Mimic Pup | Every 3 rocks you bring back, it coughs up a golden chest roll (trinket or $100–700; with a Skeleton Key $150–1,050, and that even when there's a trinket too) |
 | Bounty Board | Every level a poster hangs over one treasure: bring it back for $300 extra (twice as much with 2) |
 | Lucky Seven | Every 7th item you bring back is worth triple |
-| Treasure Map | Every level hides a heavy Golden Idol near the bottom, worth a quarter of that level's quota |
+| Treasure Map | A heavy Golden Idol lies buried near the bottom of every level, worth a quarter of that level's quota. Only its outline shows through the dirt, and it glints every few seconds |
 | Dynamo | Reeling in 80 weight (a small nugget is 1, a large rock 9) fills it; then your next grab sends lightning down the rope that pulls in the most valuable treasure within 200 px (none there: it waits) |
 | Hourglass Sand | Every rock you bring back adds 1.5 s to the clock (3 s with 2) |
 
@@ -169,6 +169,19 @@ After any bounce the hook snaps toward the nearest treasure ahead, so bank shots
 Family lists are in register 3 (`backend/app/data/transformations.json`); members that are still planned count once they go live.
 
 Apart from lightning, the balance simulator doesn't model payloads, triggers or transformations yet, so their numbers are design estimates, not measurements.
+
+### Combos
+
+Some pairs do something extra together. The card of one says so once you have the other ("Combo with your Deep Diver: ..."), and so do the trinket bar and the collection; the first time in a run that it works, its name pops up.
+
+| Combo | Items | What it does |
+|---|---|---|
+| Mine Elevator | Deep Diver + Mole Sapper or Seismograph | Treasure lifted out of the deep keeps its 30% bonus. A blue light goes up with it, and from then on it twinkles blue, like everything in the deep. Worth 1-2% more money than the same two items without the combo (60 maps) |
+| Snakeskin Boots | Snake Charmer + Snake Boots | Snakes sell for $160 instead of $80 |
+| Most Wanted | Bounty Board + Treasure Map | The bounty is on the Golden Idol, and the poster gives away where it's buried: the dirt comes off at the start of the level |
+| Locksmith's Pet | Mimic Pup + Skeleton Key | The pup's chests hold 50% more gold too, trinket or not |
+
+These are the synergies marked `live` in `enhancements.json`; the others there are ideas and aren't shown in the game.
 
 ## Grades
 
@@ -516,7 +529,7 @@ Any other action name (e.g. `magnet_pulse`, `reveal_values`) can be logged as `p
 
 Browse them through the API: `GET /config/enhancements?kind=active&status=planned&tag=game_changer`, `GET /config/trinkets`.
 
-**Synergy design:** [`docs/synergy-design.md`](docs/synergy-design.md) explains how items combine: every item changes one part of a throw (trajectory, payload, trigger, familiar, field or pact), pairs can have **named synergies** (`synergies` on an enhancement), and owning 3 items of a family triggers a **transformation** (register 3, `backend/app/data/transformations.json`; `GET /config/transformations`). Enhancements can also be **charms** (`kind: "charm"`): one-shot consumables, not built yet.
+**Synergy design:** [`docs/synergy-design.md`](docs/synergy-design.md) explains how items combine: every item changes one part of a throw (trajectory, payload, trigger, familiar, field or pact), pairs can have **named synergies** (`synergies` on an enhancement; the game does and shows the ones with `"live": true`, see [Combos](#combos)), and owning 3 items of a family triggers a **transformation** (register 3, `backend/app/data/transformations.json`; `GET /config/transformations`). Enhancements can also be **charms** (`kind: "charm"`): one-shot consumables, not built yet.
 
 **Readable catalog:** [`docs/enhancements.md`](docs/enhancements.md) lists every enhancement and trinket, game changers first, then live ones, then planned ideas by theme. It is generated, so edit the JSON and regenerate it:
 

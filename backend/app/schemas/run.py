@@ -49,6 +49,8 @@ class FieldItem(BaseModel):
     bone: str | None = None
     #: The player's hook has it (it stays listed until it's hauled in), so nobody else can take it.
     hooked: bool = False
+    #: It lay in the lowest third of the ground until something lifted it out: for a Deep Diver it still counts as deep.
+    from_deep: bool = False
     #: Rock Hammer cracked this golem plate: it crumbles when the hook touches it.
     cracked: bool = False
 

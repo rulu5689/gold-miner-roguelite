@@ -3,9 +3,9 @@ import { language, t, type Language, type Phrase } from ".";
 import { ja } from "./ja/content";
 import { zhHant } from "./zhHant/content";
 
-/** Name, description and, for some, a third line: a hint about one boss, or an achievement's reward. */
+/** Name, description and, for some, a third line: a hint about one boss, or an achievement's reward. A synergy is found by its English name. */
 export type ItemWords = readonly [name: string, description: string, extra?: string];
-type Kind = "enhancements" | "trinkets" | "transformations" | "achievements" | "bosses" | "themes";
+type Kind = "enhancements" | "trinkets" | "transformations" | "achievements" | "bosses" | "themes" | "synergies";
 export type Content = Record<Kind, Readonly<Record<string, ItemWords>>>;
 
 export const CONTENT: Record<Exclude<Language, "en">, Content> = { "zh-Hant": zhHant, ja };
@@ -31,6 +31,7 @@ function rename(thing: unknown, kind: Kind, content: Content): void {
   if ("blurb" in thing) thing.blurb = description;
   if (extra && isObject(thing.against)) thing.against = { ...thing.against, effect: extra };
   if (extra && thing.reward) thing.reward = extra;
+  if (Array.isArray(thing.synergies)) thing.synergies = thing.synergies.map((s) => (s.name in content.synergies ? { ...s, name: content.synergies[s.name][0], effect: content.synergies[s.name][1] } : s));
 }
 
 /** A list of one kind of thing (GET /config/...), renamed in place. */

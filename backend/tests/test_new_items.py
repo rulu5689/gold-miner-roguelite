@@ -79,6 +79,20 @@ def test_treasure_map_hides_an_idol_that_fits_the_level(level):
     assert all(math.hypot(idol.x - o.x, idol.y - o.y) > idol.radius for o in others)
 
 
+@pytest.mark.parametrize("seed", range(6))
+def test_most_wanted_puts_the_bounty_on_the_idol(seed):
+    bounties = []
+    for upgrades in ({"bounty_board": 1}, {"bounty_board": 1, "treasure_map": 1}):
+        run = make_run([], upgrades)
+        run.seed = seed
+        run.items = game_engine.new_field(seed, 4, content)
+        run.next_item_id = len(run.items)
+        start(run)
+        bounties.append(next(i for i in run.items if i.id == run.bounty_id))
+        assert game_engine.collect_item(run, run.bounty_id, content).bonus == fx("bounty_board").bounty
+    assert [b.mineral_id == "golden_idol" for b in bounties] == [False, True]
+
+
 def test_boss_levels_get_no_idol_and_no_bounty():
     run = game_engine.new_practice_run("r", 3, content, 5)
     run.upgrades |= {"treasure_map": 1, "bounty_board": 1}
@@ -187,6 +201,12 @@ def test_charmed_snakes_can_be_caught_and_sold():
     result = game_engine.collect_item(run, 0, content)
     assert result.value == run.money == fx("snake_charmer").charm_snakes
     assert run.streak == 1
+
+
+def test_charmed_snakes_sell_for_twice_as_much_with_snake_boots():
+    run = trinket_run([item(0, "snake", 500, 400)], "snake_boots", upgrades={"snake_charmer": 1})
+    assert game_engine.grab(run, 0, content).value == 2 * fx("snake_charmer").charm_snakes
+    assert game_engine.collect_item(run, 0, content).value == 160
 
 
 def test_beast_whistle_makes_creatures_worth_more():

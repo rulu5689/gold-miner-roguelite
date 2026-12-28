@@ -176,6 +176,17 @@ export interface Upgrade {
   min_level: number;
   grade: Grade;
   against: Against | null;
+  synergies: Synergy[];
+}
+
+/** What an item does together with another one. */
+export interface Synergy {
+  /** The other item: an enhancement or a trinket. */
+  partner: string;
+  name: string;
+  effect: string;
+  /** False: only an idea so far. */
+  live: boolean;
 }
 
 /** A trinket from register 2. */
@@ -269,6 +280,8 @@ export interface FieldItem {
   behind?: number | null;
   /** On a boss fossil: which place on its skeleton it's in (a BoneSlot id, "skull" or "belly"). None once it's off. */
   bone?: string | null;
+  /** Something lifted it out of the lowest third of the ground: for a Deep Diver it still counts as deep. */
+  from_deep?: boolean;
   /** Rock Hammer cracked this golem plate: it crumbles when the hook touches it. */
   cracked?: boolean;
 }

@@ -4,6 +4,7 @@ import { sound } from "../audio/sound";
 import { matchesFor, matchNote, theBoss } from "../game/against";
 import type { BossInfo, RunState, Transformation, Trinket } from "../game/types";
 import { TrinketBar, type TrinketBarOptions } from "../ui/trinketBar";
+import { comboNotes } from "./comboNotes";
 import { ask } from "./flow";
 
 interface Hooks {
@@ -35,12 +36,13 @@ export function trinketSwaps(scene: Phaser.Scene, x: number, y: number, run: Run
   const bosses = (registry.get("bosses") as BossInfo[] | undefined) ?? [];
   const names = new Map(((registry.get("transformations") as Transformation[] | undefined) ?? []).map((t) => [t.id, t.name]));
   const defs = new Map(((registry.get("trinkets") as Trinket[] | undefined) ?? []).map((t) => [t.id, t]));
+  const combos = comboNotes(registry, run);
   let saving = Promise.resolve();
   let changes = 0;
   const bar = new TrinketBar(scene, x, y, run, {
     shape: hooks.shape,
     defs,
-    note: (id) => matchNote(defs.get(id), bosses),
+    note: (id) => [matchNote(defs.get(id), bosses), combos(id)].filter(Boolean).join("\n"),
     wanted: boss ? { ids: matchesFor(defs.values(), boss.id).map((t) => t.id), boss: theBoss(boss.name) } : null,
     transformationNames: (now) => now.transformations.map((id) => names.get(id) ?? id),
     fresh: new Set(trinkets.filter((id) => !known.has(id))),

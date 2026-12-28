@@ -1,6 +1,7 @@
 import type Phaser from "phaser";
 import { BoardImage } from "../art/plates";
 import { matchNote } from "../game/against";
+import { comboNote } from "../game/combos";
 import type { Profile } from "../game/profile";
 import type { Achievement, BossInfo, Grade, RunState, Transformation, Trinket, Upgrade } from "../game/types";
 import { t } from "../i18n";
@@ -30,7 +31,7 @@ interface Entry {
   /** How strong it is (a transformation has no grade). */
   grade?: Grade;
   description: string;
-  /** What it does to one boss in particular ("" for most). */
+  /** What it does to one boss in particular, or together with another item ("" for most). */
   note?: string;
   color: number;
   owned: number;
@@ -218,6 +219,13 @@ const STRONGEST_FIRST: readonly Grade[] = ["SS", "S", "A", "B"];
 
 export const byGrade = (a: { grade: Grade }, b: { grade: Grade }): number => STRONGEST_FIRST.indexOf(a.grade) - STRONGEST_FIRST.indexOf(b.grade);
 
+/** What an item does to one boss, and together with others: the ones in this run, or without a run the ones found so far. */
+function notes(item: Upgrade | Trinket, ctx: ItemsContext): string {
+  const has = new Set(ctx.run ? [...Object.keys(ctx.run.upgrades), ...ctx.run.trinkets] : ctx.profile.discovered);
+  const nameOf = (id: string) => [...ctx.upgrades, ...ctx.trinkets].find((other) => other.id === id)?.name ?? id;
+  return [matchNote(item, ctx.bosses), comboNote(item.id, has, ctx.upgrades, nameOf, ctx.run !== null)].filter(Boolean).join("\n");
+}
+
 function enhancementEntries(ctx: ItemsContext): Entry[] {
   const order = (u: Upgrade) => (u.hook_form ? 0 : u.kind === "active" ? 2 : 1);
   return [...ctx.upgrades]
@@ -231,7 +239,7 @@ function enhancementEntries(ctx: ItemsContext): Entry[] {
         active: u.kind === "active",
         grade: u.grade,
         description: u.description,
-        note: matchNote(u, ctx.bosses),
+        note: notes(u, ctx),
         color: kindColor(u),
         owned,
         known: owned > 0 || ctx.profile.discovered.includes(u.id),
@@ -255,7 +263,7 @@ function trinketEntries(ctx: ItemsContext): Entry[] {
         kind: t("Trinket"),
         grade,
         description,
-        note: matchNote(trinket, ctx.bosses),
+        note: notes(trinket, ctx),
         color: gradeColor(trinket),
         owned,
         bagged: owned > 0 && !ctx.run?.equipped.includes(id),
