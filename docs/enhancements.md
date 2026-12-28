@@ -2,7 +2,7 @@
 
 Generated from `backend/app/data/enhancements.json` and `trinkets.json` by `python -m app.registers --markdown ../docs/enhancements.md`. Edit the JSON, then regenerate.
 
-74 live and 109 planned enhancements; 48 are game changers. Grade: how strong a live item is (B, A, S, SS); the stronger, the rarer. Offer: `L3+` = offered from level 3.
+75 live and 108 planned enhancements; 48 are game changers. Grade: how strong a live item is (B, A, S, SS); the stronger, the rarer. Offer: `L3+` = offered from level 3.
 
 ## Game changers
 
@@ -79,6 +79,7 @@ Ideas that change how the game plays, not just its numbers.
 | Gold Rush | A | live | active, 1/level | 1 | The next 3 items you bring back are worth double |  | 按个数而不是秒数，规则由后端决定。和暴击同时触发时相乘（x4） |
 | Detonator | B | live | active, 1/level | 2 | Explode at the hook tip, destroying rocks within 100 px |  | 复用炸药桶的爆炸规则（只炸石头） |
 | Lead Line | SS | live | passive | 1 | While you aim, a dotted line shows where the throw will go, curves and wall bounces included |  | Live. Aim help, no stats: the simulator's bot already knows where it aims, so it can't measure this one. Used to come free with Ricochet, Boomerang and Serpentine; those hooks gain the most from it. |
+| Momentum | A | live | passive | 1 | Every throw that brings something back makes the reel 10% faster, up to twice as fast. An empty hook starts it over |  | The frontend keeps count: an empty hook ends the streak, a throw that set off TNT or broke something leaves it as it is, and every level starts from zero. Balance: +8.5% money (160 maps); +7% a throw up to +70% brings +5%. The bot comes back empty on 1 throw in 7. |
 | Safety Net | B | live | passive | 1 | With nothing on it, the hook springs back three times as fast |  | Helps misses, snake bites, barrels and rocks that are too heavy; more useful for people than for a bot that never misses. |
 | Bounty Board | B | live | passive | 2 | Every level, one treasure has a bounty on it: bring it back for $300 extra |  | Balance: +$300 a level is ~15% of an early quota and fades later; the second stack keeps it useful. Live (the simulator does not model it). |
 | Mixed Bag | A | live | passive | 1 | Three different kinds of things in a row pay an extra $150: gold, gems, rocks, chests, pots, creatures |  | A kind that's already in the bag starts it over from the first thing after it. Carries over to the next level. |
@@ -171,7 +172,6 @@ Ideas that change how the game plays, not just its numbers.
 | Wide Arc |  | planned | passive | 1 | The hook swings out to 80° instead of 70°, reaching the far corners |  | Needs: new hook effect max_angle_bonus. Balance: tiny; pairs with Ricochet. |
 | Featherweight |  | planned | passive | 1 | Small items no longer slow the reel at all |  | Needs: per-size weight override. Balance: target ~1.06x; synergy with Double Hook and Magnetic Hook. |
 | Barbed Winch |  | planned | passive | 2 | Items heavier than 5 reel in 25% faster |  | Needs: conditional reel bonus by weight. Balance: counterpart to Featherweight, target ~1.10x. |
-| Momentum |  | planned | passive | 1 | Each throw in a row that brings back treasure adds +5% reel speed (max +40%); an empty or rock throw resets it |  | Needs: streak counter in the scene. Balance: rewards accuracy; cap keeps it < 1.2x. |
 | Slingshot |  | planned | passive | 1 | The first throw of every level shoots and reels 3x faster |  | Needs: per-level first-throw flag. Balance: worth one big gold per level, ~1.04x; flavor pick. |
 | Spare Parts |  | planned | passive | 1 | After an empty throw, your next throw reels 30% faster |  | Needs: one-throw buff. Balance: consolation prize; stack with Safety Net. |
 | Cushioned Claw |  | planned | passive | 1 | Items too heavy to lift are dragged 60 px closer instead of nothing |  | Needs: item move + backend position update. Balance: makes giant items reachable later without Heavy Duty. |

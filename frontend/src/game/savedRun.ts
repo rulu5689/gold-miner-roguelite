@@ -26,6 +26,8 @@ export interface SavedRun {
   salted: boolean;
   /** Heavy loads the Pack Mule has pulled up on this level. */
   mule_loads: number;
+  /** Momentum: throws in a row that brought something back. */
+  streak: number;
   level_tally: TallyData;
   run_tally: TallyData;
   /** ms since epoch. */
@@ -51,6 +53,7 @@ export function parseSavedRun(raw: unknown): SavedRun | null {
     rain_clock: number("rain_clock"),
     salted: raw.salted === true,
     mule_loads: number("mule_loads"),
+    streak: number("streak"),
     level_tally: tally(raw.level_tally),
     run_tally: tally(raw.run_tally),
     saved_at: number("saved_at"),

@@ -73,6 +73,12 @@ def test_safety_net_is_about_the_hook():
     assert make_run([]).hook.empty_reel == 0
 
 
+def test_momentum_counts_throws_on_the_frontend():
+    e = make_run([], {"momentum": 1}).effects
+    assert (e.momentum, e.momentum_max) == (0.1, 1)
+    assert make_run([]).effects.momentum == 0
+
+
 def test_the_magpie_fetches_small_nuggets_and_nothing_else():
     run = make_run([item(0, "gold_small", 500, 400), item(1, "gold_medium", 600, 400), item(2, "gold_small", 700, 400)], {"magpie": 1, "midas_touch": 1})
     result = game_engine.companion(run, "magpie", 0, content)

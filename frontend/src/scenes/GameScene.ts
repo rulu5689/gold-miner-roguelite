@@ -13,6 +13,7 @@ import { Companions } from "../components/companions";
 import { beyond, Glides } from "../components/glide";
 import { HookView, type Lash } from "../components/hookView";
 import { MagnetView } from "../components/magnetView";
+import { HotWinch } from "../components/hotWinch";
 import { Miner } from "../components/miner";
 import { LIVE_DEPTH, Photo } from "../components/photo";
 import { Spectacle } from "../components/spectacle";
@@ -36,6 +37,7 @@ import { persist, RequestLine } from "../game/requestLine";
 import { levelHook } from "../game/hookParams";
 import { DEEP_Y, GROUND_Y, HOOK_ORIGIN } from "../game/layout";
 import { saveProfile } from "../game/profile";
+import { Momentum } from "../game/momentum";
 import { motionAt } from "../game/motion";
 import type { BurglarState, CollectResult, CompanionResult, FieldItem, GrabResult, Mineral, RunState, Transformation, Trinket, Upgrade } from "../game/types";
 import { bonusReason, kindOfThing } from "../i18n/content";
@@ -229,6 +231,10 @@ export class GameScene extends Phaser.Scene {
   /** Hot Streak: the next throw is hot / this throw is hot. */
   private hotNext = false;
   private hotThrow = false;
+  private momentum = new Momentum(0, 0);
+  /** This throw blew something up or broke it: it may come back without a catch (Momentum). */
+  private struck = false;
+  private hotWinch: HotWinch | null = null;
   /** Static Charge fired: strike as soon as the hook is out. */
   private pendingLightning = false;
   /** This throw: how much lightning has pulled in, and what it does only once (Gem Spark, Superconductor's leap, the Dynamo). */
@@ -327,6 +333,9 @@ export class GameScene extends Phaser.Scene {
     this.turboMult = 1;
     this.hotNext = false;
     this.hotThrow = false;
+    this.momentum = new Momentum(run.effects.momentum, run.effects.momentum_max, saved?.streak ?? 0);
+    this.struck = false;
+    this.hotWinch = null;
     this.pendingLightning = this.gemJumped = this.conducted = this.dynamoSpent = false;
     this.wedged.clear();
     this.pulled = 0;
@@ -436,6 +445,7 @@ export class GameScene extends Phaser.Scene {
       strike: (item, from) => this.cloudStrikes(item, from),
     });
     this.tremor = new Tremor(this, { x: HOOK_ORIGIN.x, y: GROUND_Y }, GAME_WIDTH, HOOK_DEPTH + 0.8, this.effects);
+    if (this.run.effects.momentum > 0) this.hotWinch = new HotWinch(this, this.effects, HOOK_ORIGIN, 9.01);
     this.show = new Spectacle(this, this.effects, this.tracker.profile.settings);
     this.storm = new Storm(this, HOOK_DEPTH + 1, ITEM_DEPTH - 0.4, this.effects, this.tracker.profile.settings);
 
@@ -518,7 +528,7 @@ export class GameScene extends Phaser.Scene {
     if (this.reelBoostLeft > 0) this.reelBoostLeft -= dt;
     if (this.hotThrow && this.hook.state === "swinging") this.hotThrow = false;
     this.brake(dt);
-    this.hook.reelBoost = (this.reelBoostLeft > 0 ? this.turboMult : 1) * (this.hotThrow ? HOT_REEL : 1);
+    this.hook.reelBoost = (this.reelBoostLeft > 0 ? this.turboMult : 1) * (this.hotThrow ? HOT_REEL : 1) * (1 + this.momentum.boost);
     if (this.photo) this.photo.keepUp(this.sprites.size);
     else {
       this.goldRainTick(dt);
@@ -545,7 +555,10 @@ export class GameScene extends Phaser.Scene {
     if (this.lastHookState === "swinging" && this.hook.state !== "swinging") this.onThrow();
     if (this.lastHookState === "shooting" && this.hook.state !== "shooting") this.turnedAround();
     if (this.hot.size > 0 && this.hook.state === "swinging") this.coolDown();
-    if (this.lastHookState !== "swinging" && this.hook.state === "swinging" && delivered.length === 0) this.cameBackEmpty();
+    if (this.lastHookState !== "swinging" && this.hook.state === "swinging") {
+      this.pickUpSpeed(delivered.length > 0);
+      if (delivered.length === 0) this.cameBackEmpty();
+    }
     this.lastHookState = this.hook.state;
     for (const item of stuck) snagged.includes(item) ? this.pebbleCaught(item) : this.magnetCaught(item);
     this.startPulls(grabbed, reached);
@@ -565,6 +578,7 @@ export class GameScene extends Phaser.Scene {
       this.effects.sparkle(b.x, b.y);
       this.effects.dust(b.x, b.y, 0xffe082, 5);
     }
+    if (drilled.length > 0) this.struck = true;
     for (const item of drilled) {
       if (this.mineral(item).category === "explosive") this.flyThrough(item);
       else this.shred(item);
@@ -638,7 +652,8 @@ export class GameScene extends Phaser.Scene {
     }
     this.followBounty();
     this.buried?.update(dt);
-    this.miner.update(dt, this.hook.state, this.reelStrain(), { x: this.hook.tipX, y: this.hook.tipY });
+    this.miner.update(dt, this.hook.state, this.reelStrain(), { x: this.hook.tipX, y: this.hook.tipY }, this.hook.reelBoost);
+    this.hotWinch?.update(dt, this.momentum.boost / this.run.effects.momentum_max, this.hook.state === "reeling");
     if (!this.photo) this.ambience.update(dt);
     this.show.update(dt, { timeLeft: this.timeLeft, paused: this.timerPaused, rush: this.run.effects.rush_bonus > 0 });
     this.updateHud();
@@ -731,6 +746,7 @@ export class GameScene extends Phaser.Scene {
     this.throwBounces = 0;
     this.cameAlong = false;
     this.snappedBack = false;
+    this.struck = false;
     this.brakeLeft = 0; // that's what it was for
     if (this.hotNext) {
       this.hotNext = false;
@@ -756,6 +772,18 @@ export class GameScene extends Phaser.Scene {
     if (this.hook.params.emptyReel > 0 && this.hook.carried.length === 0 && this.hook.state === "reeling") {
       sound.boing();
       this.effects.dust(this.turned.x, this.turned.y, 0xd7ccc8, 5);
+    }
+  }
+
+  /** Momentum: a throw is over, and the next one reels faster, or as slowly as at the start. */
+  private pickUpSpeed(haul: boolean): void {
+    const change = this.photo ? null : this.momentum.end(haul ? "haul" : this.struck ? "hit" : "empty");
+    if (change === "full") {
+      sound.power();
+      this.popup(t("Full momentum!"), "#ffb74d", HOOK_ORIGIN.x, GROUND_Y + 50, 28);
+    } else if (change === "lost") {
+      sound.windDown();
+      this.popup(t("Momentum lost"), "#cfd8dc", HOOK_ORIGIN.x, GROUND_Y + 50, 24);
     }
   }
 
@@ -1289,6 +1317,7 @@ export class GameScene extends Phaser.Scene {
 
   /** The hook ran into him: it can't lift him yet, but loot falls out of his sack. */
   private hitGoblin(): void {
+    this.struck = true;
     const { x, y } = this.goblin!.heist.position;
     const at = this.bossAt;
     this.goblin!.heist.scare();
@@ -1336,6 +1365,7 @@ export class GameScene extends Phaser.Scene {
   /** Crystal: it shatters into shards that scatter nearby (the backend decides where). */
   private shatterCrystal(crystal: HookItem): void {
     this.hook.drop([crystal]);
+    this.struck = true;
     this.removeSprite(crystal.id);
     this.tracker.add("crystals");
     sound.shatter();
@@ -2321,6 +2351,7 @@ export class GameScene extends Phaser.Scene {
   private detonate(barrel: HookItem): void {
     // Only the barrel leaves the hook; anything else carried stays (unless the blast destroys it).
     this.hook.drop([barrel]);
+    this.struck = true;
     this.removeSprite(barrel.id);
     const radius = (this.mineral(barrel).explosion_radius ?? 0) * (1 + this.run.effects.blast_mult);
     this.effects.explosion(barrel.x, barrel.y, radius);
@@ -2542,6 +2573,7 @@ export class GameScene extends Phaser.Scene {
     switch (active.action) {
       case "destroy_carried": {
         const items = this.hook.dropAll();
+        this.struck = true;
         body.item_ids = items.map((item) => item.id);
         this.effects.explosion(this.hook.tipX, this.hook.tipY, 45);
         items.forEach((item) => this.removeSprite(item.id));
@@ -2566,6 +2598,7 @@ export class GameScene extends Phaser.Scene {
         this.popup(t("Gold Rush! Next {n} items x{mult}", { n: p.items, mult: p.mult }), "#ffcc80", HOOK_ORIGIN.x, GROUND_Y - 55, 30);
         break;
       case "explode_at_hook":
+        this.struck = true;
         body.x = this.hook.tipX;
         body.y = this.hook.tipY;
         body.boss_at = this.bossAt;
@@ -2712,6 +2745,7 @@ export class GameScene extends Phaser.Scene {
       boss_clock: this.bossClock,
       salted: this.salted,
       mule_loads: this.muleLoads,
+      streak: this.momentum.streak,
       rain_clock: this.rainClock,
       ...this.tracker.tallies(),
       saved_at: Date.now(),
@@ -2814,6 +2848,7 @@ export class GameScene extends Phaser.Scene {
     if (this.run.gold_rush_items > 0) status.push(t("Gold Rush x{mult} ({n})", { mult: this.run.gold_rush_mult, n: this.run.gold_rush_items }));
     const e = this.run.effects;
     if (this.hotThrow || this.hotNext) status.push(t("Hot!"));
+    if (e.momentum > 0) status.push(t(this.momentum.full ? "Momentum +{n}% (max)" : "Momentum +{n}%", { n: Math.round(this.momentum.boost * 100) }));
     if (this.timerPaused) status.push(t("Time stopped"));
     if (e.rush_bonus > 0 && this.timeLeft <= RUSH_SECONDS) status.push(t("Rush hour +{n}%", { n: Math.round(e.rush_bonus * 100) }));
     if (e.first_crit > 0 && !this.run.first_haul_done && !this.run.crits_disabled) status.push(t("First haul: crit"));

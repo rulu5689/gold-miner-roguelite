@@ -86,6 +86,8 @@ export interface Effects {
   fountain_count: number;
   big_haul_bonus: number;
   hot_streak: number;
+  momentum: number;
+  momentum_max: number;
   tithe: number;
   crit_refill: number;
   knockout: number;

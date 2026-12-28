@@ -164,6 +164,10 @@ class Effects(BaseModel):
     big_haul_bonus: float = 0
     #: Hot Streak: this many treasure hauls in a row make the next throw reel 3x faster.
     hot_streak: float = 0
+    #: Momentum: reel speed for every throw in a row that brings something back, 0.1 = +10% (the frontend keeps count).
+    momentum: float = 0
+    #: Momentum: ... and altogether, 1 = twice as fast.
+    momentum_max: float = 0
     #: Tithe Shrine: share of each haul set aside; $500 in the shrine buys a trinket at level end.
     tithe: float = 0
     #: Crit Cascade: 1 = a critical hit gives the active enhancement one more use.

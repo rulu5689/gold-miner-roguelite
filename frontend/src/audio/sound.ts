@@ -441,6 +441,12 @@ class Sound {
     this.tone(440, 0.25, { type: "triangle", gain: 0.12, to: 880 });
   }
 
+  /** Momentum lost: the winch runs down. */
+  windDown(): void {
+    this.tone(392, 0.36, { type: "triangle", gain: 0.1, to: 150 });
+    this.noise(0.3, { type: "bandpass", freq: 1500, to: 300, q: 1, gain: 0.05 });
+  }
+
   transformation(): void {
     [60, 64, 67, 72, 76].forEach((m, i) => this.tone(midiToHz(m), 0.6, { type: "triangle", gain: 0.09, at: i * 0.06 }));
     this.noise(0.8, { type: "bandpass", freq: 800, to: 6000, q: 0.8, gain: 0.06, attack: 0.3 });

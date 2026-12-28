@@ -7,7 +7,7 @@ up gold and gems, dodge rocks and TNT, and build a run out of upgrades and trink
 the backend app name); check a name's availability before publishing. The repository and folder
 keep their original name.*
 
-**Status: playable.** Four bosses (levels 5, 10, 15 and 20), 74 enhancements, 28 trinkets, 7 transformations, 45 achievements.
+**Status: playable.** Four bosses (levels 5, 10, 15 and 20), 75 enhancements, 28 trinkets, 7 transformations, 45 achievements.
 
 ## How to play
 
@@ -47,6 +47,7 @@ After each level you pick 1 of 3 (1 of 4 with the Pact of Echoes) from all **liv
 | Rush Hour | In the last 10 seconds of a level, everything you bring back is worth 50% more | 1 |
 | Interest | At the end of every level you pass, 5% interest on your money (on up to $8,000) | 2 |
 | Snake Charmer | Snakes don't bite: hook them and sell them for $80 | 1 |
+| Momentum | Every throw that brings something back makes the reel 10% faster, up to twice as fast; rocks count, and a throw with several items counts once. An empty hook starts it over (a snake bite too), but a throw that set off TNT, broke something or hit the burglar doesn't. Every level starts from zero | 1 |
 | Safety Net | With nothing on it, the hook springs back three times as fast (misses, snake bites, barrels, rocks too heavy to lift) | 1 |
 | Deep Diver | Everything from the bottom third of the ground (below the dashed line) is worth 30% more | 1 |
 | Sandstone | Rocks are 25% smaller and half as heavy, and still worth the same; a boss's stones stay as they are | 1 |
@@ -191,7 +192,7 @@ Every enhancement and trinket has a grade for how much it helps a run: **SS**, *
 |---|---|---|---|
 | **SS** | Bore Drill, Phoenix, Black Hole, Phase Hook, Midas Claw, Gravity Well, Lead Line | 5% | 14% |
 | **S** | Lucky Seven, Sandworm, Orbiting Pebbles, Storm Cloud, Thunderbolt, Precision, Time Freeze, Smelter, Mimic Pup, Ricochet Hook, Family Heirloom, Hourglass Sand, Leech Line, Seismograph, Mole Companion | 14% | 36% |
-| **A** | Static Charge, Kraken Tentacle, Gambler's Coin, Greedy Gut, Sandstone, Heavy Duty, Gem Spark, Dynamo, Gold Rush, Magnetic Hook, Chain Hook, Serpentine Line, Interest, Mixed Bag, Deep Diver, Double Hook, Special Delivery, Lucky Strike, Midas Touch, Quick Reel, Overtime, Scrap Baron, Mole Sapper, Pack Mule, Alchemist's Touch | 31% | 67% |
+| **A** | Static Charge, Kraken Tentacle, Gambler's Coin, Greedy Gut, Sandstone, Heavy Duty, Gem Spark, Dynamo, Gold Rush, Magnetic Hook, Chain Hook, Serpentine Line, Interest, Mixed Bag, Deep Diver, Double Hook, Special Delivery, Lucky Strike, Midas Touch, Quick Reel, Overtime, Scrap Baron, Momentum, Mole Sapper, Pack Mule, Alchemist's Touch | 31% | 67% |
 | **B** | Pact of Echoes, Rush Hour, Hot Streak, Safety Net, Snake Charmer, Coin Fountain, Prism Claw, Treasure Map, Lodestone Core, Tithe Shrine, Handbrake, Blasting Cap, Pickaxe Throw, Pebble the Golem, Turbo Reel, Magpie, Echo Grab, Bounty Board, Knockout Coin, Pinball Claw, Detonator, Demolition Expert, Crystal Garden, Gold Rain Totem, Crit Cascade, Jackpot Bell, Dynamite | 50% | 88% |
 
 | Grade | Trinkets, strongest first | Chance per trinket |
@@ -212,6 +213,7 @@ Every enhancement and trinket has a grade for how much it helps a run: **SS**, *
 - **B doesn't mean bad:** Jackpot Bell, Crit Cascade and Demolition Expert earn next to nothing on their own and a lot in the right build, and Blasting Cap, Pickaxe Throw, Snake Boots and Loose Change are what you want against a certain boss.
 - **Special Delivery and the Seismograph** were measured on 160 maps, with a simple and a planning player. Kegs that end the throw like a TNT barrel earned nothing (+1%): the throw that sets one off is a throw without a catch. With the hook flying through them, and gold left behind, they bring about +7% (and +9% on top of a Demolitionist build). An earthquake of 80 px brings +4%, 100 px +8%, 120 px (this one) +11%; Time Freeze brings +14%.
 - **Mole Sapper**, on 160 maps: pushing 80 px every 8 seconds brings +4%, 120 px (this one) +9%, and 80 px every 4 seconds would bring +13%.
+- **Momentum** was measured on 160 maps: +10% a throw up to twice as fast (this one) brings +8.5%, +7% up to +70% about +5%. If TNT and crystals ended the streak too, it would be +6%.
 - **Pact of Echoes** brings no money itself: one more card to choose from is worth about 12% over a whole run if you take it at the start, and 4% if you take it late.
 - **The ten newest at the time** (Safety Net, Mixed Bag, Gambler's Coin, Sandstone, Pack Mule, Handbrake, Magpie, Deep Diver, Skeleton Key, Insurance Policy) were measured on 240 maps, Sandstone and Pack Mule on 480. The Dynamite Belt went from A to B when only one active could be carried: it used to fill up all of them.
 - **What changed:** before, almost everything was equally likely (an SS item came up on 11% of cards from level 4 on, and Rock Hammer was a common trinket). Taking the strongest of three cards every time, the upgrades of a whole run now add up to about 8% less.
@@ -497,6 +499,7 @@ Passive uses `effects`. Active uses `action` (a name such as `add_time`), `param
 | `rock_value_per_weight` | Rocks pay at least this much per unit of weight | Yes |
 | `no_crit` | 1 = critical hits disabled | Yes |
 | `empty_reel` | An empty hook reels faster, 2 = three times as fast | Yes |
+| `momentum`, `momentum_max` | Reel speed for every throw in a row that brings something back, and the most it can add up to, 0.1 = +10% | Yes |
 | `deep_value` | Value of what lies in the bottom third, 0.3 = +30% | Yes |
 | `rock_shrink`, `rock_lighten` | Rocks are this much smaller and lighter (their value stays) | Yes |
 | `mixed_bag` | $ for three different kinds in a row | Yes |

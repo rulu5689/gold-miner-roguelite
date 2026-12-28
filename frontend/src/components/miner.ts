@@ -3,6 +3,8 @@ import { COG, CRANK_REACH, FORE_ARM, HAT_LIFT, HEAD_SCALE, MINER_PARTS, minerPar
 import { WIND_UP } from "../game/stomp";
 import type { Point } from "./rope";
 
+/** The crank turns this many times as fast as usual at most: any faster and it's a blur. */
+const FASTEST_CRANK = 2.5;
 /** How far left of the drum the miner stands. */
 export const STAND = 58;
 /** Neck and shoulders, seen from between the miner's feet. */
@@ -207,13 +209,13 @@ export class Miner {
 
   /**
    * Call every frame with the hook's state and tip. `strain` (0..1) is how heavy the load is: the
-   * crank turns slower and the miner heaves harder.
+   * crank turns slower and the miner heaves harder. `pace` is how fast the reel is, 1 = as usual.
    */
-  update(dt: number, state: "swinging" | "shooting" | "reeling", strain = 0, tip?: Point): void {
+  update(dt: number, state: "swinging" | "shooting" | "reeling", strain = 0, tip?: Point, pace = 1): void {
     this.time += dt;
     const working = state === "reeling";
     if (state === "shooting") this.drumAngle += dt * 9;
-    if (working) this.drumAngle -= dt * 5.4 * (1 - 0.66 * strain);
+    if (working) this.drumAngle -= dt * 5.4 * (1 - 0.66 * strain) * Math.min(pace, FASTEST_CRANK);
     const cogAngle = -this.drumAngle * COG.ratio;
     this.drum.setRotation(this.drumAngle);
     this.cog.setRotation(cogAngle);

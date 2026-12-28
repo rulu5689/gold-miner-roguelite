@@ -495,6 +495,12 @@ const ENHANCEMENTS: Record<string, Draw> = {
       ctx.fill(oval(s * 6.4, -7.6, 2.1, 2.1));
     }
   },
+  momentum: (ctx) => {
+    // A winch turning so fast that it trails fire
+    glow(ctx, 4, 2, 28, "rgba(255,140,40,0.7)", 0.2);
+    for (const [x, y, scale, turn] of [[-6, -8, 0.72, -1.15], [-6, 15, 0.72, -1.95], [-8, 3, 0.95, -1.57]]) flame(ctx, x, y, scale, turn);
+    winch(ctx, 8, 4, 17);
+  },
   hot_streak: (ctx) => {
     flame(ctx, 0, 5, 1.35);
     letters(ctx, "3", 0, 13, 23, "#ffffff", "#8f1d0a", 5);
