@@ -213,6 +213,16 @@ const ENHANCEMENTS: Record<string, Draw> = {
     }
     clock(ctx, 0, 3, 18.5, RED, "#fff8e2", -0.52, 0);
   },
+  buzzer_beater: (ctx) => {
+    // A shot clock with a tenth of a second to go, and its lamp on
+    glow(ctx, 0, -19, 22, "rgba(255,80,50,0.8)", 0.2);
+    stroke(ctx, "M0 16 V27", STEEL[2], 5, 2.2);
+    shape(ctx, "M-9 -13 Q-9 -26 0 -26 Q9 -26 9 -13 Z", ramp(ctx, 0, -26, 0, -13, ...RED), 2.2);
+    glint(ctx, -4, -20, 1.6, 3, 0.4, 0.7);
+    solid(ctx, rounded(-26, -14, 52, 33, 5), ramp(ctx, 0, -14, 0, 19, ...STEEL), 2.6);
+    solid(ctx, rounded(-21, -9, 42, 23, 3), "#1d0606", 1.6);
+    letters(ctx, "0.1", 0, 3, 21, "#ff6247", "#4a0d07", 2);
+  },
   hourglass_sand: (ctx) => {
     rock(ctx, -8, -9, 14);
     ctx.setLineDash([0.1, 5]);
@@ -559,6 +569,16 @@ const ENHANCEMENTS: Record<string, Draw> = {
     at(ctx, 16, -18, 1, -0.35, () => COMPANION_ART.golemArm(ctx));
   }),
   mimic_pup: (ctx) => at(ctx, 0, 20, 1.3, 0, () => COMPANION_ART.pupOpen(ctx)),
+  golden_soil: (ctx) => {
+    // A speck, a nugget, a lump: the earth does the rest
+    glow(ctx, 9, -6, 27, "rgba(255,214,80,0.75)", 0.2);
+    nugget(ctx, 10, -5, 15, 3);
+    shape(ctx, "M-28 26 Q-28 9 -17 9 Q-8 3 0 8 Q12 3 20 8 Q28 10 28 26 Z", ramp(ctx, 0, 4, 0, 26, "#b0753f", "#7d4c25", "#4c2a12"), 2.4);
+    nugget(ctx, -20, 5, 5, 7);
+    nugget(ctx, -8, 1, 8, 11);
+    ctx.fillStyle = "#ffe08a";
+    for (const [x, y, r] of [[-15, 18, 1.7], [-3, 15, 1.3], [6, 20, 1.9], [17, 16, 1.5]]) ctx.fill(oval(x, y, r, r));
+  },
   gold_rain_totem: (ctx) => {
     for (const [x, y, r] of [[-14, 11, 5.4], [1, 20, 6.4], [15, 9, 5]]) {
       stroke(ctx, `M${x} ${y - 9} V${y - 14}`, "#ffe27a", 1.8, 1.2);

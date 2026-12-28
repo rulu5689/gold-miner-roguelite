@@ -54,6 +54,11 @@ export class GameApi {
     return this.ask(`/${runId}/gold-rain`, post());
   }
 
+  /** Golden Soil: a nugget grows one size (null: there was no room for it). */
+  grow(runId: string, itemId: number): Promise<{ grown: FieldItem | null }> {
+    return this.ask(`/${runId}/grow`, post({ item_id: itemId }));
+  }
+
   /** A boss level: the boss's next attack. */
   bossAction(runId: string, bossAt?: number): Promise<BossActionResult> {
     return this.ask(`/${runId}/boss`, post({ boss_at: bossAt }));

@@ -139,7 +139,7 @@ def test_synergy_partners_exist():
 
 def test_a_live_synergy_needs_two_live_items(monkeypatch):
     live = {frozenset((e.id, s.partner)) for e in load_enhancements() for s in e.synergies if s.live}
-    assert live == {frozenset(p) for p in (("mimic_pup", "skeleton_key"), ("mole_sapper", "deep_diver"), ("seismograph", "deep_diver"), ("snake_charmer", "snake_boots"), ("bounty_board", "treasure_map"))}
+    assert live == {frozenset(p) for p in (("mimic_pup", "skeleton_key"), ("mole_sapper", "deep_diver"), ("seismograph", "deep_diver"), ("snake_charmer", "snake_boots"), ("bounty_board", "treasure_map"), ("buzzer_beater", "old_camera"), ("golden_soil", "gold_rain_totem"), ("golden_soil", "coin_fountain"))}
     all_of_them = load_enhancements()
     planned = next(e for e in all_of_them if e.status == "planned")
     broken = all_of_them[0].model_copy(update={"synergies": [Synergy(partner=planned.id, name="?", effect="?", live=True)]})

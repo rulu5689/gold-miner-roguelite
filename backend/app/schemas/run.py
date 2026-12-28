@@ -53,6 +53,8 @@ class FieldItem(BaseModel):
     from_deep: bool = False
     #: Rock Hammer cracked this golem plate: it crumbles when the hook touches it.
     cracked: bool = False
+    #: Golden Soil has it: it was a small nugget once, and keeps growing until it's brought home.
+    grown: bool = False
 
 
 class RunState(BaseModel):
@@ -131,6 +133,8 @@ class RunState(BaseModel):
     scrap: int = 0
     rocks_fed: int = 0
     rains: int = 0
+    #: Golden Soil: how often something has grown on this level.
+    growths: int = 0
     used_active: bool = False
     #: Bounty Board: the item that's wanted on this level.
     bounty_id: int | None = None
@@ -140,6 +144,8 @@ class RunState(BaseModel):
     companion_uses: dict[str, int] = Field(default_factory=dict)
     #: Crystals that already grew back (or grew from a regrowth), so they don't regrow again.
     regrown: list[int] = Field(default_factory=list)
+    #: S and SS enhancements that were offered and not picked: they don't come back in this run.
+    passed_on: list[str] = Field(default_factory=list)
     #: Offered after passing a level, while status is "choosing_upgrade".
     upgrade_choices: list[SavedEnhancement] = Field(default_factory=list)
     #: Open after beating a boss, before the upgrade is chosen.
@@ -262,6 +268,11 @@ class SpawnResponse(BaseModel):
     spawned: list[FieldItem]
 
 
+class GrowResponse(BaseModel):
+    #: The nugget, one size up (None: there was no room for it).
+    grown: FieldItem | None = None
+
+
 class CollectResponse(BaseModel):
     value: int
     money: int
@@ -297,6 +308,8 @@ class CollectResponse(BaseModel):
     #: Lucky Seven: this one paid triple, `bonus` included. `hauls` counts every item brought back in the run.
     lucky: bool = False
     hauls: int = 0
+    #: Buzzer Beater: it got home in the last seconds and paid double.
+    buzzer: bool = False
     #: This was the treasure on the Bounty Board.
     bounty: bool = False
     #: Gambler's Coin: how it fell for this item ("": nobody flipped one).

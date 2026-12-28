@@ -3,6 +3,7 @@ import type { GameApi } from "../api/game";
 import { paintAhead } from "../art/preload";
 import { sound } from "../audio/sound";
 import { replacedActive } from "../game/actives";
+import { offeredOnce } from "../game/offers";
 import { familyProgress } from "../game/transformations";
 import type { BossInfo, RunState, Transformation, Upgrade } from "../game/types";
 import { t } from "../i18n";
@@ -88,6 +89,7 @@ export class UpgradeScene extends Phaser.Scene {
           bosses: this.bosses,
           nextBoss: run.boss?.id,
           replaces: loses[i],
+          once: offeredOnce(upgrade, run.upgrades),
           locked: () => this.choosing || this.asked?.index === i,
           onPick: () => void choose(upgrade),
         }),

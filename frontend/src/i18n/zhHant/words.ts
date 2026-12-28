@@ -127,6 +127,7 @@ export const zhHant = {
   "Trinket: {name}!": "飾品：{name}！",
   "(worm ate ${n})": "（沙蟲吃掉 ${n}）",
   "LUCKY SEVEN x3!": "幸運七 x3！",
+  "BUZZER BEATER! x2": "壓哨絕殺！ x2",
   "CRITICAL x{n}!": "暴擊 x{n}！",
   "Crit Cascade: +1 {name}": "暴擊連鎖：{name} +1",
   "Hot streak! Next throw x3 reel": "手氣正旺！下一次收繩 x3",
@@ -169,6 +170,7 @@ export const zhHant = {
   "Momentum lost": "氣勢中斷",
   "Time stopped": "時間暫停",
   "Rush hour +{n}%": "尖峰時刻 +{n}%",
+  "Buzzer: x2": "壓哨 x2",
   "First haul: crit": "第一次收穫：暴擊",
   "Next haul x3!": "下一次收穫 x3！",
   "Lucky Seven {n}/{all}": "幸運七 {n}/{all}",
@@ -443,6 +445,7 @@ export const zhHant = {
   "Pick it again to give up {item}": "再選一次，就會放棄{item}",
   "Replaces your {item}": "取代你的{item}",
   "New": "新",
+  "New: offered only once": "新：只出現這一次",
   "Level {n}#of an item": "等級 {n}",
 
   // what a bonus was for, and the kinds of things

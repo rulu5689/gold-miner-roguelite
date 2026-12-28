@@ -129,6 +129,7 @@ export const ja: Words = {
   "Trinket: {name}!": "トリンケット：{name}！",
   "(worm ate ${n})": "（ワームが${n}食べた）",
   "LUCKY SEVEN x3!": "ラッキーセブン x3！",
+  "BUZZER BEATER! x2": "ブザービーター！ x2",
   "CRITICAL x{n}!": "クリティカル x{n}！",
   "Crit Cascade: +1 {name}": "クリティカルの連鎖：{name} +1",
   "Hot streak! Next throw x3 reel": "絶好調！ 次の1投は巻き上げ x3",
@@ -171,6 +172,7 @@ export const ja: Words = {
   "Momentum lost": "勢いが止まった",
   "Time stopped": "時間停止中",
   "Rush hour +{n}%": "ラッシュアワー +{n}%",
+  "Buzzer: x2": "ブザー x2",
   "First haul: crit": "最初の獲物：クリティカル",
   "Next haul x3!": "次の獲物 x3！",
   "Lucky Seven {n}/{all}": "ラッキーセブン {n}/{all}",
@@ -445,6 +447,7 @@ export const ja: Words = {
   "Pick it again to give up {item}": "もう一度選ぶと{item}を手放す",
   "Replaces your {item}": "{item}と入れ替わる",
   "New": "NEW",
+  "New: offered only once": "NEW：登場は一度きり",
   "Level {n}#of an item": "レベル {n}",
 
   // what a bonus was for, and the kinds of things

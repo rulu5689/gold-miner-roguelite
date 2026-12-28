@@ -40,6 +40,8 @@ export interface UpgradeCardOptions {
   bosses: BossInfo[];
   /** The boss of the next level. */
   nextBoss?: string;
+  /** It's offered this once: pass on it, and it won't come back in this run (S and SS). */
+  once?: boolean;
   /** Drawn smaller than it is: there are many. */
   scale?: number;
   /** Extra room under the card that belongs to it (a price tag). */
@@ -75,7 +77,7 @@ export class UpgradeCard {
     readonly x: number,
     readonly y: number,
     readonly upgrade: Upgrade,
-    { index, owned, bosses, nextBoss, below = 0, scale = 1, mystery = false, replaces = null, locked, onPick }: UpgradeCardOptions,
+    { index, owned, bosses, nextBoss, below = 0, scale = 1, mystery = false, replaces = null, once = false, locked, onPick }: UpgradeCardOptions,
   ) {
     const theme = cardTheme(upgrade);
     const mid = CARD_W / 2;
@@ -104,7 +106,7 @@ export class UpgradeCard {
     const usesLine = scene.add.text(mid, CARD_H - 62, "", textStyle(17, "#ffab91", { fontStyle: "bold" })).setOrigin(0.5);
     const familyLines = scene.add.container(0, 0);
     face.add([name, about, match, pair, usesLine, familyLines, gradeBadge(scene, upgrade.grade, 22, 38, 32)]);
-    this.levelMark(mid, CARD_H - 34, owned, upgrade.max_stacks);
+    this.levelMark(mid, CARD_H - 34, owned, upgrade.max_stacks, once);
     if (mystery) {
       const markY = MYSTERY_Y - (replaces ? 12 : 0);
       const mark = medal(scene, "mystery", mid, markY, MYSTERY_R, theme.color);
@@ -202,8 +204,8 @@ export class UpgradeCard {
   }
 
   /** "New", or a row of pips: the levels you have, and the one you'd get. */
-  private levelMark(x: number, y: number, owned: number, max: number): void {
-    const label = this.scene.add.text(x, y, owned === 0 ? t("New") : t("Level {n}#of an item", { n: owned + 1 }), textStyle(17, "#a5d6a7", { fontStyle: "bold" })).setOrigin(0.5);
+  private levelMark(x: number, y: number, owned: number, max: number, once: boolean): void {
+    const label = this.scene.add.text(x, y, once ? t("New: offered only once") : owned === 0 ? t("New") : t("Level {n}#of an item", { n: owned + 1 }), textStyle(17, once ? "#ffb74d" : "#a5d6a7", { fontStyle: "bold" })).setOrigin(0.5);
     this.face.add(label);
     if (max < 2) return;
     const pips = this.scene.add.graphics();

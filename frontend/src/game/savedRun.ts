@@ -22,6 +22,8 @@ export interface SavedRun {
   /** Seconds since the boss's last attack, and since the last gold rain. */
   boss_clock: number;
   rain_clock: number;
+  /** Golden Soil: seconds the next nugget has been growing for. */
+  soil_clock: number;
   /** Smelling Salts were used on this level. */
   salted: boolean;
   /** Heavy loads the Pack Mule has pulled up on this level. */
@@ -53,6 +55,7 @@ export function parseSavedRun(raw: unknown): SavedRun | null {
     start_money: number("start_money"),
     boss_clock: number("boss_clock"),
     rain_clock: number("rain_clock"),
+    soil_clock: number("soil_clock"),
     salted: raw.salted === true,
     mule_loads: number("mule_loads"),
     streak: number("streak"),

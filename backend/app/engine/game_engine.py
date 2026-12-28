@@ -30,9 +30,11 @@ from app.schemas.trinket import Trinket
 from app.schemas.upgrade import Enhancement
 
 #: Chance that a golden chest holds a trinket instead of gold, with no trinkets yet...
-CHEST_TRINKET_CHANCE = 0.35
-#: ...multiplied by this for every trinket you already own (about 6 by level 13, not 14).
-CHEST_TRINKET_DECAY = 0.8
+CHEST_TRINKET_CHANCE = 0.25
+#: ...multiplied by this for every trinket you hold, in use or in the bag (about 4 by level 13).
+CHEST_TRINKET_DECAY = 0.5
+#: Enhancements this strong are offered once: pass on one, and it's gone for the rest of the run.
+OFFERED_ONCE = frozenset({"S", "SS"})
 #: The most a hook form may eat, so a haul is never worth nothing.
 MAX_LOOT_EATEN = 0.9
 #: Item categories that count as treasure (for streaks, Leech Line, ...).
@@ -62,8 +64,13 @@ LUCKY_EVERY = 7
 LUCKY_MULT = 3
 #: Interest is paid on at most this much money.
 INTEREST_ON = 8000
-#: Rush Hour: the last seconds of a level.
+#: Rush Hour and Buzzer Beater: the last seconds of a level.
 RUSH_SECONDS = 10
+BUZZER_SECONDS = 10
+#: Golden Soil: more growths than any level has time for (rain and fountains that water it included).
+GROWTHS_PER_LEVEL = 24
+#: Something that grows needs this much room around it, px.
+GROWING_ROOM = 2
 GOOSE_EGG = 200
 IDOL = "golden_idol"
 #: Snakeskin Boots: with Snake Boots, charmed snakes sell for this many times as much.
@@ -99,6 +106,7 @@ class CollectResult:
     boss_defeated: bool = False
     time_bonus: float = 0
     lucky: bool = False
+    buzzer: bool = False
     bounty: bool = False
     coin: str = ""
 
@@ -426,6 +434,9 @@ def collect_item(
         run.gold_rush_items -= 1
     if haul_size >= 3 and e.jackpot_mult > 0:
         value *= 1 + e.jackpot_mult
+    if e.buzzer > 0 and time_left is not None and time_left <= BUZZER_SECONDS:
+        value *= 1 + e.buzzer
+        result.buzzer = True
     result.eaten = round(value * run.loot_eaten)
     value = round(value) - result.eaten
     if e.tithe > 0:
@@ -549,7 +560,7 @@ def _feed_rock(run: RunState, rock: FieldItem, content: GameContent, result: Col
         if run.rocks_fed >= _sooner(run, e.mimic_rocks):
             run.rocks_fed = 0
             rng = make_rng(run.seed, run.level, "mimic", rock.id)
-            trinket = draw_trinket(run, content, rng) if rng.random() < CHEST_TRINKET_CHANCE else None
+            trinket = draw_trinket(run, content, rng) if rng.random() < chest_trinket_chance(run) else None
             if trinket:
                 result.charges_added = _gain_trinket(run, trinket)
                 result.trinket = trinket
@@ -701,6 +712,28 @@ def gold_rain(run: RunState, content: GameContent) -> list[FieldItem]:
     rng = make_rng(run.seed, run.level, "rain", run.rains)
     ground = replace(FIELD_AREA, left=FIELD_AREA.left + 30, right=FIELD_AREA.right - 30, top=FIELD_AREA.top + 20, bottom=FIELD_AREA.bottom - 30)
     return [nugget for _ in range(int(run.effects.gold_rain)) for nugget in _spawn_clear(run, content, NUGGET, ground, rng)]
+
+
+def grow(run: RunState, item_id: int, content: GameContent) -> FieldItem | None:
+    """Golden Soil: a small nugget grows one size, and goes on growing the next times unless it's brought home. None if
+    there's no room for it. A boss's ground is part of the fight: nothing grows there."""
+    item = _find_item(run, item_id)
+    if run.effects.golden_soil <= 0:
+        raise GameRuleError("No Golden Soil")
+    if run.growths >= GROWTHS_PER_LEVEL:
+        raise GameRuleError("Nothing more grows on this level")
+    mineral = content.minerals_by_id[item.mineral_id]
+    if run.boss or mineral.grows_into is None or not (item.grown or item.mineral_id == NUGGET):
+        raise GameRuleError("Only nuggets grow")
+    if item.hooked or item.petrified or item.transmuted:
+        raise GameRuleError("It isn't in the ground, or isn't gold")
+    size = content.minerals_by_id[mineral.grows_into]
+    if any(math.hypot(o.x - item.x, o.y - item.y) < o.radius + size.radius + GROWING_ROOM for o in run.items if o is not item and o.motion is None and not o.hooked):
+        return None
+    run.growths += 1
+    item.value = round(item.value * size.value / mineral.value)  # a shimmering one (Prism Claw) keeps its shimmer
+    item.mineral_id, item.radius, item.weight, item.grown = size.id, size.radius, size.weight, True
+    return item
 
 
 # --- Actives -------------------------------------------------------------------------------------
@@ -856,7 +889,7 @@ def finish_level(run: RunState, content: GameContent) -> LevelEnd:
             _open_market(run, max(spare, loot), content)
         else:
             run.upgrade_choices = offer_upgrades(
-                run.seed, run.level, run.upgrades, content.upgrades, content.grades.upgrades, run.hook_form, run.crits_disabled,
+                run.seed, run.level, run.upgrades, _still_offered(run, content), content.grades.upgrades, run.hook_form, run.crits_disabled,
                 extra=int(run.effects.extra_cards),
             )
         if run.market or run.upgrade_choices:
@@ -903,6 +936,8 @@ def choose_upgrade(run: RunState, upgrade_id: str, content: GameContent) -> None
         raise GameRuleError("No upgrade to choose right now")
     if upgrade_id not in {u.id for u in run.upgrade_choices}:
         raise GameRuleError(f"Upgrade {upgrade_id} was not offered")
+    # You saw them and took something else: the strong ones don't come back (of one you have, there may be more later)
+    run.passed_on += [u.id for u in run.upgrade_choices if u.id != upgrade_id and u.grade in OFFERED_ONCE and u.id not in run.upgrades]
     _gain_upgrade(run, upgrade_id, content)
     run.upgrade_choices = []
     _start_level(run, content)
@@ -943,8 +978,13 @@ def leave_market(run: RunState, content: GameContent) -> None:
     _start_level(run, content)
 
 
+def _still_offered(run: RunState, content: GameContent) -> list[Enhancement]:
+    """Everything but the S and SS enhancements you passed on."""
+    return [u for u in content.upgrades if u.id not in run.passed_on]
+
+
 def _available(run: RunState, content: GameContent) -> list[Enhancement]:
-    return available_upgrades(run.level, run.upgrades, content.upgrades, run.hook_form, run.crits_disabled)
+    return available_upgrades(run.level, run.upgrades, _still_offered(run, content), run.hook_form, run.crits_disabled)
 
 
 def equip_trinkets(run: RunState, trinket_ids: list[str], content: GameContent) -> None:
@@ -988,6 +1028,7 @@ def _start_level(run: RunState, content: GameContent) -> None:
     run.gold_rush_mult = 1
     run.streak = 0
     run.rains = 0
+    run.growths = 0
     run.used_active = False
     run.first_haul_done = False
     run.companion_uses = {}
@@ -1049,7 +1090,7 @@ def _recompute(run: RunState, content: GameContent) -> None:
 
 
 def chest_trinket_chance(run: RunState) -> float:
-    """Chests give trinkets less often the more you own, so a run can't collect them all."""
+    """Chests (the Mimic Pup's too) give trinkets less often the more you own, so a run can't collect them all."""
     return CHEST_TRINKET_CHANCE * CHEST_TRINKET_DECAY ** len(run.trinkets)
 
 

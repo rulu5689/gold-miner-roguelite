@@ -423,6 +423,17 @@ class Sound {
     this.tone(2637, 0.16, { gain: 0.04, at: 0.06 });
   }
 
+  /** Golden Soil: a nugget swells and rings. */
+  grow(): void {
+    this.tone(196, 0.55, { type: "triangle", gain: 0.13, to: 392, attack: 0.05 });
+    [72, 76, 79, 84].forEach((m, i) => this.tone(midiToHz(m), 0.3, { type: "sine", gain: 0.07, at: 0.18 + i * 0.07 }));
+  }
+
+  /** Buzzer Beater: the horn of a sports hall. */
+  buzzer(): void {
+    for (const hz of [233, 294, 349]) this.tone(hz, 0.62, { type: "sawtooth", gain: 0.055, attack: 0.02, filter: 1500 });
+  }
+
   /** Seismograph: the ground rolls, and everything in it rattles. */
   quake(): void {
     this.noise(1.7, { type: "lowpass", freq: 70, to: 260, gain: 0.6, attack: 0.12 });

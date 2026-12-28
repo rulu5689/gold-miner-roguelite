@@ -25,6 +25,8 @@ export interface Mineral {
   /** Hazards: seconds lost when the hook touches it. */
   bite_seconds: number | null;
   shatter_into: string | null;
+  /** Golden Soil: the next size this nugget grows to. */
+  grows_into?: string | null;
   shatter_count: number;
 }
 
@@ -96,6 +98,7 @@ export interface Effects {
   scrap_baron: number;
   heirloom_bonus: number;
   gold_rain: number;
+  golden_soil: number;
   crystal_regrow: number;
   mimic_rocks: number;
   blast_mult: number;
@@ -111,6 +114,7 @@ export interface Effects {
   idol: number;
   interest: number;
   rush_bonus: number;
+  buzzer: number;
   level_money: number;
   rock_value: number;
   blast_pay: number;
@@ -280,6 +284,10 @@ export interface FieldItem {
   petrified?: boolean;
   /** Turned to gold by the Smelter: no longer counts as a rock. */
   smelted?: boolean;
+  /** Turned into a gem by Alchemist's Touch. */
+  transmuted?: boolean;
+  /** Golden Soil has it: it keeps growing until it's brought home. */
+  grown?: boolean;
   /** Rides on a boss snake, this far behind its head along the path (0 = the head). */
   behind?: number | null;
   /** On a boss fossil: which place on its skeleton it's in (a BoneSlot id, "skull" or "belly"). None once it's off. */
@@ -459,6 +467,8 @@ export interface RunState {
   status: "playing" | "choosing_upgrade" | "game_over";
   /** Gold Rain Totem: rains so far this level. */
   rains: number;
+  /** Golden Soil: growths so far this level. */
+  growths: number;
   items: FieldItem[];
   upgrades: Record<string, number>;
   /** Trinkets owned, in the order found. */
@@ -541,6 +551,8 @@ export interface CollectResult {
   /** Lucky Seven: it paid triple, `bonus` included. */
   lucky: boolean;
   hauls: number;
+  /** Buzzer Beater: home in the last seconds, so it paid double. */
+  buzzer: boolean;
   /** The treasure on the Bounty Board. */
   bounty: boolean;
   /** Gambler's Coin: how it fell for this item ("": there's no coin). */

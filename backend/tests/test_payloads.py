@@ -262,13 +262,13 @@ def test_mimic_pup_rolls_a_chest_every_few_rocks():
 def test_skeleton_key_opens_the_mimic_pups_chests_too():
     n = int(fx("mimic_pup").mimic_rocks)
 
-    def feed(seed, *trinkets):
+    def feed(seed, *in_use):
         run = make_run([item(i, "rock_small", 300 + 40 * i, 600) for i in range(n)], {"mimic_pup": 1})
-        run.seed, run.trinkets, run.equipped = seed, list(trinkets), list(trinkets)
+        run.seed, run.trinkets, run.equipped = seed, ["skeleton_key"], list(in_use)  # in the bag or in use: held either way
         game_engine._recompute(run, content)
         return [game_engine.collect_item(run, i, content) for i in range(n)][-1]
 
-    pairs = [(feed(seed), feed(seed, "skeleton_key")) for seed in range(40)]
+    pairs = [(feed(seed), feed(seed, "skeleton_key")) for seed in range(80)]
     assert {plain.trinket is None for plain, _ in pairs} == {True, False}
     for plain, keyed in pairs:
         assert (plain.trinket is None) == (keyed.trinket is None)  # the key changes nothing about that

@@ -12,10 +12,12 @@ import { Auras } from "../components/auras";
 import { Companions } from "../components/companions";
 import { beyond, Glides } from "../components/glide";
 import { HookView, type Lash } from "../components/hookView";
+import { GoldenSoil } from "../components/goldenSoil";
 import { MagnetView } from "../components/magnetView";
 import { HotWinch } from "../components/hotWinch";
 import { Miner } from "../components/miner";
 import { LIVE_DEPTH, Photo } from "../components/photo";
+import { ShotClock } from "../components/shotClock";
 import { Spectacle } from "../components/spectacle";
 import { Storm, type BoltLook, type StormScene } from "../components/storm";
 import { Tremor } from "../components/tremor";
@@ -29,6 +31,7 @@ import { matchesFor, matchNote } from "../game/against";
 import { ACTIVE_KEY, canUseActive } from "../game/actives";
 import { combosOf } from "../game/combos";
 import { canFinish, FINISH_KEY } from "../game/finish";
+import { GROWTHS_PER_LEVEL, nextToGrow } from "../game/goldenSoil";
 import { meetingSpot } from "../game/lead";
 import { bestAround, boltPath, isGem, leapFrom, MAX_PULLS, nearestFirst, underCloud, type BoltPath } from "../game/lightning";
 import { ARMS, firstRockInLine, golemArms, type Arm } from "../game/pickaxe";
@@ -158,6 +161,9 @@ const SLOWEST_CREATURES = 0.7;
 const PHOTO_REST = 0.7;
 /** Rush Hour: the last seconds of a level. Lucky Seven: every this many items (both as in the backend). */
 const RUSH_SECONDS = 10;
+const BUZZER_SECONDS = 10;
+/** Buzzer Beater's clock stands here. */
+const SHOT_CLOCK = { x: HOOK_ORIGIN.x + 104, y: GROUND_Y };
 const LUCKY_EVERY = 7;
 /** Categories the lightning can pull (crystals would just shatter). */
 const LIFTABLE_TREASURE = new Set(["gold", "gem", "chest", "creature", "pot"]);
@@ -262,6 +268,11 @@ export class GameScene extends Phaser.Scene {
   private readonly molePay = new Map<number, { sprite: Phaser.GameObjects.Image | undefined; paid: Promise<CompanionResult> }>();
   private rainClock = 0;
   private rains = 0;
+  /** Golden Soil: seconds the next nugget has been growing for, and how many have grown on this level. */
+  private soilClock = 0;
+  private growths = 0;
+  private soil: GoldenSoil | null = null;
+  private shotClock: ShotClock | null = null;
   /** Tycoon: money at level start, and how many $1,000 steps have paid out. */
   private levelStartMoney = 0;
   private tycoonPaid = 0;
@@ -358,6 +369,10 @@ export class GameScene extends Phaser.Scene {
     this.airborne.clear();
     this.rainClock = saved?.rain_clock ?? 0;
     this.rains = run.rains;
+    this.soilClock = saved?.soil_clock ?? 0;
+    this.growths = run.growths;
+    this.soil = null;
+    this.shotClock = null;
     this.levelStartMoney = saved?.start_money ?? run.money;
     this.tycoonPaid = Math.max(0, Math.floor((run.money - this.levelStartMoney) / 1000));
     this.gone = new Set();
@@ -459,6 +474,8 @@ export class GameScene extends Phaser.Scene {
     });
     this.tremor = new Tremor(this, { x: HOOK_ORIGIN.x, y: GROUND_Y }, GAME_WIDTH, HOOK_DEPTH + 0.8, this.effects);
     if (this.run.effects.momentum > 0) this.hotWinch = new HotWinch(this, this.effects, HOOK_ORIGIN, 9.01);
+    if (this.run.effects.golden_soil > 0 && !this.run.boss) this.soil = new GoldenSoil(this, this.effects, ITEM_DEPTH - 0.3);
+    if (this.run.effects.buzzer > 0) this.shotClock = new ShotClock(this, this.effects, SHOT_CLOCK, 9.4);
     this.show = new Spectacle(this, this.effects, this.tracker.profile.settings);
     this.storm = new Storm(this, HOOK_DEPTH + 1, ITEM_DEPTH - 0.4, this.effects, this.tracker.profile.settings);
 
@@ -569,6 +586,7 @@ export class GameScene extends Phaser.Scene {
     if (this.photo) this.photo.keepUp(this.sprites.size);
     else {
       this.goldRainTick(dt);
+      this.soilTick(dt);
       this.bossTick(dt);
       if (this.hook.state === "swinging") {
         this.pulled = 0; // the next throw starts afresh
@@ -693,7 +711,8 @@ export class GameScene extends Phaser.Scene {
     this.miner.update(dt, this.hook.state, this.reelStrain(), { x: this.hook.tipX, y: this.hook.tipY }, this.hook.reelBoost);
     this.hotWinch?.update(dt, this.momentum.boost / this.run.effects.momentum_max, this.hook.state === "reeling");
     if (!this.photo) this.ambience.update(dt);
-    this.show.update(dt, { timeLeft: this.timeLeft, paused: this.timerPaused, rush: this.run.effects.rush_bonus > 0 });
+    this.shotClock?.update(dt, this.timeLeft <= BUZZER_SECONDS, this.timeLeft);
+    this.show.update(dt, { timeLeft: this.timeLeft, paused: this.timerPaused, rush: this.run.effects.rush_bonus > 0 || this.run.effects.buzzer > 0 });
     this.updateHud();
     this.drawHook(dt);
   }
@@ -1806,6 +1825,7 @@ export class GameScene extends Phaser.Scene {
         this.eatenWhole(textures, paid.reduce((sum, res) => sum + res.eaten, 0));
         return;
       }
+      if (paid.some((res) => res.buzzer)) this.beatTheBuzzer();
       paid.forEach((res, i) => {
         const item = items.find((other) => other.id === res.item_id)!;
         this.trackHaul(item, res);
@@ -1822,6 +1842,14 @@ export class GameScene extends Phaser.Scene {
         if (res.boss_defeated) this.bossDefeated();
       });
     });
+  }
+
+  /** Buzzer Beater: home in time, and it pays double. */
+  private beatTheBuzzer(): void {
+    sound.buzzer();
+    this.shotClock?.beaten();
+    this.popup(t("BUZZER BEATER! x2"), "#ff8a65", HOOK_ORIGIN.x, GROUND_Y + 60, 34);
+    if (this.photo) this.combo("buzzer_beater", "old_camera", HOOK_ORIGIN.x, GROUND_Y + 190);
   }
 
   /** The Sandworm swallowed the whole throw: it goes from the winch straight down its throat, and nothing is paid. */
@@ -1892,6 +1920,7 @@ export class GameScene extends Phaser.Scene {
     if (fountain.length > 0 && !this.photo) {
       this.spawnItems(fountain, "fly");
       this.popup(t("Coin Fountain!"), "#ffe082", HOOK_ORIGIN.x, GROUND_Y + 50, 24);
+      this.time.delayedCall(650, () => this.waterTheSoil("coin_fountain", 0.5));
     }
   }
 
@@ -2173,7 +2202,46 @@ export class GameScene extends Phaser.Scene {
     void this.send(() => this.api.goldRain(this.run.run_id)).then(({ spawned }) => {
       this.spawnItems(spawned, "fall");
       this.popup(t("Gold rain!"), "#ffe082", HOOK_ORIGIN.x, GROUND_Y + 50, 26);
+      this.time.delayedCall(900, () => this.waterTheSoil("gold_rain_totem", 1));
     });
+  }
+
+  /** Golden Soil: gold seeps into the nugget nearest the surface, until it's one size larger. With nothing that can grow, it waits. */
+  private soilTick(dt: number): void {
+    const every = this.run.effects.golden_soil;
+    if (!this.soil || every <= 0) return;
+    const next = this.nextNugget();
+    if (this.soilClock < every) this.soilClock += dt;
+    this.soil.update(dt, next, Math.min(1, this.soilClock / every));
+    if (!next || this.soilClock < every) return;
+    this.soilClock -= every;
+    this.growths++;
+    void this.send(() => this.api.grow(this.run.run_id, next.id)).then(({ grown }) => grown && this.itGrew(next, grown));
+  }
+
+  /** Bumper Crop, Garden Sprinkler: gold rain and coin fountains water the soil, and it's that much further (1 = something grows at once). */
+  private waterTheSoil(by: "gold_rain_totem" | "coin_fountain", share: number): void {
+    const next = this.soil && !this.ended && !this.photo ? this.nextNugget() : null;
+    if (!next) return;
+    this.soilClock += share * this.run.effects.golden_soil;
+    this.combo("golden_soil", by, next.x, next.y - 70);
+  }
+
+  private nextNugget(): HookItem | null {
+    return this.growths < GROWTHS_PER_LEVEL ? nextToGrow(this.field, (id) => this.minerals.get(id), "gold_small") : null;
+  }
+
+  /** The nugget swells to its new size (on the hook too, if that was quicker). */
+  private itGrew(item: HookItem, now: FieldItem): void {
+    const before = item.radius;
+    Object.assign(item, this.toHookItem({ ...now, x: item.x, y: item.y }));
+    const sprite = this.sprites.get(item.id);
+    if (!sprite) return;
+    sprite.setTexture(mineralTexture(this, this.mineral(item), item.id));
+    this.tweens.add({ targets: sprite, scale: { from: before / item.radius / ART_SCALE, to: 1 / ART_SCALE }, duration: 620, ease: "Back.out" });
+    this.soil?.grown(item, item.radius);
+    sound.grow();
+    this.popup(`$${item.value}`, "#ffe082", item.x, item.y - item.radius - 16, 24);
   }
 
   /** Put new items on the field: they pop in, fly out from the winch, or fall from the sky. */
@@ -2855,6 +2923,7 @@ export class GameScene extends Phaser.Scene {
       streak: this.momentum.streak,
       primed: this.primed,
       rain_clock: this.rainClock,
+      soil_clock: this.soilClock,
       ...this.tracker.tallies(),
       saved_at: Date.now(),
     };
@@ -2959,6 +3028,7 @@ export class GameScene extends Phaser.Scene {
     if (e.momentum > 0) status.push(t(this.momentum.full ? "Momentum +{n}% (max)" : "Momentum +{n}%", { n: Math.round(this.momentum.boost * 100) }));
     if (this.timerPaused) status.push(t("Time stopped"));
     if (e.rush_bonus > 0 && this.timeLeft <= RUSH_SECONDS) status.push(t("Rush hour +{n}%", { n: Math.round(e.rush_bonus * 100) }));
+    if (e.buzzer > 0 && this.timeLeft <= BUZZER_SECONDS) status.push(t("Buzzer: x2"));
     if (e.first_crit > 0 && !this.run.first_haul_done && !this.run.crits_disabled) status.push(t("First haul: crit"));
     if (e.lucky_seven > 0) status.push(LUCKY_EVERY - 1 - (this.run.hauls % LUCKY_EVERY) === 0 ? t("Next haul x3!") : t("Lucky Seven {n}/{all}", { n: this.run.hauls % LUCKY_EVERY, all: LUCKY_EVERY }));
     if (e.static_charges > 0) status.push(t("Charge {n}/{all}", { n: this.run.static_charge, all: e.static_charges }));

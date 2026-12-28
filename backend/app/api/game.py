@@ -17,6 +17,7 @@ from app.schemas.run import (
     ExplodeResponse,
     GrabResponse,
     GrabRequest,
+    GrowResponse,
     HaulRequest,
     HaulResponse,
     ItemRequest,
@@ -85,6 +86,12 @@ def haul(run_id: str, body: HaulRequest) -> HaulResponse:
 def gold_rain(run_id: str) -> SpawnResponse:
     """Gold Rain Totem: nuggets fall into the field."""
     return _handle(game_service.gold_rain, run_id)
+
+
+@router.post("/runs/{run_id}/grow", response_model=GrowResponse)
+def grow(run_id: str, body: ItemRequest) -> GrowResponse:
+    """Golden Soil: nugget `item_id` grows one size."""
+    return _handle(game_service.grow, run_id, body.item_id)
 
 
 @router.post("/runs/{run_id}/boss", response_model=BossActionResponse)

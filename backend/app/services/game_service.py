@@ -14,6 +14,7 @@ from app.schemas.run import (
     ExplodeResponse,
     FieldItem,
     GrabResponse,
+    GrowResponse,
     HaulResponse,
     LevelResult,
     PracticeRequest,
@@ -132,6 +133,7 @@ def _paid(run: RunState, result: game_engine.CollectResult) -> dict:
         time_bonus=result.time_bonus,
         lucky=result.lucky,
         hauls=run.hauls,
+        buzzer=result.buzzer,
         bounty=result.bounty,
         coin=result.coin,
         kinds=run.kinds,
@@ -147,6 +149,13 @@ def gold_rain(run_id: str) -> SpawnResponse:
     spawned = game_engine.gold_rain(run, game_content())
     store.save(run)
     return SpawnResponse(spawned=spawned)
+
+
+def grow(run_id: str, item_id: int) -> GrowResponse:
+    run = store.get(run_id)
+    grown = game_engine.grow(run, item_id, game_content())
+    store.save(run)
+    return GrowResponse(grown=grown)
 
 
 def explode(run_id: str, item_id: int, boss_at: float | None = None) -> ExplodeResponse:

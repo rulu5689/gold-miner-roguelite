@@ -184,6 +184,8 @@ class Effects(BaseModel):
     heirloom_bonus: float = 0
     #: Gold Rain Totem: small gold nuggets that fall every 20 seconds (3 times a level).
     gold_rain: float = 0
+    #: Golden Soil: every this many seconds a nugget grows one size (`grows_into` in minerals.json).
+    golden_soil: float = 0
     #: Crystal Garden: 1 = a crystal grows back once its last shard is collected.
     crystal_regrow: float = 0
     #: Mimic Pup: rocks brought back per chest roll (trinket or gold).
@@ -215,6 +217,8 @@ class Effects(BaseModel):
     interest: float = 0
     #: Rush Hour: extra value in the last 10 seconds of a level.
     rush_bonus: float = 0
+    #: Buzzer Beater: what gets home in the last 10 seconds pays this much on top (1 = double), critical hits and all.
+    buzzer: float = 0
     #: Loose Change: money at the start of every level.
     level_money: float = 0
     #: Rock Hammer: extra value for rocks (2 = worth three times as much).

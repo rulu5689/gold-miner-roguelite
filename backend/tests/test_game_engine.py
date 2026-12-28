@@ -253,8 +253,8 @@ def test_actives_refill_each_level_with_stacks():
 
     run.money = 10_000
     game_engine.finish_level(run, content)
-    other = next(u.id for u in run.upgrade_choices if u.kind != "active")
-    game_engine.choose_upgrade(run, other, content)
+    run.upgrade_choices = [content.upgrades_by_id["midas_touch"]]  # (another active would take its place)
+    game_engine.choose_upgrade(run, "midas_touch", content)
     assert run.active_charges["turbo_reel"] == 2
 
 

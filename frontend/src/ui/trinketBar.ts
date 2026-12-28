@@ -1,6 +1,6 @@
 import type Phaser from "phaser";
 import { clickTrinket, inBag } from "../game/trinkets";
-import type { RunState, Trinket } from "../game/types";
+import type { Grade, RunState, Trinket } from "../game/types";
 import { t } from "../i18n";
 import { gradeColor, icon } from "./icon";
 import { readCard } from "./readCard";
@@ -61,14 +61,21 @@ function layout(shape: "bar" | "shelves", slots: number): Layout {
   return {
     panels: [{ x: 0, y: 0, w: TRINKET_BAR_W, h: BAR_H }],
     slot: { x: PAD, y: ROWS_Y, w: SLOT_W, h: SLOT_H, dx: SLOT_W + SLOT_GAP, dy: 0 },
-    bag: { x: bagX, y: ROWS_Y, w: TRINKET_BAR_W - PAD - bagX, h: BAR_H - ROWS_Y },
+    bag: { x: bagX, y: ROWS_Y, w: TRINKET_BAR_W - PAD - bagX, h: BAR_H - ROWS_Y - 8 },
     message: { x: PAD, y: under, w: slotsW, h: BAR_H - under - 6 },
     divided: true,
   };
 }
-/** Bag chips shrink when there are too many to fit (the bar only has room for the large ones on a touch screen). */
+/** Bag chips shrink when there are too many to fit (the bar only has room for the large ones on a touch screen, and smaller ones are too small for a finger)... */
 const LARGE = { height: 42, rowGap: 6, font: 17 };
-const CHIP_SIZES = [LARGE, { height: 32, rowGap: forTouch(4, 5), font: 15 }, { height: 20, rowGap: 5, font: 12 }];
+const SMALL = { height: 32, rowGap: 5, font: 15 };
+/** All as wide as the widest, in even columns (its name may be squeezed a little, to this). */
+const NARROWER = 0.9;
+const WIDEST_CHIP = 200;
+/** ...and a full bag shows pictures only, in even rows, as large as fits. */
+const TILES = forTouch([80, 66, 58, 50, 41], [64, 56, 50, 44, 38, 31]);
+const TILE_GAP = 8;
+const STRONGEST_FIRST: readonly Grade[] = ["SS", "S", "A", "B"];
 const ROWS_Y = 32;
 
 export interface TrinketBarOptions {
@@ -128,7 +135,7 @@ export class TrinketBar {
 
   /** Arrow keys: step through the trinkets, slots first; past either end they let go. */
   move(step: -1 | 1): void {
-    const ids = [null, ...this.run.equipped, ...inBag(this.run)];
+    const ids = [null, ...this.run.equipped, ...this.bag];
     this.setFocus(ids[(ids.indexOf(this.focus) + step + ids.length) % ids.length], true);
   }
 
@@ -188,6 +195,12 @@ export class TrinketBar {
     while (this.message.setFontSize(size).height > this.at.message.h && size > 11) size--;
   }
 
+  /** What waits in the bag, the strongest first. */
+  private get bag(): string[] {
+    const rank = (id: string) => STRONGEST_FIRST.indexOf(this.options.defs.get(id)?.grade ?? "B");
+    return inBag(this.run).sort((a, b) => rank(a) - rank(b));
+  }
+
   private name(id: string): string {
     return this.options.defs.get(id)?.name ?? id;
   }
@@ -228,31 +241,26 @@ export class TrinketBar {
     }
 
     if (divided) this.content.add(scene.add.graphics().lineStyle(1.5, 0xd4a017, 0.35).lineBetween(sack.x - 18, 14, sack.x - 18, BAR_H - 14));
-    const bag = inBag(run);
+    const { bag } = this;
     this.content.add(scene.add.text(sack.x, 7, bag.length ? t("In your bag  ({n}, no effect)", { n: bag.length }) : t("Your bag is empty"), textStyle(17, "#bcaaa4", { fontStyle: "bold" })));
     this.drawBag(bag, sack);
     this.say(this.describe());
   }
 
-  private drawBag(bag: string[], { x: left, y: top, w: width, h: height }: Area): void {
-    for (const size of this.at.divided && !TOUCH ? CHIP_SIZES.slice(1) : CHIP_SIZES) {
+  private drawBag(bag: string[], area: Area): void {
+    const { x: left, y: top, w: width, h: height } = area;
+    for (const size of TOUCH ? [LARGE] : this.at.divided ? [SMALL] : [LARGE, SMALL]) {
       const rows = Math.floor((height + size.rowGap) / (size.height + size.rowGap));
-      const spots: { id: string; x: number; w: number; row: number }[] = [];
-      let x = left;
-      let row = 0;
-      for (const id of bag) {
-        const w = this.chipWidth(id, size.font);
-        if (x + w > left + width && x > left) {
-          x = left;
-          row++;
-        }
-        spots.push({ id, x, w, row });
-        x += w + CHIP_GAP;
-      }
-      if (row >= rows && size !== CHIP_SIZES[CHIP_SIZES.length - 1]) continue;
-      for (const s of spots) this.chip(s.id, s.x, top + s.row * (size.height + size.rowGap), s.w, size.height, size.font);
+      const widest = Math.max(0, ...bag.map((id) => this.chipWidth(id, size.font) * NARROWER));
+      const columns = Math.max(1, Math.floor((width + CHIP_GAP) / (widest + CHIP_GAP)));
+      if (Math.ceil(bag.length / columns) > rows) continue;
+      const w = Math.min(WIDEST_CHIP, (width + CHIP_GAP) / columns - CHIP_GAP);
+      bag.forEach((id, i) => this.chip(id, left + (i % columns) * (w + CHIP_GAP), top + Math.floor(i / columns) * (size.height + size.rowGap), w, size.height, size.font));
       return;
     }
+    const perRow = (size: number) => Math.floor((width + TILE_GAP) / (size + TILE_GAP));
+    const size = TILES.find((s) => perRow(s) * Math.floor((height + TILE_GAP) / (s + TILE_GAP)) >= bag.length) ?? TILES[TILES.length - 1];
+    bag.forEach((id, i) => this.tile(id, left + (i % perRow(size)) * (size + TILE_GAP), top + Math.floor(i / perRow(size)) * (size + TILE_GAP), size));
   }
 
   /** A little tag on the corner of a trinket that's new here, or a match for the next boss. */
@@ -263,7 +271,7 @@ export class TrinketBar {
   }
 
   private chipHeight(font: number): number {
-    return CHIP_SIZES.find((size) => size.font === font)?.height ?? SLOT_H;
+    return [LARGE, SMALL].find((size) => size.font === font)?.height ?? SLOT_H;
   }
 
   private chipWidth(id: string, font: number): number {
@@ -273,7 +281,33 @@ export class TrinketBar {
     return w;
   }
 
+  /** A trinket with its name next to it. */
   private chip(id: string, x: number, y: number, w: number, h: number, size: number): void {
+    const { scene } = this;
+    const active = this.run.equipped.includes(id);
+    this.plate(id, x, y, w, h);
+    const pic = Math.min(h - 6, size * 2.5);
+    this.content.add(icon(scene, id, x + 7 + pic / 2, y + h / 2, pic).setAlpha(active ? 1 : 0.8));
+    const room = w - pic - 20;
+    const text = scene.add.text(x + pic + 12, y + h / 2, this.name(id), textStyle(size, active ? "#fff3d6" : "#cbbdb2")).setOrigin(0, 0.5);
+    if (text.width > room) text.setScale(room / text.width);
+    this.content.add(text);
+    if (this.options.wanted?.ids.includes(id)) this.cornerTag(x + w, y + h, t("FOR THE BOSS"), 0xffc24a);
+    else if (this.options.fresh.has(id)) this.cornerTag(x + w, y + h, t("NEW"), 0x9be07a);
+    this.reactTo(id, x, y, w, h, forTouch(active ? 12 : 2, 0));
+  }
+
+  /** Just its picture: its name comes up when you point at it. */
+  private tile(id: string, x: number, y: number, size: number): void {
+    this.plate(id, x, y, size, size);
+    this.content.add(icon(this.scene, id, x + size / 2, y + size / 2, size - 10).setAlpha(0.92));
+    if (this.options.wanted?.ids.includes(id)) this.cornerTag(x + size + 4, y + size - 2, "!", 0xffc24a);
+    else if (this.options.fresh.has(id)) this.cornerTag(x + size + 4, y + size - 2, t("NEW"), 0x9be07a);
+    this.reactTo(id, x, y, size, size, 0);
+  }
+
+  /** The little board it lies on, in the color of its grade. */
+  private plate(id: string, x: number, y: number, w: number, h: number): void {
     const { scene } = this;
     const active = this.run.equipped.includes(id);
     const color = gradeColor(this.options.defs.get(id));
@@ -291,16 +325,11 @@ export class TrinketBar {
     paint(id === this.focus);
     this.borders.set(id, paint);
     this.content.add(g);
-    const pic = Math.min(h - 6, size * 2.5);
-    this.content.add(icon(scene, id, x + 7 + pic / 2, y + h / 2, pic).setAlpha(active ? 1 : 0.8));
-    const room = w - pic - 20;
-    const text = scene.add.text(x + pic + 12, y + h / 2, this.name(id), textStyle(size, active ? "#fff3d6" : "#cbbdb2")).setOrigin(0, 0.5);
-    if (text.width > room) text.setScale(room / text.width);
-    this.content.add(text);
-    if (this.options.wanted?.ids.includes(id)) this.cornerTag(x + w, y + h, t("FOR THE BOSS"), 0xffc24a);
-    else if (this.options.fresh.has(id)) this.cornerTag(x + w, y + h, t("NEW"), 0x9be07a);
-    const reach = forTouch(active ? 12 : 2, 0);
-    const zone = scene.add.zone(x, y - reach, w, h + 2 * reach).setOrigin(0).setInteractive({ useHandCursor: true });
+  }
+
+  /** Pointing at it says what it does, a click swaps it (a tap opens its card). `reach`: a finger may miss it by this much. */
+  private reactTo(id: string, x: number, y: number, w: number, h: number, reach: number): void {
+    const zone = this.scene.add.zone(x, y - reach, w, h + 2 * reach).setOrigin(0).setInteractive({ useHandCursor: true });
     if (TOUCH) {
       zone.on("pointerdown", () => this.tap(id));
       this.content.add(zone);

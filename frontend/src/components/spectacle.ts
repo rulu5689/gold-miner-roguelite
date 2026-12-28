@@ -37,7 +37,7 @@ export interface Clock {
   timeLeft: number;
   /** The clock is standing still. */
   paused: boolean;
-  /** Rush Hour is on: these are the best seconds of the level, not the worst. */
+  /** Rush Hour, Buzzer Beater: these are the best seconds of the level, not the worst. */
   rush: boolean;
 }
 
