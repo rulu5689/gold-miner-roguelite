@@ -189,8 +189,8 @@ Every enhancement and trinket has a grade for how much it helps a run: **SS**, *
 
 | Grade | Enhancements, strongest first | Chance per card | One or more among 3 cards |
 |---|---|---|---|
-| **SS** | Bore Drill, Phoenix, Black Hole, Phase Hook, Midas Claw, Gravity Well, Lucky Seven, Lead Line | 5% | 14% |
-| **S** | Sandworm, Orbiting Pebbles, Storm Cloud, Thunderbolt, Precision, Time Freeze, Smelter, Mimic Pup, Ricochet Hook, Family Heirloom, Hourglass Sand, Leech Line, Seismograph, Mole Companion | 14% | 36% |
+| **SS** | Bore Drill, Phoenix, Black Hole, Phase Hook, Midas Claw, Gravity Well, Lead Line | 5% | 14% |
+| **S** | Lucky Seven, Sandworm, Orbiting Pebbles, Storm Cloud, Thunderbolt, Precision, Time Freeze, Smelter, Mimic Pup, Ricochet Hook, Family Heirloom, Hourglass Sand, Leech Line, Seismograph, Mole Companion | 14% | 36% |
 | **A** | Static Charge, Kraken Tentacle, Gambler's Coin, Greedy Gut, Sandstone, Heavy Duty, Gem Spark, Dynamo, Gold Rush, Magnetic Hook, Chain Hook, Serpentine Line, Interest, Mixed Bag, Deep Diver, Double Hook, Special Delivery, Lucky Strike, Midas Touch, Quick Reel, Overtime, Scrap Baron, Mole Sapper, Pack Mule, Alchemist's Touch | 31% | 67% |
 | **B** | Pact of Echoes, Rush Hour, Hot Streak, Safety Net, Snake Charmer, Coin Fountain, Prism Claw, Treasure Map, Lodestone Core, Tithe Shrine, Handbrake, Blasting Cap, Pickaxe Throw, Pebble the Golem, Turbo Reel, Magpie, Echo Grab, Bounty Board, Knockout Coin, Pinball Claw, Detonator, Demolition Expert, Crystal Garden, Gold Rain Totem, Crit Cascade, Jackpot Bell, Dynamite | 50% | 88% |
 
@@ -207,6 +207,7 @@ Every enhancement and trinket has a grade for how much it helps a run: **SS**, *
 
 - **Money** is measured with the balance simulator: one more level of the item on top of a typical set of enhancements, levels 4-13, 60 maps with a fairly steady hand (aim error 0.08 rad) and 60 with a shaky one (0.13); the grade uses the average, typically ±2 points. The 18 items that were close calls or needed a fairer comparison were measured on another 120 maps. Midas Claw is measured mostly in a build without critical hits, because few runs have any when it turns up (+35% without, +9% with).
 - **The shaky hand shows what easier aiming is worth:** Black Hole +16% → +32%, Gravity Well +13% → +27%, Precision +5% → +18%, while pure money items stay where they are (Lucky Seven +28% both times).
+- **Lucky Seven is S by decision**, although its +28% would make it SS: it's money only, no help with aiming or bosses, and getting the most out of it takes a good shot on the 7th item.
 - **Judged by hand**, because the bot can't play them properly: Tithe Shrine, Dynamite Belt, Smelling Salts, Loose Change, Insurance Policy, and what the Handbrake is worth beyond two well-aimed throws. Family Heirloom, Greedy Gut, Scrap Baron and Lead Line rest on an assumed average effect. Transformations have no grade: you can't be offered one.
 - **B doesn't mean bad:** Jackpot Bell, Crit Cascade and Demolition Expert earn next to nothing on their own and a lot in the right build, and Blasting Cap, Pickaxe Throw, Snake Boots and Loose Change are what you want against a certain boss.
 - **Special Delivery and the Seismograph** were measured on 160 maps, with a simple and a planning player. Kegs that end the throw like a TNT barrel earned nothing (+1%): the throw that sets one off is a throw without a catch. With the hook flying through them, and gold left behind, they bring about +7% (and +9% on top of a Demolitionist build). An earthquake of 80 px brings +4%, 100 px +8%, 120 px (this one) +11%; Time Freeze brings +14%.
