@@ -8,13 +8,13 @@ seed, the level and what it is for, so a run replays exactly.
 import math
 import random
 from collections.abc import Callable
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 from app.core.rng import make_rng
 from app.engine import boss_engine, burglar, fossil, grades, ground, market
 from app.engine.difficulty_engine import LEVEL_DURATION_SECONDS
 from app.engine.game_content import GameContent
-from app.engine.level_engine import DEEP_Y, FIELD_AREA, WORLD_WIDTH, LevelLayout, build_level, into_reach, pick_archetype, shatter_positions
+from app.engine.level_engine import DEEP_Y, FIELD_AREA, SPAWN_TRIES, WORLD_WIDTH, FieldArea, LevelLayout, build_level, clear_spot, into_reach, pick_archetype, shatter_spots
 from app.engine.typical import typical_upgrades
 from app.engine.upgrade_engine import (
     active_transformations,
@@ -585,16 +585,14 @@ def _after_haul(run: RunState, item: FieldItem, content: GameContent, result: Co
         _pay_bonus(run, result, GOOSE_EGG, "Golden egg")
     if e.fountain_every > 0 and run.hauls % int(e.fountain_every) == 0:
         rng = make_rng(run.seed, run.level, "fountain", run.hauls)
-        spots = [
-            (rng.uniform(FIELD_AREA.left + 40, FIELD_AREA.right - 40), rng.uniform(FIELD_AREA.top + 10, FIELD_AREA.top + 130))
-            for _ in range(int(e.fountain_count))
-        ]
-        result.spawned += _spawn(run, content, NUGGET, spots)
+        near_the_top = replace(FIELD_AREA, left=FIELD_AREA.left + 40, right=FIELD_AREA.right - 40, top=FIELD_AREA.top + 10, bottom=FIELD_AREA.top + 130)
+        for _ in range(int(e.fountain_count)):
+            result.spawned += _spawn_clear(run, content, NUGGET, near_the_top, rng)
     if item.parent_id is not None and e.crystal_regrow > 0 and item.parent_id not in run.regrown:
         if not any(o.parent_id == item.parent_id for o in run.items):
             rng = make_rng(run.seed, run.level, "regrow", item.parent_id)
-            spot = (rng.uniform(FIELD_AREA.left + 60, FIELD_AREA.right - 60), rng.uniform(FIELD_AREA.top + 120, FIELD_AREA.bottom - 40))
-            grown = _spawn(run, content, "crystal_cluster", [spot])
+            garden = replace(FIELD_AREA, left=FIELD_AREA.left + 60, right=FIELD_AREA.right - 60, top=FIELD_AREA.top + 120, bottom=FIELD_AREA.bottom - 40)
+            grown = _spawn_clear(run, content, "crystal_cluster", garden, rng)
             run.regrown += [item.parent_id, grown[0].id]
             result.spawned += grown
 
@@ -620,8 +618,12 @@ def shatter(run: RunState, item_id: int, content: GameContent) -> list[FieldItem
     if mineral.category != "crystal" or mineral.shatter_into is None:
         raise GameRuleError("Item is not a crystal")
     run.items.remove(crystal)
-    spots = shatter_positions(run.seed, run.level, crystal, mineral.shatter_count)
-    shards = _spawn(run, content, mineral.shatter_into, spots, parent_id=crystal.id)
+    rng = make_rng(run.seed, run.level, "shatter", crystal.id)
+    radius = content.minerals_by_id[mineral.shatter_into].radius
+    shards: list[FieldItem] = []
+    for k in range(mineral.shatter_count):  # one by one, so they keep clear of each other too
+        spot = clear_spot(run.items, radius, shatter_spots(rng, crystal, k, mineral.shatter_count))
+        shards += _spawn(run, content, mineral.shatter_into, [spot], parent_id=crystal.id)
     for shard in shards:
         shard.from_deep = crystal.from_deep
     return shards
@@ -697,11 +699,8 @@ def gold_rain(run: RunState, content: GameContent) -> list[FieldItem]:
         raise GameRuleError("No more gold rain this level")
     run.rains += 1
     rng = make_rng(run.seed, run.level, "rain", run.rains)
-    spots = [
-        (rng.uniform(FIELD_AREA.left + 30, FIELD_AREA.right - 30), rng.uniform(FIELD_AREA.top + 20, FIELD_AREA.bottom - 30))
-        for _ in range(int(run.effects.gold_rain))
-    ]
-    return _spawn(run, content, NUGGET, spots)
+    ground = replace(FIELD_AREA, left=FIELD_AREA.left + 30, right=FIELD_AREA.right - 30, top=FIELD_AREA.top + 20, bottom=FIELD_AREA.bottom - 30)
+    return [nugget for _ in range(int(run.effects.gold_rain)) for nugget in _spawn_clear(run, content, NUGGET, ground, rng)]
 
 
 # --- Actives -------------------------------------------------------------------------------------
@@ -1238,6 +1237,12 @@ def _spawn(
         run.next_item_id += 1
     run.items.extend(out)
     return out
+
+
+def _spawn_clear(run: RunState, content: GameContent, mineral_id: str, area: FieldArea, rng: random.Random) -> list[FieldItem]:
+    """Create one new item anywhere in `area`, where it doesn't lie on top of another."""
+    spots = ((rng.uniform(area.left, area.right), rng.uniform(area.top, area.bottom)) for _ in range(SPAWN_TRIES))
+    return _spawn(run, content, mineral_id, [clear_spot(run.items, content.minerals_by_id[mineral_id].radius, spots)])
 
 
 def _require_playing(run: RunState) -> None:

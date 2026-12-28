@@ -2,7 +2,7 @@
 
 import math
 from collections import Counter
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
 from random import Random
 
@@ -525,14 +525,30 @@ def _motion(mineral: Mineral, x: float, y: float, rng: Random, area: FieldArea) 
     )
 
 
-def shatter_positions(seed: int, level: int, crystal: FieldItem, count: int, area: FieldArea = FIELD_AREA):
-    """Where a crystal's shards land: scattered 45-80 px around it, inside the field (seeded)."""
-    rng = make_rng(seed, level, "shatter", crystal.id)
-    out = []
-    for i in range(count):
-        a = (i / count) * 2 * math.pi + rng.uniform(-0.4, 0.4)
-        d = rng.uniform(45, 80)
+#: New items keep this far from what's there already, px; that many spots are looked at.
+SPAWN_GAP = 6
+SPAWN_TRIES = 40
+
+
+def clear_spot(items: Sequence[FieldItem], radius: float, spots: Iterable[tuple[float, float]]) -> tuple[float, float]:
+    """The first of `spots` where something this big touches no other item; if they're all taken, the one with the most room."""
+    best, most = (0.0, 0.0), -math.inf
+    for x, y in spots:
+        spot = into_reach(x, y)
+        room = min((math.hypot(spot[0] - o.x, spot[1] - o.y) - o.radius for o in items), default=math.inf) - radius
+        if room >= SPAWN_GAP:
+            return spot
+        if room > most:
+            best, most = spot, room
+    return best
+
+
+def shatter_spots(rng: Random, crystal: FieldItem, k: int, count: int, area: FieldArea = FIELD_AREA) -> Iterator[tuple[float, float]]:
+    """Where shard `k` of `count` may land: 45-80 px from the crystal, each shard on its own side; then further off and further round."""
+    for n in range(SPAWN_TRIES):
+        more = n / SPAWN_TRIES
+        a = (k / count) * 2 * math.pi + rng.uniform(-0.4, 0.4) * (1 + 4 * more)
+        d = rng.uniform(45, 80 + 60 * more)
         x = min(max(crystal.x + math.cos(a) * d, area.left + 10), area.right - 10)
         y = min(max(crystal.y + math.sin(a) * d, area.top + 10), area.bottom - 10)
-        out.append(into_reach(x, y))
-    return out
+        yield x, y

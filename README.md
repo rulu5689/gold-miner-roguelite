@@ -15,7 +15,7 @@ keep their original name.*
 - Grab gold, diamonds and golden chests for money. Rocks are worth little and heavy items reel in slowly.
 - Hooking a **TNT barrel** blows it up and destroys the rocks around it (gold and gems are not affected).
 - **Creatures** move along their tunnels: moles, diamond moles and golden scarabs are treasure you have to time (lead them!). **Snakes** bite: the hook comes back empty and you lose 4 seconds.
-- Hooking a **crystal cluster** shatters it into 3 crystal shards that scatter nearby; collect them one by one (or all at once with the Black Hole, Kraken or Double Hook).
+- Hooking a **crystal cluster** shatters it into 3 crystal shards that scatter nearby, clear of whatever else lies there; collect them one by one (or all at once with the Black Hole, Kraken or Double Hook).
 - **Giant gold** and **boulders** are too heavy to lift until you have **Heavy Duty**.
 - A level lasts until the clock runs out. Once you've reached the target you can **finish it early**: press **F** or the ▶❚❚ button next to pause, and say yes (the hook comes home first; until then, press again to change your mind). The time you skip pays nothing, and money above the target carries over, so staying is worth it when there's still gold around.
 - After each level you pass, **choose 1 of 3 upgrades** (click a card). Upgrades stack.

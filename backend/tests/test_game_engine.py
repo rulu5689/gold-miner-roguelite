@@ -1,3 +1,5 @@
+import math
+
 import pytest
 
 from app.core.rng import make_rng
@@ -510,6 +512,31 @@ def test_shatter_is_deterministic():
         return [(s.x, s.y) for s in game_engine.shatter(run, 0, content)]
 
     assert shards() == shards()
+
+
+@pytest.mark.parametrize("seed", range(12))
+def test_shards_land_clear_of_everything_nearby(seed):
+    ring = [item(i, "rock_small", round(600 + 62 * math.cos(i * math.tau / 7)), round(600 + 62 * math.sin(i * math.tau / 7))) for i in range(1, 6)]
+    run = make_run([item(0, "crystal_cluster", 600, 600), *ring])  # a ring of rocks with a gap in it
+    run.seed = seed
+    for shard in game_engine.shatter(run, 0, content):
+        others = [o for o in run.items if o is not shard]
+        assert min(math.hypot(o.x - shard.x, o.y - shard.y) - o.radius - shard.radius for o in others) > 0
+        assert math.hypot(shard.x - 600, shard.y - 600) < 150
+
+
+@pytest.mark.parametrize("effect, use", [("gold_rain_totem", "gold_rain"), ("coin_fountain", "fountain")])
+def test_nuggets_from_nowhere_land_clear_too(effect, use):
+    field = [item(i, "rock_large", 120 + 95 * (i % 18), 330 + 110 * (i // 18)) for i in range(108)]
+    run = make_run(field, {effect: 1})
+    if use == "gold_rain":
+        new = game_engine.gold_rain(run, content)
+    else:
+        run.hauls = int(run.effects.fountain_every) - 1
+        new = game_engine.collect_item(run, 0, content).spawned
+    assert new
+    for nugget in new:
+        assert min(math.hypot(o.x - nugget.x, o.y - nugget.y) - o.radius - nugget.radius for o in run.items if o is not nugget) > 0
 
 
 def test_only_crystals_shatter():
