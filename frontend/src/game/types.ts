@@ -534,7 +534,7 @@ export interface CollectResult {
   bonus_reason: string;
   /** Hourglass Sand: seconds to add to the clock. */
   time_bonus: number;
-  /** Lucky Seven: worth triple. */
+  /** Lucky Seven: it paid triple, `bonus` included. */
   lucky: boolean;
   hauls: number;
   /** The treasure on the Bounty Board. */

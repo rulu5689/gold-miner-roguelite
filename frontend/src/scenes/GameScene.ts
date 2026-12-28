@@ -1791,7 +1791,7 @@ export class GameScene extends Phaser.Scene {
     }
     if (res.bonus_reason.includes("Golden egg")) this.companions.layEgg(this.hud.coinTarget, () => this.hud.pulseMoney());
     if (res.bonus > 0) {
-      this.popup(`${bonusReason(res.bonus_reason)}  +$${res.bonus}`, "#ffe082", HOOK_ORIGIN.x - 60, y, 24);
+      this.popup(`${bonusReason(res.bonus_reason)}${res.lucky ? " x3" : ""}  +$${res.bonus}`, "#ffe082", HOOK_ORIGIN.x - 60, y, 24);
       y -= 32;
     }
     if (res.charges_added > 0) {

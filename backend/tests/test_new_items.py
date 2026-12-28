@@ -63,6 +63,32 @@ def test_every_seventh_item_is_worth_triple():
     assert results[LUCKY_EVERY - 1].value == value("gold_small") * LUCKY_MULT
 
 
+@pytest.mark.parametrize(
+    "mineral, upgrades, trinkets, before, reason, amount",
+    [
+        ("gold_medium", {"bounty_board": 2}, [], {"bounty_id": 0}, "Bounty", 600),
+        ("gold_medium", {}, ["golden_goose"], {"hauls": 69}, "Golden egg", GOOSE_EGG),
+        ("gold_medium", {"mixed_bag": 1}, [], {"kinds": ["rock", "gem"]}, "Mixed Bag", int(fx("mixed_bag").mixed_bag)),
+        ("rock_small", {"scrap_baron": 1}, [], {"scrap": 4}, "Scrap Baron", 250),
+        ("rock_small", {"mimic_pup": 1}, ["skeleton_key"], {"rocks_fed": 2}, "Mimic Pup", None),
+    ],
+)
+def test_the_seventh_item_triples_its_bonuses_too(mineral, upgrades, trinkets, before, reason, amount):
+    def paid(lucky):
+        run = trinket_run([item(0, mineral, 500, 400)], *trinkets, upgrades=upgrades | ({"lucky_seven": 1} if lucky else {}))
+        run.hauls = LUCKY_EVERY - 1
+        for name, was in before.items():
+            setattr(run, name, was)
+        result = game_engine.collect_item(run, 0, content)
+        assert result.lucky == lucky and result.bonus_reason == reason and run.money == result.value + result.bonus
+        return result
+
+    plain, lucky = paid(False), paid(True)
+    assert lucky.bonus == LUCKY_MULT * plain.bonus
+    assert lucky.value == pytest.approx(LUCKY_MULT * plain.value, abs=1)  # (rounded once, not three times)
+    assert amount is None or plain.bonus == amount
+
+
 @pytest.mark.parametrize("level", [2, 4, 9])
 def test_treasure_map_hides_an_idol_that_fits_the_level(level):
     run = make_run([], {"treasure_map": 1})

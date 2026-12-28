@@ -294,7 +294,7 @@ class CollectResponse(BaseModel):
     bonus_reason: str = ""
     #: Seconds to add to the clock (Hourglass Sand).
     time_bonus: float = 0
-    #: Lucky Seven: this one was worth triple. `hauls` counts every item brought back in the run.
+    #: Lucky Seven: this one paid triple, `bonus` included. `hauls` counts every item brought back in the run.
     lucky: bool = False
     hauls: int = 0
     #: This was the treasure on the Bounty Board.

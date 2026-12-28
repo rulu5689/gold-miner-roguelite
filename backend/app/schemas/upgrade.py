@@ -201,7 +201,7 @@ class Effects(BaseModel):
     # Money
     #: Bounty Board: each level one treasure is wanted; bringing it back pays this much extra.
     bounty: float = 0
-    #: Lucky Seven: 1 = every 7th item brought back is worth triple.
+    #: Lucky Seven: 1 = every 7th item brought back pays triple, bonuses included.
     lucky_seven: float = 0
     #: Treasure Map: every level hides an idol worth this share of the level's quota.
     idol: float = 0

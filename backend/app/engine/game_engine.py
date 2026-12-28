@@ -369,7 +369,9 @@ def collect_item(
     boss_engine.move_to(run, boss_at)
     run.items.remove(item)
     e = run.effects
-    result = CollectResult(value=0, critical=False)
+    # Lucky Seven: whatever this one pays is tripled, its bonuses too
+    lucky = e.lucky_seven > 0 and (run.hauls + 1) % LUCKY_EVERY == 0
+    result = CollectResult(value=0, critical=False, lucky=lucky)
 
     if boss_engine.is_heart(run, item):
         # The boss is beaten: its heart pays out, and it always drops a trinket (some have one of their own).
@@ -392,9 +394,8 @@ def collect_item(
         _feed_rock(run, item, content, result)
     if item.id == run.bounty_id:
         run.bounty_id = None
-        run.money += int(e.bounty)
         result.bounty = True
-        result.add_bonus(int(e.bounty), "Bounty")
+        _pay_bonus(run, result, int(e.bounty), "Bounty")
     if e.mixed_bag > 0 and category != "boss":
         # A Diamond Mole is a creature and a gem: it counts as the one that isn't in the bag yet (or is there the longest)
         ways = [category, "gem"] if mineral.holds_gem else [category]
@@ -416,9 +417,8 @@ def collect_item(
         value *= 1 + e.flip_win if result.coin == "heads" else 1 - e.flip_loss
     sure = e.first_crit > 0 and not run.first_haul_done and not run.crits_disabled
     result.critical = sure or make_rng(run.seed, run.level, "crit", item.id).random() < run.crit_chance
-    if e.lucky_seven > 0 and (run.hauls + 1) % LUCKY_EVERY == 0:
+    if result.lucky:
         value *= LUCKY_MULT
-        result.lucky = True
     if result.critical:
         value *= 2 + e.crit_mult
     if run.gold_rush_items > 0:
@@ -528,14 +528,21 @@ def collect_haul(
         on_paid(item_id, result)
 
 
+def _pay_bonus(run: RunState, result: CollectResult, amount: int, reason: str) -> None:
+    """Money on top of what an item is worth."""
+    if result.lucky:
+        amount *= LUCKY_MULT
+    run.money += amount
+    result.add_bonus(amount, reason)
+
+
 def _feed_rock(run: RunState, rock: FieldItem, content: GameContent, result: CollectResult) -> None:
     e = run.effects
     if e.scrap_baron > 0:
         run.scrap += 1
         if run.scrap % SCRAP_PER_PAYOUT == 0:
-            run.money += SCRAP_PAYOUT
             run.bonus_value_mult += SCRAP_VALUE
-            result.add_bonus(SCRAP_PAYOUT, "Scrap Baron")
+            _pay_bonus(run, result, SCRAP_PAYOUT, "Scrap Baron")
             _recompute(run, content)
     if e.mimic_rocks > 0:
         run.rocks_fed += 1
@@ -550,8 +557,7 @@ def _feed_rock(run: RunState, rock: FieldItem, content: GameContent, result: Col
             if trinket is None or e.chest_gold > 0:  # a Skeleton Key opens the pup's chests too
                 chest = content.minerals_by_id[MIMIC_CHEST]
                 gold = round(rng.randint(chest.value, chest.value_max or chest.value) * (1 + e.chest_gold))
-                run.money += gold
-                result.add_bonus(gold, "Mimic Pup")
+                _pay_bonus(run, result, gold, "Mimic Pup")
 
 
 def _mix(run: RunState, category: str, result: CollectResult) -> None:
@@ -560,8 +566,7 @@ def _mix(run: RunState, category: str, result: CollectResult) -> None:
     run.kinds = [*kinds, category]
     if len(run.kinds) == MIXED_KINDS:
         run.kinds = []
-        run.money += int(run.effects.mixed_bag)
-        result.add_bonus(int(run.effects.mixed_bag), "Mixed Bag")
+        _pay_bonus(run, result, int(run.effects.mixed_bag), "Mixed Bag")
 
 
 def _sooner(run: RunState, every: float) -> int:
@@ -577,8 +582,7 @@ def _after_haul(run: RunState, item: FieldItem, content: GameContent, result: Co
     if e.dynamo > 0:
         run.dynamo = min(run.dynamo + item.weight, e.dynamo)  # full: it waits for a grab with treasure around
     if e.goose_every > 0 and run.hauls % _sooner(run, e.goose_every) == 0:
-        run.money += GOOSE_EGG
-        result.add_bonus(GOOSE_EGG, "Golden egg")
+        _pay_bonus(run, result, GOOSE_EGG, "Golden egg")
     if e.fountain_every > 0 and run.hauls % int(e.fountain_every) == 0:
         rng = make_rng(run.seed, run.level, "fountain", run.hauls)
         spots = [

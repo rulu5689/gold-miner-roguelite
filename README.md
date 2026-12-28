@@ -129,7 +129,7 @@ After any bounce the hook snaps toward the nearest treasure ahead, so bank shots
 | Crystal Garden | Collecting a crystal's last shard grows a new crystal somewhere else (once per crystal) |
 | Mimic Pup | Every 3 rocks you bring back, it coughs up a golden chest roll (trinket or $100–700; with a Skeleton Key $150–1,050, and that even when there's a trinket too) |
 | Bounty Board | Every level a poster hangs over one treasure: bring it back for $300 extra (twice as much with 2) |
-| Lucky Seven | Every 7th item you bring back is worth triple |
+| Lucky Seven | Every 7th item you bring back pays triple, and so does every bonus that comes with it (bounty, golden egg, Mixed Bag, Scrap Baron, the Mimic Pup's gold). The count goes on from level to level |
 | Treasure Map | A heavy Golden Idol lies buried near the bottom of every level, worth a quarter of that level's quota. Only its outline shows through the dirt, and it glints every few seconds |
 | Dynamo | Reeling in 80 weight (a small nugget is 1, a large rock 9) fills it; then your next grab sends lightning down the rope that pulls in the most valuable treasure within 200 px (none there: it waits) |
 | Hourglass Sand | Every rock you bring back adds 1.5 s to the clock (3 s with 2) |
