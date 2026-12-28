@@ -63,6 +63,7 @@ export interface Effects {
   phase: number;
   aim_line: number;
   squirm: number;
+  steady: number;
   empty_reel: number;
   crit_mult: number;
   gem_value: number;
@@ -157,7 +158,7 @@ export interface Against {
   effect: string;
 }
 
-export type ActiveAction = "destroy_carried" | "add_time" | "boost_reel" | "slow_swing" | "value_boost" | "explode_at_hook" | "smelt_carried" | "smash_rock" | "thunderbolt" | "deliver_tnt" | "quake";
+export type ActiveAction = "destroy_carried" | "add_time" | "boost_reel" | "slow_swing" | "harpoon" | "value_boost" | "explode_at_hook" | "smelt_carried" | "smash_rock" | "thunderbolt" | "deliver_tnt" | "quake";
 
 /** How strong an item is, from B to SS: the stronger, the rarer. */
 export type Grade = "B" | "A" | "S" | "SS";
@@ -248,6 +249,7 @@ export interface HookModifiers {
   reach: number;
   aim_line: number;
   squirm: number;
+  steady: number;
   empty_reel: number;
 }
 

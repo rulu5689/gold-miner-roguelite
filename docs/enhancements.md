@@ -2,7 +2,7 @@
 
 Generated from `backend/app/data/enhancements.json` and `trinkets.json` by `python -m app.registers --markdown ../docs/enhancements.md`. Edit the JSON, then regenerate.
 
-75 live and 108 planned enhancements; 48 are game changers. Grade: how strong a live item is (B, A, S, SS); the stronger, the rarer. Offer: `L3+` = offered from level 3.
+77 live and 106 planned enhancements; 48 are game changers. Grade: how strong a live item is (B, A, S, SS); the stronger, the rarer. Offer: `L3+` = offered from level 3.
 
 ## Game changers
 
@@ -17,7 +17,6 @@ Ideas that change how the game plays, not just its numbers.
 | Midas Claw | SS | live | hook form | 1 | Everything the claw touches turns to gold: rocks are worth as much as gold of the same weight, but critical hits are disabled | L4+ | 钩子形态。Rocks pay $24 per unit of weight (small $72, large $216, boulder $480; boulders still need Heavy Duty). Tuned with the simulator ($50 at launch)。整局禁用暴击；持有时不再出现暴击类升级 |
 | Phoenix | SS | live | hook form | 1 | Your hook becomes a phoenix: it burns straight through rocks and melts them into gold for later throws (the bigger the rock, the bigger the gold), but reels 15% slower | L4+ | What a rock melts into is in minerals.json (melts_into): small rock $50, large $150, boulder $400. The gold is too hot to take until the hook is home, or the same throw would grab it and never get past the first rock. +31% money (it was +22% with a small nugget from every rock). Bore Drill keeps full reel speed. Boss plates burn but leave nothing. |
 | Ricochet Hook | S | live | passive | 1 | The hook bounces off the side and bottom walls once instead of stopping, and the bounce aims it at the nearest treasure | L2+ | Needs: wall reflection in Hook (angle mirror at x=0/x=width). Balance: no stat change; value is reach (corners behind rocks). Watch for infinite bounce paths. Live. Simulated: 1.04x. |
-| Harpoon Gun |  | planned | passive | 1 | No more swinging: aim the hook with the mouse or touch, but it shoots 20% slower | L3+ | Needs: pointer-aim input mode that replaces the swing. Balance: huge accuracy gain, so the shoot penalty must stay; target ~1.25x in human mode. |
 | Twin Hooks |  | planned | passive | 1 | A second winch: fire one hook while the other is still reeling in | L5+ | Needs: two Hook instances, second fire key, HUD for both. Balance: up to ~1.8x throughput, so both hooks reel 25% slower and it is offered from level 5, rarely. |
 | Mirror Hook |  | planned | passive | 1 | Every throw also fires a ghost hook mirrored across the middle; it grabs too | L4+ | Needs: ghost Hook mirrored on angle; both deliver. Balance: ghost grabs only small and medium items, or this doubles income. |
 | Echo Throw |  | planned | passive | 1 | 3 seconds after each throw, a ghost hook repeats it at the same angle | L4+ | Needs: ghost replay of the last throw angle. Balance: ghost reels 40% slower and cannot grab gems. |
@@ -45,6 +44,7 @@ Ideas that change how the game plays, not just its numbers.
 | Pickpocket Bird |  | planned | passive | 1 | Every 15 seconds a bird flies across the sky carrying a gem; hook it for $400 | L3+ | Needs: flying target above the ground line + hook can aim upward a little. Balance: a skill shot; ~+$800 per level if you hit them all. |
 | Treasure Goblin |  | planned | passive | 1 | A goblin runs through the field with a sack; hook it to make it drop 4 gold nuggets | L3+ | Needs: moving creature + drop spawn. Balance: once per level, ~+$300 and a fun chase. |
 | Mole Companion | S | live | passive | 1 | A tame mole fetches the nearest small nugget every 10 seconds |  | Balance: ~5 small nuggets a level ($250), 10 with Beastmaster. Doesn't count as a haul (no crits, streaks or Lucky Seven). Live (the simulator does not model it). |
+| Harpoon Gun | SS | live | active, 2/level | 1 | Load a harpoon and aim it yourself, with the mouse or a finger: it flies fast and dead straight, right through rocks | L3+ | It stays loaded until you shoot, and the clock keeps running. It passes through what a Phase Hook passes through, so in a boss fight it still catches plates and TNT. It lifts no more than the hook does. |
 | Boomerang Line |  | planned | passive | 1 | The hook flies 30% faster in a big loop back toward the surface, grabbing as it goes (up to 2 items of any size), then snaps straight home | L2+ | Needs: curved hook path (angle drifts over the throw, then a return arc) and a grab on the return leg. Balance: ~1.25x; the curve makes aiming harder, which is the cost. Was live (simulated: 1.28x), set aside after playtests: you can't tell whether it will curl left or right, and it can't reach some of the ground. It still works in the game: before it goes live again it needs a clear direction and a way to every item. |
 | Forked Line |  | planned | passive | 1 | At full reach the hook splits into two prongs that sweep 40° outward and come back together | L3+ | Needs: two tips after the split; each grabs one item. Balance: misses become near-hits; ~1.2x. |
 | Pinball Claw | B | live | passive | 1 | The hook bounces off TNT barrels (setting them off) and snakes, up to 3 times per throw, and every bounce aims it at the nearest treasure | L3+ | Reflects the throw off the obstacle's surface. Rocks used to bounce it too; playtest: they shouldn't, so now they're grabbed as usual (as are a boss's plates and stones: bouncing off those made bosses unbeatable). Barrels blow up when bumped: without TNT the Rock Snake was nearly unbeatable with this claw. Live. |
@@ -71,6 +71,7 @@ Ideas that change how the game plays, not just its numbers.
 | Lucky Strike | A | live | passive | 3 | Critical hit chance +10% |  | 和红宝石、Lucky Charm 叠加 |
 | Overtime | A | live | passive | 3 | Every level lasts 5 seconds longer |  | 从下一关开始生效 |
 | Midas Touch | A | live | passive | 3 | All items are worth 10% more |  | 先乘价值加成，再算暴击和 Gold Rush |
+| Steady Hands | B | live | passive | 2 | The hook swings 15% slower through the middle, so it's easier to aim |  | The swing gets more even first, which costs no time (it makes up for it at the ends); only what that can't do makes it slower altogether. A hook that is simply slower earns less: the wait costs more than the better aim brings in, which is also why there is no level 3. |
 | Demolition Expert | B | live | passive | 1 | Explosions are 25% bigger, and every rock they destroy pays its value |  | Balance: rocks pay $20 to $150, so TNT next to a boulder is a payday. Live (the simulator does not model it). |
 | Interest | A | live | passive | 2 | At the end of every level you pass, earn 5% interest on your money (on up to $8,000) |  | Balance: at most $400 a level per stack. Live (the simulator does not model it). |
 | Dynamite | B | live | active, 1/level | 3 | Blow up whatever the hook is carrying and reel back at full speed |  | 经典炸药：抓到石头后用来丢掉。每关可用次数 = charges × 层数 |
@@ -89,7 +90,7 @@ Ideas that change how the game plays, not just its numbers.
 | Gambler's Coin | A | live | passive | 1 | A coin is flipped for everything you bring back: heads pays 50% more, tails 30% less |  | +10% on average. The flip is seeded per item. |
 | Sandstone | A | live | passive | 1 | Rocks are a quarter smaller and only half as heavy, and still worth the same |  | Applied when a level starts; a boss's stones stay as they are. Fewer blocked shots, quicker rocks, and boulders that can be lifted sooner. |
 | Pack Mule | A | live | passive | 1 | A mule helps at the winch: the first 3 heavy loads of every level come up at full speed |  | Heavy: more than 5 of weight on the hook when it turns around. Twice as many loads for a Beastmaster. |
-| Handbrake | B | live | active, 2/level | 2 | Slow the swing to a crawl for 4 seconds, to line up the perfect shot |  | Ends when you throw. |
+| Handbrake | B | live | active, 2/level | 2 | Slow the swing to a crawl until your next throw, to line up the perfect shot |  | Lasts until you throw, however long you take. |
 | Smelter | S | live | active, 2/level | 2 | Smelt the rocks on your hook: they turn into gold of the same weight |  | Balance: a large rock becomes worth $360, a boulder $800 (needs Heavy Duty). A targeted, temporary Midas Claw. |
 | Pickaxe Throw | B | live | active, 2/level | 2 | Throw your pickaxe where the hook points: it smashes the first rock it hits and knocks a small nugget loose |  | The frontend finds the rock, the backend checks it is one. Balance: clears a path; Bore Drill lite. |
 | Special Delivery | A | live | active, 1/level | 2 | Toss 3 powder kegs next to the biggest rocks. Your hook flies through the blast, and each rock it breaks leaves gold: the bigger, the more |  | Counts toward Demolitionist, which makes the blasts bigger and adds 2 nuggets to each; Demolition Expert pays for the rocks on top. Unlike a TNT barrel, a keg doesn't stop the hook: aim through it at the treasure behind the rocks. In a boss fight 2 kegs land next to the boss. |
@@ -260,7 +261,6 @@ Ideas that change how the game plays, not just its numbers.
 
 | Name | Grade | Status | Kind | Max | Effect | Offer | Notes |
 |---|---|---|---|---|---|---|---|
-| Steady Hands |  | planned | passive | 2 | The hook swings 15% slower, making it easier to aim |  | 需要新效果：swing_speed_mult（摆动速度） |
 | Rock Collector |  | planned | passive | 1 | Rocks are worth 3x as much |  | 需要新效果：按物品类别加价值（category = rock） |
 | Gem Expert |  | planned | passive | 2 | Diamonds and rubies are worth 50% more |  | 需要新效果：按物品类别加价值（category = gem） |
 | Ruby Resonance |  | planned | passive | 1 | Each ruby raises crit chance by 8% instead of 5% |  | 需要新效果：修改红宝石的 crit_bonus |

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { Hook, type Grabbable } from "../src/entities/Hook";
-import { applyModifiers, DEFAULT_HOOK_PARAMS, levelHook, type HookParams } from "../src/game/hookParams";
+import { applyModifiers, DEFAULT_HOOK_PARAMS, harpoonShot, levelHook, steadySwing, type HookParams } from "../src/game/hookParams";
 import type { HookModifiers } from "../src/game/types";
 
 type Item = Grabbable & { name: string };
@@ -172,6 +172,7 @@ describe("Hook upgrades", () => {
       reach: 28,
       aim_line: 1,
       squirm: 0.5,
+      steady: 0,
       empty_reel: 2,
     });
     expect([params.lodestoneRadius, params.magnetAll, params.reach, params.aimLine]).toEqual([40, true, 28, true]);
@@ -238,6 +239,95 @@ describe("Hooks with help", () => {
     braked.swingPace = 0.25;
     for (const hook of [free, braked]) hook.update(0.1, []);
     expect((braked.angle - from) / (free.angle - from)).toBeCloseTo(0.25, 1);
+  });
+});
+
+describe("Steady Hands", () => {
+  const { maxAngle, swingSpeed } = DEFAULT_HOOK_PARAMS;
+  /** The hook with this many levels of it: how fast it passes the middle (1 = as usual), how long a swing takes (1 = as usual), and how far it goes. */
+  const swing = (levels: number) => {
+    const calm = steadySwing(levels * 0.15);
+    const hook = makeHook({ evenness: calm.evenness, swingSpeed: swingSpeed * calm.beat });
+    const dt = 1 / 960;
+    const angles = Array.from({ length: 960 * 8 }, () => (hook.update(dt, []), hook.angle));
+    const crossings = angles.flatMap((a, i) => (i > 0 && angles[i - 1] < 0 && a >= 0 ? [i] : []));
+    return { middle: angles[0] / dt / (maxAngle * swingSpeed), beat: ((crossings[1] - crossings[0]) * dt * swingSpeed) / (2 * Math.PI), far: Math.max(...angles) / maxAngle };
+  };
+
+  it.each([[1, 0.85], [2, 0.7]])("level %i: slower through the middle, as far to the sides as ever", (levels, middle) => {
+    const it = swing(levels);
+    expect(it.middle).toBeCloseTo(middle, 2);
+    expect(it.far).toBeCloseTo(1, 3);
+  });
+
+  it("costs no waiting: a swing takes as long as ever (45% slower would have to make it longer)", () => {
+    expect(swing(1).beat).toBeCloseTo(1, 2);
+    expect(swing(2).beat).toBeLessThan(1.03);
+    expect(swing(3).beat).toBeGreaterThan(1.2);
+  });
+
+  it("without it the swing is what it always was", () => {
+    expect(steadySwing(0)).toEqual({ evenness: 0, beat: 1 });
+  });
+});
+
+describe("Harpoon Gun", () => {
+  const shot = (over: Partial<HookParams> = {}) => harpoonShot({ ...DEFAULT_HOOK_PARAMS, ...over });
+  const rock = (name: string, x: number, y: number, extra: Partial<Item> = {}) => item(name, x, y, 6, 25, { drillable: true, solid: false, phased: true, homingTarget: false, ...extra });
+  /** Aims the hook and shoots. */
+  const shoot = (angle: number, items: Item[], params = shot()) => {
+    const hook = makeHook(params);
+    hook.point(angle);
+    return { hook, ...fireAndDeliver(hook, items) };
+  };
+
+  it("stops the swing and points where it's told, but no further than the hook swings", () => {
+    const hook = makeHook();
+    hook.update(0.3, []);
+    hook.point(0.4);
+    hook.update(2, []);
+    expect(hook.angle).toBe(0.4);
+    hook.point(-3);
+    expect(hook.angle).toBe(-DEFAULT_HOOK_PARAMS.maxAngle);
+  });
+
+  it.each([0, 0.55])("the swing goes on from where it points (squirm %f)", (squirm) => {
+    for (const angle of [-1.1, -0.3, 0, 0.7, 1.2]) {
+      const hook = makeHook({ squirm });
+      hook.update(0.9, []);
+      hook.point(angle);
+      hook.letSwing();
+      hook.update(1 / 480, []);
+      expect(Math.abs(hook.angle - angle)).toBeLessThan(0.03);
+      const before = hook.angle;
+      hook.update(0.4, []);
+      expect(hook.angle).not.toBeCloseTo(before, 2);
+    }
+  });
+
+  it("flies through rocks to what's behind them, at twice the speed", () => {
+    const items = () => [rock("rock", 480, 250), item("gold", 480, 420, 2)];
+    expect(shoot(0, items()).delivered.map((i) => i.name)).toEqual(["gold"]);
+    expect(shoot(0, items(), DEFAULT_HOOK_PARAMS).delivered.map((i) => i.name)).toEqual(["rock"]);
+    expect(shot().shootSpeed).toBe(DEFAULT_HOOK_PARAMS.shootSpeed * 2);
+    expect(shot({ shootSpeed: 3000 }).shootSpeed).toBe(3000);
+  });
+
+  it("still catches what a boss is made of", () => {
+    expect(shoot(0, [rock("plate", 480, 250, { solid: true, phased: false })]).delivered.map((i) => i.name)).toEqual(["plate"]);
+  });
+
+  it("flies dead straight, whatever the hook does otherwise", () => {
+    const wild = shot({ wave: 1, homing: 1, gravity: 1, curveRadius: 300 });
+    const lure = item("diamond", 600, 300, 1);
+    const hook = makeHook(wild);
+    hook.point(0);
+    for (const { x } of hook.previewPath([lure])) expect(x).toBeCloseTo(480, 6);
+  });
+
+  it("lifts no more than the hook does", () => {
+    const { delivered } = shoot(0, [item("giant", 480, 300, 99)]);
+    expect(delivered).toEqual([]);
   });
 });
 

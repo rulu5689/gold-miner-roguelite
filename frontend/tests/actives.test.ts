@@ -20,7 +20,7 @@ describe("canUseActive", () => {
     expect(canUseActive("smelt_carried", "reeling", 2, 0)).toBe(false);
   });
 
-  it.each(["smash_rock", "thunderbolt", "slow_swing"] as const)("%s is aimed with the swinging hook", (action) => {
+  it.each(["smash_rock", "thunderbolt", "slow_swing", "harpoon"] as const)("%s is aimed with the swinging hook", (action) => {
     expect(canUseActive(action, "swinging", 0)).toBe(true);
     expect(canUseActive(action, "shooting", 0)).toBe(false);
   });
@@ -28,7 +28,12 @@ describe("canUseActive", () => {
   it("in a photo finish only what helps the hook home still works", () => {
     const usable = (["add_time", "boost_reel", "value_boost", "smelt_carried", "destroy_carried", "explode_at_hook"] as const).filter((a) => canUseActive(a, "reeling", 2, 1, true));
     expect(usable).toEqual(["boost_reel", "value_boost", "smelt_carried"]);
-    for (const action of ["smash_rock", "thunderbolt", "slow_swing"] as const) expect(canUseActive(action, "swinging", 0, 0, true)).toBe(false);
+    for (const action of ["smash_rock", "thunderbolt", "slow_swing", "harpoon"] as const) expect(canUseActive(action, "swinging", 0, 0, true)).toBe(false);
+  });
+
+  it.each(["slow_swing", "harpoon"] as const)("%s lasts until the next throw: no second use before that", (action) => {
+    expect(canUseActive(action, "swinging", 0, 0, false, true)).toBe(false);
+    expect(canUseActive(action, "swinging", 0, 0, false, false)).toBe(true);
   });
 
   it("the others work any time", () => {

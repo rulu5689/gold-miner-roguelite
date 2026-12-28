@@ -17,6 +17,8 @@ const GULP_SECONDS = 0.9;
 export interface HookLook {
   /** Hook form, or null for the plain claw. */
   form: string | null;
+  /** Harpoon Gun: loaded and being aimed, or on its way. */
+  harpoon: "ready" | "out" | null;
   /** 0 = no magnet, 1 = magnetic hook, 2 = Magnetron. */
   magnet: 0 | 1 | 2;
   /** Black Hole: how far it pulls, while it's pulling. */
@@ -75,8 +77,9 @@ export class HookView {
     this.gulp = Math.max(0, this.gulp - dt / GULP_SECONDS);
     this.loose += ((pose.aiming ? 1 : 0) - this.loose) * Math.min(1, dt * 12);
     for (const pool of [this.rope, this.light, this.head]) pool.begin();
-    const { form } = look;
-    if (form === "sandworm") this.sandworm(pose);
+    const form = look.form;
+    if (look.harpoon && (!form || form === "midas_claw")) this.lay(["ironLink", "ironLinkSide"], pose.path, 34, undefined, this.pluck);
+    else if (form === "sandworm") this.sandworm(pose);
     else if (form === "kraken") this.kraken(pose, lashes);
     else if (form === "bore_drill") this.drill(pose);
     else if (form === "black_hole") this.blackHole(pose, look.pull);
@@ -84,6 +87,7 @@ export class HookView {
     else if (form === "midas_claw") this.claw(pose, ["goldLink", "goldLinkSide"], "goldHub", "goldProng", "goldProng", "goldProngBack");
     else if (look.magnet > 0) this.claw(pose, ["rope"], look.magnet === 2 ? "coreHub" : "magnetHub", "southProng", "northProng", "prongBack", look.magnet === 2 ? 1.12 : 1);
     else this.claw(pose, ["rope"], "hub", "prong", "prong", "prongBack");
+    if (look.harpoon) this.harpoon(pose);
     if (form === "midas_claw") this.glitter(pose);
     this.pebbles(dt, pose, look);
     for (const pool of [this.rope, this.light, this.head]) pool.end();
@@ -115,6 +119,14 @@ export class HookView {
     this.part(right, h.tipX, h.tipY, facing - open, scale);
     this.part(left, h.tipX, h.tipY, facing + open, scale, true);
     this.part(hub, h.tipX, h.tipY, facing, scale);
+  }
+
+  /** The harpoon on its chain (a hook form carries it in front), and the gun that shoots it, still smoking when it's off. */
+  private harpoon(h: HookPose): void {
+    const [from] = h.path;
+    const aim = h.aiming ? h.angle : Math.atan2((h.path[1] ?? from).x - from.x, (h.path[1] ?? from).y - from.y);
+    this.part("harpoon", h.tipX, h.tipY, -h.angle, 1 + 0.12 * this.snap);
+    this.part("harpoonGun", from.x, from.y, -aim);
   }
 
   /** Pebbles race round the hook, each with a streak behind it. */

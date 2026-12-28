@@ -28,6 +28,8 @@ export interface SavedRun {
   mule_loads: number;
   /** Momentum: throws in a row that brought something back. */
   streak: number;
+  /** Handbrake, Harpoon Gun: used, and waiting for the next throw. */
+  primed: boolean;
   level_tally: TallyData;
   run_tally: TallyData;
   /** ms since epoch. */
@@ -54,6 +56,7 @@ export function parseSavedRun(raw: unknown): SavedRun | null {
     salted: raw.salted === true,
     mule_loads: number("mule_loads"),
     streak: number("streak"),
+    primed: raw.primed === true,
     level_tally: tally(raw.level_tally),
     run_tally: tally(raw.run_tally),
     saved_at: number("saved_at"),

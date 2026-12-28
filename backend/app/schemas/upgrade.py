@@ -116,6 +116,8 @@ class Effects(BaseModel):
     aim_line: float = 0
     #: Sandworm, Kraken: the hook squirms while you aim (0 = a steady swing, 1 = a wild one).
     squirm: float = 0
+    #: Steady Hands: how much slower the hook swings through the middle (0.15 = 15%).
+    steady: float = 0
     #: Safety Net: a hook with nothing on it comes back this much faster (2 = three times as fast).
     empty_reel: float = 0
     # Run effects
@@ -416,5 +418,7 @@ class HookModifiers(BaseModel):
     aim_line: float = 0
     #: Sandworm, Kraken: the hook squirms while you aim (0 = a steady swing, 1 = a wild one).
     squirm: float = 0
+    #: Steady Hands: how much slower the hook swings through the middle (0.15 = 15%).
+    steady: float = 0
     #: Safety Net: a hook with nothing on it comes back this much faster (2 = three times as fast).
     empty_reel: float = 0

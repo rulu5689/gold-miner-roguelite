@@ -799,8 +799,8 @@ def use_active(
             if run.boss is None:
                 moved = _lift(run, lambda: ground.quake(run.items, content.minerals_by_id, params["rise"], params["sink"]))
                 result.moved = {item.id: (item.x, item.y) for item in moved}
-        case "add_time" | "boost_reel" | "slow_swing":
-            pass  # The clock, the reel and the swing live in the frontend; the backend only counts the use.
+        case "add_time" | "boost_reel" | "slow_swing" | "harpoon":
+            pass  # The clock and the hook live in the frontend; the backend only counts the use.
         case _:
             raise GameRuleError(f"Action {enhancement.action} is not implemented")
 

@@ -61,6 +61,8 @@ export interface HookParams {
   aimLine: boolean;
   /** Sandworm, Kraken: how much the hook squirms while you aim (0 = a steady swing, 1 = a wild one). */
   squirm: number;
+  /** Steady Hands: how even the swing is, 0 = it rushes through the middle and lingers at the ends, 1 = the same speed all the way. A swing takes as long either way. */
+  evenness: number;
   /** Safety Net: with nothing on it, the hook comes back this much faster (2 = three times as fast). */
   emptyReel: number;
 }
@@ -95,6 +97,7 @@ export const DEFAULT_HOOK_PARAMS: Readonly<HookParams> = {
   reach: 0,
   aimLine: false,
   squirm: 0,
+  evenness: 0,
   emptyReel: 0,
 };
 
@@ -114,8 +117,38 @@ export function levelHook(mods: HookModifiers, boss: boolean): HookParams {
   return boss ? { ...params, wave: Math.min(params.wave, BOSS_WAVE), squirm: Math.min(params.squirm, BOSS_SQUIRM) } : params;
 }
 
+/** The most even a swing gets: beyond this it turns around too abruptly at the ends. */
+const MOST_EVEN = 0.985;
+
+/**
+ * Steady Hands: how to swing slower through the middle by this share (0.15 = 15%). First the swing gets more even, which
+ * costs no time: it makes up for it at the ends, where it dawdles anyway. Only what that can't do comes off the beat (a
+ * hook that is simply slower keeps you waiting longer than the better aim is worth).
+ */
+export function steadySwing(slower: number): { evenness: number; beat: number } {
+  const through = 1 - Math.min(0.9, Math.max(0, slower));
+  const middle = (evenness: number) => (evenness > 0 ? evenness / Math.asin(evenness) : 1);
+  if (through <= middle(MOST_EVEN)) return { evenness: MOST_EVEN, beat: through / middle(MOST_EVEN) };
+  let [low, high] = [0, MOST_EVEN];
+  for (let i = 0; i < 30; i++) {
+    const half = (low + high) / 2;
+    if (middle(half) > through) low = half;
+    else high = half;
+  }
+  return { evenness: low, beat: 1 };
+}
+
+/** Harpoon Gun: how fast its shot flies, px/s (a hook that's faster than that stays as fast as it is). */
+const HARPOON_SPEED = DEFAULT_HOOK_PARAMS.shootSpeed * 2;
+
+/** Harpoon Gun: one shot flies fast and dead straight, through whatever a Phase Hook goes through. It lifts and carries what the hook does. */
+export function harpoonShot(params: Readonly<HookParams>): HookParams {
+  return { ...params, shootSpeed: Math.max(params.shootSpeed, HARPOON_SPEED), phase: true, curveRadius: 0, wave: 0, homing: 0, gravity: 0, aimLine: true };
+}
+
 /** Applies the backend's upgrade modifiers to the base hook numbers. */
 export function applyModifiers(base: Readonly<HookParams>, mods: HookModifiers): HookParams {
+  const calm = steadySwing(mods.steady ?? 0);
   return {
     ...base,
     reelSpeed: base.reelSpeed * mods.reel_speed_mult,
@@ -144,6 +177,8 @@ export function applyModifiers(base: Readonly<HookParams>, mods: HookModifiers):
     reach: mods.reach ?? 0,
     aimLine: (mods.aim_line ?? 0) > 0,
     squirm: mods.squirm ?? 0,
+    evenness: calm.evenness,
+    swingSpeed: base.swingSpeed * calm.beat,
     emptyReel: mods.empty_reel ?? 0,
   };
 }

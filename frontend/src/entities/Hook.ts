@@ -23,6 +23,8 @@ export interface Grabbable {
   bursts?: boolean;
   /** Obstacles (rocks, barrels, snakes): Phase Hook passes through them, Pinball Claw bounces off all but rocks. */
   solid: boolean;
+  /** What a Phase Hook or a harpoon goes through, if that isn't simply what's `solid` (a boss's plates are solid, but can always be caught). */
+  phased?: boolean;
   /** Gold of any size: Magnetron's magnet pulls it, up to MAGNET_ALL_MAX_WEIGHT. */
   metal?: boolean;
 }
@@ -99,6 +101,11 @@ const SQUIRM_SURGES = [
   { size: 0.45, pace: 4.7 },
   { size: 0.2, pace: 8.3 },
 ];
+/** Steady Hands: a swing (-1..1) that is slower through the middle and quicker at the ends, at the same beat. */
+function evened(swing: number, evenness: number): number {
+  return evenness > 0 ? Math.asin(evenness * swing) / Math.asin(evenness) : swing;
+}
+
 /** Longest flight before the hook gives up and reels in. */
 const MAX_FLIGHT = 4000;
 
@@ -126,6 +133,8 @@ export class Hook<T extends Grabbable> {
   reelBoost = 1;
   /** How fast the swing goes, 1 = as usual (Handbrake). */
   swingPace = 1;
+  /** Harpoon Gun: the swing stands still and the hook points where `point` tells it to, until `letSwing`. */
+  private held = false;
   /** Someone else is doing the lifting on this throw: what's on the hook weighs nothing (Pack Mule). */
   hauled = false;
   /** Items the magnet stuck to the hook: they ride along and don't use up capacity. */
@@ -237,10 +246,31 @@ export class Hook<T extends Grabbable> {
 
   /** Where the swing will be in this many seconds. */
   angleIn(seconds: number): number {
-    const { maxAngle, swingSpeed, squirm } = this.params;
+    const { maxAngle, swingSpeed, squirm, evenness } = this.params;
     const t = this.swingTime + seconds;
     const surges = SQUIRM_SURGES.reduce((sum, { size, pace }) => sum + (size / pace) * Math.sin(pace * t), 0);
-    return maxAngle * Math.sin(swingSpeed * (t + squirm * (SQUIRM_HURRY * t + surges)));
+    return maxAngle * evened(Math.sin(swingSpeed * (t + squirm * (SQUIRM_HURRY * t + surges))), evenness);
+  }
+
+  /** Harpoon Gun: stop the swing and point this way (as far to the side as the hook swings). */
+  point(angle: number): void {
+    if (this.state !== "swinging") return;
+    const { maxAngle } = this.params;
+    this.held = true;
+    this.angle = Math.max(-maxAngle, Math.min(maxAngle, angle));
+  }
+
+  /** The swing goes on, from where the hook points now. */
+  letSwing(): void {
+    if (!this.held) return;
+    this.held = false;
+    const beat = (2 * Math.PI) / this.params.swingSpeed;
+    let [best, off] = [0, Infinity];
+    for (let t = 0; t < beat; t += beat / 720) {
+      const d = Math.abs(this.angleIn(t) - this.angle);
+      if (d < off) [best, off] = [t, d];
+    }
+    this.swingTime += best;
   }
 
   /** Fire the hook. Only works while swinging. Returns whether it fired. */
@@ -343,6 +373,7 @@ export class Hook<T extends Grabbable> {
     this.ring += ((wide ? this.openRing : ORBIT_TUCKED) - this.ring) * Math.min(1, dt * ORBIT_OPENS);
     switch (this.state) {
       case "swinging":
+        if (this.held) break;
         this.swingTime += dt * this.swingPace;
         this.angle = this.angleIn(0);
         break;
@@ -411,7 +442,7 @@ export class Hook<T extends Grabbable> {
       items,
       BOUNCE_SEEK_CONE,
       BOUNCE_SEEK_RANGE,
-      (i) => i.homingTarget && !(this.params.phase && i.solid),
+      (i) => i.homingTarget && !this.passesThrough(i),
       (i) => -Math.hypot(i.x - this.pos.x, i.y - this.pos.y),
     );
     if (target) this.course = Math.atan2(target.x - this.pos.x, target.y - this.pos.y);
@@ -478,7 +509,7 @@ export class Hook<T extends Grabbable> {
   private checkGrabs(items: readonly T[], events: HookEvents<T>): void {
     const p = this.params;
     const free = (item: T) => !this.carried.includes(item) && !events.drilled.includes(item) && !events.bumped.includes(item);
-    const ghosted = (item: T) => p.phase && item.solid;
+    const ghosted = (item: T) => this.passesThrough(item);
     // (Math.sqrt: twice as fast as Math.hypot, and the balance simulator asks millions of times)
     const distance = (item: T, from: Point = this.pos) => Math.sqrt((item.x - from.x) ** 2 + (item.y - from.y) ** 2) - item.radius;
 
@@ -592,12 +623,17 @@ export class Hook<T extends Grabbable> {
     }
   }
 
+  /** Phase Hook, and a shot from the Harpoon Gun. */
+  private passesThrough(item: T): boolean {
+    return this.params.phase && (item.phased ?? item.solid ?? false);
+  }
+
   private nearestFree(items: readonly T[], radius: number, events: HookEvents<T>): T | null {
     let best: T | null = null;
     let bestD = Infinity;
     for (const item of items) {
       if (this.carried.includes(item) || events.grabbed.includes(item) || events.drilled.includes(item)) continue;
-      if (this.params.phase && item.solid) continue;
+      if (this.passesThrough(item)) continue;
       if (item.weight > this.params.maxLiftWeight) continue;
       const d = Math.hypot(item.x - this.pos.x, item.y - this.pos.y) - item.radius;
       if (d <= radius && d < bestD) {

@@ -32,6 +32,8 @@ export const HEADS = {
   northProng: { size: 44, py: 0.2 },
   southProng: { size: 44, py: 0.2 },
   coreHub: { size: 44, py: 0.5 },
+  harpoon: { size: 84, py: 0.58 },
+  harpoonGun: { size: 72, py: 0.3 },
   drillBit0: { size: 48, py: 0.62 },
   drillBit1: { size: 48, py: 0.62 },
   drillBit2: { size: 48, py: 0.62 },
@@ -276,6 +278,50 @@ function drillBit(ctx: Ctx, phase: number): void {
   ctx.restore();
 }
 
+/** A whaler's harpoon: a wooden shaft bound with cord, and a barbed steel head. */
+function harpoon(ctx: Ctx): void {
+  const shaft = new Path2D("M-2.8 -40 H2.8 V6 H-2.8 Z");
+  outlined(ctx, shaft, ramp(ctx, -3, 0, 3, 0, "#e0b070", "#b87a3c", "#8a5526", "#5f3716"), 2.4);
+  ctx.strokeStyle = "#f3e2bd";
+  ctx.lineWidth = 1.5;
+  for (const y of [-34, -31, -28, -6, -3, 0]) {
+    ctx.beginPath();
+    ctx.moveTo(-2.8, y + 1);
+    ctx.lineTo(2.8, y - 1);
+    ctx.stroke();
+  }
+  const socket = new Path2D("M-4.4 2 H4.4 L3.2 13 H-3.2 Z");
+  outlined(ctx, socket, ramp(ctx, -4, 0, 4, 0, GOLDEN[0], GOLDEN[1], GOLDEN[2], GOLDEN[3]), 2.2);
+  const head = new Path2D("M0 33 L10.5 13.5 L14.5 5 L4 11 H-4 L-14.5 5 L-10.5 13.5 Z");
+  outlined(ctx, head, ramp(ctx, -12, 6, 12, 24, STEEL[0], STEEL[1], STEEL[2], STEEL[3]), 2.6);
+  ctx.save();
+  ctx.clip(head);
+  ctx.fillStyle = "rgba(20,28,34,0.35)"; // the far side of the ridge
+  ctx.fillRect(0, 0, 20, 36);
+  ctx.restore();
+  ctx.strokeStyle = "rgba(255,255,255,0.85)";
+  ctx.lineWidth = 1.3;
+  ctx.lineCap = "round";
+  ctx.beginPath();
+  ctx.moveTo(-1.8, 27);
+  ctx.lineTo(-9.4, 13);
+  ctx.stroke();
+}
+
+/** The gun it's shot from, mounted on the winch: a stubby brass barrel, muzzle down. */
+function harpoonGun(ctx: Ctx): void {
+  const barrel = new Path2D("M-9 -14 Q-9 -19 0 -19 Q9 -19 9 -14 L7.4 26 H-7.4 Z");
+  outlined(ctx, barrel, ramp(ctx, -9, 0, 9, 0, "#8a5204", "#ffe48a", "#d9940f", "#7a4703"), 2.8);
+  for (const [y, w] of [[-8, 9.6], [8, 9]] as const) {
+    const band = new Path2D();
+    band.roundRect(-w, y, w * 2, 5, 1.6);
+    outlined(ctx, band, ramp(ctx, -w, 0, w, 0, STEEL[3], STEEL[0], STEEL[1], STEEL[3]), 2);
+  }
+  const muzzle = new Path2D();
+  muzzle.roundRect(-10.5, 24, 21, 7, 2.4);
+  outlined(ctx, muzzle, ramp(ctx, -10, 0, 10, 0, "#8a5204", "#ffe48a", "#d9940f", "#7a4703"), 2.6);
+}
+
 function drillMotor(ctx: Ctx): void {
   const body = new Path2D();
   body.roundRect(-9, -28, 18, 13, 3);
@@ -514,6 +560,8 @@ export const HEAD_ART: Record<Head, (ctx: Ctx) => void> = {
   drillBit1: (ctx) => drillBit(ctx, 0.25),
   drillBit2: (ctx) => drillBit(ctx, 0.5),
   drillBit3: (ctx) => drillBit(ctx, 0.75),
+  harpoon,
+  harpoonGun,
   drillMotor,
   krakenTip,
   wormHead,

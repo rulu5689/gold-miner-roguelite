@@ -138,6 +138,22 @@ class Sound {
     this.tone(320, 0.12, { type: "triangle", gain: 0.06, to: 520 });
   }
 
+  /** Harpoon Gun: it slides in and locks. */
+  loadHarpoon(): void {
+    this.noise(0.16, { freq: 1500, to: 3400, q: 3, gain: 0.12, attack: 0.03 });
+    this.tone(190, 0.09, { type: "square", gain: 0.14, to: 120, at: 0.15, filter: 1400 });
+    this.noise(0.05, { freq: 3200, q: 5, gain: 0.2, at: 0.15 });
+    this.tone(1250, 0.14, { type: "triangle", gain: 0.06, to: 1180, at: 0.16 });
+  }
+
+  /** ... and off it goes: a dull crack, and the steel sings on its way. */
+  shootHarpoon(): void {
+    this.noise(0.12, { type: "lowpass", freq: 2600, to: 300, q: 0.7, gain: 0.5 });
+    this.tone(150, 0.2, { type: "triangle", gain: 0.32, to: 46 });
+    this.noise(0.34, { freq: 1800, to: 5200, q: 2.4, gain: 0.13, at: 0.02, attack: 0.03 });
+    this.tone(2100, 0.42, { type: "sine", gain: 0.035, to: 2600, at: 0.03, attack: 0.02 });
+  }
+
   /** One click of the winch while reeling; heavier loads click lower and louder. */
   reelTick(strain: number): void {
     this.noise(0.03, { freq: 2600 - 1500 * strain, q: 6, gain: 0.05 + 0.06 * strain });

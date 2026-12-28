@@ -7,7 +7,7 @@ up gold and gems, dodge rocks and TNT, and build a run out of upgrades and trink
 the backend app name); check a name's availability before publishing. The repository and folder
 keep their original name.*
 
-**Status: playable.** Four bosses (levels 5, 10, 15 and 20), 75 enhancements, 28 trinkets, 7 transformations, 45 achievements.
+**Status: playable.** Four bosses (levels 5, 10, 15 and 20), 77 enhancements, 28 trinkets, 7 transformations, 45 achievements.
 
 ## How to play
 
@@ -42,6 +42,7 @@ After each level you pick 1 of 3 (1 of 4 with the Pact of Echoes) from all **liv
 | Lucky Strike | Critical hit chance +10% | 3 |
 | Overtime | Every level lasts 5 seconds longer | 3 |
 | Midas Touch | All items worth 10% more | 3 |
+| Steady Hands | The hook swings 15% slower through the middle, where it rushes past everything. That costs no time: the swing makes up for it at the ends, where it dawdles anyway | 2 |
 | Lead Line | While you aim, a dotted line shows where the throw will go: curves, wall bounces, homing and Gravity Well's pull included | 1 |
 | Demolition Expert | Explosions are 25% bigger, and every rock they destroy pays its value | 1 |
 | Rush Hour | In the last 10 seconds of a level, everything you bring back is worth 50% more | 1 |
@@ -67,7 +68,8 @@ After each level you pick 1 of 3 (1 of 4 with the Pact of Echoes) from all **liv
 | Detonator | Explosion at the hook tip destroys rocks within 100 px (including a rock on the hook) | 1 | 2 | While the hook is out |
 | Special Delivery | Three powder kegs land next to the biggest rocks. The hook flies straight through them and their blast (110 px), and every loose rock they break leaves gold: the bigger the rock, the more. In a boss fight two land beside the boss | 1 | 2 | Any time (not without rocks) |
 | Seismograph | An earthquake: treasure rises 120 px toward the surface and rocks sink 60 px, as far as there's room. In a boss fight nothing moves; the boss can't find its feet for 5 seconds | 1 | 2 | Any time |
-| Handbrake | The swing slows to a crawl (a quarter of its speed) for 4 seconds, or until you throw | 2 | 2 | While the hook swings |
+| Handbrake | The swing slows to a crawl (a quarter of its speed) until you throw, however long you take | 2 | 2 | While the hook swings |
+| Harpoon Gun | Loads a harpoon and stops the swing: aim with the mouse and click, slide a finger and let go, or use ← → and SPACE. It flies twice as fast as the hook and dead straight, passes through rocks, barrels and snakes, and lifts what the hook lifts. A line of dots ends at what it would hit (a red sight: too heavy). It stays loaded until you shoot, but the clock keeps running. In a boss fight it catches the boss's plates and TNT, like the Phase Hook | 2 | 1 | While the hook swings |
 
 **Hook forms** (passives that transform the hook; one per run, and most of them graded SS or S, so they are rare; see [Grades](#grades))
 
@@ -190,10 +192,10 @@ Every enhancement and trinket has a grade for how much it helps a run: **SS**, *
 
 | Grade | Enhancements, strongest first | Chance per card | One or more among 3 cards |
 |---|---|---|---|
-| **SS** | Bore Drill, Phoenix, Black Hole, Phase Hook, Midas Claw, Gravity Well, Lead Line | 5% | 14% |
+| **SS** | Bore Drill, Phoenix, Black Hole, Harpoon Gun, Phase Hook, Midas Claw, Gravity Well, Lead Line | 5% | 14% |
 | **S** | Lucky Seven, Sandworm, Orbiting Pebbles, Storm Cloud, Thunderbolt, Precision, Time Freeze, Smelter, Mimic Pup, Ricochet Hook, Family Heirloom, Hourglass Sand, Leech Line, Seismograph, Mole Companion | 14% | 36% |
 | **A** | Static Charge, Kraken Tentacle, Gambler's Coin, Greedy Gut, Sandstone, Heavy Duty, Gem Spark, Dynamo, Gold Rush, Magnetic Hook, Chain Hook, Serpentine Line, Interest, Mixed Bag, Deep Diver, Double Hook, Special Delivery, Lucky Strike, Midas Touch, Quick Reel, Overtime, Scrap Baron, Momentum, Mole Sapper, Pack Mule, Alchemist's Touch | 31% | 67% |
-| **B** | Pact of Echoes, Rush Hour, Hot Streak, Safety Net, Snake Charmer, Coin Fountain, Prism Claw, Treasure Map, Lodestone Core, Tithe Shrine, Handbrake, Blasting Cap, Pickaxe Throw, Pebble the Golem, Turbo Reel, Magpie, Echo Grab, Bounty Board, Knockout Coin, Pinball Claw, Detonator, Demolition Expert, Crystal Garden, Gold Rain Totem, Crit Cascade, Jackpot Bell, Dynamite | 50% | 88% |
+| **B** | Pact of Echoes, Rush Hour, Hot Streak, Safety Net, Snake Charmer, Coin Fountain, Prism Claw, Treasure Map, Lodestone Core, Tithe Shrine, Handbrake, Steady Hands, Blasting Cap, Pickaxe Throw, Pebble the Golem, Turbo Reel, Magpie, Echo Grab, Bounty Board, Knockout Coin, Pinball Claw, Detonator, Demolition Expert, Crystal Garden, Gold Rain Totem, Crit Cascade, Jackpot Bell, Dynamite | 50% | 88% |
 
 | Grade | Trinkets, strongest first | Chance per trinket |
 |---|---|---|
@@ -214,6 +216,8 @@ Every enhancement and trinket has a grade for how much it helps a run: **SS**, *
 - **Special Delivery and the Seismograph** were measured on 160 maps, with a simple and a planning player. Kegs that end the throw like a TNT barrel earned nothing (+1%): the throw that sets one off is a throw without a catch. With the hook flying through them, and gold left behind, they bring about +7% (and +9% on top of a Demolitionist build). An earthquake of 80 px brings +4%, 100 px +8%, 120 px (this one) +11%; Time Freeze brings +14%.
 - **Mole Sapper**, on 160 maps: pushing 80 px every 8 seconds brings +4%, 120 px (this one) +9%, and 80 px every 4 seconds would bring +13%.
 - **Momentum** was measured on 160 maps: +10% a throw up to twice as fast (this one) brings +8.5%, +7% up to +70% about +5%. If TNT and crystals ended the streak too, it would be +6%.
+- **Harpoon Gun**, on 28 maps with five levels each, two shots a level and about a second to aim each one: aiming alone brings +7%, a shot twice as fast that comes back at full speed +11%, one that passes through rocks +22%, one that does that twice as fast (this one) +23%. Add 8 points for aiming and it's an SS.
+- **Steady Hands**, on 84 maps with five levels each: a hook that simply swings slower *loses* money, because you wait longer for every shot (15% slower: -2%, 30% slower: -8%). Slowing it down only in the middle costs nothing and earns next to nothing by itself (level 1 +0.6%, level 2 +1.5%, ±1.5). It's there to make aiming easier: about 5 points, a B. There's no level 3, because 45% can't be done without making the whole swing longer, and that costs 3% again.
 - **Pact of Echoes** brings no money itself: one more card to choose from is worth about 12% over a whole run if you take it at the start, and 4% if you take it late.
 - **The ten newest at the time** (Safety Net, Mixed Bag, Gambler's Coin, Sandstone, Pack Mule, Handbrake, Magpie, Deep Diver, Skeleton Key, Insurance Policy) were measured on 240 maps, Sandstone and Pack Mule on 480. The Dynamite Belt went from A to B when only one active could be carried: it used to fill up all of them.
 - **What changed:** before, almost everything was equally likely (an SS item came up on 11% of cards from level 4 on, and Rock Hammer was a common trinket). Taking the strongest of three cards every time, the upgrades of a whole run now add up to about 8% less.
@@ -498,6 +502,7 @@ Passive uses `effects`. Active uses `action` (a name such as `add_time`), `param
 | `squirm` | The hook squirms while you aim: 0 = a steady swing, 1 = a wild one | Yes |
 | `rock_value_per_weight` | Rocks pay at least this much per unit of weight | Yes |
 | `no_crit` | 1 = critical hits disabled | Yes |
+| `steady` | The hook swings this much slower through the middle, 0.15 = 15% | Yes |
 | `empty_reel` | An empty hook reels faster, 2 = three times as fast | Yes |
 | `momentum`, `momentum_max` | Reel speed for every throw in a row that brings something back, and the most it can add up to, 0.1 = +10% | Yes |
 | `deep_value` | Value of what lies in the bottom third, 0.3 = +30% | Yes |
@@ -525,7 +530,8 @@ The other keys, with what they do, are in `Effects` (`backend/app/schemas/upgrad
 | `smelt_carried` | `per_weight` | Yes |
 | `smash_rock` | `nuggets`, `disarm` | Yes |
 | `thunderbolt` | – | Yes |
-| `slow_swing` | `mult`, `seconds` | Yes |
+| `slow_swing` | `mult` | Yes |
+| `harpoon` | – | Yes |
 | `deliver_tnt` | `barrels`, `boss_barrels` | Yes |
 | `quake` | `rise`, `sink`, `boss_seconds` | Yes |
 

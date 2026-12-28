@@ -380,6 +380,33 @@ const ENHANCEMENTS: Record<string, Draw> = {
     at(ctx, 9, 9, 1, 0.24, () => at(ctx, -48 * 0.4, -48 * 0.4, 0.4, 0, () => drawFlipCoin(ctx, "tails")));
     at(ctx, -5, -5, 1, -0.12, () => at(ctx, -48 * 0.5, -48 * 0.5, 0.5, 0, () => drawFlipCoin(ctx, "heads")));
   },
+  steady_hands: (ctx) => {
+    // An open hand, perfectly still, over a level with its bubble in the middle
+    shape(ctx, "M-15 20 Q-18 9 -20 0 Q-21 -5 -17 -5 Q-14 -5 -12 1 L-11 3 L-12.5 -16 Q-12.5 -20.5 -9 -20.5 Q-5.8 -20.5 -5.4 -16 L-4.6 -4 L-3.6 -22 Q-3.2 -26 0 -26 Q3.4 -26 3.5 -22 L3.7 -4 L6.4 -19 Q7.2 -23 10.4 -22.4 Q13.4 -21.8 13 -17.6 L11 -1 L14.4 -10 Q16 -13.6 18.8 -12.4 Q21.4 -11.2 20.4 -7.4 L15 11 Q13 17 11 20 Z", ramp(ctx, -18, -20, 16, 20, "#ffe0b8", "#f3b47c", "#c67f4a"), 2.6);
+    stroke(ctx, "M-6 8 Q2 3 9 6", "#a9653a", 1.6);
+    const level = new Path2D();
+    level.roundRect(-26, 15, 52, 12, 3.4);
+    solid(ctx, level, ramp(ctx, 0, 15, 0, 27, "#ffe27a", "#f0a51f", "#a8660a"), 2.6);
+    const tube = new Path2D();
+    tube.roundRect(-13, 17.6, 26, 6.8, 3.2);
+    solid(ctx, tube, ramp(ctx, 0, 17, 0, 25, "#d8ff9a", "#86cc3c"), 1.8);
+    solid(ctx, oval(0, 21, 4, 2.6), "#f7ffe8", 1.1);
+    stroke(ctx, "M-6.6 18 V24 M6.6 18 V24", "#2f4a12", 1.3);
+  },
+  harpoon_gun: (ctx) => {
+    // The harpoon leaves the gun, and there's a rock with a hole where it went through
+    at(ctx, 0, 0, 1, -0.78, () => {
+      const barrel = new Path2D("M-7.6 -31 Q-7.6 -35 0 -35 Q7.6 -35 7.6 -31 L6.6 -14 H-6.6 Z");
+      solid(ctx, barrel, ramp(ctx, -8, 0, 8, 0, "#8a5204", "#ffe48a", "#d9940f", "#7a4703"), 2.6);
+      const muzzle = new Path2D();
+      muzzle.roundRect(-9.4, -16, 18.8, 6, 2.2);
+      solid(ctx, muzzle, ramp(ctx, -9, 0, 9, 0, "#8a5204", "#ffe48a", "#d9940f", "#7a4703"), 2.4);
+      stroke(ctx, "M0 -10 V14", WOOD[1], 4.6, 2.2);
+      shape(ctx, "M0 34 L10 15 L15 6 L4 12 H-4 L-15 6 L-10 15 Z", ramp(ctx, -12, 6, 12, 26, ...STEEL), 2.6);
+      stroke(ctx, "M-1.6 27 L-8.6 14.6", "#ffffff", 1.6);
+      stroke(ctx, "M-13 -7 V4 M13 -7 V4", "#ffe082", 2.4, 1.4);
+    });
+  },
   handbrake: (ctx) => {
     // A brake lever, pulled, and a shoe that bites the wheel
     solid(ctx, oval(9, 9, 17, 17), slant(ctx, 9, 9, 17, STEEL), 2.6);

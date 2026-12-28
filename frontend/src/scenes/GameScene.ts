@@ -34,7 +34,7 @@ import { bestAround, boltPath, isGem, leapFrom, MAX_PULLS, nearestFirst, underCl
 import { ARMS, firstRockInLine, golemArms, type Arm } from "../game/pickaxe";
 import { inBag } from "../game/trinkets";
 import { persist, RequestLine } from "../game/requestLine";
-import { levelHook } from "../game/hookParams";
+import { harpoonShot, levelHook, type HookParams } from "../game/hookParams";
 import { DEEP_Y, GROUND_Y, HOOK_ORIGIN } from "../game/layout";
 import { saveProfile } from "../game/profile";
 import { Momentum } from "../game/momentum";
@@ -71,6 +71,7 @@ type HookItem = FieldItem & {
   brittle: boolean;
   bursts: boolean;
   solid: boolean;
+  phased: boolean;
   metal: boolean;
 };
 
@@ -92,6 +93,10 @@ function moltenColor(k: number): number {
 }
 /** Pack Mule: what weighs more than this altogether is a heavy load. */
 const HEAVY_LOAD = 5;
+/** Harpoon Gun: how fast it turns to where you point (per second), and with the arrow keys (rad/s); closer to the winch than this, px, pointing says nothing. */
+const HARPOON_TURN = 24;
+const HARPOON_KEYS = 0.8;
+const HARPOON_MIN = 26;
 /** Handbrake: how fast the swing slows down and picks up again, per second. */
 const BRAKING = 9;
 /** Mixed Bag pays for this many different kinds in a row (as in the backend). */
@@ -219,9 +224,15 @@ export class GameScene extends Phaser.Scene {
   private active: Upgrade | null = null;
   private activeButton: ActiveButton | null = null;
   private reelBoostLeft = 0;
-  /** Handbrake: seconds left, and how slow it makes the swing. */
-  private brakeLeft = 0;
-  private brakeMult = 1;
+  /** Handbrake, Harpoon Gun: it has been used and waits for the next throw. */
+  private primed = false;
+  /** Harpoon Gun: this throw is its shot. */
+  private harpooning = false;
+  /** ... where it should point, and the finger that aims it (it shoots when the finger lets go). */
+  private harpoonAim = 0;
+  private aimingFinger: number | null = null;
+  private harpoonHint: Phaser.GameObjects.Text | null = null;
+  private arrows?: Record<"LEFT" | "RIGHT", Phaser.Input.Keyboard.Key>;
   /** Pack Mule: heavy loads pulled up on this level. */
   private muleLoads = 0;
   /** Where the hook turned around on this throw. */
@@ -327,8 +338,11 @@ export class GameScene extends Phaser.Scene {
     this.timeLeft = saved ? Math.max(0.05, saved.time_left) : run.time_limit;
     this.ended = false;
     this.reelBoostLeft = 0;
-    this.brakeLeft = 0;
-    this.brakeMult = 1;
+    this.primed = saved?.primed ?? false;
+    this.harpooning = false;
+    this.harpoonAim = 0;
+    this.harpoonHint = null;
+    this.aimingFinger = null;
     this.muleLoads = saved?.mule_loads ?? 0;
     this.turboMult = 1;
     this.hotNext = false;
@@ -408,8 +422,7 @@ export class GameScene extends Phaser.Scene {
     this.golem?.setArms(this.run.boss!.arms_out);
     this.moveRex(0);
 
-    const params = levelHook(this.run.hook, this.run.boss !== null);
-    this.hook = new Hook<HookItem>(HOOK_ORIGIN.x, HOOK_ORIGIN.y, params, { width: GAME_WIDTH, height: GAME_HEIGHT });
+    this.hook = new Hook<HookItem>(HOOK_ORIGIN.x, HOOK_ORIGIN.y, this.hookNow, { width: GAME_WIDTH, height: GAME_HEIGHT });
     this.updateBoss(); // a boss's heart starts covered
     for (const step of paintHooks(this)) void step;
     this.hookView = new HookView(this, HOOK_DEPTH);
@@ -468,22 +481,45 @@ export class GameScene extends Phaser.Scene {
     this.buryIdol();
     this.trackLevelStart();
     this.welcomeNewItems();
+    if (this.harpoonReady) this.explainHarpoon(); // the page was closed with it loaded
 
     // Treasure twinkles now and then
     this.time.addEvent({ delay: 180, loop: true, callback: () => this.twinkle() });
 
     const fire = () => {
-      if (!this.photo && !this.finishing) this.hook.fire();
+      if (this.photo || this.finishing) return;
+      if (this.harpoonReady) this.hook.point(this.harpoonAim); // right there, even if it's still turning
+      this.hook.fire();
     };
     this.input.keyboard?.on("keydown-ESC", () => this.pause());
     this.input.keyboard?.on("keydown-SPACE", fire);
     this.input.keyboard?.on("keydown-DOWN", fire);
+    this.arrows = this.input.keyboard?.addKeys("LEFT,RIGHT") as typeof this.arrows;
     // Pressing a button must not also fire the hook.
-    this.input.on("pointerdown", (_p: Phaser.Input.Pointer, over: Phaser.GameObjects.GameObject[]) => {
-      if (over.length === 0) fire();
+    this.input.on("pointerdown", (p: Phaser.Input.Pointer, over: Phaser.GameObjects.GameObject[]) => {
+      if (over.length > 0) return;
+      if (this.harpoonReady) {
+        this.aimHarpoon(p);
+        if (p.wasTouch) {
+          this.aimingFinger = p.id; // a finger covers what it points at: it can still slide, and shoots when it lets go
+          return;
+        }
+      }
+      fire();
     });
-    // On a phone the thumbs rest beside the picture: that counts too
-    if (TOUCH) this.input.on("pointerdownoutside", fire);
+    this.input.on("pointermove", (p: Phaser.Input.Pointer) => {
+      if (this.harpoonReady && (!p.wasTouch || p.id === this.aimingFinger)) this.aimHarpoon(p);
+    });
+    const letGo = (p: Phaser.Input.Pointer) => {
+      if (p.id !== this.aimingFinger) return;
+      this.aimingFinger = null;
+      if (!this.harpoonReady || p.wasCanceled) return;
+      this.aimHarpoon(p);
+      fire();
+    };
+    this.input.on("pointerup", letGo).on("pointerupoutside", letGo);
+    // On a phone the thumbs rest beside the picture: that counts too (but it's no place to aim at)
+    if (TOUCH) this.input.on("pointerdownoutside", () => !this.harpoonReady && fire());
     this.input.keyboard?.on(`keydown-${ACTIVE_KEY}`, () => this.useActive());
     this.input.keyboard?.on(`keydown-${FINISH_KEY}`, (event: KeyboardEvent) => !event.repeat && this.finishEarly());
 
@@ -528,6 +564,7 @@ export class GameScene extends Phaser.Scene {
     if (this.reelBoostLeft > 0) this.reelBoostLeft -= dt;
     if (this.hotThrow && this.hook.state === "swinging") this.hotThrow = false;
     this.brake(dt);
+    this.turnHarpoon(dt);
     this.hook.reelBoost = (this.reelBoostLeft > 0 ? this.turboMult : 1) * (this.hotThrow ? HOT_REEL : 1) * (1 + this.momentum.boost);
     if (this.photo) this.photo.keepUp(this.sprites.size);
     else {
@@ -558,6 +595,7 @@ export class GameScene extends Phaser.Scene {
     if (this.lastHookState !== "swinging" && this.hook.state === "swinging") {
       this.pickUpSpeed(delivered.length > 0);
       if (delivered.length === 0) this.cameBackEmpty();
+      if (this.harpooning) this.stowHarpoon();
     }
     this.lastHookState = this.hook.state;
     for (const item of stuck) snagged.includes(item) ? this.pebbleCaught(item) : this.magnetCaught(item);
@@ -741,13 +779,14 @@ export class GameScene extends Phaser.Scene {
 
   /** A throw started (however the hook was fired): count it, and spend a Hot Streak on it. */
   private onThrow(): void {
-    sound.throwHook();
+    if (this.harpoonReady) this.shootHarpoon();
+    else sound.throwHook();
+    this.primed = false; // that's what it was for
     this.tracker.add("throws");
     this.throwBounces = 0;
     this.cameAlong = false;
     this.snappedBack = false;
     this.struck = false;
-    this.brakeLeft = 0; // that's what it was for
     if (this.hotNext) {
       this.hotNext = false;
       this.hotThrow = true;
@@ -756,14 +795,78 @@ export class GameScene extends Phaser.Scene {
 
   // --- Mule, magpie, brake and the deep -----------------------------------------------------------
 
-  /** Handbrake: the swing slows to a crawl, sparks flying off the drum, and picks up again when it's over. */
+  /** Handbrake: the swing slows to a crawl until you throw, now and then a spark flying off the drum. */
   private brake(dt: number): void {
-    if (this.brakeLeft > 0) {
-      this.brakeLeft -= dt;
-      if (Math.random() < dt * 9) this.effects.sparkle(HOOK_ORIGIN.x + (Math.random() - 0.5) * 30, HOOK_ORIGIN.y - 6 + Math.random() * 10);
-      if (this.brakeLeft <= 0) sound.reelTick(0.6);
-    }
-    this.hook.swingPace += ((this.brakeLeft > 0 ? this.brakeMult : 1) - this.hook.swingPace) * Math.min(1, dt * BRAKING);
+    const on = this.primed && this.active?.action === "slow_swing";
+    if (on && Math.random() < dt * 5) this.effects.sparkle(HOOK_ORIGIN.x + (Math.random() - 0.5) * 30, HOOK_ORIGIN.y - 6 + Math.random() * 10);
+    this.hook.swingPace += ((on ? this.active!.params.mult : 1) - this.hook.swingPace) * Math.min(1, dt * BRAKING);
+  }
+
+  // --- Harpoon Gun --------------------------------------------------------------------------------
+
+  /** Loaded, and waiting for you to aim and shoot. */
+  private get harpoonReady(): boolean {
+    return this.primed && this.active?.action === "harpoon";
+  }
+
+  /** The hook as it is right now: the run's, or the harpoon. */
+  private get hookNow(): HookParams {
+    const params = levelHook(this.run.hook, this.run.boss !== null);
+    return this.harpoonReady || this.harpooning ? harpoonShot(params) : params;
+  }
+
+  /** The harpoon goes in, and the swing stops: from now on it points where the mouse, a finger or the arrow keys say. */
+  private loadHarpoon(): void {
+    this.hook.params = this.hookNow;
+    this.harpoonAim = this.hook.angle;
+    this.aimingFinger = null;
+    sound.loadHarpoon();
+    this.effects.ring(this.hook.tipX, this.hook.tipY, 46, 12, 0xffe082, 260);
+    this.explainHarpoon();
+    const p = this.input.activePointer;
+    if (!p.wasTouch && p.moveTime > 0) this.aimHarpoon(p);
+  }
+
+  /** How it's aimed: stays until the shot, a little see-through so it's in nobody's way. */
+  private explainHarpoon(): void {
+    const words = TOUCH ? t("Slide to aim, let go to shoot") : t("Aim with the mouse, click to shoot");
+    this.harpoonHint?.destroy();
+    this.harpoonHint = this.add.text(HOOK_ORIGIN.x, GROUND_Y + 62, words, textStyle(27, "#ffe0b2", { fontStyle: "bold", strokeThickness: 5 })).setOrigin(0.5).setDepth(HOOK_DEPTH - 1).setAlpha(0);
+    this.tweens.add({ targets: this.harpoonHint, alpha: 0.85, duration: 180 });
+  }
+
+  private aimHarpoon(p: Phaser.Input.Pointer): void {
+    const [dx, dy] = [p.worldX - HOOK_ORIGIN.x, p.worldY - HOOK_ORIGIN.y];
+    if (Math.hypot(dx, dy) < HARPOON_MIN) return;
+    const { maxAngle } = this.hook.params;
+    this.harpoonAim = Phaser.Math.Clamp(Math.atan2(dx, dy), -maxAngle, maxAngle);
+  }
+
+  private turnHarpoon(dt: number): void {
+    if (!this.harpoonReady) return;
+    const { maxAngle } = this.hook.params;
+    const turn = (this.arrows?.RIGHT.isDown ? 1 : 0) - (this.arrows?.LEFT.isDown ? 1 : 0);
+    this.harpoonAim = Phaser.Math.Clamp(this.harpoonAim + turn * HARPOON_KEYS * dt, -maxAngle, maxAngle);
+    this.hook.point(this.hook.angle + (this.harpoonAim - this.hook.angle) * Math.min(1, dt * HARPOON_TURN));
+  }
+
+  /** Off it goes: a crack, smoke at the muzzle, and the winch kicks back. */
+  private shootHarpoon(): void {
+    this.harpooning = true;
+    this.harpoonHint?.destroy();
+    this.harpoonHint = null;
+    sound.shootHarpoon();
+    this.miner.jolt();
+    const { x, y } = { x: HOOK_ORIGIN.x + Math.sin(this.hook.heading) * 60, y: HOOK_ORIGIN.y + Math.cos(this.hook.heading) * 60 };
+    this.effects.flare(x, y, 46, 0xffe0a0, 160);
+    this.effects.dust(x, y, 0xe8e2d8, 9);
+  }
+
+  /** It's back: the claw goes on again, and the swing picks up where the harpoon points. */
+  private stowHarpoon(): void {
+    this.harpooning = false;
+    this.hook.params = this.hookNow;
+    this.hook.letSwing();
   }
 
   /** The hook has reached the end of this throw. */
@@ -946,6 +1049,7 @@ export class GameScene extends Phaser.Scene {
       brittle: m.brittle || (item.cracked ?? false),
       bursts: m.brittle,
       solid: !charmed && isSolid(m.category, item, this.run.boss, this.run.hook.phase > 0),
+      phased: !charmed && isSolid(m.category, item, this.run.boss, true),
       metal: m.category === "gold",
     };
   }
@@ -1759,7 +1863,7 @@ export class GameScene extends Phaser.Scene {
     if (res.bounty) this.bountyPaid();
     if (JSON.stringify(res.hook) !== JSON.stringify(this.run.hook)) {
       this.run.hook = res.hook;
-      this.hook.params = levelHook(res.hook, this.run.boss !== null);
+      this.hook.params = this.hookNow;
     }
     const fresh = res.transformations.filter((id) => !this.run.transformations.includes(id));
     this.run.transformations = res.transformations;
@@ -2536,7 +2640,7 @@ export class GameScene extends Phaser.Scene {
   private get readiness(): { charges: number; usable: boolean } {
     const { active } = this;
     const charges = (active && this.run.active_charges[active.id]) ?? 0;
-    return { charges, usable: charges > 0 && !!active?.action && canUseActive(active.action, this.hook.state, this.hook.carried.length, this.carriedRocks().length, this.photo !== null) };
+    return { charges, usable: charges > 0 && !!active?.action && canUseActive(active.action, this.hook.state, this.hook.carried.length, this.carriedRocks().length, this.photo !== null, this.primed) };
   }
 
   private useActive(): void {
@@ -2588,11 +2692,14 @@ export class GameScene extends Phaser.Scene {
         this.popup(t("Turbo!"), "#80d8ff", HOOK_ORIGIN.x, GROUND_Y - 55, 30);
         break;
       case "slow_swing":
-        this.brakeMult = p.mult;
-        this.brakeLeft = p.seconds;
+        this.primed = true;
         sound.brake();
         for (let i = 0; i < 9; i++) this.time.delayedCall(i * 40, () => this.effects.chips(HOOK_ORIGIN.x + (i % 2 ? 14 : -14), HOOK_ORIGIN.y - 8, 0xffd27a, 2));
         this.popup(t("Handbrake!"), "#ffcc80", HOOK_ORIGIN.x, GROUND_Y - 55, 30);
+        break;
+      case "harpoon":
+        this.primed = true;
+        this.loadHarpoon();
         break;
       case "value_boost":
         this.popup(t("Gold Rush! Next {n} items x{mult}", { n: p.items, mult: p.mult }), "#ffcc80", HOOK_ORIGIN.x, GROUND_Y - 55, 30);
@@ -2746,6 +2853,7 @@ export class GameScene extends Phaser.Scene {
       salted: this.salted,
       mule_loads: this.muleLoads,
       streak: this.momentum.streak,
+      primed: this.primed,
       rain_clock: this.rainClock,
       ...this.tracker.tallies(),
       saved_at: Date.now(),
@@ -2844,7 +2952,7 @@ export class GameScene extends Phaser.Scene {
   private updateHud(): void {
     const status: string[] = [];
     if (this.reelBoostLeft > 0) status.push(t("Turbo {n}s", { n: Math.ceil(this.reelBoostLeft) }));
-    if (this.brakeLeft > 0) status.push(t("Handbrake {n}s", { n: Math.ceil(this.brakeLeft) }));
+    if (this.primed) status.push(this.harpoonReady ? t("Harpoon loaded") : t("Handbrake on"));
     if (this.run.gold_rush_items > 0) status.push(t("Gold Rush x{mult} ({n})", { mult: this.run.gold_rush_mult, n: this.run.gold_rush_items }));
     const e = this.run.effects;
     if (this.hotThrow || this.hotNext) status.push(t("Hot!"));
@@ -2935,7 +3043,7 @@ export class GameScene extends Phaser.Scene {
     this.hookView.draw(
       dt,
       { tipX, tipY, angle: h.state === "swinging" ? h.angle : h.heading, path, grip: this.clawGrip, aiming: h.state === "swinging" },
-      { form: this.run.hook_form, magnet: level, pull: h.state === "shooting" ? params.vacuumRadius : 0, pebbles: h.pebbles, spin: ORBIT_SPIN },
+      { form: this.run.hook_form, harpoon: this.harpoonReady ? "ready" : this.harpooning ? "out" : null, magnet: level, pull: h.state === "shooting" ? params.vacuumRadius : 0, pebbles: h.pebbles, spin: ORBIT_SPIN },
       lashes,
     );
 
@@ -2950,7 +3058,8 @@ export class GameScene extends Phaser.Scene {
 
     // Lead Line: dots along where this aim would go.
     const g = this.aimDots.clear();
-    if (h.state === "swinging" && params.aimLine && !this.photo) {
+    if (this.harpoonReady) this.drawSight(g);
+    else if (h.state === "swinging" && params.aimLine && !this.photo) {
       const points = h.previewPath(this.field);
       points.forEach((pt, i) => {
         const fade = 1 - i / points.length;
@@ -2960,6 +3069,34 @@ export class GameScene extends Phaser.Scene {
       if (this.goblin) this.leadHim(points);
     }
     if (h.state === "swinging") this.showShoulder(g);
+  }
+
+  /** Harpoon Gun: dots run along the aim to the first thing the shot would hit, and a sight closes around that (red: too heavy). */
+  private drawSight(g: Phaser.GameObjects.Graphics): void {
+    const { grabRadius, maxLiftWeight } = this.hook.params;
+    const points = this.hook.previewPath(this.field, 1500, 20);
+    let target: HookItem | undefined;
+    const end = points.findIndex((pt) => (target = this.withinReach.find((item) => !item.phased && Math.hypot(item.x - pt.x, item.y - pt.y) <= item.radius + grabRadius)));
+    const march = (this.time.now * 0.05) % 20; // the dots run toward the target
+    points.slice(1, end < 0 ? undefined : end).forEach((pt, i) => {
+      const [x, y] = [pt.x + Math.sin(this.hook.angle) * march, pt.y + Math.cos(this.hook.angle) * march];
+      const size = i === 0 ? march / 20 : 1;
+      g.fillStyle(0x2a1607, 0.55).fillCircle(x, y + 1, 5 * size);
+      g.fillStyle(0xffe082, 0.95).fillCircle(x, y, 3.4 * size);
+    });
+    if (!target) return;
+    const r = target.radius + 9 + 2 * Math.sin(this.time.now * 0.01);
+    this.crosshair(g, target.x, target.y, r, target.weight > maxLiftWeight ? 0xff6e5a : 0xffe082);
+  }
+
+  private crosshair(g: Phaser.GameObjects.Graphics, x: number, y: number, r: number, color: number): void {
+    for (const [width, tint, alpha] of [[8, 0x2a1607, 0.5], [4, color, 1]] as const) {
+      g.lineStyle(width, tint, alpha);
+      for (let k = 0; k < 4; k++) {
+        const a = Math.PI / 4 + (k * Math.PI) / 2;
+        g.beginPath().arc(x, y, r, a - 0.45, a + 0.45).strokePath();
+      }
+    }
   }
 
   /** Lead Line against the burglar: his ghost stands where he'll be when a throw gets there. */
@@ -2979,14 +3116,7 @@ export class GameScene extends Phaser.Scene {
     if (!axe || (this.run.active_charges[axe.id] ?? 0) <= 0) return;
     const target = this.pickaxeTarget();
     if (!target || !("arm" in target)) return;
-    const r = target.radius + 8 + 3 * Math.sin(this.time.now * 0.012);
-    for (const [width, color, alpha] of [[8, 0x2a1607, 0.5], [4, 0xffe082, 1]] as const) {
-      g.lineStyle(width, color, alpha);
-      for (let k = 0; k < 4; k++) {
-        const a = Math.PI / 4 + (k * Math.PI) / 2;
-        g.beginPath().arc(target.x, target.y, r, a - 0.45, a + 0.45).strokePath();
-      }
-    }
+    this.crosshair(g, target.x, target.y, target.radius + 8 + 3 * Math.sin(this.time.now * 0.012), 0xffe082);
   }
 
   /** Magnetron: gold near the hook rattles in the ground. */
