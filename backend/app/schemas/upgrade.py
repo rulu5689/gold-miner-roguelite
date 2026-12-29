@@ -98,8 +98,10 @@ class Effects(BaseModel):
     curve_radius: float = 0
     #: Serpentine Line: wave amplitude in radians (0 = straight).
     wave: float = 0
-    #: Ricochet: bounces off the side and bottom walls.
+    #: Ricochet: bounces off the side and bottom walls, each aimed at the nearest treasure.
     wall_bounces: float = 0
+    #: Wanderer: bounces off those walls that take no aim; after one the hook flies dead straight.
+    plain_bounces: float = 0
     #: Pinball Claw: bounces off barrels and snakes.
     obstacle_bounces: float = 0
     #: Gravity Well: turn rate (rad/s) toward heavy treasure.
@@ -404,8 +406,10 @@ class HookModifiers(BaseModel):
     curve_radius: float = 0
     #: Serpentine Line: wave amplitude in radians (0 = straight).
     wave: float = 0
-    #: Ricochet: bounces off the side and bottom walls.
+    #: Ricochet: bounces off the side and bottom walls, each aimed at the nearest treasure.
     wall_bounces: float = 0
+    #: Wanderer: bounces off those walls that take no aim; after one the hook flies dead straight.
+    plain_bounces: float = 0
     #: Pinball Claw: bounces off barrels and snakes.
     obstacle_bounces: float = 0
     #: Gravity Well: turn rate (rad/s) toward heavy treasure.

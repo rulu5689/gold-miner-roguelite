@@ -56,6 +56,7 @@ export interface Effects {
   curve_radius: number;
   wave: number;
   wall_bounces: number;
+  plain_bounces: number;
   obstacle_bounces: number;
   gravity: number;
   chain_radius: number;
@@ -241,6 +242,7 @@ export interface HookModifiers {
   curve_radius: number;
   wave: number;
   wall_bounces: number;
+  plain_bounces: number;
   obstacle_bounces: number;
   gravity: number;
   chain_radius: number;

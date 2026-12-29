@@ -47,10 +47,16 @@ def _load(filename: str, model):
     return tuple(entries)
 
 
+#: Balance rule: one pick adds at most one item to a throw, so no single one takes over the game...
+MAX_EXTRA_ITEMS = 1
+#: ...apart from the Black Hole, which shoots and reels so slowly that it may bring back one more.
+EXTRA_ITEMS_EXCEPTIONS = {"black_hole": 2}
+
+
 def check_extra_items(entry: Enhancement | Trinket | Transformation) -> None:
-    """Balance rule: one pick adds at most one item to a throw, so no single one takes over the game."""
-    if entry.effects.extra_items > 1:
-        raise RegisterError(f"{entry.id}: adds {entry.effects.extra_items:g} items to a throw; one pick may add 1 at most")
+    most = EXTRA_ITEMS_EXCEPTIONS.get(entry.id, MAX_EXTRA_ITEMS)
+    if entry.effects.extra_items > most:
+        raise RegisterError(f"{entry.id}: adds {entry.effects.extra_items:g} items to a throw; one pick may add {most} at most")
 
 
 def check_enhancement(e: Enhancement) -> None:

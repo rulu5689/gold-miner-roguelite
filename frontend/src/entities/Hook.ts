@@ -69,7 +69,7 @@ export const HOMING_CONE = 0.35;
 /** Gravity Well looks for heavy items within this angle and distance. */
 const GRAVITY_CONE = 0.6;
 const GRAVITY_RANGE = 150;
-/** After any bounce, the hook snaps toward the nearest treasure within this angle of its new course. */
+/** After a bounce (Wanderer's plain one aside), the hook snaps toward the nearest treasure within this angle of its new course. */
 const BOUNCE_SEEK_CONE = 0.8;
 const BOUNCE_SEEK_RANGE = 420;
 /** Serpentine Line: distance between wave crests, px. */
@@ -159,6 +159,10 @@ export class Hook<T extends Grabbable> {
   private flown = 0;
   private curveSide = 1;
   private wallBounces = 0;
+  /** Wanderer's bounce: off a wall like a ball, without taking aim... */
+  private plainBounces = 0;
+  /** ...and from there on nothing steers the hook any more: no pull, no curve, no weave. */
+  private straight = false;
   private obstacleBounces = 0;
   private chainTarget: T | null = null;
   private chainUsed = false;
@@ -286,6 +290,8 @@ export class Hook<T extends Grabbable> {
     this.waveSide = this.angle > 0 ? -1 : 1;
     this.axis = { ...this.pos };
     this.wallBounces = this.params.wallBounces;
+    this.plainBounces = this.params.plainBounces;
+    this.straight = false;
     this.obstacleBounces = this.params.obstacleBounces;
     this.chainTarget = null;
     this.chainUsed = false;
@@ -400,13 +406,13 @@ export class Hook<T extends Grabbable> {
     // Steering: each trajectory nudges the course; they all stack.
     if (this.chainTarget) {
       this.course = Math.atan2(this.chainTarget.x - this.pos.x, this.chainTarget.y - this.pos.y);
-    } else {
+    } else if (!this.straight) {
       if (p.curveRadius > 0) this.course += this.curveSide * (p.shootSpeed / p.curveRadius) * dt;
       if (p.homing > 0) this.steerToward(dt, p.homing, this.homingTarget(items));
       if (p.gravity > 0) this.steerToward(dt, p.gravity, this.gravityTarget(items));
     }
     // Serpentine: a cosine on the heading makes the path weave evenly to both sides of the course.
-    const weave = p.wave > 0 ? this.waveSide * p.wave * Math.cos((this.flown / WAVE_LENGTH) * Math.PI * 2) : 0;
+    const weave = p.wave > 0 && !this.straight ? this.waveSide * p.wave * Math.cos((this.flown / WAVE_LENGTH) * Math.PI * 2) : 0;
     this.heading = this.course + weave;
     if (Math.abs(this.course - courseBefore) > 0.05) this.axis = { ...this.pos }; // a sharp turn starts a new line
 
@@ -421,9 +427,9 @@ export class Hook<T extends Grabbable> {
 
     const bouncesBefore = events.bounced.length;
     if (this.touchesItems) this.checkGrabs(items, events);
-    if (this.state === "shooting") this.checkWalls(events);
+    const aimed = this.state !== "shooting" || this.checkWalls(events);
     if (events.bounced.length > bouncesBefore) {
-      this.seekAfterBounce(items);
+      if (aimed) this.seekAfterBounce(items);
       this.axis = { ...this.pos };
     }
   }
@@ -487,21 +493,28 @@ export class Hook<T extends Grabbable> {
     return best;
   }
 
-  private checkWalls(events: HookEvents<T>): void {
+  /** Whether a bounce off a wall takes aim (Ricochet Hook) or not (Wanderer). */
+  private checkWalls(events: HookEvents<T>): boolean {
     const { width, height } = this.bounds;
     const { x, y } = this.pos;
     const hitSide = x < 0 || x > width;
     const hitBottom = y > height;
-    if ((hitSide || hitBottom) && this.wallBounces > 0) {
-      // Ricochet: mirror the course off the wall.
-      this.wallBounces--;
+    if ((hitSide || hitBottom) && this.wallBounces + this.plainBounces > 0) {
+      // Mirror the course off the wall.
+      const aimed = this.wallBounces > 0;
+      if (aimed) this.wallBounces--;
+      else {
+        this.plainBounces--;
+        this.straight = true;
+      }
       this.course = hitSide ? -this.course : Math.PI - this.course;
       this.pos = { x: Math.min(Math.max(x, 1), width - 1), y: Math.min(y, height - 1) };
       events.bounced.push({ ...this.pos });
-      return;
+      return aimed;
     }
     // Out of the field, or back above the surface (a boomerang coming home): reel in.
     if (hitSide || hitBottom || y < this.originY || this.flown > MAX_FLIGHT) this.state = "reeling";
+    return true;
   }
 
   // --- Grabbing --------------------------------------------------------------------------------

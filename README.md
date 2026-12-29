@@ -87,7 +87,7 @@ After each level you pick 1 of 3 (1 of 4 with the Pact of Echoes) from all **liv
 | Form | Upside | Drawback | From level |
 |---|---|---|---|
 | Sandworm | Shoots 2.5× faster, reels 1.5× faster, bends toward treasure ahead of it | Squirms while you aim; eats 12% of every haul, and 1 throw in 10 it swallows the lot | 3 |
-| Black Hole | Sucks in every liftable item within 18 px (creatures too) and carries up to 2 of any size | Rocks get sucked in too; shoots 45% slower, reels 20% slower | 4 |
+| Black Hole | Sucks in every liftable item within 18 px (creatures too) and carries up to 3 of any size | Rocks get sucked in too; shoots 45% slower, reels 20% slower | 4 |
 | Bore Drill | Shreds every rock it touches (boulders too) and keeps going | Shredded rocks earn nothing | 3 |
 | Kraken Tentacle | Grabs everything in its path, up to 2 items of any size; once a throw lashes out to snatch a small item up to 12 px from the tip | Squirms while you aim; shoots 25% slower, reels 30% slower; rocks in the path get grabbed too | 3 |
 | Midas Claw | Grabbed rocks turn to gold: they pay $24 per unit of weight (small $72, large $216, boulder $480) | Critical hits are disabled for the run (crit upgrades stop being offered) | 4 |
@@ -109,7 +109,7 @@ Double Hook adds +1 capacity to the Black Hole and the Kraken.
 | Orbiting Pebbles | 3 pebbles circle the hook, 34 px out (with a magnet, just past its reach). When one of them touches a small item beside the path (gold, gem, pot or creature), it cracks and the item takes its place in the ring: an extra, 1 a throw. What the hook is about to hit is left to the hook | 1 |
 | Phase Hook | Passes through rocks, barrels and snakes (but catches a boss's plates and TNT); shoots 10% slower | 4 |
 
-After any bounce the hook snaps toward the nearest treasure ahead, so bank shots find gold. **Lead Line** (a separate upgrade) draws the path while you aim; it helps most with the hooks that don't fly straight. It shows where the hook would go if nothing stopped it, so rocks in the way, Pinball bounces and Chain Hook leaps aren't drawn. Forked Line (two tips at once) is still planned, and Boomerang Line is set aside: it was hard to tell which way it would curl, and it couldn't reach some of the ground.
+After a bounce the hook snaps toward the nearest treasure ahead, so bank shots find gold (only Wanderer's extra bounce takes no aim). **Lead Line** (a separate upgrade) draws the path while you aim; it helps most with the hooks that don't fly straight. It shows where the hook would go if nothing stopped it, so rocks in the way, Pinball bounces and Chain Hook leaps aren't drawn. Forked Line (two tips at once) is still planned, and Boomerang Line is set aside: it was hard to tell which way it would curl, and it couldn't reach some of the ground.
 
 **Payloads** (something extra happens when the hook grabs an item)
 
@@ -165,7 +165,7 @@ After any bounce the hook snaps toward the nearest treasure ahead, so bank shots
 <a id="lightning"></a>
 **Lightning** always *pulls*: whatever it strikes flies onto the hook, crackling, and is paid with the rest of the throw (Thunderbolt's catch goes straight up to the winch). It takes gold, gems, chests, pots and creatures that your hook can lift, never rocks. All lightning together pulls in at most 3 items a throw, so a whole storm brings back 4, like a full Magnetron; a cloud or a Static Charge with no room left waits for the next throw. The frontend picks what gets struck (`frontend/src/game/lightning.ts`; the bolts are drawn by `components/storm.ts`), the backend counts what the Dynamo has stored and checks Thunderbolts.
 
-**One more item per pick:** whatever an enhancement, trinket or transformation does, each pick adds **at most 1 item to a throw**. A plain hook brings back 1; the Kraken, the Black Hole, Double Hook, Chain Hook, each level of Magnetic Hook, Orbiting Pebbles, Lodestone Core, Magnet Ring, every kind of lightning and Superconductor each make it 1 more. So big hauls come from building toward them, and no single pick takes over the game. The register check rejects entries that break this (`Effects.extra_items`).
+**One more item per pick:** whatever an enhancement, trinket or transformation does, each pick adds **at most 1 item to a throw**. A plain hook brings back 1; the Kraken, the Black Hole, Double Hook, Chain Hook, each level of Magnetic Hook, Orbiting Pebbles, Lodestone Core, Magnet Ring, every kind of lightning and Superconductor each make it 1 more. The one exception is the Black Hole: it brings 2 more, because it shoots and reels so slowly. So big hauls come from building toward them, and no single pick takes over the game. The register check rejects entries that break this (`Effects.extra_items`; exceptions are listed in `services/content.py`).
 
 **Magnet limits:** however many magnet sources you stack, the pull reaches at most 80 px, and magnets, pebbles and the lodestone together stick at most 3 items to the hook per throw (magnets can't use the pebbles' one, except in a Magnetron), so a full Magnetron build brings back 4 (one more with another pick, such as Double Hook). (Before these limits, a late Magnetron build swept a 430 px band and took a quarter of the field in one throw.)
 
@@ -179,7 +179,7 @@ After any bounce the hook snaps toward the nearest treasure ahead, so bank shots
 | Tycoon | Midas Touch, Greedy Gut, Tithe Shrine, Coin Fountain, Gold Rush, Jackpot Bell, Scrap Baron, ... | Every $1,000 earned in a level adds 2 s to the clock |
 | Chronomancer | Overtime, Time Freeze, Leech Line, Hourglass Sand, Old Camera, Miner's Watch, Hourglass of Ages, ... | The timer stops while the hook is reeling in treasure |
 | Superconductor | Static Charge, Gem Spark, Storm Cloud, Dynamo, Thunderbolt, Storm in a Bottle (trinket) | Lightning leaps on to the nearest other treasure within 120 px and pulls it in too, once a throw |
-| Wanderer | Any 3 trajectories | One free wall bounce on every throw (trajectories already stack) |
+| Wanderer | Any 3 trajectories | One plain wall bounce on every throw: off the wall like a ball and dead straight from there, without aiming at anything (trajectories already stack) |
 
 Family lists are in register 3 (`backend/app/data/transformations.json`); members that are still planned count once they go live.
 
@@ -512,7 +512,8 @@ Passive uses `effects`. Active uses `action` (a name such as `add_time`), `param
 | `homing` | Turn rate toward treasure ahead of the hook, rad/s | Yes |
 | `curve_radius` | Boomerang (set aside for now): the path curls with this radius, px | Yes |
 | `wave` | Serpentine: wave amplitude, radians | Yes |
-| `wall_bounces` | Bounces off the side and bottom walls | Yes |
+| `wall_bounces` | Bounces off the side and bottom walls, each aimed at the nearest treasure | Yes |
+| `plain_bounces` | Bounces off those walls that take no aim; after one nothing steers the hook any more | Yes |
 | `obstacle_bounces` | Bounces off barrels and snakes | Yes |
 | `gravity` | Turn rate toward heavy treasure, rad/s | Yes |
 | `chain_radius` | After a grab, leap to an item this close, px | Yes |
@@ -871,6 +872,18 @@ A player who aims very well (0.04 rad) gets next to nothing out of either one no
 **Orbiting Pebbles, a ring you notice:** there used to be one pebble, 30 px out. It looked strong on paper (+17% money), but in play it hardly ever brought anything extra: often it caught the very thing you were aiming at, and its slot went to the magnet. A real extra came in about 1 throw in 25 (1 in 11 without a magnet). Now 3 pebbles, 34 px out, leave the target to the hook and have a slot of their own, and "Pebble catch!" says so. With a magnet the ring opens 2 px wider than the magnet reaches (67 px with one level of Magnetic Hook): a ring inside its reach only gets what the magnet can't pull, which is next to nothing in the first levels, before there are gems and creatures. So about 1 throw in 6 brings an extra, with or without a magnet and on every level (aim error 0.08 and 0.13 rad, 120 maps on levels 4-13 and 84 on levels 1-3). That's +26% money on levels 4-13 and +11% on the first three, +22% over a run: a strong S, close to an SS. 2 pebbles in a 36 px ring (1 throw in 8, +18%) hardly caught anything in play, and 3 that reached a little further (1 in 5, +29%) were too strong.
 
 **Black Hole, half the pull:** sucking things in from 35 px made up for almost any miss, so with the shakier hand it was by far the strongest single pick (+50% money). At 18 px it's worth +22% (with a good aim +33% → +20%), like the Bore Drill; its speeds stayed as they were. It wins 75% of its boss fights instead of 84% (96 each).
+
+**Wanderer, a plain bounce:** its free bounce used to turn toward the nearest treasure like Ricochet Hook's, and Gravity Well went on steering after it, so nearly every miss came home with something. Now the hook comes off the wall like a ball and flies dead straight. What the transformation adds on top of its own three members (aim error 0.08 and 0.13 rad):
+
+| Members | Before | A bounce that only takes no aim | Now |
+|---|---|---|---|
+| Gravity Well, Phase Hook, Serpentine Line (a player who plans bank shots, 64 levels) | +14% | +12% | +8% |
+| The same (a player who aims straight at things, 288 levels) | +11% | +8% | +4% |
+| Gravity Well, Pinball Claw, Chain Hook (both players) | +4% | +1% | 0% |
+
+The three members of the first set are strong by themselves (+53 to +64% money together). A bounce off the side walls only was worth nothing at all.
+
+**Black Hole, 3 items:** a playtest found its slow reel not worth it, so it now carries 2 more items than a plain hook instead of 1 (the only pick that may). That takes it from +20% to +31% money (128 levels, aim error 0.08 and 0.13 rad), level with Phoenix (+31%). With Double Hook it carries 4, and the fourth item adds next to nothing.
 
 **Lightning:** measured on top of a typical set of enhancements (aim error 0.08 rad, 60 maps, levels 4–13), money compared with the same set without it:
 

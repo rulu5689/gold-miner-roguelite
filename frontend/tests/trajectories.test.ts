@@ -119,6 +119,31 @@ describe("trajectories", () => {
     expect(throwAt(makeHook(), 1.0, [item("banked", target.x, target.y)]).delivered).toEqual([]);
   });
 
+  it("Wanderer's bounce takes no aim and flies on dead straight; Ricochet's turns toward treasure", () => {
+    const path = throwAt(makeHook({ plainBounces: 1 }), 1.0, []).outbound;
+    const wall = path.reduce((best, p, i) => (p.x > path[best].x ? i : best), 0);
+    const off = path.slice(wall + 1);
+    const heading = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.atan2(b.x - a.x, b.y - a.y);
+    // A treasure well off the mirrored course, but within the angle in which Ricochet Hook would snap at it
+    const from = off[0];
+    const course = heading(from, off[3]);
+    const beside = () => item("beside", from.x + Math.sin(course - 0.5) * 200, from.y + Math.cos(course - 0.5) * 200, { small: false });
+    expect(throwAt(makeHook({ plainBounces: 1 }), 1.0, [beside()]).delivered).toEqual([]);
+    expect(throwAt(makeHook({ wallBounces: 1 }), 1.0, [beside()]).delivered).toEqual(["beside"]);
+    // Nothing steers it after the bounce, whatever else the hook can do
+    const steered = throwAt(makeHook({ plainBounces: 1, wave: 0.6, gravity: 1 }), 1.0, [beside()]);
+    expect(steered.bounced).toBe(1);
+    const out = steered.outbound;
+    const edge = out.reduce((best, p, i) => (p.x > out[best].x ? i : best), 0);
+    const after = out.slice(edge + 1);
+    expect(after.length).toBeGreaterThan(6);
+    expect(heading(after[0], after[2])).toBeCloseTo(heading(after[2], after[after.length - 1]), 2);
+  });
+
+  it("with both, Ricochet's aimed bounce comes first and Wanderer's plain one second", () => {
+    expect(throwAt(makeHook({ wallBounces: 1, plainBounces: 1 }), 1.0, []).bounced).toBe(2);
+  });
+
   it("Pinball Claw bounces off barrels and snakes, and grabs rocks as usual", () => {
     const barrel = () => item("tnt", 480, 250, { radius: 16, small: false, homingTarget: false, solid: true });
     const result = throwAt(makeHook({ obstacleBounces: 3 }), 0, [barrel()]);

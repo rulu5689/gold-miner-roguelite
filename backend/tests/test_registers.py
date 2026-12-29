@@ -27,7 +27,8 @@ def test_one_pick_adds_at_most_one_item_to_a_throw():
     """The balance rule that keeps any single pick from taking over the game."""
     content = game_content()
     for entry in (*content.upgrades, *content.trinkets, *content.transformations):
-        assert entry.effects.extra_items <= 1, entry.id
+        assert entry.effects.extra_items <= (2 if entry.id == "black_hole" else 1), entry.id
+    assert content.upgrades_by_id["black_hole"].effects.extra_items == 2  # it pays for that with its speed
     check_enhancement(passive(effects={"capacity": 1}))
     for greedy in ({"capacity": 1, "stick_capacity": 1}, {"stick_capacity": 2}, {"capacity": 1, "chain_radius": 90}):
         with pytest.raises(RegisterError, match="1 at most"):

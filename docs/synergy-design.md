@@ -41,7 +41,7 @@ sprays nuggets back into the field.
 | Beastmaster | beast | Creatures 50% slower and worth double; companions work twice as fast | live |
 | Tycoon | greed | Every $1,000 in a level adds 2 s | live |
 | Chronomancer | time | The timer pauses while reeling treasure | live |
-| Wanderer | path | Trajectories already stack on one throw; adds a free wall bounce | live |
+| Wanderer | path | Trajectories already stack on one throw; adds a plain wall bounce that takes no aim | live |
 
 Transformation effects are ordinary `effects` on the register 3 entry, added on top of everything
 else once the run owns `needs` different members (upgrades or trinkets).

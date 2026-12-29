@@ -161,6 +161,7 @@ describe("Hook upgrades", () => {
       curve_radius: 0,
       wave: 0,
       wall_bounces: 0,
+      plain_bounces: 0,
       obstacle_bounces: 0,
       gravity: 0,
       chain_radius: 0,

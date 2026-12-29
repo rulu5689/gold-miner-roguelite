@@ -35,8 +35,10 @@ export interface HookParams {
   curveRadius: number;
   /** Serpentine Line: wave amplitude in radians (0 = straight). */
   wave: number;
-  /** Ricochet: bounces off the side and bottom walls. */
+  /** Ricochet: bounces off the side and bottom walls, each aimed at the nearest treasure. */
   wallBounces: number;
+  /** Wanderer: bounces off those walls that take no aim; after one the hook flies dead straight. */
+  plainBounces: number;
   /** Pinball Claw: bounces off barrels (they blow up) and snakes; rocks are grabbed as usual. */
   obstacleBounces: number;
   /** Gravity Well: turn rate (rad/s) toward heavy treasure. */
@@ -85,6 +87,7 @@ export const DEFAULT_HOOK_PARAMS: Readonly<HookParams> = {
   curveRadius: 0,
   wave: 0,
   wallBounces: 0,
+  plainBounces: 0,
   obstacleBounces: 0,
   gravity: 0,
   chainRadius: 0,
@@ -165,6 +168,7 @@ export function applyModifiers(base: Readonly<HookParams>, mods: HookModifiers):
     curveRadius: mods.curve_radius,
     wave: mods.wave,
     wallBounces: mods.wall_bounces,
+    plainBounces: mods.plain_bounces,
     obstacleBounces: mods.obstacle_bounces,
     gravity: mods.gravity,
     chainRadius: mods.chain_radius,
