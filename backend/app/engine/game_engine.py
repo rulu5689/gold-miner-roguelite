@@ -216,6 +216,7 @@ def resume(run: RunState, content: GameContent) -> None:
     _catch_up(run, content)
     for item in run.items:
         item.hooked = False
+    boss_engine.close_ranks(run)
     if run.boss and run.boss.burglar and not run.boss.defeated:
         burglar.hide(run)
 

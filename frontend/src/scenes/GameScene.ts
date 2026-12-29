@@ -58,8 +58,9 @@ import { Goblin } from "../components/goblin";
 import { Golem } from "../components/golem";
 import { KingRex, type RexAttack } from "../components/kingRex";
 import { RockSnake } from "../components/rockSnake";
-import { bossRadius, bossWords, guardsHeart, isFood, isPlate, isSolid, neighbour, stripGoal, stripProgress } from "../game/boss";
+import { bossRadius, bossWords, guardsHeart, innerLayer, isFood, isPlate, isSolid, neighbour, stripGoal, stripProgress } from "../game/boss";
 import { BELLY, closeUpTail, countOn, hasRoomFor, isLooseBone, isOn, isTucked } from "../game/fossil";
+import { Ring } from "../game/ring";
 import { nearestOn, pulledAside } from "../game/rope";
 import { closeUp, LUMP_SPEED } from "../game/snake";
 import { nextScene, takeNewUpgrades } from "./flow";
@@ -305,6 +306,7 @@ export class GameScene extends Phaser.Scene {
   /** Boss level: its body (a golem, a snake, a goblin or a skeleton), seconds toward its next attack, plates left, and whether it's beaten. */
   private bossBody: BossBody | null = null;
   private golem: Golem | null = null;
+  private ring: Ring<HookItem> | null = null;
   private snake: RockSnake | null = null;
   private goblin: Goblin | null = null;
   private rex: KingRex | null = null;
@@ -410,6 +412,7 @@ export class GameScene extends Phaser.Scene {
     this.finishing = false;
     this.salted = saved?.salted ?? false;
     this.bossBody = this.golem = this.snake = this.goblin = this.rex = null;
+    this.ring = null;
     this.sniff = this.mending = this.ropeHeld = this.tearing = this.bitten = 0;
     this.growing.clear();
     this.counting = false;
@@ -443,7 +446,10 @@ export class GameScene extends Phaser.Scene {
       if (!this.saved) this.bossClock = this.run.boss.action_every - FIRST_HEIST_SECONDS;
     } else if (this.run.boss?.fossil) this.bossBody = this.rex = new KingRex(this, this.run.boss, ITEM_DEPTH);
     else if (this.run.boss?.snake) this.bossBody = this.snake = new RockSnake(this, this.run.boss, CREATURE_DEPTH - 0.5, { every: this.run.effects.confuse_every, seconds: this.run.effects.confuse_seconds });
-    else if (this.run.boss) this.bossBody = this.golem = new Golem(this, this.run.boss.x, this.run.boss.y, ITEM_DEPTH - 2);
+    else if (this.run.boss) {
+      this.bossBody = this.golem = new Golem(this, this.run.boss.x, this.run.boss.y, ITEM_DEPTH - 2);
+      this.ring = new Ring(this.run.boss, innerLayer(this.run.boss), HOOK_ORIGIN);
+    }
     for (const item of this.field) this.sprites.set(item.id, this.makeSprite(item));
     ARMS.forEach((arm, i) => this.run.boss && this.run.boss.arms_out[i] > 0 && this.golem?.stick(arm)); // a level that's being continued
     this.golem?.setArms(this.run.boss!.arms_out);
@@ -617,6 +623,7 @@ export class GameScene extends Phaser.Scene {
 
       this.clock += dt * (1 - Math.min(SLOWEST_CREATURES, this.run.effects.creature_slow));
       this.moveCreatures();
+      this.moveGolem(dt);
       this.moveSnake(dt);
       this.moveGoblin(dt);
       this.moveRex(dt);
@@ -1121,6 +1128,15 @@ export class GameScene extends Phaser.Scene {
       const wobble = this.mineral(item).shape === "snake" ? Math.sin(this.clock * 9 + item.id) * 0.06 : Math.abs(Math.sin(this.clock * 8 + item.id)) * 0.05;
       sprite.setScale((1 / ART_SCALE) * (1 + wobble), (1 / ART_SCALE) * (1 - wobble));
     }
+  }
+
+  /** The golem's inner plates close ranks where the hook comes from; once its heart is exposed they fall back behind it. */
+  private moveGolem(dt: number): void {
+    const boss = this.run.boss;
+    if (!this.ring || !boss || this.bossWon) return;
+    const plates = this.field.filter((item) => guardsHeart(boss, item));
+    if (this.ring.update(dt, plates, this.heartOpen)) sound.grind();
+    for (const plate of plates) this.sprites.get(plate.id)?.setPosition(plate.x, plate.y).setRotation(Math.atan2(plate.y - boss.y, plate.x - boss.x) + Math.PI / 2);
   }
 
   /** The boss snake slides on, its stones close up behind it, and it swallows the rocks it reaches. */

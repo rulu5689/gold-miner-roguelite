@@ -4,7 +4,8 @@ A boss is plates (rocks) around a heart. Because they are ordinary field items, 
 drill and blast already works on them. There are four kinds:
 
 - Rings (the Rock Golem): it stands still. Outer layers are physical cover; the heart can only be
-  grabbed and collected once `expose_at` plates or fewer are left on the innermost layer.
+  grabbed and collected once `expose_at` plates or fewer are left on the innermost layer. Those plates close
+  ranks on the side facing the winch whenever one is lost (`close_ranks`), so there's always one to hook.
 - Snakes (the Rock Snake): the heart is its head, the plates are stones riding behind it, and the whole
   row slides along a loop through the field (engine/snake_path.py). When it loses stones the rest close
   up, so it gets shorter; it only grows back by swallowing big rocks that lie on its path. The head can be
@@ -27,7 +28,7 @@ from app.engine import burglar, fossil
 from app.engine.boss_parts import TNT, BossActionResult, BossRuleError
 from app.engine.boss_parts import new_items as _new_items
 from app.engine.game_content import GameContent
-from app.engine.level_engine import FIELD_AREA, HOOK_X, into_reach, reachable
+from app.engine.level_engine import FIELD_AREA, HOOK_X, HOOK_Y, into_reach, reachable
 from app.engine.snake_path import distance_to_path, make_path, point_at, winch_side
 from app.schemas.boss import Boss, BossState, PlateLayer, SnakeState
 from app.schemas.run import FieldItem, RunState
@@ -58,6 +59,8 @@ MOUTH_SLACK = 15
 NEXT_TO = 1.3
 #: Rocks a snake spits land between these heights.
 SPIT_FROM, SPIT_TO = FIELD_AREA.top + 50, FIELD_AREA.bottom - 60
+#: A golem's armour gives way: a plate this close to the front (radians) may go to the other side of the heart.
+FRONT = math.radians(60)
 #: Attacks allowed beyond what the clock explains (network jitter, a paused game).
 SPARE_ACTIONS = 2
 
@@ -76,6 +79,41 @@ def plate_slots(state: BossState, layer: PlateLayer) -> list[tuple[float, float]
     ]
 
 
+def ring_offsets(slots: int, offsets: list[float], opened: bool) -> list[float]:
+    """Where the plates of a golem's inner ring go. `offsets`: where they are now, sorted: how far round the
+    heart from the side that faces the winch (radians, -pi to pi); the answer is in the same order. They stand
+    shoulder to shoulder in the middle of that side, or, once the ring is `opened`, behind the heart, as many on
+    the left as on the right. They never pass each other. (frontend game/ring.ts does exactly the same)"""
+    step = 2 * math.pi / slots
+    n = len(offsets)
+    if not opened:
+        return [(i - (n - 1) / 2) * step for i in range(n)]
+    left = sum(1 for a in offsets if a < -1e-6)
+    while left - (n - left) > 1 and -offsets[left - 1] < FRONT:
+        left -= 1
+    while (n - left) - left > 1 and offsets[left] < FRONT:
+        left += 1
+    back = math.pi - step / 2
+    return [-back + i * step for i in range(left)] + [back - i * step for i in reversed(range(n - left))]
+
+
+def close_ranks(run: RunState) -> None:
+    """A golem's inner plates stand between its heart and the winch: the ones that are left slide together there.
+    Once few enough are left, they slide behind the heart instead."""
+    state = run.boss
+    if state is None or state.snake or state.burglar or state.fossil:
+        return
+    ring, facing = state.inner, math.atan2(HOOK_Y - state.y, HOOK_X - state.x)
+
+    def offset(plate: FieldItem) -> float:
+        return math.remainder(math.atan2(plate.y - state.y, plate.x - state.x) - facing, 2 * math.pi)
+
+    plates = sorted((i for i in run.items if i.mineral_id == ring.plate and not i.hooked), key=offset)
+    for plate, a in zip(plates, ring_offsets(ring.plates, [offset(p) for p in plates], heart_exposed(run))):
+        plate.x = state.x + math.cos(facing + a) * ring.ring_radius
+        plate.y = state.y + math.sin(facing + a) * ring.ring_radius
+
+
 def body_slots(layers: list[PlateLayer], head_gap: float) -> list[tuple[str, float]]:
     """A snake's stones from neck to tail: which mineral, and how far behind the head."""
     slots, behind = [], head_gap
@@ -88,15 +126,15 @@ def body_slots(layers: list[PlateLayer], head_gap: float) -> list[tuple[str, flo
 
 def move_to(run: RunState, travelled: float | None = None) -> None:
     """Put a snake's head and stones where they are after sliding this far (None: where it last was).
-    It never goes backwards. The same for a burglar on his route and a fossil on its beat. Bosses that stand
-    still stay put."""
+    It never goes backwards. The same for a burglar on his route and a fossil on its beat. A golem stands still,
+    but its inner plates may have closed ranks."""
     if run.boss and run.boss.burglar:
         return burglar.move_to(run, travelled)
     if run.boss and run.boss.fossil:
         return fossil.move_to(run, travelled)
     snake = run.boss.snake if run.boss else None
     if snake is None:
-        return
+        return close_ranks(run)
     before = snake.travelled
     snake.travelled = max(before, travelled or 0)
     _close_up(run, snake.travelled - before)
@@ -245,6 +283,7 @@ def _add_golem(run: RunState, boss: Boss, content: GameContent, rng: random.Rand
     _thin_out(run, boss, content, rng, lambda i: math.hypot(i.x - x, i.y - y))
     for layer in boss.layers:
         _new_items(run, content, layer.plate, plate_slots(run.boss, layer), exact=True)
+    close_ranks(run)
     _new_items(run, content, boss.heart, [(x, y)], exact=True)
     side = 1 if x < HOOK_X else -1  # the barrel stands on the side nearer the middle
     away = run.boss.radius + 95
@@ -331,7 +370,9 @@ def boss_action(run: RunState, content: GameContent) -> BossActionResult:
         else:
             layer, gaps = damaged[0]
             rng.shuffle(gaps)
-            return BossActionResult("regrow", _new_items(run, content, layer.plate, gaps[: boss.regrow_plates], exact=True))
+            grown = _new_items(run, content, layer.plate, gaps[: boss.regrow_plates], exact=True)
+            close_ranks(run)  # (an inner one joins the row)
+            return BossActionResult("regrow", grown)
     if action == "throw":
         spots = [
             (HOOK_X + rng.uniform(-450, 450), rng.uniform(FIELD_AREA.top + 70, state.y - state.radius - 90))
@@ -474,6 +515,10 @@ def defeat(run: RunState) -> None:
 
 
 def _gaps(run: RunState, layer: PlateLayer) -> list[tuple[float, float]]:
-    """The layer's slots with no plate in them."""
+    """The layer's slots with no plate in them (for the inner ring: at either end of the row that's left)."""
     plates = [item for item in run.items if item.mineral_id == layer.plate]
+    if layer is run.boss.inner:
+        facing, half = math.atan2(HOOK_Y - run.boss.y, HOOK_X - run.boss.x), len(plates) * math.pi / layer.plates
+        ends = [facing - half, facing + half] if len(plates) < layer.plates else []
+        return [(run.boss.x + math.cos(a) * layer.ring_radius, run.boss.y + math.sin(a) * layer.ring_radius) for a in ends]
     return [(x, y) for x, y in plate_slots(run.boss, layer) if not any(math.hypot(p.x - x, p.y - y) < 12 for p in plates)]

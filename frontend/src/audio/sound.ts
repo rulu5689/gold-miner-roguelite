@@ -291,6 +291,13 @@ class Sound {
     this.tone(170, 0.14, { type: "triangle", gain: 0.12, to: 90 });
   }
 
+  /** The golem's inner plates slide round its heart: stone on stone. */
+  grind(): void {
+    this.noise(0.34, { type: "bandpass", freq: 420, to: 260, q: 1.3, gain: 0.2, attack: 0.05 });
+    this.tone(84, 0.3, { type: "sawtooth", gain: 0.05, to: 66, attack: 0.04, filter: 400 });
+    this.noise(0.05, { type: "bandpass", freq: 900, q: 1.6, gain: 0.22, attack: 0.001, at: 0.33 }); // and they knock together
+  }
+
   /** Orbiting Pebbles: stone knocks on something small. */
   pebble(): void {
     this.noise(0.04, { type: "bandpass", freq: 2600, q: 2, gain: 0.26, attack: 0.001 });

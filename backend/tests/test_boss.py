@@ -6,7 +6,7 @@ import pytest
 
 from app.engine import boss_engine, game_engine
 from app.engine.boss_engine import BossRuleError
-from app.engine.level_engine import item_reachable
+from app.engine.level_engine import HOOK_X, HOOK_Y, item_reachable
 from app.schemas.boss import Boss
 from app.services.content import game_content
 
@@ -166,6 +166,74 @@ def test_attacks_cycle_and_are_limited():
     assert res.action == "none" and res.spawned == []
 
 
+def offsets(run) -> list[float]:
+    """How far round the heart each inner plate on the field is from the side that faces the winch, in degrees."""
+    h = heart(run)
+    facing = math.atan2(HOOK_Y - h.y, HOOK_X - h.x)
+    turns = (math.atan2(p.y - h.y, p.x - h.x) - facing for p in plates(run) if not p.hooked)
+    return sorted(math.degrees(math.remainder(a, 2 * math.pi)) for a in turns)
+
+
+STEP = 360 / INNER.plates
+
+
+@pytest.mark.parametrize("seed", range(5))
+def test_the_inner_plates_close_ranks_toward_the_winch_until_the_heart_is_exposed(seed):
+    run = golem_run(seed)
+    assert offsets(run) == pytest.approx([STEP * i for i in range(-3, 4)])
+    # Whichever one goes, the others stand shoulder to shoulder in front of the heart
+    for left in range(INNER.plates - 1, GOLEM.expose_at - 1, -1):
+        gone = plates(run)[seed % left]
+        game_engine.grab(run, gone.id, content)
+        boss_engine.move_to(run)
+        assert offsets(run) == pytest.approx([STEP * (i - (left - 1) / 2) for i in range(left)])
+        assert not boss_engine.heart_exposed(run)  # the one on the hook still counts
+        game_engine.collect_item(run, gone.id, content)
+        boss_engine.move_to(run)
+    # Three are gone: the way to the heart is free, the last four are behind it
+    assert boss_engine.heart_exposed(run)
+    assert offsets(run) == pytest.approx([-3 * STEP, -2 * STEP, 2 * STEP, 3 * STEP])
+    boss_engine.move_to(run)
+    assert offsets(run) == pytest.approx([-3 * STEP, -2 * STEP, 2 * STEP, 3 * STEP])
+
+
+#: The same table is in frontend/tests/ring.test.ts: (slots, degrees now, opened, degrees they go to).
+RING_CASES = [
+    (7, [-154, -103, -51, 0, 51, 103, 154], False, [-154.29, -102.86, -51.43, 0, 51.43, 102.86, 154.29]),
+    (7, [-154, -103, 51, 103, 154], False, [-102.86, -51.43, 0, 51.43, 102.86]),
+    (7, [-103, -51, 0, 51], True, [-154.29, -102.86, 102.86, 154.29]),
+    (7, [-51, 0, 51, 103], True, [-154.29, -102.86, 102.86, 154.29]),
+    (7, [-77, -26, 26, 77], True, [-154.29, -102.86, 102.86, 154.29]),
+    (7, [-154, -103, 103], True, [-154.29, -102.86, 154.29]),
+    (7, [51, 103, 154], True, [-154.29, 102.86, 154.29]),
+    (7, [103, 154], True, [102.86, 154.29]),
+    (7, [0], True, [154.29]),
+    (7, [], True, []),
+]
+
+
+@pytest.mark.parametrize("slots, now, opened, then", RING_CASES)
+def test_where_the_inner_plates_go(slots, now, opened, then):
+    got = boss_engine.ring_offsets(slots, [math.radians(a) for a in now], opened)
+    assert [math.degrees(a) for a in got] == pytest.approx(then, abs=0.01)
+
+
+def test_a_blast_opens_the_ring_too_and_a_continued_fight_starts_in_line():
+    run = golem_run()
+    top = min(plates(run), key=lambda p: p.y)
+    game_engine._blast(run, top.x, top.y, 20, content)
+    left = len(plates(run))
+    assert GOLEM.expose_at < left < INNER.plates
+    boss_engine.move_to(run)
+    assert offsets(run)[0] == pytest.approx(-offsets(run)[-1])
+    # A plate that was on the hook when the page closed joins the row again
+    game_engine.grab(run, plates(run)[0].id, content)
+    boss_engine.move_to(run)
+    game_engine.resume(run, content)
+    assert len(offsets(run)) == left
+    assert all(b - a == pytest.approx(STEP) for a, b in zip(offsets(run), offsets(run)[1:]))
+
+
 def test_regrow_heals_the_outer_layer_first_but_nothing_once_the_heart_is_exposed():
     run = golem_run()
     lost_inner, lost_outer = plates(run, INNER)[0], plates(run, OUTER)[0]
@@ -176,7 +244,12 @@ def test_regrow_heals_the_outer_layer_first_but_nothing_once_the_heart_is_expose
         res = game_engine.boss_action(run, content)
         assert res.action == "regrow"
         assert res.spawned[0].mineral_id == gone.mineral_id
-        assert (res.spawned[0].x, res.spawned[0].y) == pytest.approx((gone.x, gone.y))
+        if gone is lost_outer:
+            assert (res.spawned[0].x, res.spawned[0].y) == pytest.approx((gone.x, gone.y))
+    # The inner one joined the row at one of its ends: behind the heart, as the ring is whole again
+    assert offsets(run) == pytest.approx([STEP * i for i in range(-3, 4)])
+    h, grown = heart(run), res.spawned[0]
+    assert (grown.x - h.x) * (HOOK_X - h.x) + (grown.y - h.y) * (HOOK_Y - h.y) < 0
 
     run = golem_run()
     for p in plates(run)[GOLEM.expose_at :]:
