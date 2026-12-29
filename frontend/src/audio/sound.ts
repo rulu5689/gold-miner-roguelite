@@ -378,6 +378,42 @@ class Sound {
     this.tone(120, 0.12, { type: "square", gain: 0.12, to: 70, at: 0.38, filter: 700 });
   }
 
+  /** Big Gus pulls his lever: a clank, and the belt whirs up. */
+  lever(): void {
+    this.noise(0.06, { type: "bandpass", freq: 1500, q: 1.4, gain: 0.3, attack: 0.001 });
+    this.tone(190, 0.12, { type: "square", gain: 0.1, to: 120, filter: 900 });
+    this.tone(120, 0.7, { type: "sawtooth", gain: 0.06, to: 330, at: 0.08, attack: 0.1, filter: 900 });
+  }
+
+  /** Rock in the works: the belt grinds to a halt. */
+  jam(): void {
+    this.noise(0.45, { type: "bandpass", freq: 900, to: 260, q: 2, gain: 0.26, attack: 0.01 });
+    this.tone(300, 0.5, { type: "sawtooth", gain: 0.07, to: 60, filter: 1000 });
+    this.tone(85, 0.14, { type: "square", gain: 0.14, to: 55, at: 0.44, filter: 500 });
+  }
+
+  /** Big Gus gets a bite: it drops in with a clang, and he chews. */
+  munch(): void {
+    this.tone(150, 0.28, { type: "triangle", gain: 0.2, to: 95 });
+    this.noise(0.5, { type: "lowpass", freq: 900, to: 260, gain: 0.16, attack: 0.05 });
+    for (const at of [0.22, 0.44, 0.66]) this.noise(0.09, { type: "bandpass", freq: 520, q: 1.8, gain: 0.2, attack: 0.004, at });
+  }
+
+  /** He coughs into his stovepipe. */
+  cough(): void {
+    for (const [at, gain] of [[0, 0.26], [0.2, 0.36]]) {
+      this.noise(0.16, { type: "bandpass", freq: 480, to: 260, q: 1.3, gain, attack: 0.008, at });
+      this.tone(120, 0.15, { type: "sawtooth", gain: gain * 0.4, to: 74, at, filter: 600 });
+    }
+  }
+
+  /** Three or more alike burst on his belt; `chain`: the how many-th time in a row. */
+  burst(chain: number): void {
+    const up = 1.19 ** Math.min(5, chain - 1);
+    [523, 659, 784].forEach((f, i) => this.tone(f * up, 0.16, { type: "triangle", gain: 0.13, at: i * 0.035 }));
+    this.noise(0.14, { type: "highpass", freq: 3200, gain: 0.12, attack: 0.002 });
+  }
+
   /** Safety Net: nothing on it, so it springs back. */
   boing(): void {
     this.tone(210, 0.32, { type: "triangle", gain: 0.13, to: 620, attack: 0.004 });

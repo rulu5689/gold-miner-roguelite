@@ -180,6 +180,19 @@ def eat(run_id: str, item_id: int, boss_at: float | None = None) -> ExplodeRespo
     return ExplodeResponse(destroyed_ids=meal.destroyed, spawned=meal.spawned)
 
 
+def burst(run_id: str, item_id: int, boss_at: float | None = None) -> ExplodeResponse:
+    run = store.get(run_id)
+    result = game_engine.belt_burst(run, item_id, game_content(), boss_at)
+    store.save(run)
+    return ExplodeResponse(destroyed_ids=result.destroyed, paid=result.paid, money=run.money)
+
+
+def unload(run_id: str, item_ids: list[int], boss_at: float | None = None) -> None:
+    run = store.get(run_id)
+    game_engine.belt_unload(run, item_ids, boss_at)
+    store.save(run)
+
+
 def _burglar(run: RunState) -> BurglarState | None:
     return run.boss.burglar if run.boss else None
 

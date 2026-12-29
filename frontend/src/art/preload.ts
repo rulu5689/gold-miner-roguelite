@@ -7,6 +7,7 @@ import type Phaser from "phaser";
 import type { BossState, Mineral } from "../game/types";
 import { paintCompanions } from "./companionArt";
 import { paintGround } from "./decor";
+import { paintGus } from "./gusArt";
 import { paintHooks } from "./hookArt";
 import { paintIcons } from "./icons";
 import { paintMiner } from "./minerArt";
@@ -69,6 +70,7 @@ interface NextLevel {
 function* paintRest(scene: Phaser.Scene, level: NextLevel): Generator<void> {
   yield* paintLevel(scene, level);
   if (level.boss?.fossil) yield* paintRex(scene);
+  if (level.boss?.belt) yield* paintGus(scene);
   yield* paintIcons(scene);
 }
 

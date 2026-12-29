@@ -294,6 +294,8 @@ class Effects(BaseModel):
     bait_every: float = 0
     #: Mimic Pup: every this many seconds the pup runs off with one of King Rex's loose bones.
     fetch_bones: float = 0
+    #: Dynamite Belt: whatever bursts on Big Gus's belt takes this many more pieces along on either side.
+    burst_reach: float = 0
     #: Rubber Band: when King Rex bites the rope it snaps back, and he's dazed for this many seconds.
     rope_snap: float = 0
 

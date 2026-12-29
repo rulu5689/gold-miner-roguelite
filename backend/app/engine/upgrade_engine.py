@@ -97,6 +97,7 @@ SUPPORTED_EFFECTS = frozenset(HookModifiers.model_fields) | {
     "bait_every",
     "fetch_bones",
     "rope_snap",
+    "burst_reach",
 }
 
 #: Hook forms the frontend can draw and the engine supports.
@@ -107,7 +108,7 @@ SUPPORTED_ACTIONS: dict[str, frozenset[str]] = {
     "destroy_carried": frozenset(),
     "add_time": frozenset({"seconds"}),
     "boost_reel": frozenset({"mult", "seconds"}),
-    "slow_swing": frozenset({"mult"}),
+    "slow_swing": frozenset({"mult", "fling"}),
     "harpoon": frozenset(),
     "value_boost": frozenset({"mult", "items"}),
     "explode_at_hook": frozenset({"radius"}),

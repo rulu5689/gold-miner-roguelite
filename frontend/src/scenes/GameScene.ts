@@ -53,12 +53,16 @@ import { MenuButton } from "../ui/menu";
 import { aim, FrameWatch, setGraphics, sharpness } from "../ui/screen";
 import { serverNotice } from "../ui/serverNotice";
 import { panel, textStyle } from "../ui/style";
+import { BigGus } from "../components/bigGus";
 import type { BossBody } from "../components/bossBody";
+import { Conveyor } from "../components/conveyor";
 import { Goblin } from "../components/goblin";
 import { Golem } from "../components/golem";
 import { KingRex, type RexAttack } from "../components/kingRex";
 import { RockSnake } from "../components/rockSnake";
 import { bossRadius, bossWords, guardsHeart, innerLayer, isFood, isPlate, isSolid, neighbour, stripGoal, stripProgress } from "../game/boss";
+import { Belt, inRow, wouldBurst } from "../game/belt";
+import { Blasts } from "../game/blasts";
 import { BELLY, closeUpTail, countOn, hasRoomFor, isLooseBone, isOn, isTucked } from "../game/fossil";
 import { Ring } from "../game/ring";
 import { GEM_COLOR, gemLine, grownGems, isMaxed } from "../game/gems";
@@ -147,6 +151,9 @@ const SNIFF_SECONDS = 0.8;
 const IN_FRONT = 0.4;
 /** The Rock Snake hisses this long before it dashes. */
 const DASH_WARNING_MS = 450;
+/** Pieces on Big Gus's belt shake for this long before they burst, and a burst this soon after another belongs to the same chain. */
+const BURST_WARNING_MS = 200;
+const CHAIN_SECONDS = 1.6;
 /** Loose Change: what the backend calls the coins you toss the Nugget Burglar. */
 const BAIT = "loose_coins";
 /** Lead Line: how far ahead it looks for him, and in what steps (seconds). */
@@ -304,6 +311,8 @@ export class GameScene extends Phaser.Scene {
   private finishing = false;
   /** Phoenix: gold it melted out of rocks on this throw, and the light on each. */
   private readonly hot = new Map<number, Phaser.GameObjects.Image>();
+  /** Rocks that a blast has probably destroyed: nothing can catch them any more. */
+  private readonly blasts = new Blasts<HookItem>();
   private finishButton!: FinishButton;
   private ended = false;
   /** Where the clocks were, when this level is being continued. */
@@ -315,6 +324,12 @@ export class GameScene extends Phaser.Scene {
   private snake: RockSnake | null = null;
   private goblin: Goblin | null = null;
   private rex: KingRex | null = null;
+  /** Big Gus: whether the Handbrake is holding his belt, him, his belt, and the pieces that are in his mouth right now. */
+  private braked = false;
+  private gus: { him: BigGus; belt: Belt<HookItem>; conveyor: Conveyor } | null = null;
+  private meals = 0;
+  /** Bursts on his belt one right after another, and when the last one was. */
+  private chain = { count: 0, at: -Infinity };
   /** King Rex: seconds until he pulls a loose bone back on, bones on their way back, seconds he still holds the rope, and seconds until a bone tears off. */
   private sniff = 0;
   private mending = 0;
@@ -359,6 +374,7 @@ export class GameScene extends Phaser.Scene {
     this.homes.clear();
     this.pulls.clear();
     this.hot.clear();
+    this.blasts.clear();
     this.clawGrip = 0.55;
     this.rattling.clear();
     this.clock = 0;
@@ -417,6 +433,10 @@ export class GameScene extends Phaser.Scene {
     this.finishing = false;
     this.salted = saved?.salted ?? false;
     this.bossBody = this.golem = this.snake = this.goblin = this.rex = null;
+    this.gus = null;
+    this.braked = false;
+    this.meals = 0;
+    this.chain = { count: 0, at: -Infinity };
     this.ring = null;
     this.sniff = this.mending = this.ropeHeld = this.tearing = this.bitten = 0;
     this.growing.clear();
@@ -451,7 +471,11 @@ export class GameScene extends Phaser.Scene {
       if (!this.saved) this.bossClock = this.run.boss.action_every - FIRST_HEIST_SECONDS;
     } else if (this.run.boss?.fossil) this.bossBody = this.rex = new KingRex(this, this.run.boss, ITEM_DEPTH);
     else if (this.run.boss?.snake) this.bossBody = this.snake = new RockSnake(this, this.run.boss, CREATURE_DEPTH - 0.5, { every: this.run.effects.confuse_every, seconds: this.run.effects.confuse_seconds });
-    else if (this.run.boss) {
+    else if (this.run.boss?.belt) {
+      const him = new BigGus(this, this.run.boss, ITEM_DEPTH);
+      this.bossBody = him;
+      this.gus = { him, belt: new Belt(this.run.boss.belt, this.run.effects.burst_reach), conveyor: new Conveyor(this, this.run.boss.belt, ITEM_DEPTH) };
+    } else if (this.run.boss) {
       this.bossBody = this.golem = new Golem(this, this.run.boss.x, this.run.boss.y, ITEM_DEPTH - 2);
       this.ring = new Ring(this.run.boss, innerLayer(this.run.boss), HOOK_ORIGIN);
     }
@@ -478,7 +502,7 @@ export class GameScene extends Phaser.Scene {
     this.companions = new Companions(this, GROUND_Y, { surface: 9.5, underground: LIVE_DEPTH }, this.effects, {
       nugget: () => this.nearest((i) => i.mineral_id === "gold_small" && !i.petrified, (i) => Math.hypot(i.x - HOOK_ORIGIN.x, i.y - HOOK_ORIGIN.y)),
       rock: () => this.nearest((i) => this.isRock(i), (i) => i.y),
-      isThere: (item) => this.field.includes(item),
+      isThere: (item) => this.field.includes(item) && this.isFree(item),
       take: (item) => this.carriedOff(item, "mole"),
       treasure: () => this.buriedTreasure(),
       behind: (item) => beyond(HOOK_ORIGIN, item, item.radius + 15),
@@ -496,6 +520,7 @@ export class GameScene extends Phaser.Scene {
       strike: (item, from) => this.cloudStrikes(item, from),
     });
     this.tremor = new Tremor(this, { x: HOOK_ORIGIN.x, y: GROUND_Y }, GAME_WIDTH, HOOK_DEPTH + 0.8, this.effects);
+    this.runBelt(0);
     if (this.run.effects.momentum > 0) this.hotWinch = new HotWinch(this, this.effects, HOOK_ORIGIN, 9.01);
     if (this.run.effects.golden_soil > 0 && !this.run.boss) this.soil = new GoldenSoil(this, this.effects, ITEM_DEPTH - 0.3);
     if (this.run.effects.buzzer > 0) this.shotClock = new ShotClock(this, this.effects, SHOT_CLOCK, 9.4);
@@ -632,6 +657,7 @@ export class GameScene extends Phaser.Scene {
       this.moveSnake(dt);
       this.moveGoblin(dt);
       this.moveRex(dt);
+      this.runBelt(dt);
     }
 
     // In a photo finish there's nothing left to catch, and a hook that's home hangs still
@@ -809,8 +835,19 @@ export class GameScene extends Phaser.Scene {
   /** What the hook, magnets and glows can still get at: nothing, once the ground is a photo or the boss is beaten. */
   private get withinReach(): HookItem[] {
     if (this.photo || this.bossWon) return [];
-    if (this.hot.size > 0) return this.field.filter((item) => !this.hot.has(item.id) && !(this.rex && this.isTucked(item)));
-    return this.rex ? this.field.filter((item) => !this.isTucked(item)) : this.field;
+    return this.field.filter((item) => !this.hot.has(item.id) && this.canBeHad(item));
+  }
+
+  /** Out in the open: not inside a blast, not behind King Rex's ribs, and not in Big Gus's tunnel (or about to burst on his belt). */
+  private canBeHad(item: HookItem): boolean {
+    if (this.blasts.has(item)) return false;
+    if (this.gus) return !this.gus.belt.hidden(item) && !this.gus.belt.spokenFor(item);
+    return !(this.rex && this.isTucked(item));
+  }
+
+  /** The companions can have it (they get at some things the hook can't reach). */
+  private isFree(item: HookItem): boolean {
+    return this.gus ? this.canBeHad(item) : !this.blasts.has(item);
   }
 
   /** More seconds on the clock. Not in a photo finish: that picture is taken. */
@@ -845,9 +882,14 @@ export class GameScene extends Phaser.Scene {
 
   // --- Mule, magpie, brake and the deep -----------------------------------------------------------
 
+  /** The Handbrake is on. */
+  private get braking(): boolean {
+    return this.primed && this.active?.action === "slow_swing";
+  }
+
   /** Handbrake: the swing slows to a crawl until you throw, now and then a spark flying off the drum. */
   private brake(dt: number): void {
-    const on = this.primed && this.active?.action === "slow_swing";
+    const on = this.braking;
     if (on && Math.random() < dt * 5) this.effects.sparkle(HOOK_ORIGIN.x + (Math.random() - 0.5) * 30, HOOK_ORIGIN.y - 6 + Math.random() * 10);
     this.hook.swingPace += ((on ? this.active!.params.mult : 1) - this.hook.swingPace) * Math.min(1, dt * BRAKING);
   }
@@ -1113,6 +1155,7 @@ export class GameScene extends Phaser.Scene {
     if (boss?.burglar && this.isHeart(item)) sprite.setDepth(CREATURE_DEPTH + 0.5).setVisible(false);
     if (boss?.fossil) return sprite.setDepth(ITEM_DEPTH + IN_FRONT); // what he wears he puts in its place himself
     if (m.category === "rock" && !soft && this.run.effects.rock_lighten > 0) sprite.setTint(SANDY); // a boss's armour is as big as ever, but soft
+    if (boss?.belt) return sprite;
     if (item.behind != null) sprite.setDepth(CREATURE_DEPTH + 0.5 - item.behind / 10000); // the head on top, then the neck
     else if (boss && isPlate(boss, item)) sprite.setRotation(Math.atan2(item.y - boss.y, item.x - boss.x) + Math.PI / 2);
     return sprite;
@@ -1204,9 +1247,170 @@ export class GameScene extends Phaser.Scene {
     });
   }
 
-  /** How far a boss snake has slid, a burglar has run or a skeleton has walked: sent with everything the backend judges by position. */
+  /** How far a boss snake has slid, a burglar has run, a skeleton has walked or a belt has come: sent with everything the backend judges by position. */
   private get bossAt(): number | undefined {
+    if (this.gus) return this.gus.belt.travelled;
     return this.goblin ? this.goblin.heist.at : (this.rex?.prowl.travelled ?? this.snake?.slither.travelled);
+  }
+
+  // --- Big Gus ----------------------------------------------------------------------------------
+
+  /** His belt runs on, the pieces behind a gap roll up, and three or more alike that touch burst. */
+  private runBelt(dt: number): void {
+    const boss = this.run.boss;
+    if (!this.gus || !boss?.belt) return;
+    const { him, belt, conveyor } = this.gus;
+    this.braked = this.braking || (this.braked && this.hook.state !== "swinging"); // the belt only starts again once the hook is home
+    const still = this.bossWon || this.heartOpen || this.braked;
+    if (!this.bossWon) {
+      const row = inRow(this.field);
+      const before = row.map((piece) => piece.behind!);
+      const { meet, fell } = belt.update(dt, row, still);
+      const side = belt.state.mirrored ? -1 : 1;
+      row.forEach((piece, k) => {
+        const { x, y } = belt.at(piece);
+        const onUpper = belt.onUpper(piece);
+        [piece.x, piece.y] = [x, y];
+        const sprite = this.sprites.get(piece.id);
+        if (!sprite) return;
+        sprite.setPosition(x, y).setVisible(belt.inSight(piece));
+        sprite.rotation += ((before[k] - piece.behind!) / piece.radius) * (onUpper ? side : -side); // it rolls along the belt
+      });
+      for (const group of meet) this.piecesMeet(group);
+      if (fell) this.pieceFalls(fell);
+    }
+    const row = inRow(this.field);
+    const aimed = this.hook.state === "swinging" && !this.bossWon && !this.photo ? this.aimedAt : undefined;
+    const lit = aimed ? wouldBurst(row, aimed, belt.state.coal, this.run.effects.burst_reach).flat() : [];
+    conveyor.update(dt, belt.travelled, belt.jammed ? "jammed" : still || belt.speed === 0 ? "stopped" : belt.hurrying ? "hurrying" : "running", lit, row.filter(belt.inSight));
+    if (belt.jammed && Math.random() < dt * 7) {
+      const at = Math.random() < 0.7 ? conveyor.edge : belt.at(row[0] ?? { id: 0, mineral_id: "", behind: 0 });
+      this.effects.chips(at.x, at.y + 24, 0xffc24a, 2);
+    }
+    const most = belt.state.pieces - boss.expose_at;
+    him.update(dt, Phaser.Math.Clamp((row.length + this.meals - boss.expose_at) / most, 0, 1), this.tremor?.dizzy ?? false);
+  }
+
+  /** What the hook would run into first if it flew now. */
+  private get aimedAt(): HookItem | undefined {
+    return this.firstHit(this.hook.previewPath(this.field, 1500, 20)).target;
+  }
+
+  /** The first thing the hook runs into along these points, and at which of them (-1: nothing at all). */
+  private firstHit(points: readonly { x: number; y: number }[]): { target?: HookItem; end: number } {
+    const { grabRadius } = this.hook.params;
+    const there = this.withinReach.filter((item) => !item.phased);
+    let target: HookItem | undefined;
+    const end = points.findIndex((pt) => (target = there.find((item) => Math.hypot(item.x - pt.x, item.y - pt.y) <= item.radius + grabRadius)));
+    return { target, end };
+  }
+
+  /** Three or more alike touch: they shake, and as soon as the backend has said what goes with them, they burst. */
+  private piecesMeet(group: HookItem[]): void {
+    for (const piece of group) {
+      const sprite = this.sprites.get(piece.id);
+      if (!sprite) continue;
+      this.tweens.add({ targets: sprite, scale: sprite.scale * 1.18, duration: BURST_WARNING_MS / 2, yoyo: true, ease: "Sine.out" });
+      this.effects.flare(piece.x, piece.y, piece.radius * 2.1, 0xfff0b0, BURST_WARNING_MS, 0.7);
+    }
+    const at = this.bossAt;
+    const since = this.time.now;
+    void this.send(() => this.api.burst(this.run.run_id, group[0].id, at)).then((result) => {
+      this.time.delayedCall(Math.max(0, BURST_WARNING_MS - (this.time.now - since)), () => this.piecesBurst(group, result));
+    });
+  }
+
+  /** Gold pays, rock jams the belt, and coal goes up in flames together with its neighbours. */
+  private piecesBurst(group: HookItem[], { destroyed_ids, paid, money }: { destroyed_ids: number[]; paid: number; money: number }): void {
+    const { gus } = this;
+    if (!gus || this.ended) return;
+    gus.belt.answered(group);
+    const gone = this.field.filter((item) => destroyed_ids.includes(item.id));
+    if (gone.length === 0) return;
+    this.field = this.field.filter((item) => !gone.includes(item));
+    const kind = group[0].mineral_id;
+    const coal = kind === gus.belt.state.coal;
+    const { category } = this.mineral(group[0]);
+    const spot = { x: group.reduce((sum, item) => sum + item.x, 0) / group.length, y: group.reduce((sum, item) => sum + item.y, 0) / group.length };
+    for (const item of gone) {
+      this.gone.add(item.id);
+      const own = this.mineral(item);
+      if (!coal && own.category === "gold") {
+        this.removeSprite(item.id);
+        this.effects.burst(item.x, item.y, 0xffd54f, 12);
+        this.effects.flare(item.x, item.y, item.radius * 2.6, 0xffd54f, 260, 0.8);
+      } else this.crumble(item);
+      if (coal) this.effects.embers(item.x, item.y, item.radius);
+    }
+    const { chain } = this;
+    const now = this.time.now / 1000;
+    chain.count = now - chain.at < CHAIN_SECONDS ? chain.count + 1 : 1;
+    chain.at = now;
+    this.tracker.best("burst_chain", chain.count);
+    sound.burst(chain.count);
+    if (coal) {
+      this.effects.flare(spot.x, spot.y, 190, 0xff8a2e, 340, 0.9);
+      this.effects.ring(spot.x, spot.y, 30, 40 + gone.length * 30, 0xffa040, 380);
+      sound.pop();
+      this.popup(t("Whoosh!"), "#ffb04d", spot.x, spot.y - 56, 28);
+    } else if (category === "rock") {
+      gus.belt.jam();
+      sound.jam();
+      this.popup(t("Belt jammed!"), "#cfd8dc", spot.x, spot.y - 56, 28);
+    }
+    if (paid > 0) this.earn(paid, money, spot.x, spot.y - (coal ? 100 : 48));
+    if (chain.count > 1) this.popup(t("Chain x{n}!", { n: chain.count }), "#ffe082", spot.x, spot.y - 140, 30 + 4 * Math.min(4, chain.count));
+  }
+
+  /** Handbrake: the belt stops dead, what's in front flies on, and lands on his head. */
+  private flingPieces(ids: readonly number[]): void {
+    const { gus } = this;
+    const flung = this.field.filter((item) => ids.includes(item.id));
+    if (!gus || flung.length === 0) return;
+    this.field = this.field.filter((item) => !flung.includes(item));
+    flung.forEach((piece, k) => {
+      this.gone.add(piece.id);
+      this.effects.dust(piece.x, piece.y + piece.radius, 0xc8a27a, 8);
+      const sprite = this.sprites.get(piece.id);
+      this.sprites.delete(piece.id);
+      if (!sprite) return;
+      gus.him.bonk(sprite, k * 130, (x, y) => {
+        this.effects.chips(x, y, this.mineral(piece).category === "gold" ? 0xffd54f : 0x9e9e9e, 8);
+        sound.thud();
+      });
+    });
+  }
+
+  /** The front piece drops into his furnace: that keeps his fire going, and more comes out of the pit. */
+  private pieceFalls(piece: HookItem): void {
+    const { gus } = this;
+    if (!gus) return;
+    this.field = this.field.filter((item) => item !== piece);
+    this.gone.add(piece.id);
+    this.meals++;
+    const sprite = this.sprites.get(piece.id);
+    this.sprites.delete(piece.id);
+    if (sprite) {
+      gus.him.swallow(sprite, gus.conveyor.edge, () => {
+        const { x, y } = this.run.boss!;
+        this.effects.embers(x, y, 40);
+        sound.munch();
+        gus.him.regrow();
+      });
+    }
+    const at = this.bossAt;
+    void this.send(() => this.api.eat(this.run.run_id, piece.id, at)).then(({ spawned }) => {
+      this.meals--;
+      if (this.bossWon || this.ended || spawned.length === 0) return;
+      const { x, y } = this.run.boss!;
+      this.popup(bossWords(this.run.boss!).regrow, "#ff8a80", x, y - 130, 24);
+      for (const more of spawned) {
+        const item = this.toHookItem(more);
+        gus.belt.add(item, this.field);
+        this.field.push(item);
+        this.sprites.set(item.id, this.makeSprite(item).setVisible(false)); // still in the pit
+      }
+    });
   }
 
   // --- King Rex ---------------------------------------------------------------------------------
@@ -1597,8 +1801,24 @@ export class GameScene extends Phaser.Scene {
 
   /** Tell the backend about a grab; on-grab enhancements answer. */
   private grab(item: HookItem, dynamo = false): void {
+    if (!this.blasts.caught(item)) return; // a blast was faster
     const at = this.bossAt;
-    void this.send(() => this.api.grab(this.run.run_id, item.id, at, dynamo)).then((res) => this.applyGrab(item, res));
+    const { blast_on_grab, blast_mult } = this.run.effects;
+    const over = blast_on_grab > 0 ? this.blast(item, blast_on_grab * (1 + blast_mult)) : null;
+    void this.send(() => this.api.grab(this.run.run_id, item.id, at, dynamo)).then((res) => {
+      this.applyGrab(item, res);
+      over?.(res.destroyed_ids);
+    });
+  }
+
+  /** Something blew up here. Call what it returns as soon as the backend has said what's gone. */
+  private blast(spot: { x: number; y: number }, radius: number): (destroyed: readonly number[]) => void {
+    const rocks = [...this.field, ...this.hook.carried].filter((item) => this.mineral(item).category === "rock");
+    const margin = this.run.boss ? 40 : 4; // a snake's stones or the pieces on a belt may still be closing up here
+    const over = this.blasts.start({ x: spot.x, y: spot.y }, radius + margin, rocks);
+    return (destroyed) => {
+      for (const rock of over(destroyed)) if (this.hook.carried.includes(rock)) this.grab(rock);
+    };
   }
 
   private applyGrab(item: HookItem, res: GrabResult): void {
@@ -1688,6 +1908,11 @@ export class GameScene extends Phaser.Scene {
     const targets = next ? [first, next] : [first];
     this.pulled += targets.length;
     this.tracker.add("lightning_pulls", targets.length);
+    if (this.gus) {
+      const ids = targets.filter((target) => target.behind != null).map((target) => target.id);
+      const at = this.bossAt;
+      if (ids.length > 0) void this.send(() => this.api.unload(this.run.run_id, ids, at)); // so the backend closes the gap as well
+    }
     let last = from;
     targets.forEach((target, i) => {
       const spot = { x: target.x, y: target.y };
@@ -2145,7 +2370,7 @@ export class GameScene extends Phaser.Scene {
   }
 
   private nearest(which: (item: HookItem) => boolean, distance: (item: HookItem) => number): HookItem | null {
-    return this.field.filter(which).reduce<HookItem | null>((best, item) => (best && distance(best) <= distance(item) ? best : item), null);
+    return this.field.filter((item) => this.isFree(item) && which(item)).reduce<HookItem | null>((best, item) => (best && distance(best) <= distance(item) ? best : item), null);
   }
 
   /** What an item counts as now (the backend's _category). */
@@ -2313,6 +2538,7 @@ export class GameScene extends Phaser.Scene {
     if (items.length > 0 && style !== "pop") sound.sparkle();
     for (const spawned of items) {
       const item = this.toHookItem(spawned);
+      if (item.behind != null) this.gus?.belt.add(item, this.field);
       this.field.push(item);
       const sprite = this.makeSprite(item);
       if (this.photo) sprite.setDepth(LIVE_DEPTH - 0.05); // it wasn't there when the picture was taken
@@ -2350,8 +2576,8 @@ export class GameScene extends Phaser.Scene {
   private updateBoss(): void {
     const boss = this.run.boss;
     if (!boss || this.bossWon) return;
-    this.guardsLeft = this.goblin ? this.goblin.heist.state.sack.length : this.platesLeft((i) => guardsHeart(boss, i)) + this.mending;
-    const left = boss.snake || boss.fossil || this.goblin ? this.guardsLeft : this.platesLeft((i) => isPlate(boss, i));
+    this.guardsLeft = this.goblin ? this.goblin.heist.state.sack.length : this.platesLeft((i) => guardsHeart(boss, i)) + this.mending + this.meals;
+    const left = boss.snake || boss.fossil || boss.belt || this.goblin ? this.guardsLeft : this.platesLeft((i) => isPlate(boss, i));
     if (this.platesSeen >= 0 && left < this.platesSeen) this.bossBody?.hurt();
     this.platesSeen = left;
     const open = this.guardsLeft <= boss.expose_at;
@@ -2386,12 +2612,12 @@ export class GameScene extends Phaser.Scene {
     const boss = this.run.boss;
     if (!boss || this.bossWon || this.timerPaused) return;
     if (this.goblin && (this.goblin.heist.phase !== "hidden" || this.goblin.heist.waiting)) return;
-    if (this.rex?.dazed || this.snake?.slither.confused || (this.golem && this.tremor.dizzy)) return;
+    if (this.rex?.dazed || this.snake?.slither.confused || ((this.golem || this.gus) && this.tremor.dizzy)) return;
     this.bossClock += dt;
     if (this.bossClock < boss.action_every) return;
     this.bossClock -= boss.action_every;
     const at = this.bossAt;
-    if (this.rex && this.heartOpen) return; // he can barely stand
+    if ((this.rex || this.gus) && this.heartOpen) return; // he can barely stand
     if (this.goblin) this.goblin.heist.waiting = true;
     void this.send(() => this.api.bossAction(this.run.run_id, at)).then((res) => {
       if (this.bossWon || this.ended || this.photo) return;
@@ -2414,7 +2640,8 @@ export class GameScene extends Phaser.Scene {
       const above = y - (this.golem ? bossRadius(boss) : 0) - 50;
       if (res.action === "throw") {
         const hand = this.bossBody?.throwRock() ?? { x, y };
-        sound.throwHook();
+        if (this.gus) sound.cough();
+        else sound.throwHook();
         this.time.delayedCall(260, () => {
           this.spawnItems(res.spawned, "fly", hand);
           this.time.delayedCall(560, () => res.spawned.forEach((r) => this.effects.dust(r.x, r.y, 0x9e9e9e, 8)));
@@ -2447,6 +2674,13 @@ export class GameScene extends Phaser.Scene {
         sound.hiss();
         this.popup(t("Hsss!"), "#c5e1a5", x, above, 28);
         this.stampOnTail();
+      } else if (res.action === "lever") {
+        this.gus?.him.pullLever(() => {
+          if (this.heartOpen || this.bossWon) return;
+          this.gus?.belt.hurry();
+          sound.lever();
+          this.popup(t("Faster!"), "#ffcc80", x, y - 300, 28);
+        });
       } else if (res.action === "helpless") {
         this.golem?.struggle();
         this.popup(t("His arm won't move!"), "#ffe082", x, above, 26);
@@ -2563,7 +2797,7 @@ export class GameScene extends Phaser.Scene {
   /** The level number, its theme and a line about it, fading out over the first seconds. */
   private introduceLevel(): void {
     this.time.delayedCall(250, () => sound.levelStart());
-    const box = this.add.container(GAME_WIDTH / 2, GAME_HEIGHT * 0.42).setDepth(38).setScale(UI_SCALE).setAlpha(0);
+    const box = this.add.container(GAME_WIDTH / 2, GAME_HEIGHT * (this.run.boss?.belt ? 0.29 : 0.42)).setDepth(38).setScale(UI_SCALE).setAlpha(0); // clear of the belt
     const level = t("Level {n}", { n: this.run.level });
     const label = this.run.boss ? `${level}  ·  ${t("BOSS")}` : level;
     box.add(this.add.text(0, -34, label, textStyle(26, this.run.boss ? "#ff8a80" : "#ffe0b2", { fontStyle: "bold", letterSpacing: 4 })).setOrigin(0.5));
@@ -2581,7 +2815,7 @@ export class GameScene extends Phaser.Scene {
       }),
     );
     this.tweens.add({ targets: box, alpha: 1, duration: 300 });
-    this.tweens.add({ targets: box, alpha: 0, y: box.y - 30, delay: 1900, duration: 600, onComplete: () => box.destroy() });
+    this.tweens.add({ targets: box, alpha: 0, y: box.y - 30, delay: this.run.boss ? 3000 : 1900, duration: 600, onComplete: () => box.destroy() });
   }
 
   /** A transformation kicks in. */
@@ -2612,9 +2846,11 @@ export class GameScene extends Phaser.Scene {
     this.effects.explosion(barrel.x, barrel.y, radius);
     this.tracker.add("barrels");
     const at = this.bossAt;
+    const over = this.blast(barrel, radius);
     void this.send(() => this.api.explode(this.run.run_id, barrel.id, at)).then(({ destroyed_ids, spawned, burglar, paid, money }) => {
       const rest = this.spillLoot(this.bonesFall(destroyed_ids, spawned), burglar);
       this.removeDestroyed(destroyed_ids);
+      over(destroyed_ids);
       this.payRubble(paid, money, barrel);
       this.tracker.best("blast_rocks", destroyed_ids.length);
       this.spawnItems(rest, "fly", barrel);
@@ -2688,6 +2924,7 @@ export class GameScene extends Phaser.Scene {
     this.snake?.slither.daze(seconds);
     this.goblin?.heist.daze(seconds);
     this.rex?.daze(seconds);
+    this.gus?.belt.daze(seconds);
     this.golem?.struggle();
   }
 
@@ -2707,6 +2944,7 @@ export class GameScene extends Phaser.Scene {
       const { x, y } = heist.position;
       return { head: heist.hidden ? null : { x, y: y - 40, reach: 24 }, hidden: heist.hidden };
     }
+    if (this.gus) return { head: { ...this.gus.him.brow, reach: 74 }, hidden: false };
     return { head: this.golem && boss ? { x: boss.x, y: boss.y - 225, reach: 54 } : null, hidden: false };
   }
 
@@ -2830,6 +3068,7 @@ export class GameScene extends Phaser.Scene {
     const next = bolt?.treasure ? this.leap(bolt.treasure) : null;
     const caught = [bolt?.treasure ?? [], next ?? []].flat();
     let home: Promise<void> | undefined;
+    let over: ReturnType<GameScene["blast"]> | undefined;
     switch (active.action) {
       case "destroy_carried": {
         const items = this.hook.dropAll();
@@ -2849,6 +3088,8 @@ export class GameScene extends Phaser.Scene {
         break;
       case "slow_swing":
         this.primed = true;
+        body.boss_at = this.bossAt;
+        this.gus?.belt.ask(inRow(this.field).slice(0, p.fling)); // those are about to fly off
         sound.brake();
         for (let i = 0; i < 9; i++) this.time.delayedCall(i * 40, () => this.effects.chips(HOOK_ORIGIN.x + (i % 2 ? 14 : -14), HOOK_ORIGIN.y - 8, 0xffd27a, 2));
         this.popup(t("Handbrake!"), "#ffcc80", HOOK_ORIGIN.x, GROUND_Y - 55, 30);
@@ -2866,6 +3107,7 @@ export class GameScene extends Phaser.Scene {
         body.y = this.hook.tipY;
         body.boss_at = this.bossAt;
         this.effects.explosion(body.x, body.y, p.radius * (1 + this.run.effects.blast_mult));
+        over = this.blast({ x: body.x, y: body.y }, p.radius * (1 + this.run.effects.blast_mult));
         break;
       case "smelt_carried":
         body.item_ids = this.carriedRocks().map((item) => item.id);
@@ -2913,6 +3155,7 @@ export class GameScene extends Phaser.Scene {
         });
         return;
       }
+      if (res.action === "slow_swing") return this.flingPieces(res.destroyed_ids);
       if (res.action === "deliver_tnt") return this.tossKegs(res.spawned);
       if (res.action === "quake") return this.settle(res.moved);
       if (res.action === "random_pull") return void this.drawLot(lots, lots.find((item) => item.id === res.picked)!);
@@ -2922,6 +3165,7 @@ export class GameScene extends Phaser.Scene {
       }
       this.payRubble(res.paid, res.money, { x: body.x ?? HOOK_ORIGIN.x, y: body.y ?? HOOK_ORIGIN.y });
       if (res.destroyed_ids.length > 0) this.removeDestroyed(res.destroyed_ids);
+      over?.(res.destroyed_ids);
       if (res.action === "explode_at_hook") this.tracker.best("blast_rocks", res.destroyed_ids.length);
       const spawned = this.spillLoot(res.spawned, res.burglar);
       if (spawned.length > 0) this.spawnItems(spawned, "fly", { x: body.x ?? HOOK_ORIGIN.x, y: body.y ?? HOOK_ORIGIN.y });
@@ -2984,7 +3228,7 @@ export class GameScene extends Phaser.Scene {
 
   /** What a pickaxe thrown right now would hit first: a rock, or an arm of the golem boss (it sticks in the shoulder). */
   private pickaxeTarget(): HookItem | { x: number; y: number; radius: number; arm: Arm } | null {
-    const rocks = this.field.filter((i) => this.mineral(i).category === "rock");
+    const rocks = (this.gus ? this.withinReach : this.field).filter((i) => this.mineral(i).category === "rock");
     const arms = this.golem && !this.bossWon ? golemArms(this.run.boss!, this.golem.out) : [];
     const hit = firstRockInLine(HOOK_ORIGIN.x, HOOK_ORIGIN.y, this.hook.angle, [...rocks, ...arms]);
     return hit && "arm" in hit ? arms.find((stone) => stone.arm === hit.arm)! : hit;
@@ -3274,10 +3518,9 @@ export class GameScene extends Phaser.Scene {
 
   /** Harpoon Gun: dots run along the aim to the first thing the shot would hit, and a sight closes around that (red: too heavy). */
   private drawSight(g: Phaser.GameObjects.Graphics): void {
-    const { grabRadius, maxLiftWeight } = this.hook.params;
+    const { maxLiftWeight } = this.hook.params;
     const points = this.hook.previewPath(this.field, 1500, 20);
-    let target: HookItem | undefined;
-    const end = points.findIndex((pt) => (target = this.withinReach.find((item) => !item.phased && Math.hypot(item.x - pt.x, item.y - pt.y) <= item.radius + grabRadius)));
+    const { target, end } = this.firstHit(points);
     const march = (this.time.now * 0.05) % 20; // the dots run toward the target
     points.slice(1, end < 0 ? undefined : end).forEach((pt, i) => {
       const [x, y] = [pt.x + Math.sin(this.hook.angle) * march, pt.y + Math.cos(this.hook.angle) * march];

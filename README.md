@@ -7,7 +7,7 @@ up gold and gems, dodge rocks and TNT, and build a run out of upgrades and trink
 the backend app name); check a name's availability before publishing. The repository and folder
 keep their original name.*
 
-**Status: playable.** Four bosses (levels 5, 10, 15 and 20), 80 enhancements, 28 trinkets, 7 transformations, 45 achievements.
+**Status: playable.** Five bosses (levels 5, 10, 15, 20 and 25), 80 enhancements, 28 trinkets, 7 transformations, 47 achievements.
 
 ## How to play
 
@@ -343,9 +343,21 @@ A dinosaur skeleton who has been down there for 66 million years and still think
 - **Take his skull:** with 3 bones left he's falling apart (stars, golden glow). It pays $5,500 (before bonuses), any shortfall against the money target is forgiven, and he always drops his crown: the **Midas Crown**, which you can't get any other way.
 - **How hard it is:** the same bot as for the burglar wins 64% with the 10 picks Practice gives you, 98% with a full run's 19 picks (in about 50 s) and 12% with a plain hook. Bore Drill gets through him fastest (about 27 s). Not playtested yet.
 
+### Level 25: Big Gus
+
+A furnace on legs, fat, lazy and a bit run down. He sleeps, and a conveyor belt feeds him: gold, rocks and coal come out of a pit, run through a tunnel and drop into the fire in his belly. While that burns, nobody can touch its glowing core.
+
+- **Starve his fire:** 24 pieces are on the belt, and once only 5 are left it goes out. Everything you pull off counts.
+- **Three alike burst.** Pull a piece out and the ones behind it roll up. If three or more of a kind meet, they burst, and the gap they leave may bring the next three together ("Chain x2!"). While the hook swings, whatever would burst glows as the hook passes the right piece.
+- **Each kind bursts in its own way:** gold pays for every nugget, rocks jam the belt for 4 seconds, and coal burns a piece on either side along with it.
+- **What reaches him he eats,** and for each piece two new ones come out of the pit (28 at most). In the pit and in the tunnel nobody can get at a piece.
+- **He's too lazy to get up**, but every 8 seconds he does something: he pulls the lever and the belt runs five times as fast for 2 seconds, or he coughs and two small rocks land in your way, or his snoring shakes a TNT barrel loose. TNT near the belt blows the rocks off it. A Phoenix turns a rock on the belt into gold right where it lies, which can be the third one.
+- **Hook the core:** with the fire out he slumps and the belt stops. The core pays $7,000 (before bonuses) and a trinket, any shortfall against the money target is forgiven, and he falls apart.
+- **How hard it is:** the bot wins 74% with 10 picks, 83% with a full run's 19 picks and 42% with a plain hook. Not playtested yet.
+
 ### How bosses work
 
-Bosses live in `backend/app/data/bosses.json` (`GET /config/bosses`); the rules are in `backend/app/engine/boss_engine.py`, their bodies and animations in `frontend/src/components/golem.ts`, `rockSnake.ts`, `goblin.ts` and `kingRex.ts`. A boss is made of ordinary field items (plates, stones and bones are rocks, the heart or head has category `boss`), so every hook, magnet, drill and blast already works on it. **Whatever works on rocks works on them too**: blasts, Thunderbolt, Phoenix, Bore Drill, Pebble the Golem, Pickaxe Throw, Sandstone, Rock Hammer, Knockout Coin, and what pays for rocks (Scrap Baron, Demolition Expert, Smelter). `backend/tests/test_rocks_on_a_boss.py` tries every one of them on every piece of every boss. Four things are different on purpose: the Phase Hook and the Harpoon Gun catch these pieces instead of flying through (you have to take them), Sandstone makes them lighter but not smaller (smaller ones would leave gaps in the armor), King Rex's bones fall off instead of breaking, and gold from a golem's plate lands beside him, out of your way. Dynamite refuses to destroy a heart you're carrying. The grab beats the boss (`boss.defeated`), and collecting the heart pays and drops the trinket; if the page is closed in between, the heart comes up when the run is continued. Try them from **Practice** (their levels are marked BOSS). Levels 5, 10, 15 and 20 are no longer normal levels, so the seed pool's tuning doesn't apply to them.
+Bosses live in `backend/app/data/bosses.json` (`GET /config/bosses`); the rules are in `backend/app/engine/boss_engine.py`, their bodies and animations in `frontend/src/components/golem.ts`, `rockSnake.ts`, `goblin.ts`, `kingRex.ts` and `bigGus.ts` (his belt is in `conveyor.ts`). A boss is made of ordinary field items (plates, stones and bones are rocks, the heart or head has category `boss`), so every hook, magnet, drill and blast already works on it. **Whatever works on rocks works on them too**: blasts, Thunderbolt, Phoenix, Bore Drill, Pebble the Golem, Pickaxe Throw, Sandstone, Rock Hammer, Knockout Coin, and what pays for rocks (Scrap Baron, Demolition Expert, Smelter). `backend/tests/test_rocks_on_a_boss.py` tries every one of them on every piece of every boss. Four things are different on purpose: the Phase Hook and the Harpoon Gun catch these pieces instead of flying through (you have to take them), Sandstone makes them lighter but not smaller (smaller ones would leave gaps in the armor), King Rex's bones fall off instead of breaking, and gold from a golem's plate lands beside him, out of your way. Dynamite refuses to destroy a heart you're carrying. The grab beats the boss (`boss.defeated`), and collecting the heart pays and drops the trinket; if the page is closed in between, the heart comes up when the run is continued. Try them from **Practice** (their levels are marked BOSS). Levels 5, 10, 15, 20 and 25 are no longer normal levels, so the seed pool's tuning doesn't apply to them.
 
 The golem stands still, but its inner plates slide when one is lost. Where they go follows the same rule on both sides (`frontend/src/game/ring.ts` and `ring_offsets` in `boss_engine.py`, tested with the same table), so a blast hits the plates the player sees.
 
@@ -354,6 +366,8 @@ The snake moves, and the backend judges blasts by position, so both sides have t
 The burglar works the same way with a simpler path: for every heist the backend (`backend/app/engine/burglar.py`) picks a route (burrow, nugget, burrow), the frontend runs him along it (`frontend/src/game/burglar.ts`), and `boss_at` is how far he has come. The backend checks that he's really at a nugget before he may take it, and that he's out of his burrow when he's hit.
 
 King Rex walks between two points, a few steps at a time (`frontend/src/game/fossil.ts`), and `boss_at` is how far he has walked. Where each bone sits on him is in `bosses.json`; the backend (`backend/app/engine/fossil.py`) keeps the bones there so blasts hit the right ones, and the frontend moves the same bones as a puppet. Tearing, sweeping and biting only cost time, so the frontend does them on its own.
+
+Big Gus's belt runs in the frontend (`frontend/src/game/belt.ts`); `boss_at` is how far it has come. The backend (`backend/app/engine/belt.py`) knows which pieces are on it and in what order. The frontend says which pieces touch (`/burst`) and which one has reached the fire (`/eat`), and the backend checks both and decides what's gone and what's new. Pieces behind a gap take a moment to roll up on screen; for the backend they already have.
 
 ### How hard is a boss?
 
@@ -373,6 +387,7 @@ It agrees with the playtests so far (40 fights each, typical build, unless noted
 | Burglar, second version (bigger) | 46 of 60 | "make it slightly harder" |
 | Burglar now | 41 of 60 | |
 | King Rex | 23 of 36 (Practice's 10 picks), 39 of 40 (19 picks) | |
+| Big Gus | 216 of 290 (10 picks), 50 of 60 (19 picks) | |
 
 **Rock items** help against every boss made of rock, without turning one into a pushover. Wins with a build that finds the fight hard (30-36 fights each, ±8 points of luck), without → with: Sandstone 64% → 83% at the golem, 61% → 67% at the snake, 30% → 43% at King Rex; Pebble the Golem 64% → 75%, 61% → 64% and 30% → 57%.
 
@@ -390,8 +405,10 @@ Some items that earn little are exactly right against one boss. None of them add
 | Nugget Burglar | Lead Line | Also shows where he'll be when the hook gets there | 58% → 73% |
 | King Rex | Rubber Band (trinket) | He'd rather bite your rope than swat it, and from further away; it snaps back, and while he's dazed (3 s) a bone you pull off takes the next one with it | 51% → 75% |
 | King Rex | Mimic Pup | Digs up the bones that TNT shook off him and runs away with them before he can call them back | 57% → 70% |
+| Big Gus | Handbrake | Stops his belt too, so hard that the front two pieces fly off and land on his head; it stands still until your hook is home | 77% → 92% |
+| Big Gus | Dynamite Belt (trinket) | A few sticks end up on the belt: every burst takes two more pieces along on either side | 77% → 92% |
 
-Measured with the bot of [How hard is a boss?](#how-hard-is-a-boss), 48-200 fights each and each pair with the same build and the same aim (for the Burglar, Snake Charmer and the Rubber Band, a bot that misjudges moving targets badly, as most people do). For Lead Line, the bot with the item aims where the ghost shows. Expect ±7 points of luck. Snake Charmer's 4 seconds are what one good shot takes: a full swing is 2.6 seconds, plus a moment to react and the flight. The hints are in the `against` field of the item (`trinkets.json`, `enhancements.json`), the rules in the effects `crack_plates`, `pin_tail`, `confuse_every`, `confuse_seconds`, `bait_every`, `rope_snap`, `fetch_bones`, and `disarm` in Pickaxe Throw's `params`.
+Measured with the bot of [How hard is a boss?](#how-hard-is-a-boss), 48-200 fights each and each pair with the same build and the same aim (for the Burglar, Snake Charmer and the Rubber Band, a bot that misjudges moving targets badly, as most people do). For Lead Line, the bot with the item aims where the ghost shows. Expect ±7 points of luck. Snake Charmer's 4 seconds are what one good shot takes: a full swing is 2.6 seconds, plus a moment to react and the flight. The hints are in the `against` field of the item (`trinkets.json`, `enhancements.json`), the rules in the effects `crack_plates`, `pin_tail`, `confuse_every`, `confuse_seconds`, `bait_every`, `rope_snap`, `fetch_bones`, `burst_reach`, and `disarm` in Pickaxe Throw's and `fling` in the Handbrake's `params`.
 
 ### The market after a boss
 
@@ -412,7 +429,7 @@ The deck and the number of offers (1 to 3; the trinkets only fit on the stall wi
 
 *A test tool: only in the development version (`npm run dev`), not in the [version for players](#the-version-for-players).*
 
-Press **Practice** (or **P**) on the title screen to play any level (1–20) on its own: pick the level, a theme (or Any) and whether you start with the upgrades a typical run has by then, the same plus the items made for that boss (boss levels), or a plain hook. You get a pre-tested field (of that theme when the pool has one) and the same quota as in a run. Practice doesn't count toward achievements. Afterwards, Space practices again and Esc goes back to the title. Handy for trying a level and saying whether it's too hard, too easy or doesn't make sense.
+Press **Practice** (or **P**) on the title screen to play any level (1–25) on its own: pick the level, a theme (or Any) and whether you start with the upgrades a typical run has by then, the same plus the items made for that boss (boss levels), or a plain hook. You get a pre-tested field (of that theme when the pool has one) and the same quota as in a run. Practice doesn't count toward achievements. Afterwards, Space practices again and Esc goes back to the title. Handy for trying a level and saying whether it's too hard, too easy or doesn't make sense.
 
 ## Sound
 
@@ -425,7 +442,7 @@ Press **Esc** in a level to pause: Resume, Items, Achievements, Options, Save an
 **Phones and tablets** need no keyboard: a tap throws the hook (beside the picture too, where the thumbs rest), the pause button next to the level panel does what Esc does, and your active enhancement is the button at the bottom right. What a mouse only has to point at, a finger taps: an item's picture or a transformation's badge during a level pauses it and opens the Items screen on that item, and a trinket between levels opens a card with what it does and a button to swap it. Menus have larger buttons and text there. All of this adapts through `frontend/src/ui/touch.ts` (`TOUCH`, `forTouch(touch, desktop)`): use it for any new hint that names a key, for small buttons, and never leave something behind a hover only.
 
 - **Items:** during a run it opens on *Yours*, everything you own. The other pages have every live enhancement, trinket and transformation. Items you've owned in any run are revealed; the rest show as ???. Bright tiles are what you own this run (for trinkets, the ones in use; a faded one is in your bag), and locked trinkets say which achievement unlocks them. The Transformations tab shows every family with the pieces you have lit up.
-- **Achievements:** 45 of them in five groups (Progress, Skill, Builds, Bosses, Odd Jobs; ten at most fit on a page), with progress bars. Every boss has its own. Some are hidden until unlocked. An unlock shows a toast over whatever screen you're on.
+- **Achievements:** 47 of them in five groups (Progress, Skill, Builds, Bosses, Odd Jobs; ten at most fit on a page), with progress bars. Every boss has its own. Some are hidden until unlocked. An unlock shows a toast over whatever screen you're on.
 - **Options:** volume, music and sound effects levels (Left/Right), screen shake, particle effects (full or reduced), graphics (sharp or fast), the controls, reset progress, and the language (the globe at the top right).
 
 Three trinkets start **locked** and only drop from chests once their achievement is unlocked: Golden Gloves (Deep Pockets: $20,000 in a run), Hourglass of Ages (Into the Dark: reach level 6) and Titan Winch (Rock Bottom: 8 rocks in one level).
@@ -613,7 +630,7 @@ cd backend && source .venv/bin/activate && python -m app.registers --markdown ..
 
 Everything you see is drawn in code with the Canvas 2D API; there are no image files. Textures are painted once and then used as images. In `frontend/src/art/`:
 
-- `textures.ts` (gold, rocks, gems, bosses; nuggets and rocks get 3 shapes each), `itemArt.ts` (chest, TNT, pot, mole, scarab, snake, crystals), `companionArt.ts`, `minerArt.ts`, `hookArt.ts`, `rexArt.ts` (King Rex, bone by bone): everything in and above the ground.
+- `textures.ts` (gold, rocks, gems, bosses; nuggets and rocks get 3 shapes each), `itemArt.ts` (chest, TNT, pot, mole, scarab, snake, crystals), `companionArt.ts`, `minerArt.ts`, `hookArt.ts`, `rexArt.ts` (King Rex, bone by bone), `gusArt.ts` (Big Gus and his belt): everything in and above the ground.
 - `scenery.ts`: sky, hills and the earth, which changes every five levels. `decor.ts` adds each level's own bits (mine supports with lanterns, pale veins, caves), seeded, looks only, and nothing that could pass for treasure.
 - `icons.ts`: a picture for every enhancement, trinket and transformation, by id, built from the shapes in `iconParts.ts`. **A new item needs one** (a test checks that every live item has a picture; without one it shows a chest). `ui/icon.ts` puts them on screen.
 - `plates.ts`: the wood-and-brass boards, buttons, cards and tiles behind every menu. `logo.ts`: the title.
@@ -749,7 +766,9 @@ Endpoints (full list at `/docs`):
 | `POST /game/runs/{id}/grow` | Golden Soil: the nugget `item_id` grows one size; returns it as it is now (null: no room) |
 | `POST /game/runs/{id}/explode` | Hook touched barrel `{"item_id"}`; returns destroyed rock ids (and Demolitionist nuggets) |
 | `POST /game/runs/{id}/boss` | The boss's next attack; returns what it did and the items it spawned |
-| `POST /game/runs/{id}/eat` | A boss snake reached a rock on its path, or King Rex calls a loose bone back `{"item_id", "boss_at"}`; returns the rock or bone that's gone and the stone or bone he has now, if any |
+| `POST /game/runs/{id}/eat` | A boss snake reached a rock on its path, King Rex calls a loose bone back, or a piece on Big Gus's belt reached the fire `{"item_id", "boss_at"}`; returns what's gone and what there is now instead (a stone, a bone, new pieces), if anything |
+| `POST /game/runs/{id}/burst` | Three or more alike touch on Big Gus's belt `{"item_id", "boss_at"}` (one of them); returns the pieces that are gone and what the gold among them paid |
+| `POST /game/runs/{id}/unload` | Lightning pulled pieces off Big Gus's belt `{"item_ids", "boss_at"}`: the row closes up now, they pay when they arrive |
 | `POST /game/runs/{id}/steal` | A burglar boss stuffed a nugget into his sack `{"item_id", "boss_at"}`; returns the nugget if he got it, and what's in his sack |
 | `POST /game/runs/{id}/hit` | The hook hit a burglar boss `{"boss_at"}`; returns the nuggets that fell out of his sack |
 | `POST /game/runs/{id}/finish-level` | Time is up; returns pass/fail, what the Insurance Policy paid (`insured`), the next level and 3 upgrade choices, or after a boss the market (`run.market`: offers, prices, what can be spent) |

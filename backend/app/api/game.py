@@ -21,6 +21,7 @@ from app.schemas.run import (
     HaulRequest,
     HaulResponse,
     ItemRequest,
+    ItemsRequest,
     LevelResult,
     RunState,
     ShatterResponse,
@@ -103,8 +104,21 @@ def boss_action(run_id: str, body: BossActionRequest | None = None) -> BossActio
 @router.post("/runs/{run_id}/eat", response_model=ExplodeResponse)
 def eat(run_id: str, body: ItemRequest) -> ExplodeResponse:
     """A boss snake reached rock `item_id`: it swallows it and may grow a stone (in `spawned`). Or a boss fossil
-    pulls loose bone `item_id` back on (the bone in its place is in `spawned`)."""
+    pulls loose bone `item_id` back on (the bone in its place is in `spawned`), or piece `item_id` on a belt reached
+    the furnace (more pieces for the belt are in `spawned`)."""
     return _handle(game_service.eat, run_id, body.item_id, body.boss_at)
+
+
+@router.post("/runs/{run_id}/burst", response_model=ExplodeResponse)
+def burst(run_id: str, body: ItemRequest) -> ExplodeResponse:
+    """On a furnace boss's belt, piece `item_id` rolled up to others like it: three or more alike burst."""
+    return _handle(game_service.burst, run_id, body.item_id, body.boss_at)
+
+
+@router.post("/runs/{run_id}/unload", status_code=204)
+def unload(run_id: str, body: ItemsRequest) -> None:
+    """Lightning pulled these pieces off a furnace boss's belt: the row closes up. They pay when they arrive (`/haul`)."""
+    _handle(game_service.unload, run_id, body.item_ids, body.boss_at)
 
 
 @router.post("/runs/{run_id}/steal", response_model=ExplodeResponse)

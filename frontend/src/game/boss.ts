@@ -10,18 +10,19 @@ export const innerLayer = (boss: BossState): PlateLayer => boss.layers[boss.laye
 /** Rings: distance of the outermost plates from the heart. */
 export const bossRadius = (boss: BossState): number => boss.layers[0].ring_radius;
 
-export const isPlate = (boss: BossState | null, item: { mineral_id: string }): boolean =>
-  boss !== null && (boss.layers.some((layer) => layer.plate === item.mineral_id) || (boss.fossil?.bones.some((slot) => slot.bone === item.mineral_id) ?? false));
+export const isPlate = (boss: BossState | null, item: { mineral_id: string; behind?: number | null }): boolean =>
+  boss !== null && ((boss.belt !== null && item.behind != null) || boss.layers.some((layer) => layer.plate === item.mineral_id) || (boss.fossil?.bones.some((slot) => slot.bone === item.mineral_id) ?? false));
 
 /**
  * Whether this item still counts as the boss's armour: for a golem a plate of its innermost layer, for a
  * snake any stone still riding on it, for a fossil any bone still on it (one on the hook is already off, as
- * it is for the backend).
+ * it is for the backend), and for a furnace whatever is on its belt.
  */
 export function guardsHeart(boss: BossState, item: Pick<FieldItem, "mineral_id" | "behind" | "bone">): boolean {
   if (boss.burglar) return false; // what guards him is in his sack, not on the field
   if (boss.snake) return isPlate(boss, item) && item.behind != null;
   if (boss.fossil) return isOn(item);
+  if (boss.belt) return item.behind != null;
   return item.mineral_id === innerLayer(boss).plate;
 }
 
@@ -40,7 +41,7 @@ export function neighbour<T extends Piece>(piece: T, field: readonly T[], maxWei
  * In a boss fight Phase Hook does catch the boss's plates and TNT: otherwise it could never wear
  * the boss down, and the level couldn't be won.
  */
-export function isSolid(category: string, item: Pick<FieldItem, "mineral_id">, boss: BossState | null, phase: boolean): boolean {
+export function isSolid(category: string, item: Pick<FieldItem, "mineral_id" | "behind">, boss: BossState | null, phase: boolean): boolean {
   if (phase && boss && (category === "explosive" || isPlate(boss, item))) return false;
   return category === "rock" || category === "explosive" || category === "hazard";
 }
@@ -52,7 +53,7 @@ export function stripProgress(boss: BossState, left: number): { stripped: number
     const toStrip = boss.burglar.sack_max - boss.expose_at;
     return { stripped: Math.min(toStrip, Math.max(0, boss.burglar.sack_max - left)), toStrip };
   }
-  const plates = boss.fossil ? boss.fossil.bones.length : boss.snake ? boss.layers.reduce((sum, layer) => sum + layer.plates, 0) : innerLayer(boss).plates;
+  const plates = boss.belt ? boss.belt.pieces : boss.fossil ? boss.fossil.bones.length : boss.snake ? boss.layers.reduce((sum, layer) => sum + layer.plates, 0) : innerLayer(boss).plates;
   const toStrip = plates - boss.expose_at;
   return { stripped: Math.min(toStrip, Math.max(0, plates - left)), toStrip };
 }
@@ -104,8 +105,16 @@ const FOSSIL_WORDS: BossWords = {
   regrow: t("Click! Back on"),
 };
 
+const FURNACE_WORDS: BossWords = {
+  armored: t("Too hot! Starve his fire first"),
+  strip: t("Starve his fire"),
+  exposed: t("His fire is out! Grab the core!"),
+  take: t("His fire is out: grab the core!"),
+  regrow: t("Munch! More is coming"),
+};
+
 export const bossWords = (boss: BossState): BossWords =>
-  boss.fossil ? FOSSIL_WORDS : boss.burglar ? BURGLAR_WORDS : boss.snake ? SNAKE_WORDS : GOLEM_WORDS;
+  boss.belt ? FURNACE_WORDS : boss.fossil ? FOSSIL_WORDS : boss.burglar ? BURGLAR_WORDS : boss.snake ? SNAKE_WORDS : GOLEM_WORDS;
 
 /** The goal in the HUD while there's armour to strip. */
 export function stripGoal(boss: BossState, left: number): string {

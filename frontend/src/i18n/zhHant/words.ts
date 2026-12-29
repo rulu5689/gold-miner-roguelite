@@ -41,6 +41,11 @@ export const zhHant = {
   "He's falling apart! Take his skull!": "他快散了！拿走他的頭骨！",
   "He's falling apart: take his skull!": "他快散了：拿走他的頭骨！",
   "Click! Back on": "喀嚓！裝回去了",
+  "Too hot! Starve his fire first": "太燙了！先讓他的爐火熄滅",
+  "Starve his fire": "斷他的燃料",
+  "His fire is out! Grab the core!": "爐火熄了！抓走爐心！",
+  "His fire is out: grab the core!": "爐火熄了：抓走爐心！",
+  "Munch! More is coming": "嚼嚼！又送來一批",
   "{goal}: {n} left": "{goal}：還剩 {n} 個",
 
   // what there is to bring along to the home screen
@@ -139,6 +144,10 @@ export const zhHant = {
   "Gold shaken loose!": "金子震出來了！",
   "Food! Take it first!": "有食物！快搶先拿走！",
   "Hsss!": "嘶——！",
+  "Whoosh!": "轟！",
+  "Belt jammed!": "輸送帶卡住了！",
+  "Chain x{n}!": "{n} 連鎖！",
+  "Faster!": "加速！",
   "His arm won't move!": "他的手臂動不了了！",
   "STOMP!": "踩！",
   "BOSS DEFEATED": "打倒 BOSS",

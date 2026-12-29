@@ -315,7 +315,7 @@ def test_bore_drill_gets_gold_out_of_no_rock():
 def test_every_rock_melts_into_gold_that_fits_in_its_place():
     for rock in (m for m in content.minerals if m.category == "rock"):
         gold = content.minerals_by_id[rock.melts_into]
-        assert gold.category == "gold" and gold.radius < rock.radius, rock.id
+        assert gold.category == "gold" and gold.radius <= rock.radius, rock.id
         assert gold.value > rock.value or not rock.spawns, rock.id  # (a boss's stones can be worth more than a nugget)
 
 

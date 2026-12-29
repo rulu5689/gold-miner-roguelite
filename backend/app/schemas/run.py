@@ -45,8 +45,11 @@ class FieldItem(BaseModel):
     transmuted: bool = False
     #: Smelter turned this rock into gold (it no longer counts as a rock).
     smelted: bool = False
-    #: Rides on a boss snake, this far behind its head along the path (0 = the head). None once it's off.
+    #: Rides on a boss snake, this far behind its head along the path (0 = the head), or on a furnace's belt, this
+    #: far behind the place where its front piece started. None once it's off.
     behind: float | None = None
+    #: On a furnace's belt: the rock this piece of gold was made of, whose place in the row it takes.
+    replaces: int | None = None
     #: On a boss fossil: which place on its skeleton it's in (BoneSlot.id, "skull" or "belly"). None once it's off.
     bone: str | None = None
     #: The player's hook has it (it stays listed until it's hauled in), so nobody else can take it.
@@ -180,8 +183,9 @@ class CreateRunRequest(BaseModel):
     achievements: list[str] = Field(default_factory=list, max_length=500)
 
 
-#: How far a boss snake has slid along its path, a burglar has run along his route, or a fossil has walked,
-#: when something happened (see `travelled` in SnakeState, BurglarState and FossilState).
+#: How far a boss snake has slid along its path, a burglar has run along his route, a fossil has walked, or a
+#: furnace's belt has come when something happened (see `travelled` in SnakeState, BurglarState, FossilState and
+#: BeltState).
 BossAt = Annotated[float, Field(ge=0, allow_inf_nan=False)]
 
 
@@ -212,6 +216,12 @@ class CompanionResponse(BaseModel):
 
 class ItemRequest(BaseModel):
     item_id: int
+    #: Sent on the level of a boss that moves.
+    boss_at: BossAt | None = None
+
+
+class ItemsRequest(BaseModel):
+    item_ids: list[int] = Field(min_length=1, max_length=50)
     #: Sent on the level of a boss that moves.
     boss_at: BossAt | None = None
 
@@ -349,7 +359,7 @@ class BossActionResponse(BaseModel):
     #: back), "barrels" (a snake's TNT is topped up), "rocks" (food drops on its path), "dash" (it speeds up),
     #: "heist" (a burglar sets out on the route in `burglar`), "stomp" (a fossil shakes rocks loose), "sweep",
     #: "bite" (its tail and its jaws: the frontend does the rest), "pinned" (Snake Boots stopped the dash),
-    #: "helpless" (a golem that needs an arm it can't lift) or "none" (defeated, or out of attacks).
+    #: "lever" (a furnace's belt hurries), "helpless" (a golem that needs an arm it can't lift) or "none" (defeated, or out of attacks).
     action: str
     spawned: list[FieldItem] = Field(default_factory=list)
     burglar: BurglarState | None = None
@@ -408,7 +418,7 @@ class ExplodeResponse(BaseModel):
     destroyed_ids: list[int]
     #: Demolitionist: gold left behind by the blast. A burglar boss: loot knocked out of his sack.
     spawned: list[FieldItem] = Field(default_factory=list)
-    #: Demolition Expert: what the blast paid, and the money after it.
+    #: Demolition Expert: what the blast paid (a furnace's belt: what the gold that burst paid), and the money after it.
     paid: int = 0
     money: int = 0
     #: The burglar on this level after this (his sack may have changed).

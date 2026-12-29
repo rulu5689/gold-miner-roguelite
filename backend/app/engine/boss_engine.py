@@ -1,7 +1,7 @@
 """Boss levels: building a boss out of field items, its attacks, and when its heart can be taken.
 
 A boss is plates (rocks) around a heart. Because they are ordinary field items, every hook, magnet,
-drill and blast already works on them. There are four kinds:
+drill and blast already works on them. There are five kinds:
 
 - Rings (the Rock Golem): it stands still. Outer layers are physical cover; the heart can only be
   grabbed and collected once `expose_at` plates or fewer are left on the innermost layer. Those plates close
@@ -15,6 +15,8 @@ drill and blast already works on them. There are four kinds:
   in engine/burglar.py.
 - Fossils (King Rex): the heart is the skull of a walking skeleton, the armour is its bones. Their rules are in
   engine/fossil.py.
+- Belts (Big Gus): the heart is the core of a furnace, the armour is the row of pieces that a conveyor belt feeds it.
+  The rules are in engine/belt.py.
 
 See app/data/bosses.json.
 """
@@ -24,7 +26,7 @@ import random
 from collections.abc import Callable
 
 from app.core.rng import make_rng
-from app.engine import burglar, fossil
+from app.engine import belt, burglar, fossil
 from app.engine.boss_parts import TNT, BossActionResult, BossRuleError
 from app.engine.boss_parts import new_items as _new_items
 from app.engine.game_content import GameContent
@@ -103,7 +105,7 @@ def close_ranks(run: RunState) -> None:
     """A golem's inner plates stand between its heart and the winch: the ones that are left slide together there.
     Once few enough are left, they slide behind the heart instead."""
     state = run.boss
-    if state is None or state.snake or state.burglar or state.fossil:
+    if state is None or not state.layers or state.snake:
         return
     ring, facing = state.inner, math.atan2(HOOK_Y - state.y, HOOK_X - state.x)
 
@@ -128,12 +130,14 @@ def body_slots(layers: list[PlateLayer], head_gap: float) -> list[tuple[str, flo
 
 def move_to(run: RunState, travelled: float | None = None) -> None:
     """Put a snake's head and stones where they are after sliding this far (None: where it last was).
-    It never goes backwards. The same for a burglar on his route and a fossil on its beat. A golem stands still,
+    It never goes backwards. The same for a burglar on his route, a fossil on its beat and a furnace's belt. A golem stands still,
     but its inner plates may have closed ranks."""
     if run.boss and run.boss.burglar:
         return burglar.move_to(run, travelled)
     if run.boss and run.boss.fossil:
         return fossil.move_to(run, travelled)
+    if run.boss and run.boss.belt:
+        return belt.move_to(run, travelled)
     snake = run.boss.snake if run.boss else None
     if snake is None:
         return close_ranks(run)
@@ -165,10 +169,12 @@ def _close_up(run: RunState, moved: float) -> None:
 def eat(run: RunState, rock_id: int, content: GameContent) -> tuple[list[int], list[FieldItem]]:
     """The snake's head reached a rock on its path. It swallows it, and if it had lost any stones it grows
     one at its tail. Returns what it ate and what grew. A stunned snake has no appetite. (A fossil pulls a
-    loose bone back on instead.)"""
+    loose bone back on instead, and a furnace gets what its belt brings.)"""
     state = run.boss
     if state is not None and state.fossil:
         return fossil.rebuild(run, rock_id, content)
+    if state is not None and state.belt:
+        return belt.feed(run, rock_id, content, make_rng(run.seed, run.level, "feed", rock_id))
     if state is None or state.snake is None:
         raise BossRuleError("There is no snake on this level")
     rock = next((i for i in run.items if i.id == rock_id), None)
@@ -208,7 +214,7 @@ def crack_around(run: RunState, plate: FieldItem) -> list[int]:
 def disarm(run: RunState, arm: str, attacks: int) -> None:
     """A pickaxe is stuck in a golem's shoulder: that arm sits out its next few attacks."""
     state = run.boss
-    if state is None or state.snake or state.burglar or state.fossil:
+    if state is None or state.snake or not state.layers:
         raise BossRuleError("There is no golem on this level")
     left, right = state.arms_out
     if state.defeated or (left if arm == "left" else right) > 0:
@@ -232,6 +238,8 @@ def heart_exposed(run: RunState) -> bool:
         return burglar.tired(run)
     if run.boss.fossil:
         return fossil.falling_apart(run)
+    if run.boss.belt:
+        return belt.starved(run)
     left = stones_left(run) if run.boss.snake else plates_left(run, run.boss.inner)
     return left <= run.boss.expose_at
 
@@ -240,7 +248,9 @@ def rubble_spot(run: RunState, rock: FieldItem, radius: float) -> tuple[float, f
     """Where the gold out of a broken rock lies: where the rock was. Out of a golem's plate it falls to the ground
     beside him, or it would be in the way of the next throw."""
     state = run.boss
-    if state is None or state.snake or state.burglar or state.fossil or all(rock.mineral_id != layer.plate for layer in state.layers):
+    if state is not None and state.belt and rock.behind is not None:
+        return rock.x, rock.y + belt.BELOW  # off the belt, to the ground under it
+    if state is None or state.snake or not state.layers or all(rock.mineral_id != layer.plate for layer in state.layers):
         return rock.x, rock.y
     rng = make_rng(run.seed, run.level, "rubble", rock.id)
     side = (rock.x > state.x) - (rock.x < state.x) or rng.choice((-1, 1))
@@ -275,6 +285,8 @@ def add_boss(run: RunState, boss: Boss, content: GameContent) -> None:
         burglar.add(run, boss, content, rng)
     elif boss.fossil:
         fossil.add(run, boss, content, rng)
+    elif boss.belt:
+        belt.add(run, boss, content, rng)
     elif boss.snake:
         _add_snake(run, boss, content, rng)
     else:
@@ -368,6 +380,8 @@ def boss_action(run: RunState, content: GameContent) -> BossActionResult:
         return burglar.heist(run, content, rng)
     if state.fossil:
         return fossil.act(run, boss, action, content, rng)
+    if state.belt:
+        return belt.act(run, boss, action, content, rng)
     if state.snake:
         return _snake_action(run, boss, action, content, rng)
 
@@ -489,6 +503,8 @@ def delivery_spots(run: RunState, content: GameContent, count: int) -> list[tupl
             spots += [spot] if spot else []
     elif state.fossil:
         spots = fossil.barrel_spots(run, rng, count)
+    elif state.belt:
+        spots = belt.barrel_spots(run, rng, count)
     elif state.snake:
         spots = _barrel_spots(run, rng, count)
     else:  # over his shoulders, first on one side, then on the other

@@ -1,5 +1,5 @@
 {
-  "notes": "Boss levels. A boss is built from field items, so every hook, magnet, drill and blast works on it: armour plates are rocks arranged in rings (`layers`, outermost first), and the heart in the middle can only be lifted once `expose_at` plates or fewer are left on the innermost layer. Outer layers have no rule of their own: they are simply in the way. With `snake`, the heart is the head of a snake instead, the layers are stones riding behind it (neck to tail, `spacing` px each) and all of them count toward `expose_at`; it slides along a seeded loop (engine/snake_path.py). With `burglar`, the heart is a goblin and his armour is the loot in his sack. With `fossil`, the heart is the skull of a skeleton that walks up and down, and its armour is its own bones (`bones`: where each sits, in px from the hip while it faces right). Collecting the heart defeats the boss and passes the level (any shortfall against the money target is forgiven). Attacks happen every `action_every` seconds, cycling through `actions`; the backend picks every spot from the run seed.",
+  "notes": "Boss levels. A boss is built from field items, so every hook, magnet, drill and blast works on it: armour plates are rocks arranged in rings (`layers`, outermost first), and the heart in the middle can only be lifted once `expose_at` plates or fewer are left on the innermost layer. Outer layers have no rule of their own: they are simply in the way. With `snake`, the heart is the head of a snake instead, the layers are stones riding behind it (neck to tail, `spacing` px each) and all of them count toward `expose_at`; it slides along a seeded loop (engine/snake_path.py). With `burglar`, the heart is a goblin and his armour is the loot in his sack. With `fossil`, the heart is the skull of a skeleton that walks up and down, and its armour is its own bones (`bones`: where each sits, in px from the hip while it faces right). With `belt`, the heart is the core of a furnace, and its armour is the row of pieces a conveyor belt brings it. Collecting the heart defeats the boss and passes the level (any shortfall against the money target is forgiven). Attacks happen every `action_every` seconds, cycling through `actions`; the backend picks every spot from the run seed.",
   "bosses": [
     {
       "id": "rock_golem",
@@ -144,6 +144,45 @@
       "actions": ["sweep", "barrels", "bite", "stomp"],
       "throw_rocks": ["rock_small", "rock_large"],
       "notes": "12 bones, 9 have to go. What the hook reels in is gone for good; what a blast shakes off (one bone per blast_per_bone px of its radius) he pulls back on, one per rest. A bone he wears has to be torn off first (tear_seconds x weight / the hook's strength), which is what makes TNT and a strong winch worth it: without it he fell in 36 s every time. Bot that aims like a person (README, How hard is a boss?), 36-40 fights each: Practice's build (10 picks) wins 64%, a full run's 19 picks 98% (about 50 s), a plain hook 12%. Bore Drill needs about 27 s, Blasting Cap 48 s (16 s when its pop still shook off as many bones as a barrel). Next knobs: tear_seconds (0.75) with speed 80 and action_every 4 gives 78% with 19 picks."
+    },
+    {
+      "id": "big_gus",
+      "name": "Big Gus",
+      "blurb": "Pull a piece off his belt: when 3 alike meet, they burst. Starve his fire, then hook its core.",
+      "status": "live",
+      "levels": [25],
+      "heart": "gus_core",
+      "layers": [],
+      "expose_at": 5,
+      "belt": {
+        "loads": ["belt_gold", "belt_rock", "belt_coal"],
+        "coal": "belt_coal",
+        "pieces": 24,
+        "max_pieces": 28,
+        "spacing": 61,
+        "lower": [[1130, 855], [70, 675]],
+        "tunnel": 100,
+        "upper": [[70, 460], [1310, 665]],
+        "furnace": [1537, 848],
+        "lead": 400,
+        "speed": 16,
+        "hurry_mult": 5,
+        "hurry_seconds": 2,
+        "roll_speed": 330,
+        "jam_seconds": 4,
+        "refill": 2,
+        "barrels": 1,
+        "more_barrels": 1,
+        "max_barrels": 2,
+        "max_cinders": 4
+      },
+      "field_share": 0,
+      "rock_share": 0,
+      "keep_clear": 0,
+      "action_every": 8,
+      "actions": ["lever", "throw", "lever", "barrels"],
+      "throw_rocks": ["rock_small", "rock_small"],
+      "notes": "24 pieces, 19 have to go: with a good eye that is 8 pulls, with a poor one 13, plus one for the core. A throw off the mark still takes a piece, so nobody gets stuck. Every piece he eats brings 2 (28 at most). Never three alike to start with or out of the pit, so every burst is the player's. Bot that aims like a person (README, How hard is a boss?) and sees a possible burst 85% of the time: 290 fights with 10 picks, 74% won (about 37 s, 17 throws, 3 bursts, 6 pieces eaten); 60 with a full run's 19 picks, 83%; 60 with a plain hook, 42%. The core pays more than any other heart, he being the last. Next knobs: expose_at (6 with speed 11 gives 90% with 10 picks, 4 with speed 16 gives 50%), speed, refill. The upper belt ends short of him on purpose: a longer one kept pieces in front of the core, and hooking it took 14 s instead of 7."
     }
   ]
 }

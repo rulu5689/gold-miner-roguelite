@@ -34,5 +34,9 @@
   {"id": "rex_arm", "name": "Rex Arm", "category": "rock", "size": "medium", "shape": "rex_arm", "radius": 24, "weight": 2, "value": 150, "color": "#b58c58", "spawn_weight": 1, "min_level": 1, "spawns": false, "melts_into": "gold_small"},
   {"id": "rex_jaw", "name": "Rex Jaw", "category": "rock", "size": "large", "shape": "rex_jaw", "radius": 40, "weight": 7, "value": 220, "color": "#b58c58", "spawn_weight": 1, "min_level": 1, "spawns": false, "melts_into": "gold_small"},
   {"id": "rex_amber", "name": "Warm Amber", "category": "gem", "size": "medium", "shape": "rex_amber", "radius": 38, "weight": 5, "value": 1500, "color": "#ffb52e", "spawn_weight": 1, "min_level": 1, "spawns": false},
-  {"id": "rex_skull", "name": "King Rex's Skull", "category": "boss", "size": "large", "shape": "rex_skull", "radius": 66, "weight": 9, "value": 5500, "color": "#b58c58", "spawn_weight": 1, "min_level": 1, "spawns": false}
+  {"id": "rex_skull", "name": "King Rex's Skull", "category": "boss", "size": "large", "shape": "rex_skull", "radius": 66, "weight": 9, "value": 5500, "color": "#b58c58", "spawn_weight": 1, "min_level": 1, "spawns": false},
+  {"id": "belt_gold", "name": "Belt Gold", "category": "gold", "size": "medium", "shape": "belt_gold", "radius": 27, "weight": 4, "value": 250, "color": "#f5c022", "spawn_weight": 1, "min_level": 1, "spawns": false},
+  {"id": "belt_rock", "name": "Belt Rock", "category": "rock", "size": "medium", "shape": "belt_rock", "radius": 27, "weight": 5, "value": 60, "color": "#8f8f92", "spawn_weight": 1, "min_level": 1, "spawns": false, "melts_into": "belt_gold"},
+  {"id": "belt_coal", "name": "Coal", "category": "rock", "size": "medium", "shape": "belt_coal", "radius": 27, "weight": 3, "value": 40, "color": "#3a3f5c", "spawn_weight": 1, "min_level": 1, "spawns": false, "melts_into": "belt_gold"},
+  {"id": "gus_core", "name": "Furnace Core", "category": "boss", "size": "medium", "shape": "gus_core", "radius": 46, "weight": 8, "value": 7000, "color": "#ff8a3c", "spawn_weight": 1, "min_level": 1, "spawns": false}
 ]

@@ -251,6 +251,9 @@ def load_bosses() -> tuple[Boss, ...]:
                 raise RegisterError(f"boss {b.id}: bones must be rocks (so drills work on them), not {slot.bone!r}")
         if b.fossil and (b.fossil.treasure not in by_id or by_id[b.fossil.treasure].category != "gem"):
             raise RegisterError(f"boss {b.id}: its treasure must be a gem, not {b.fossil.treasure!r}")
+        for mineral_id in b.belt.loads if b.belt else []:
+            if mineral_id not in by_id or by_id[mineral_id].category not in ("gold", "rock"):
+                raise RegisterError(f"boss {b.id}: a belt carries gold and rocks, not {mineral_id!r}")
         if by_id[b.heart].category != "boss":
             raise RegisterError(f"boss {b.id}: the heart must have category 'boss'")
         if b.status != "live":

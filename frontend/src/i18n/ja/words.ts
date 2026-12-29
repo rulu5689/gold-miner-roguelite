@@ -43,6 +43,11 @@ export const ja: Words = {
   "He's falling apart! Take his skull!": "バラバラ寸前だ！ 頭骨を取れ！",
   "He's falling apart: take his skull!": "バラバラ寸前だ：頭骨を取れ！",
   "Click! Back on": "カチッ！ 元どおり",
+  "Too hot! Starve his fire first": "熱すぎる！ まず火を絶やせ",
+  "Starve his fire": "火を絶やせ",
+  "His fire is out! Grab the core!": "火が消えた！ コアをつかめ！",
+  "His fire is out: grab the core!": "火が消えた：コアをつかめ！",
+  "Munch! More is coming": "むしゃむしゃ！ おかわりが来る",
   "{goal}: {n} left": "{goal}：あと{n}個",
 
   // what there is to bring along to the home screen
@@ -141,6 +146,10 @@ export const ja: Words = {
   "Gold shaken loose!": "金が転がり出た！",
   "Food! Take it first!": "エサだ！ 先に取れ！",
   "Hsss!": "シャーッ！",
+  "Whoosh!": "ボワッ！",
+  "Belt jammed!": "ベルトが詰まった！",
+  "Chain x{n}!": "{n}連鎖！",
+  "Faster!": "スピードアップ！",
   "His arm won't move!": "腕が動かない！",
   "STOMP!": "ドスン！",
   "BOSS DEFEATED": "ボス撃破",

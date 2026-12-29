@@ -23,10 +23,12 @@ PIECES = [
     (20, "rex_leg"),
     (20, "rex_arm"),
     (20, "rex_jaw"),
+    (25, "belt_rock"),
+    (25, "belt_coal"),
 ]
 on_every_piece = pytest.mark.parametrize("level, piece", PIECES)
 #: ... except the ones that TNT only shakes off.
-on_what_breaks = pytest.mark.parametrize("level, piece", PIECES[:5])
+on_what_breaks = pytest.mark.parametrize("level, piece", [p for p in PIECES if p[0] != 20])
 
 
 def fight(level: int, upgrades: dict[str, int] | None = None, trinkets: tuple[str, ...] = ()):
@@ -41,6 +43,11 @@ def piece_of(run, mineral_id: str):
     return next(i for i in run.items if i.mineral_id == mineral_id)
 
 
+def gold_in(piece: str) -> str:
+    """A nugget; what lies on a belt stays as big as it is."""
+    return "belt_gold" if piece.startswith("belt") else NUGGET
+
+
 def there(run, piece) -> bool:
     return any(i.id == piece.id for i in run.items)
 
@@ -53,6 +60,7 @@ def bring_home(run, piece, **kwargs):
 def test_every_piece_is_in_the_list():
     built = {layer.plate for boss in content.bosses for layer in boss.layers}
     built |= {slot.bone for boss in content.bosses if boss.fossil for slot in boss.fossil.bones}
+    built |= {load for boss in content.bosses if boss.belt for load in boss.belt.loads}
     rocks = {m.id for m in content.minerals if m.id in built and m.category == "rock"}
     assert rocks == {piece for _, piece in PIECES} == {m.id for m in content.minerals if m.category == "rock" and not m.spawns}
 
@@ -78,7 +86,7 @@ def test_the_drill_goes_through_it_and_a_phoenix_melts_it_into_gold(level, piece
     run = fight(level, {"phoenix": 1})
     it = piece_of(run, piece)
     gold = game_engine.drill_item(run, it.id, content, 0).spawned
-    assert [i.mineral_id for i in gold] == [NUGGET] and not there(run, it)
+    assert [i.mineral_id for i in gold] == [gold_in(piece)] and not there(run, it)
     assert reachable(gold[0].x, gold[0].y)
 
 
@@ -113,7 +121,7 @@ def test_a_powder_keg_leaves_gold_for_every_piece(level, piece):
     blast = game_engine.explode(run, keg.id, content, 0)
     broken = before & set(blast.destroyed)
     assert it.id in broken
-    assert len([i for i in blast.spawned if i.mineral_id == NUGGET]) == len(broken)
+    assert len([i for i in blast.spawned if i.mineral_id == gold_in(piece)]) == len(broken)
 
 
 def test_king_rexs_bones_only_fall_off_in_a_blast():

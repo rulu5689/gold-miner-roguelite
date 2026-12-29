@@ -11,7 +11,7 @@ export interface PracticeChoice {
 }
 
 /** Highest level the practice menu offers. */
-export const MAX_LEVEL = 20;
+export const MAX_LEVEL = 25;
 export const DEFAULT_PRACTICE: PracticeChoice = { level: 1, theme: "", build: "typical" };
 
 /** Money a level asks for (mirrors backend app/schemas/level_plan.py LevelPlan.quota). */

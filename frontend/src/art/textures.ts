@@ -12,6 +12,7 @@ import { t } from "../i18n";
 import { ART_SCALE, fillPoly, glow, hashString, LINE, oval, paint, polygon, ramp, rounded, seeded, shade, solid, sparkle, withShadow, type Ctx } from "./canvas";
 import { drawCoins, drawIdol } from "./companionArt";
 import { drawBarrel, drawChest, drawCrystal, drawCrystalCluster, drawKeg, drawMole, drawPot, drawScarab, drawSnake } from "./itemArt";
+import { drawCoal, drawCore } from "./gusArt";
 import { rexTexture, type RexPart } from "./rexArt";
 
 export { ART_SCALE } from "./canvas";
@@ -876,7 +877,7 @@ export function golemTextures(scene: Phaser.Scene): { torso: string; head: strin
 
 export function mineralTexture(scene: Phaser.Scene, mineral: Mineral, shape = 0, variant?: MineralLook): string {
   if (mineral.shape.startsWith("rex_") && !variant) return rexTexture(scene, mineral.shape.slice("rex_".length) as RexPart, shape);
-  const irregular = mineral.shape === "circle" || mineral.shape === "stone_scale";
+  const irregular = mineral.shape === "circle" || mineral.shape === "stone_scale" || mineral.shape.startsWith("belt_");
   const v = irregular ? shape % SHAPE_VARIANTS : 0;
   const key = `mineral:${mineral.id}:${v}${variant ? `:${variant}` : ""}`;
   const r = mineral.radius * ART_SCALE;
@@ -930,6 +931,10 @@ export function mineralTexture(scene: Phaser.Scene, mineral: Mineral, shape = 0,
         return drawCoins(ctx, c, c, r);
       case "goblin":
         return drawGoblin(ctx, c, c, r, mineral.color);
+      case "belt_coal":
+        return drawCoal(ctx, c, c, r, rand);
+      case "gus_core":
+        return drawCore(ctx, c, c, r);
       default:
         return mineral.category === "rock" ? drawRock(ctx, c, c, r, mineral.color, rand) : drawNugget(ctx, c, c, r, mineral.color, rand);
     }

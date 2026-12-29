@@ -56,14 +56,14 @@ def play(run) -> list:
     return story
 
 
-@pytest.mark.parametrize("number", [3, 5, 10, 15, 20])
+@pytest.mark.parametrize("number", [3, 5, 10, 15, 20, 25])
 def test_trinkets_in_the_bag_do_nothing_bosses_included(number):
     without = play(level(number))
     for trinket in TRINKETS:
         assert play(level(number, owned=[trinket])) == without, trinket
 
 
-@pytest.mark.parametrize(("trinket", "boss_level"), [(t.id, {"rock_golem": 5, "rock_snake": 10, "nugget_burglar": 15, "king_rex": 20}[t.against.boss]) for t in CONTENT.trinkets if t.against])
+@pytest.mark.parametrize(("trinket", "boss_level"), [(t.id, {"rock_golem": 5, "rock_snake": 10, "nugget_burglar": 15, "king_rex": 20, "big_gus": 25}[t.against.boss]) for t in CONTENT.trinkets if t.against])
 def test_what_a_trinket_does_to_its_boss_takes_a_slot(trinket, boss_level):
     without = play(level(boss_level))
     assert play(level(boss_level, owned=[trinket], equipped=[trinket])) != without

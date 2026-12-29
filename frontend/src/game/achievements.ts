@@ -39,6 +39,8 @@ export const STATS = {
   snake_beaten: "sum",
   burglar_beaten: "sum",
   rex_beaten: "sum",
+  gus_beaten: "sum",
+  burst_chain: "max",
   bosses_beaten: "sum",
   boss_time_left: "max",
   matched_bosses: "sum",
@@ -57,7 +59,7 @@ export type Stat = keyof typeof STATS;
 type Scope = Achievement["scope"];
 
 /** What beating each boss counts as. */
-export const BEATEN: Readonly<Record<string, Stat>> = { rock_golem: "golem_beaten", rock_snake: "snake_beaten", nugget_burglar: "burglar_beaten", king_rex: "rex_beaten" };
+export const BEATEN: Readonly<Record<string, Stat>> = { rock_golem: "golem_beaten", rock_snake: "snake_beaten", nugget_burglar: "burglar_beaten", king_rex: "rex_beaten", big_gus: "gus_beaten" };
 
 /** One scope's numbers: "sum"/"max" values and "distinct" id sets. */
 class Tally {

@@ -91,7 +91,7 @@ Ideas that change how the game plays, not just its numbers.
 | Gambler's Coin | A | live | passive | 1 | A coin is flipped for everything you bring back: heads pays 50% more, tails 30% less |  | +10% on average. The flip is seeded per item. |
 | Sandstone | A | live | passive | 1 | Rocks are a quarter smaller and only half as heavy, and still worth the same |  | Applied when a level starts. What a boss is made of gets lighter but not smaller (its armour stays tight). Fewer blocked shots, quicker rocks, and boulders that can be lifted sooner. |
 | Pack Mule | A | live | passive | 1 | A mule helps at the winch: the first 3 heavy loads of every level come up at full speed |  | Heavy: more than 5 of weight on the hook when it turns around. Twice as many loads for a Beastmaster. |
-| Handbrake | B | live | active, 2/level | 2 | Slow the swing to a crawl until your next throw, to line up the perfect shot |  | Lasts until you throw, however long you take. |
+| Handbrake | B | live | active, 2/level | 2 | Slow the swing to a crawl until your next throw, to line up the perfect shot |  | Lasts until you throw, however long you take. Big Gus's belt stops dead: its front 2 pieces fly off (`fling`), and it stands still until the hook is home again. |
 | Smelter | A | live | active, 2/level | 2 | Smelt the rocks on your hook: they turn into gold of the same weight |  | Balance: a large rock becomes worth $360, a boulder $800 (needs Heavy Duty). A targeted, temporary Midas Claw. |
 | Pickaxe Throw | B | live | active, 2/level | 2 | Throw your pickaxe where the hook points: it smashes the first rock it hits and knocks a small nugget loose |  | The frontend finds the rock, the backend checks it is one. Balance: clears a path; Bore Drill lite. |
 | Special Delivery | B | live | active, 1/level | 2 | Toss 3 powder kegs next to the biggest rocks. Your hook flies through the blast, and each rock it breaks leaves gold: the bigger, the more |  | Counts toward Demolitionist, which makes the blasts bigger and adds 2 nuggets to each; Demolition Expert pays for the rocks on top. Unlike a TNT barrel, a keg doesn't stop the hook: aim through it at the treasure behind the rocks. In a boss fight 2 kegs land next to the boss. |
@@ -367,6 +367,8 @@ What these do on that boss's level, on top of their normal effect. No boss needs
 | Nugget Burglar | Loose Change | old habits die hard |
 | King Rex | Mimic Pup | it has had its eye on those old bones |
 | King Rex | Rubber Band | he really shouldn't chew on that |
+| Big Gus | Handbrake | it bites on more wheels than your own |
+| Big Gus | Dynamite Belt | a stick or two always goes missing |
 
 ## Trinkets
 

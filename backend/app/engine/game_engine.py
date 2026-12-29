@@ -11,7 +11,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field, replace
 
 from app.core.rng import make_rng
-from app.engine import boss_engine, burglar, fossil, grades, ground, market
+from app.engine import belt, boss_engine, burglar, fossil, grades, ground, market
 from app.engine.difficulty_engine import LEVEL_DURATION_SECONDS
 from app.engine.game_content import GameContent
 from app.engine.level_engine import DEEP_Y, FIELD_AREA, SPAWN_TRIES, WORLD_WIDTH, FieldArea, LevelLayout, build_level, clear_spot, into_reach, pick_archetype, shatter_spots
@@ -219,6 +219,8 @@ def resume(run: RunState, content: GameContent) -> None:
     on the field again, and a burglar is in his burrow."""
     _catch_up(run, content)
     for item in run.items:
+        if item.hooked and run.boss and run.boss.belt and item.mineral_id in run.boss.belt.loads:
+            item.y += belt.BELOW  # the row has closed up: there's no place for it on the belt any more
         item.hooked = False
     boss_engine.close_ranks(run)
     if run.boss and run.boss.burglar and not run.boss.defeated:
@@ -827,6 +829,8 @@ def use_active(
                 raise GameRuleError("The bolt only pulls up treasure")
             boss_engine.move_to(run, boss_at)
             run.items = [i for i in run.items if i not in rocks]
+            if run.boss and run.boss.belt:
+                belt_unload(run, [i.id for i in treasure])
             result.destroyed_ids = [rock.id for rock in rocks]
             result.paid = _pay_for_rubble(run, rocks)
             for item in treasure:
@@ -850,6 +854,9 @@ def use_active(
         case "random_pull":
             boss_engine.move_to(run, boss_at)
             _lucky_dip(run, set(item_ids or []), content, result)
+        case "slow_swing" if run.boss and run.boss.belt:  # his belt has the same brake
+            boss_engine.move_to(run, boss_at)
+            result.destroyed_ids = belt.fling(run, int(params["fling"]))
         case "add_time" | "boost_reel" | "slow_swing" | "harpoon":
             pass  # The clock and the hook live in the frontend; the backend only counts the use.
         case _:
@@ -1182,7 +1189,9 @@ def _blast(
 
 
 def _leave_gold(run: RunState, content: GameContent, rock: FieldItem, gold: str) -> list[FieldItem]:
-    """What a broken rock leaves behind."""
+    """What a broken rock leaves behind. On a furnace's belt, a rock that turns into gold stays in its place."""
+    if run.boss and run.boss.belt and rock.behind is not None and gold in run.boss.belt.loads:
+        return belt.turn_to_gold(run, content, rock, gold)
     return _spawn(run, content, gold, [boss_engine.rubble_spot(run, rock, content.minerals_by_id[gold].radius)])
 
 
@@ -1237,11 +1246,34 @@ def boss_action(run: RunState, content: GameContent, boss_at: float | None = Non
 
 def boss_eats(run: RunState, rock_id: int, content: GameContent, boss_at: float | None = None) -> BlastResult:
     """A boss snake's head reached a rock: it swallows it, and grows a stone if it isn't at full length. Or a
-    fossil pulls a loose bone back on."""
+    fossil pulls a loose bone back on, or the front piece of a belt fell into the furnace."""
     _require_playing(run)
     boss_engine.move_to(run, boss_at)
     eaten, grown = boss_engine.eat(run, rock_id, content)
     return BlastResult(destroyed=eaten, spawned=grown)
+
+
+def _belt_level(run: RunState, boss_at: float | None) -> None:
+    _require_playing(run)
+    if run.boss is None or run.boss.belt is None:
+        raise GameRuleError("There is no belt on this level")
+    boss_engine.move_to(run, boss_at)
+
+
+def belt_unload(run: RunState, item_ids: list[int], boss_at: float | None = None) -> None:
+    """Something other than the hook has these pieces of a furnace boss's belt (lightning): they're off it from now
+    on, though they only count as brought home once they arrive."""
+    _belt_level(run, boss_at)
+    for item in run.items:
+        if item.id in item_ids and item.behind is not None:
+            item.hooked = True
+
+
+def belt_burst(run: RunState, item_id: int, content: GameContent, boss_at: float | None = None) -> BlastResult:
+    """On a furnace boss's belt, piece `item_id` rolled up to others like it: three or more alike burst."""
+    _belt_level(run, boss_at)
+    gone, paid = belt.burst(run, item_id, content)
+    return BlastResult(destroyed=gone, spawned=[], paid=paid)
 
 
 def _burglar_level(run: RunState, boss_at: float | None) -> None:

@@ -64,9 +64,19 @@ export class GameApi {
     return this.ask(`/${runId}/boss`, post({ boss_at: bossAt }));
   }
 
-  /** A boss snake reached a rock on its path: it swallows it and may grow a stone (in `spawned`). */
+  /** A boss snake reached a rock on its path: it swallows it and may grow a stone (in `spawned`). Or a piece fell into the furnace, and more comes along the belt. */
   eat(runId: string, itemId: number, bossAt?: number): Promise<{ destroyed_ids: number[]; spawned: FieldItem[] }> {
     return this.ask(`/${runId}/eat`, post({ item_id: itemId, boss_at: bossAt }));
+  }
+
+  /** On a furnace boss's belt, this piece rolled up to others like it: three or more burst (and gold pays). */
+  burst(runId: string, itemId: number, bossAt?: number): Promise<BlastResult> {
+    return this.ask(`/${runId}/burst`, post({ item_id: itemId, boss_at: bossAt }));
+  }
+
+  /** Lightning pulled these pieces off a furnace boss's belt (the hook's own catch goes through `grab`). */
+  unload(runId: string, itemIds: number[], bossAt?: number): Promise<void> {
+    return this.ask(`/${runId}/unload`, post({ item_ids: itemIds, boss_at: bossAt }));
   }
 
   /** A burglar boss stuffed a nugget into his sack. */

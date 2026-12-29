@@ -4,7 +4,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field, model_validator
 
-BossAction = Literal["throw", "slam", "regrow", "barrels", "rocks", "dash", "heist", "stomp", "sweep", "bite"]
+BossAction = Literal["throw", "slam", "regrow", "barrels", "rocks", "dash", "heist", "stomp", "sweep", "bite", "lever"]
 
 
 class PlateLayer(BaseModel):
@@ -132,13 +132,53 @@ class FossilSpec(BaseModel):
     bite_seconds: float = Field(ge=0)
 
 
+class BeltSpec(BaseModel):
+    """What makes a boss a furnace: a conveyor belt feeds it. Its armour is the row of pieces on the belt; three or
+    more alike that touch burst."""
+
+    #: What's on the belt (mineral ids), and which of them is coal: it goes up in flames, and takes the piece on
+    #: either side with it.
+    loads: list[str] = Field(min_length=2)
+    coal: str
+    #: Pieces on it at the start, and the most there can be. Neighbours are `spacing` px apart.
+    pieces: int = Field(ge=4, le=40)
+    max_pieces: int = Field(ge=4, le=40)
+    spacing: float = Field(gt=0)
+    #: Where the middle of a piece goes (world px): out of the pit along the lower stretch, through a tunnel (this
+    #: many px of belt, out of sight), and along the upper stretch to the furnace. Half the time all of it is mirrored.
+    lower: tuple[tuple[float, float], tuple[float, float]]
+    tunnel: float = Field(gt=0)
+    upper: tuple[tuple[float, float], tuple[float, float]]
+    #: Where the heart sits, inside the furnace.
+    furnace: tuple[float, float]
+    #: How far the front piece still has to go at the start (px).
+    lead: float = Field(ge=0)
+    #: World px per second; "lever": this much faster for this long.
+    speed: float = Field(gt=0)
+    hurry_mult: float = Field(ge=1)
+    hurry_seconds: float = Field(gt=0)
+    #: Pieces behind a gap roll up at this speed (px per second), and so do new ones out of the pit.
+    roll_speed: float = Field(gt=0)
+    #: Bursting rock jams the belt for this long (seconds).
+    jam_seconds: float = Field(ge=0)
+    #: Every piece that reaches the furnace brings this many new ones.
+    refill: int = Field(ge=0, le=5)
+    #: TNT at the start; "barrels" drops this many more, up to max_barrels at a time.
+    barrels: int = Field(default=0, ge=0, le=3)
+    more_barrels: int = Field(default=0, ge=0)
+    max_barrels: int = Field(default=0, ge=0)
+    #: "throw": he stops coughing up cinders (`throw_rocks`) while this many lie around.
+    max_cinders: int = Field(default=0, ge=0)
+
+
 class Boss(BaseModel):
     """A boss built from field items: armour that has to go before its heart can be taken.
 
     Usually the armour is rocks in rings around the heart. With `snake`, the heart is the snake's head and
     the armour follows it in a row (`layers` from the neck to the tail). With `burglar`, the heart is a
     goblin and the armour is the loot in his sack (no `layers`). With `fossil`, the heart is the skull of
-    a skeleton and the armour is its bones (no `layers`).
+    a skeleton and the armour is its bones (no `layers`). With `belt`, the heart is the core of a furnace and the
+    armour is what a conveyor belt feeds it (no `layers`).
     """
 
     id: str
@@ -153,11 +193,12 @@ class Boss(BaseModel):
     #: The armour, outermost layer first. Outer layers are cover: the hook has to get past them.
     layers: list[PlateLayer] = Field(default_factory=list)
     #: The heart can be lifted once this many plates or fewer are left (rings: on the innermost layer;
-    #: snakes: on the whole body; burglars: nuggets in the sack; fossils: bones on the skeleton).
+    #: snakes: on the whole body; burglars: nuggets in the sack; fossils: bones on the skeleton; belts: pieces on it).
     expose_at: int = Field(ge=0)
     snake: SnakeSpec | None = None
     burglar: BurglarSpec | None = None
     fossil: FossilSpec | None = None
+    belt: BeltSpec | None = None
     #: Share of the level's normal field value that stays around the boss (0: the field is the boss's alone).
     field_share: float = Field(ge=0, le=1)
     #: Share of the field's rocks that stay (so rocky themes don't bury the boss).
@@ -200,12 +241,24 @@ class Boss(BaseModel):
             if self.fossil.left >= self.fossil.right:
                 raise ValueError("a fossil needs room to walk")
             return self
+        if self.belt:
+            if self.snake or self.layers:
+                raise ValueError("a furnace's armour is what's on its belt, not plates")
+            if not set(self.actions) <= {"lever", "throw", "barrels"}:
+                raise ValueError("furnaces only pull the lever, cough up cinders and shake TNT loose")
+            if not self.expose_at < self.belt.pieces <= self.belt.max_pieces:
+                raise ValueError("the belt must hold more than expose_at and at most max_pieces")
+            if self.belt.coal not in self.belt.loads:
+                raise ValueError("the coal must be one of the loads")
+            return self
         if not self.layers:
             raise ValueError("a boss needs armour")
         if "heist" in self.actions:
             raise ValueError("only burglars go on heists")
         if {"stomp", "sweep", "bite"} & set(self.actions):
             raise ValueError("only fossils stomp, sweep and bite")
+        if "lever" in self.actions:
+            raise ValueError("only furnaces have a lever")
         if len({layer.plate for layer in self.layers}) < len(self.layers):
             raise ValueError("each layer needs its own kind of plate")
         if self.snake:
@@ -278,13 +331,24 @@ class FossilState(FossilSpec):
     travelled: float = 0
 
 
+class BeltState(BeltSpec):
+    """A furnace's belt on the current level."""
+
+    #: Its corners (world px): pit, tunnel, out of the tunnel, furnace. The other way round when it's `mirrored`.
+    path: list[tuple[float, float]] = Field(min_length=4, max_length=4)
+    mirrored: bool = False
+    #: How far along the belt a piece with nothing in front of it (`behind` 0) is (px). The frontend runs the belt and
+    #: says how far it has come whenever a rule needs it.
+    travelled: float = 0
+
+
 class BossState(BaseModel):
     """The boss on the current level."""
 
     id: str
     name: str
     #: Where the heart is (rings: the plates stand around it; snakes, burglars: when last heard of;
-    #: fossils: where the hip was).
+    #: fossils: where the hip was; belts: in the furnace).
     x: float
     y: float
     heart: str
@@ -294,6 +358,7 @@ class BossState(BaseModel):
     snake: SnakeState | None = None
     burglar: BurglarState | None = None
     fossil: FossilState | None = None
+    belt: BeltState | None = None
     action_every: float
     #: Attacks so far this level.
     actions_done: int = 0

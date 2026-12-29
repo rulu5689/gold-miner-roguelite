@@ -47,6 +47,8 @@ STATS: dict[str, StatKind] = {
     "snake_beaten": "sum",
     "burglar_beaten": "sum",
     "rex_beaten": "sum",
+    "gus_beaten": "sum",
+    "burst_chain": "max",
     "bosses_beaten": "sum",
     "boss_time_left": "max",
     "matched_bosses": "sum",

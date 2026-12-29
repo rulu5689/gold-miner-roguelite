@@ -5,7 +5,7 @@ import math
 import pytest
 from fastapi.testclient import TestClient
 
-from app.engine import boss_engine, burglar, fossil, game_engine
+from app.engine import belt, boss_engine, burglar, fossil, game_engine
 from app.engine.boss_engine import BossRuleError
 from app.engine.game_engine import GameRuleError
 from app.engine.level_engine import item_reachable
@@ -47,7 +47,7 @@ def attack(run, action: str):
 def test_every_boss_has_two_matches_and_they_all_do_something_else_too():
     for boss in BOSSES:
         assert len([i for i in ITEMS.values() if i.against.boss == boss]) == 2
-    only_here = {"crack_plates", "pin_tail", "confuse_every", "confuse_seconds", "bait_every", "fetch_bones", "rope_snap"}
+    only_here = {"crack_plates", "pin_tail", "confuse_every", "confuse_seconds", "bait_every", "fetch_bones", "rope_snap", "burst_reach"}
     for item in ITEMS.values():
         assert item.effects.used_fields() - only_here or getattr(item, "action", None)
         assert item.effects.value_mult == 0 and item.effects.extra_items == 0
@@ -282,3 +282,31 @@ def test_the_endpoints_carry_it():
     assert again.status_code == 400
     told = {i["id"]: i["against"]["boss"] for path in ("upgrades", "trinkets") for i in client.get(f"/config/{path}").json() if i["against"]}
     assert told == {i.id: i.against.boss for i in ITEMS.values()}
+
+
+# --- Big Gus -------------------------------------------------------------------------------------
+
+
+def test_the_handbrake_stops_big_guss_belt_so_hard_that_the_front_flies_off():
+    run = fight("big_gus", "handbrake")
+    before = belt.row(run)
+    fling = int(content.upgrades_by_id["handbrake"].params["fling"])
+    result = game_engine.use_active(run, "handbrake", content, boss_at=run.boss.belt.travelled + 40)
+    assert result.destroyed_ids == [i.id for i in before[:fling]] and belt.row(run) == before[fling:]
+    core = next(i for i in run.items if i.mineral_id == run.boss.heart)
+    run.items = [core, *before[-run.boss.expose_at :]]
+    run.active_charges["handbrake"] = 1
+    assert game_engine.use_active(run, "handbrake", content).destroyed_ids == []  # his fire is out: it isn't moving
+
+
+@pytest.mark.parametrize(("kind", "alone", "with_it"), [("belt_coal", 5, 9), ("belt_gold", 3, 7), ("belt_rock", 3, 7)])
+def test_with_a_dynamite_belt_every_burst_takes_more_along(kind, alone, with_it):
+    others = [k for k in ("belt_coal", "belt_gold", "belt_rock") if k != kind]
+    for items, expected in ((), alone), (("dynamite_belt",), with_it):
+        run = fight("big_gus", *items)
+        row = belt.row(run)
+        for k, piece in enumerate(row):
+            piece.mineral_id = kind if 5 <= k <= 7 else others[k % 2]
+        gone = game_engine.belt_burst(run, row[6].id, content).destroyed
+        middle = expected // 2
+        assert gone == [piece.id for piece in row[6 - middle : 7 + middle]]

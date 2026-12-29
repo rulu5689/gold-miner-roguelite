@@ -41,7 +41,7 @@ export class PracticeScene extends Phaser.Scene {
     this.add.text(cx, 128, "Practice a level", titleStyle(54)).setOrigin(0.5);
     this.add.text(cx, 178, "Try any level on a pre-tested field. Doesn't count toward achievements.", textStyle(18, "#d7ccc8")).setOrigin(0.5);
     const layer = this.add.container(0, 0);
-    const info = this.add.text(cx, 470, "", textStyle(19, "#f3e5c0", { align: "center", wordWrap: { width: 720 } })).setOrigin(0.5, 0);
+    const info = this.add.text(cx, 442, "", textStyle(19, "#f3e5c0", { align: "center", wordWrap: { width: 720 } })).setOrigin(0.5, 0);
 
     const themeName = (id: string) => (id ? (themes.find((t) => t.id === id)?.name ?? id) : "Any");
     const label = {

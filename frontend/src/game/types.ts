@@ -6,7 +6,7 @@ export interface Mineral {
   /** "boss": a boss's heart (backend app/data/bosses.json). */
   category: "gold" | "gem" | "chest" | "rock" | "explosive" | "creature" | "hazard" | "crystal" | "pot" | "boss";
   size: "small" | "medium" | "large" | "huge";
-  shape: "circle" | "diamond" | "ruby" | "chest" | "barrel" | "keg" | "mole" | "mole_gem" | "snake" | "scarab" | "crystal" | "shard" | "pot" | "plate" | "heart" | "stone_scale" | "snake_head" | "goblin" | "idol" | "coins" | "rex_tail" | "rex_rib" | "rex_leg" | "rex_arm" | "rex_jaw" | "rex_skull" | "rex_amber";
+  shape: "circle" | "diamond" | "ruby" | "chest" | "barrel" | "keg" | "mole" | "mole_gem" | "snake" | "scarab" | "crystal" | "shard" | "pot" | "plate" | "heart" | "stone_scale" | "snake_head" | "goblin" | "idol" | "coins" | "rex_tail" | "rex_rib" | "rex_leg" | "rex_arm" | "rex_jaw" | "rex_skull" | "rex_amber" | "belt_gold" | "belt_rock" | "belt_coal" | "gus_core";
   radius: number;
   weight: number;
   value: number;
@@ -152,6 +152,7 @@ export interface Effects {
   bait_every: number;
   fetch_bones: number;
   rope_snap: number;
+  burst_reach: number;
 }
 
 /** What an item does to one boss in particular, on top of its normal effect. */
@@ -303,6 +304,8 @@ export interface FieldItem {
   grown?: boolean;
   /** Rides on a boss snake, this far behind its head along the path (0 = the head). */
   behind?: number | null;
+  /** On a furnace's belt: the rock this piece of gold was made of, whose place in the row it takes. */
+  replaces?: number | null;
   /** On a boss fossil: which place on its skeleton it's in (a BoneSlot id, "skull" or "belly"). None once it's off. */
   bone?: string | null;
   /** Something lifted it out of the lowest third of the ground: for a Deep Diver it still counts as deep. */
@@ -320,6 +323,30 @@ export interface PlateLayer {
   ring_radius: number;
   /** Snakes: length of body each stone takes up. */
   spacing: number;
+}
+
+/** A furnace boss's conveyor belt (backend schemas/boss.py BeltState). See game/belt.ts. */
+export interface BeltState {
+  /** Mineral ids of what it carries, and which of them is coal (it takes its neighbours along). */
+  loads: string[];
+  coal: string;
+  /** Pieces on it at the start; neighbours are `spacing` px apart. */
+  pieces: number;
+  spacing: number;
+  /** Where the middle of a piece goes: from the pit to the tunnel, and (after `tunnel` px out of sight) from there to the furnace. */
+  path: [number, number][];
+  tunnel: number;
+  mirrored: boolean;
+  /** How far the belt had run when the backend last heard. */
+  travelled: number;
+  /** px/s, and what pulling the lever does to that for a while. */
+  speed: number;
+  hurry_mult: number;
+  hurry_seconds: number;
+  /** Pieces behind a gap roll up this fast, px/s. */
+  roll_speed: number;
+  /** Bursting rock jams the belt for this long, seconds. */
+  jam_seconds: number;
 }
 
 /** A boss snake: the closed loop it slides along (evenly spaced points) and how it moves. See game/snake.ts. */
@@ -409,7 +436,8 @@ export interface FossilState {
  * The boss on a boss level. Plates (rocks) guard its heart, which can be taken once few are left: in rings
  * around it, or (with `snake`) in a row behind it, the heart being the snake's head. With
  * `burglar` the heart is the goblin and what guards him is the loot in his sack (no layers). With `fossil`
- * the heart is the skull of a skeleton, guarded by its own bones (no layers).
+ * the heart is the skull of a skeleton, guarded by its own bones (no layers). With `belt` it's the core of a
+ * furnace, guarded by what a conveyor belt feeds it (no layers).
  */
 export interface BossState {
   id: string;
@@ -426,6 +454,7 @@ export interface BossState {
   snake: SnakeState | null;
   burglar: BurglarState | null;
   fossil: FossilState | null;
+  belt: BeltState | null;
   /** Seconds between attacks (burglars: in hiding between heists). */
   action_every: number;
   actions_done: number;
@@ -443,7 +472,7 @@ export interface BossInfo {
 }
 
 export interface BossActionResult {
-  action: "throw" | "slam" | "regrow" | "barrels" | "rocks" | "dash" | "heist" | "stomp" | "sweep" | "bite" | "pinned" | "helpless" | "none";
+  action: "throw" | "slam" | "regrow" | "barrels" | "rocks" | "dash" | "heist" | "stomp" | "sweep" | "bite" | "pinned" | "helpless" | "lever" | "none";
   spawned: FieldItem[];
   burglar: BurglarState | null;
   arms_out: [number, number];
