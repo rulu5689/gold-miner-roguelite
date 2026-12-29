@@ -207,10 +207,10 @@ Every enhancement and trinket has a grade for how much it helps a run: **SS**, *
 
 | Grade | Enhancements, strongest first | Chance per card | One or more among 3 cards |
 |---|---|---|---|
-| **SS** | Bore Drill, Phoenix, Black Hole, Phase Hook, Midas Claw, Gravity Well, Lead Line | 5% | 14% |
-| **S** | Lucky Seven, Sandworm, Orbiting Pebbles, Storm Cloud, Precision, Mimic Pup, Ricochet Hook, Family Heirloom, Harpoon Gun, Hourglass Sand, Leech Line, Buzzer Beater, Mole Companion | 12% | 32% |
-| **A** | Static Charge, Kraken Tentacle, Gambler's Coin, Greedy Gut, Sandstone, Smelter, Heavy Duty, Time Freeze, Gem Spark, Dynamo, Magnetic Hook, Chain Hook, Serpentine Line, Interest, Mixed Bag, Deep Diver, Double Hook, Thunderbolt, Lucky Strike, Gold Rush, Midas Touch, Quick Reel, Overtime, Scrap Baron, Momentum, Mole Sapper, Pack Mule, Alchemist's Touch | 33% | 70% |
-| **B** | Pact of Echoes, Seismograph, Rush Hour, Golden Soil, Hot Streak, Safety Net, Special Delivery, Snake Charmer, Coin Fountain, Prism Claw, Treasure Map, Lodestone Core, Tithe Shrine, Handbrake, Steady Hands, Blasting Cap, Pickaxe Throw, Pebble the Golem, Turbo Reel, Magpie, Echo Grab, Bounty Board, Knockout Coin, Pinball Claw, Detonator, Demolition Expert, Crystal Garden, Gold Rain Totem, Crit Cascade, Jackpot Bell, Dynamite, Lucky Dip | 50% | 88% |
+| **SS** | Bore Drill, Phoenix, Black Hole, Phase Hook, Midas Claw, Gravity Well, Lead Line | 3.5% | 10% |
+| **S** | Lucky Seven, Sandworm, Orbiting Pebbles, Storm Cloud, Precision, Mimic Pup, Ricochet Hook, Family Heirloom, Harpoon Gun, Hourglass Sand, Leech Line, Buzzer Beater, Mole Companion | 8.4% | 23% |
+| **A** | Static Charge, Kraken Tentacle, Gambler's Coin, Greedy Gut, Sandstone, Smelter, Heavy Duty, Time Freeze, Gem Spark, Dynamo, Magnetic Hook, Chain Hook, Serpentine Line, Interest, Mixed Bag, Deep Diver, Double Hook, Thunderbolt, Lucky Strike, Gold Rush, Midas Touch, Quick Reel, Overtime, Scrap Baron, Momentum, Mole Sapper, Pack Mule, Alchemist's Touch | 35.1% | 73% |
+| **B** | Pact of Echoes, Seismograph, Rush Hour, Golden Soil, Hot Streak, Safety Net, Special Delivery, Snake Charmer, Coin Fountain, Prism Claw, Treasure Map, Lodestone Core, Tithe Shrine, Handbrake, Steady Hands, Blasting Cap, Pickaxe Throw, Pebble the Golem, Turbo Reel, Magpie, Echo Grab, Bounty Board, Knockout Coin, Pinball Claw, Detonator, Demolition Expert, Crystal Garden, Gold Rain Totem, Crit Cascade, Jackpot Bell, Dynamite, Lucky Dip | 53% | 90% |
 
 | Grade | Trinkets, strongest first | Chance per trinket |
 |---|---|---|
@@ -220,6 +220,8 @@ Every enhancement and trinket has a grade for how much it helps a run: **SS**, *
 | **B** | Snake Boots, Gem Pouch, Loose Change, Leather Gloves, Lucky Charm, Copper Coin, Dynamite Belt, Four-Leaf Clover, Old Camera, Blast Goggles | 74% |
 
 **How an item is drawn** (`backend/app/engine/grades.py`): first the grade, with the odds above, then any item of that grade. The cards after a level and the shop after a boss use the same odds; trinkets have their own, because a good trinket should be a find. Which items you already own doesn't change the odds: buying up the weak ones doesn't make the strong ones likelier. Once one of the cards is an active, the others are not: you can only carry one, so a second one would be a wasted card (before, 8% of the choices had two or more, and 15% with Pact of Echoes' four cards). When there is nothing left of a grade (or nothing offered yet on this level), it's one from the grade below. The odds are in `backend/app/data/grades.json`, the grades in the two registers.
+
+**How many strong ones you meet:** S and SS enhancements were cut by 30% (from 12% and 5% per card). Over levels 1-15, that is 36 cards and three shops, a run now sees 1.4 SS and 3.4 S on average (before: 1.9 and 4.9; 4,000 simulated runs). A quarter of the runs meet no SS at all by then, 3% no S.
 
 **How the grades were set:** points = how much more money the item earns (%), plus up to 8 for easier aiming (steering, pulling, a wider grab, seeing where the throw goes; only 1 for Thunderbolt, which helps once a level, and for Orbiting Pebbles, which catch things by luck), plus up to 5 for help against bosses. SS from 24 points, S from 12.5, A from 7.5, the same scale for enhancements and trinkets.
 
