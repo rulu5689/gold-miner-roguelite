@@ -89,7 +89,7 @@ def test_finish_level_pass_and_fail():
 def test_ruby_raises_crit_chance_and_crits_double_value():
     run = make_run([item(i, "ruby", 100 + 10 * i, 300) for i in range(120)])
     results = [game_engine.collect_item(run, i, content) for i in range(120)]
-    assert run.crit_from_items == pytest.approx(1.2)  # 120 x 1%
+    assert run.crit_from_items == pytest.approx(3.6)  # 120 x 3%
     assert run.crit_chance == 1  # and that's all there is
     assert (results[0].value, results[0].critical) == (500, False)  # first ruby: crit chance was still 0
     assert all(r.value == 1000 for r in results if r.critical)

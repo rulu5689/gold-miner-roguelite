@@ -27,7 +27,7 @@
    "description": "Diamonds and rubies are worth 50% more",
    "notes": "需要新效果：按物品类别加价值（category = gem）"},
   {"id": "ruby_resonance","name": "Ruby Resonance","kind": "passive", "status": "planned", "max_stacks": 1,
-   "description": "Each ruby raises crit chance by 3% instead of 1%",
+   "description": "Each ruby raises crit chance by 5% instead of 3%",
    "notes": "需要新效果：修改红宝石的 crit_bonus"},
   {"id": "treasure_hunter","name": "Treasure Hunter","kind": "passive", "status": "planned", "max_stacks": 2,
    "description": "Golden chests appear more often and hold 50% more gold",
