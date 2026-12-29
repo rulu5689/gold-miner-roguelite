@@ -442,6 +442,18 @@ class Sound {
     for (let k = 0; k < 9; k++) this.noise(0.035, { type: "highpass", freq: 3400, gain: 0.05, attack: 0.001, at: 0.05 + k * 0.075 }); // the needle, scratching away
   }
 
+  /** Lucky Dip: the light jumps to the next one. `far`: how far along the draw is, 0..1. */
+  jump(far: number): void {
+    this.tone(620 + 420 * far, 0.07, { type: "square", gain: 0.045, attack: 0.002, filter: 2600 });
+    this.tone(1240 + 840 * far, 0.05, { gain: 0.04, attack: 0.002 });
+  }
+
+  /** ...and stops: at something good, or at a rock. */
+  drawn(good: boolean): void {
+    if (good) [72, 76, 79, 84, 88].forEach((m, i) => this.tone(midiToHz(m), 0.34, { type: "triangle", gain: 0.12, at: i * 0.06 }));
+    else [311, 294, 277, 196].forEach((hz, i) => this.tone(hz, i === 3 ? 0.42 : 0.15, { type: "sawtooth", gain: 0.06, at: i * 0.13, attack: 0.02, filter: 1100 }));
+  }
+
   /** The Mole Sapper heaves: the shovel bites, earth slides, and up it goes. */
   heave(): void {
     this.noise(0.09, { type: "bandpass", freq: 2100, to: 900, q: 1.4, gain: 0.16, attack: 0.003 });

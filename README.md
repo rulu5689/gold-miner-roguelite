@@ -7,7 +7,7 @@ up gold and gems, dodge rocks and TNT, and build a run out of upgrades and trink
 the backend app name); check a name's availability before publishing. The repository and folder
 keep their original name.*
 
-**Status: playable.** Four bosses (levels 5, 10, 15 and 20), 79 enhancements, 28 trinkets, 7 transformations, 45 achievements.
+**Status: playable.** Four bosses (levels 5, 10, 15 and 20), 80 enhancements, 28 trinkets, 7 transformations, 45 achievements.
 
 ## How to play
 
@@ -55,7 +55,7 @@ After each level you pick 1 of 3 (1 of 4 with the Pact of Echoes) from all **liv
 | Sandstone | Rocks are 25% smaller and half as heavy, and still worth the same; a boss's stones stay as they are | 1 |
 | Pact of Echoes | After every level you choose from 4 enhancements instead of 3. The three you would have had are still among them | 1 |
 
-**Active** (uses per level = uses × levels owned; one at a time)
+**Active** (uses per level = uses × levels owned; you carry one at a time, and at most one of the cards after a level is an active)
 
 | Active | Effect | Uses | Max | When |
 |---|---|---|---|---|
@@ -69,6 +69,7 @@ After each level you pick 1 of 3 (1 of 4 with the Pact of Echoes) from all **liv
 | Detonator | Explosion at the hook tip destroys rocks within 100 px (including a rock on the hook) | 1 | 2 | While the hook is out |
 | Special Delivery | Three powder kegs land next to the biggest rocks. The hook flies straight through them and their blast (110 px), and every loose rock they break leaves gold: the bigger the rock, the more. In a boss fight two land beside the boss | 1 | 2 | Any time (not without rocks) |
 | Seismograph | An earthquake: treasure rises 120 px toward the surface and rocks sink 60 px, as far as there's room. In a boss fight nothing moves; the boss can't find its feet for 5 seconds | 1 | 2 | Any time |
+| Lucky Dip | One random thing out of the ground, a rock as likely as a diamond. It gets dark, a light jumps from one thing to the next, and the one it stops at flies up to you, however heavy it is; the clock and everything else wait meanwhile. TNT goes off and crystals shatter where they lie, and a snake is thrown away (Snake Charmer: sold). In a boss fight the boss's stones and TNT are in the draw, the boss itself isn't | 1 per **run**; unused, it waits for the next level | 1 | Any time |
 | Handbrake | The swing slows to a crawl (a quarter of its speed) until you throw, however long you take | 2 | 2 | While the hook swings |
 | Harpoon Gun | Loads a harpoon and stops the swing: aim with the mouse and click, slide a finger and let go, or use ← → and SPACE. It flies twice as fast as the hook and dead straight, passes through rocks, barrels and snakes, and lifts what the hook lifts. A line of dots ends at what it would hit (a red sight: too heavy). It stays loaded until you shoot, but the clock keeps running. In a boss fight it catches the boss's plates and TNT, like the Phase Hook | 2 | 1 | While the hook swings |
 
@@ -200,7 +201,7 @@ Every enhancement and trinket has a grade for how much it helps a run: **SS**, *
 | **SS** | Bore Drill, Phoenix, Black Hole, Phase Hook, Midas Claw, Gravity Well, Lead Line | 5% | 14% |
 | **S** | Lucky Seven, Sandworm, Orbiting Pebbles, Storm Cloud, Precision, Mimic Pup, Ricochet Hook, Family Heirloom, Harpoon Gun, Hourglass Sand, Leech Line, Buzzer Beater, Mole Companion | 12% | 32% |
 | **A** | Static Charge, Kraken Tentacle, Gambler's Coin, Greedy Gut, Sandstone, Smelter, Heavy Duty, Time Freeze, Gem Spark, Dynamo, Magnetic Hook, Chain Hook, Serpentine Line, Interest, Mixed Bag, Deep Diver, Double Hook, Thunderbolt, Lucky Strike, Gold Rush, Midas Touch, Quick Reel, Overtime, Scrap Baron, Momentum, Mole Sapper, Pack Mule, Alchemist's Touch | 33% | 70% |
-| **B** | Pact of Echoes, Seismograph, Rush Hour, Golden Soil, Hot Streak, Safety Net, Special Delivery, Snake Charmer, Coin Fountain, Prism Claw, Treasure Map, Lodestone Core, Tithe Shrine, Handbrake, Steady Hands, Blasting Cap, Pickaxe Throw, Pebble the Golem, Turbo Reel, Magpie, Echo Grab, Bounty Board, Knockout Coin, Pinball Claw, Detonator, Demolition Expert, Crystal Garden, Gold Rain Totem, Crit Cascade, Jackpot Bell, Dynamite | 50% | 88% |
+| **B** | Pact of Echoes, Seismograph, Rush Hour, Golden Soil, Hot Streak, Safety Net, Special Delivery, Snake Charmer, Coin Fountain, Prism Claw, Treasure Map, Lodestone Core, Tithe Shrine, Handbrake, Steady Hands, Blasting Cap, Pickaxe Throw, Pebble the Golem, Turbo Reel, Magpie, Echo Grab, Bounty Board, Knockout Coin, Pinball Claw, Detonator, Demolition Expert, Crystal Garden, Gold Rain Totem, Crit Cascade, Jackpot Bell, Dynamite, Lucky Dip | 50% | 88% |
 
 | Grade | Trinkets, strongest first | Chance per trinket |
 |---|---|---|
@@ -209,7 +210,7 @@ Every enhancement and trinket has a grade for how much it helps a run: **SS**, *
 | **A** | Magnet Ring, Smelling Salts, Skeleton Key, Insurance Policy, Iron Winch, Miner's Watch, Golden Goose, Miner's Lamp, Beast Whistle, Rubber Band | 21% |
 | **B** | Snake Boots, Gem Pouch, Loose Change, Leather Gloves, Lucky Charm, Copper Coin, Dynamite Belt, Four-Leaf Clover, Old Camera, Blast Goggles | 74% |
 
-**How an item is drawn** (`backend/app/engine/grades.py`): first the grade, with the odds above, then any item of that grade. The cards after a level and the shop after a boss use the same odds; trinkets have their own, because a good trinket should be a find. Which items you already own doesn't change the odds: buying up the weak ones doesn't make the strong ones likelier. When there is nothing left of a grade (or nothing offered yet on this level), it's one from the grade below. The odds are in `backend/app/data/grades.json`, the grades in the two registers.
+**How an item is drawn** (`backend/app/engine/grades.py`): first the grade, with the odds above, then any item of that grade. The cards after a level and the shop after a boss use the same odds; trinkets have their own, because a good trinket should be a find. Which items you already own doesn't change the odds: buying up the weak ones doesn't make the strong ones likelier. Once one of the cards is an active, the others are not: you can only carry one, so a second one would be a wasted card (before, 8% of the choices had two or more, and 15% with Pact of Echoes' four cards). When there is nothing left of a grade (or nothing offered yet on this level), it's one from the grade below. The odds are in `backend/app/data/grades.json`, the grades in the two registers.
 
 **How the grades were set:** points = how much more money the item earns (%), plus up to 8 for easier aiming (steering, pulling, a wider grab, seeing where the throw goes; only 1 for Thunderbolt, which helps once a level, and for Orbiting Pebbles, which catch things by luck), plus up to 5 for help against bosses. SS from 24 points, S from 12.5, A from 7.5, the same scale for enhancements and trinkets.
 
@@ -219,6 +220,7 @@ Every enhancement and trinket has a grade for how much it helps a run: **SS**, *
 - **Judged by hand**, because the bot can't play them properly: Tithe Shrine, Dynamite Belt, Smelling Salts, Loose Change, Insurance Policy, and what the Handbrake is worth beyond two well-aimed throws. Family Heirloom, Greedy Gut, Scrap Baron and Lead Line rest on an assumed average effect. Transformations have no grade: you can't be offered one.
 - **B doesn't mean bad:** Jackpot Bell, Crit Cascade and Demolition Expert earn next to nothing on their own and a lot in the right build, and Blasting Cap, Pickaxe Throw, Snake Boots and Loose Change are what you want against a certain boss.
 - **Active items** don't work all the time like passive ones, and the grade reckons with that in three ways. The money is the average of a bot that uses them perfectly and one that plays like a person: it forgets a use in five, aims by eye, takes a second longer and doesn't always see the best target (where there's nothing to aim, the second one simply gets four fifths). Points for aiming and bosses only count for the throws or seconds they're used for. And 3 points come off, because an active takes the only slot. That moved the Harpoon Gun from SS to S (+27% played perfectly, +8% by the other bot); the Smelter (+16% / +13%), Time Freeze (+14% / +11%) and the Thunderbolt (+21% / +4%) from S to A; the Seismograph (+10% / +8%) from S to B, just below the line; and Special Delivery (+7% / +6%) from A to B. Gold Rush (+13% / +11%) stays an A.
+- **Lucky Dip**, on 280 maps: one draw brings +6% on the level where it's used, two +10%, three +14%. Once per run that is less than 1% of a whole run's money, the least of all items; once per level would be +6%, still a B (`per_run` in the register switches it). What makes it worth carrying is a partner: with a Dynamite Belt it has a use in every level, with Crit Cascade every critical hit gives another draw.
 - **Buzzer Beater** brings +15% (120 maps), twice as much as Rush Hour (+7%); both together +23%. With an Old Camera it's +22%, 4% more than the two apart. Only the last 3 seconds would bring +4%, only one haul per level +6 to 7%.
 - **Rubies** add 1% critical hit chance instead of 5%. A run meets 14 of them before level 10 and 38 before level 20; with half of them, a typical run used to have a 55% chance on level 11 and 100% on level 19, and has 27% and 38% now. That is 8% less money on level 6, 18% on level 11 and 31% on level 19. The simulator never counted rubies, so the targets were set for a run without them: with them, a typical run now earns 1 to 6% more than the targets were made for up to level 11, and 15% more on level 19. (Lucky Strike at 5% a level instead of 10% would be a B, +4%.)
 - **Golden Soil**, on 140 maps: a small nugget that grows only once brings +1% (you'd rather have thrown at a large one anyway), one that keeps growing (this one) +7%, and +14% if medium nuggets that were there from the start grew too. A Coin Fountain (+6% by itself) next to it makes +25%; with a full ring instead of half a ring for every fountain it was +32%, too much for two B items. A Gold Rain Totem (+2%) next to it makes +10%.
@@ -545,6 +547,9 @@ The other keys, with what they do, are in `Effects` (`backend/app/schemas/upgrad
 | `harpoon` | – | Yes |
 | `deliver_tnt` | `barrels`, `boss_barrels` | Yes |
 | `quake` | `rise`, `sink`, `boss_seconds` | Yes |
+| `random_pull` | – | Yes |
+
+`charges` are uses per level; with `"per_run": true` they are for the whole run.
 
 Any other action name (e.g. `magnet_pulse`, `reveal_values`) can be logged as `planned`.
 

@@ -162,7 +162,7 @@ export interface Against {
   effect: string;
 }
 
-export type ActiveAction = "destroy_carried" | "add_time" | "boost_reel" | "slow_swing" | "harpoon" | "value_boost" | "explode_at_hook" | "smelt_carried" | "smash_rock" | "thunderbolt" | "deliver_tnt" | "quake";
+export type ActiveAction = "destroy_carried" | "add_time" | "boost_reel" | "slow_swing" | "harpoon" | "value_boost" | "explode_at_hook" | "smelt_carried" | "smash_rock" | "thunderbolt" | "deliver_tnt" | "quake" | "random_pull";
 
 /** How strong an item is, from B to SS: the stronger, the rarer. */
 export type Grade = "B" | "A" | "S" | "SS";
@@ -179,6 +179,8 @@ export interface Upgrade {
   action: ActiveAction | null;
   params: Record<string, number>;
   charges: number | null;
+  /** Actives: `charges` are for the whole run, not for every level. */
+  per_run: boolean;
   hook_form: string | null;
   min_level: number;
   grade: Grade;
@@ -476,7 +478,7 @@ export interface RunState {
   /** The ones that take effect (at most `trinket_slots`); the rest are in the bag. */
   equipped: string[];
   trinket_slots: number;
-  /** The active enhancement (a run holds one at most) and its uses left this level. */
+  /** The active enhancement (a run holds one at most) and its uses left. */
   active_charges: Record<string, number>;
   /** Mixed Bag: the different kinds of things brought back in a row so far. */
   kinds: string[];
@@ -606,6 +608,8 @@ export interface UseActiveResult {
   revalued: Record<string, number>;
   /** Seismograph: where the items lie now that the quake moved: item id -> [x, y]. */
   moved: Record<string, [number, number]>;
+  /** Lucky Dip: the item it came up with. */
+  picked: number | null;
   paid: number;
   money: number;
   burglar: BurglarState | null;

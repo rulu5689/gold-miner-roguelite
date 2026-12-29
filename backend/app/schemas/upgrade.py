@@ -309,8 +309,8 @@ class Enhancement(BaseModel):
     """Register 1 entry.
 
     passive: always-on once picked (e.g. Quick Reel). Uses `effects`.
-    active:  the player triggers it during a level, `charges` times per level. Uses `action` + `params`. A run holds
-             one at a time.
+    active:  the player triggers it during a level, `charges` times per level (or per run). Uses `action` + `params`.
+             A run holds one at a time.
     charm:   a one-shot consumable found in chests and pots, used once whenever you like. Uses `action`.
     """
 
@@ -329,6 +329,8 @@ class Enhancement(BaseModel):
     params: dict[str, float] = Field(default_factory=dict)
     #: Active only: uses per level.
     charges: int | None = Field(default=None, ge=1)
+    #: Active only: the uses are for the whole run, not for every level. What you don't use, you keep.
+    per_run: bool = False
     #: Hook forms transform the hook (look + behavior). A run can only have one form.
     hook_form: str | None = None
     #: Hook forms that leave it nothing to do: it isn't offered once the run has one of them.
@@ -351,6 +353,8 @@ class Enhancement(BaseModel):
             raise ValueError(f"{self.id}: charms need an `action`")
         if self.kind == "active" and (self.action is None or self.charges is None):
             raise ValueError(f"{self.id}: active enhancements need `action` and `charges`")
+        if self.per_run and self.kind != "active":
+            raise ValueError(f"{self.id}: only active enhancements have uses `per_run`")
         if self.kind == "passive" and (self.action is not None or self.charges is not None or self.params):
             raise ValueError(f"{self.id}: passive enhancements use `effects`, not `action`/`charges`/`params`")
         return self

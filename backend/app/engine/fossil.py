@@ -112,9 +112,13 @@ def falling_apart(run: RunState) -> bool:
     return len(bones_on(run)) <= run.boss.expose_at
 
 
+def behind_ribs(run: RunState, item: FieldItem) -> bool:
+    return item.bone == BELLY and count(run, "rib") > run.boss.fossil.treasure_ribs
+
+
 def check_treasure(run: RunState, item: FieldItem) -> None:
     """The amber can't be taken through his ribs."""
-    if item.bone == BELLY and count(run, "rib") > run.boss.fossil.treasure_ribs:
+    if behind_ribs(run, item):
         raise BossRuleError("His ribs are in the way")
 
 

@@ -116,6 +116,7 @@ SUPPORTED_ACTIONS: dict[str, frozenset[str]] = {
     "thunderbolt": frozenset(),
     "deliver_tnt": frozenset({"barrels", "boss_barrels"}),
     "quake": frozenset({"rise", "sink", "boss_seconds"}),
+    "random_pull": frozenset(),
 }
 
 
@@ -141,13 +142,13 @@ def available_upgrades(
 
 
 def draw_upgrades(pool: Sequence[Enhancement], count: int, odds: Odds, rng: random.Random) -> list[Enhancement]:
-    """Up to `count` distinct upgrades: the stronger, the rarer."""
+    """Up to `count` distinct upgrades: the stronger, the rarer. One active at most: you can only carry one."""
     pool = list(pool)
     picks: list[Enhancement] = []
     while pool and len(picks) < count:
         pick = grades.draw(pool, odds, rng)
         picks.append(pick)
-        pool.remove(pick)
+        pool = [u for u in pool if u is not pick and not _both_active(u, pick)]
     return picks
 
 
@@ -167,8 +168,8 @@ def offer_upgrades(
 
 
 def goods_for_sale(pool: Sequence[Enhancement], count: int, odds: Odds, rng: random.Random) -> list[Enhancement]:
-    """Like `draw_upgrades`, but nothing in the result makes another pick useless: one hook form at most, and
-    nothing next to a form it does nothing with."""
+    """Like `draw_upgrades`, but nothing in the result makes another pick useless: one hook form and one active
+    at most, and nothing next to a form it does nothing with."""
     pool = list(pool)
     goods: list[Enhancement] = []
     while pool and len(goods) < count:
@@ -178,12 +179,16 @@ def goods_for_sale(pool: Sequence[Enhancement], count: int, odds: Odds, rng: ran
     return goods
 
 
+def _both_active(a: Enhancement, b: Enhancement) -> bool:
+    return a.kind == "active" and b.kind == "active"
+
+
 def _clash(a: Enhancement, b: Enhancement) -> bool:
     def kills_crits(x: Enhancement, y: Enhancement) -> bool:
         return x.effects.no_crit > 0 and "crit_chance" in y.effects.used_fields()
 
     useless = a.hook_form in b.useless_with or b.hook_form in a.useless_with
-    return bool(a.hook_form and b.hook_form) or useless or kills_crits(a, b) or kills_crits(b, a)
+    return bool(a.hook_form and b.hook_form) or _both_active(a, b) or useless or kills_crits(a, b) or kills_crits(b, a)
 
 
 def total_effects(

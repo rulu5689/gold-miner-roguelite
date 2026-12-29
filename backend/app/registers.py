@@ -41,7 +41,7 @@ def main(argv: list[str] | None = None) -> int:
     for kind in ("passive", "active", "charm"):
         print(f"\n  {kind.upper()}")
         for e in (e for e in shown if e.kind == kind):
-            detail = effects(e) if kind == "passive" else f"action={e.action} charges={e.charges} {e.params or ''}".strip()
+            detail = effects(e) if kind == "passive" else f"action={e.action} charges={e.charges}{' per run' if e.per_run else ''} {e.params or ''}".strip()
             form = f" [form: {e.hook_form}]" if e.hook_form else ""
             star = " *" if "game_changer" in e.tags else ""
             print(f"    [{e.status:7}] {e.grade or '':2} {e.id:20} {e.name:22} max {e.max_stacks}  {detail}{form}{star}")
@@ -84,7 +84,7 @@ def _cell(text: str) -> str:
 def _row(e) -> str:
     kind = "hook form" if e.hook_form else e.kind
     if e.kind == "active":
-        kind += f", {e.charges}/level"
+        kind += f", {e.charges}/{'run' if e.per_run else 'level'}"
     level = f"L{e.min_level}+" if e.min_level > 1 else ""
     return (f"| {e.name} | {e.grade or ''} | {e.status} | {kind} | {e.max_stacks} | {_cell(e.description)} "
             f"| {level} | {_cell(e.notes)} |")

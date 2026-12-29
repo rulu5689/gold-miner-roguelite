@@ -209,6 +209,11 @@ def check_heart(run: RunState, item: FieldItem) -> None:
         raise BossRuleError(f"The {run.boss.name} can't be taken yet")
 
 
+def in_the_draw(run: RunState, item: FieldItem) -> bool:
+    """Whether a Lucky Dip may come up with it: anything but the boss itself, and what a fossil keeps behind its ribs."""
+    return not is_heart(run, item) and not (run.boss is not None and run.boss.fossil and fossil.behind_ribs(run, item))
+
+
 def add_boss(run: RunState, boss: Boss, content: GameContent) -> None:
     """Turn the level just generated into a boss level: thin the field out, clear room around the boss,
     and place its plates, its heart and its TNT."""

@@ -146,6 +146,7 @@ class ActiveResult:
     spawned: list[FieldItem] = field(default_factory=list)
     revalued: dict[int, int] = field(default_factory=dict)
     moved: dict[int, tuple[float, float]] = field(default_factory=dict)
+    picked: int | None = None
     paid: int = 0
 
 
@@ -301,7 +302,7 @@ def grab(run: RunState, item_id: int, content: GameContent, boss_at: float | Non
             raise GameRuleError("The dynamo isn't full")
         run.dynamo = 0
     if mineral.category == "hazard":
-        item.value = int(e.charm_snakes * (SNAKESKIN if e.bite_proof > 0 else 1))
+        item.value = _snake_value(run)
     result = GrabResult(value=item.value)
     treasure = _category(item, mineral) in TREASURE
 
@@ -361,6 +362,11 @@ def is_high_value(item: FieldItem, mineral: Mineral) -> bool:
     if item.petrified or mineral.category == "boss":
         return False
     return item.transmuted or mineral.is_gem or mineral.category == "chest" or mineral.value >= HIGH_VALUE
+
+
+def _snake_value(run: RunState) -> int:
+    """Snake Charmer: what a snake sells for (Snakeskin Boots: twice as much)."""
+    return int(run.effects.charm_snakes * (SNAKESKIN if run.effects.bite_proof > 0 else 1))
 
 
 def collect_item(
@@ -755,7 +761,7 @@ def use_active(
     if enhancement is None or enhancement.kind != "active":
         raise GameRuleError(f"{enhancement_id} is not an active enhancement")
     if run.active_charges.get(enhancement_id, 0) <= 0:
-        raise GameRuleError(f"No uses of {enhancement.name} left this level")
+        raise GameRuleError(f"No uses of {enhancement.name} left")
 
     result = ActiveResult(enhancement=enhancement, destroyed_ids=[])
     params = enhancement.params
@@ -832,6 +838,9 @@ def use_active(
             if run.boss is None:
                 moved = _lift(run, lambda: ground.quake(run.items, content.minerals_by_id, params["rise"], params["sink"]))
                 result.moved = {item.id: (item.x, item.y) for item in moved}
+        case "random_pull":
+            boss_engine.move_to(run, boss_at)
+            _lucky_dip(run, set(item_ids or []), content, result)
         case "add_time" | "boost_reel" | "slow_swing" | "harpoon":
             pass  # The clock and the hook live in the frontend; the backend only counts the use.
         case _:
@@ -840,6 +849,29 @@ def use_active(
     run.active_charges[enhancement_id] -= 1
     run.used_active = True
     return result
+
+
+def _lucky_dip(run: RunState, seen: set[int], content: GameContent, result: ActiveResult) -> None:
+    """One of the things in the ground, each as likely as any other. It comes up however heavy it is, and stays
+    listed until it arrives: then it's a haul like any other. TNT and crystals go to pieces where they lie, with
+    their own rules, and a snake that can't be sold is thrown away."""
+    pool = [i for i in run.items if i.id in seen and not i.hooked and boss_engine.in_the_draw(run, i)]
+    if not pool:
+        raise GameRuleError("There is nothing left in the ground")
+    item = make_rng(run.seed, run.level, "lucky-dip", run.hauls, len(run.items)).choice(pool)
+    result.picked = item.id
+    category = content.minerals_by_id[item.mineral_id].category
+    if category in ("explosive", "crystal"):
+        return
+    if category == "hazard":
+        if not run.effects.charm_snakes:
+            run.items.remove(item)
+            result.destroyed_ids = [item.id]
+            return
+        item.value = _snake_value(run)
+    item.behind = item.bone = None
+    item.hooked = True
+    item.weight = min(item.weight, run.hook.max_lift_weight)
 
 
 # --- Levels and upgrades -------------------------------------------------------------------------
@@ -1016,11 +1048,12 @@ def _gain_trinket(run: RunState, trinket: Trinket) -> int:
 
 
 def _start_level(run: RunState, content: GameContent) -> None:
-    """Reset per-level state: active uses refill, Gold Rush ends, streaks and rains reset."""
+    """Reset per-level state: active uses refill (not the ones for a whole run), Gold Rush ends, streaks and rains reset."""
     run.status = "playing"
     run.start_money = run.money
+    left = run.active_charges
     run.active_charges = {
-        uid: (e.charges or 0) * stacks + int(run.effects.extra_charges)
+        uid: (left[uid] if e.per_run and uid in left else (e.charges or 0) * stacks) + int(run.effects.extra_charges)
         for uid, stacks in run.upgrades.items()
         if (e := content.upgrades_by_id[uid]).kind == "active"
     }

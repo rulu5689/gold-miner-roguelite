@@ -434,6 +434,28 @@ const ENHANCEMENTS: Record<string, Draw> = {
     speedLines(ctx, -27, -13, -6, 7);
     for (const [x, y, r, turn] of [[-13, 9, 10, -0.5], [13, 11, 10, 0.4], [1, -2, 14, -0.12]]) at(ctx, x, y, 1, turn, () => drawKeg(ctx, 0, 0, r));
   },
+  lucky_dip: (ctx) => {
+    // A wheel of fortune, still turning
+    const [y, r] = [4, 23];
+    solid(ctx, oval(0, y, r, r), slant(ctx, 0, y, r, GOLD), 2.6);
+    const wheel = r * 0.8;
+    for (let k = 0; k < 8; k++) {
+      const a = (k / 8) * Math.PI * 2 + 0.2;
+      const slice = new Path2D();
+      slice.moveTo(0, y);
+      slice.arc(0, y, wheel, a, a + Math.PI / 4);
+      slice.closePath();
+      ctx.fillStyle = k % 2 ? "#fff3d2" : k % 4 ? "#2f8fd0" : "#d8362b";
+      ctx.fill(slice);
+      ctx.strokeStyle = LINE;
+      ctx.lineWidth = 1.1;
+      ctx.stroke(slice);
+      glint(ctx, Math.cos(a) * r * 0.9, y + Math.sin(a) * r * 0.9, 1.7, 1.7, 0, 0.95);
+    }
+    solid(ctx, oval(0, y, 10.5, 10.5), slant(ctx, 0, y, 10.5, WOOD), 2.2);
+    letters(ctx, "?", 0, y + 0.8, 18, "#ffe27a", LINE, 3.6);
+    shape(ctx, "M-7 -28 H7 L0 -13 Z", "#ff5a48", 2.4);
+  },
   seismograph: (ctx) => {
     // A roll of paper on a drum, and a needle that has just had a fright
     solid(ctx, rounded(-25, 14, 50, 11, 3), ramp(ctx, 0, 14, 0, 25, ...WOOD), 2.4);

@@ -227,6 +227,7 @@ def use_active(run_id: str, body: UseActiveRequest) -> UseActiveResponse:
         gold_rush_items=run.gold_rush_items,
         revalued=result.revalued,
         moved=result.moved,
+        picked=result.picked,
         paid=result.paid,
         money=run.money,
         burglar=_burglar(run),

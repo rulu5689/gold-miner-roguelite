@@ -90,7 +90,7 @@ class RunState(BaseModel):
     #: in the bag.
     equipped: list[str] = Field(default_factory=list)
     trinket_slots: int = TRINKET_SLOTS
-    #: Active enhancement id -> uses left this level (one entry, or none).
+    #: Active enhancement id -> uses left (one entry, or none).
     active_charges: dict[str, int] = Field(default_factory=dict)
     #: Gold Rush: how many more collected items get `gold_rush_mult`.
     gold_rush_items: int = 0
@@ -359,6 +359,7 @@ class EquipTrinketsRequest(BaseModel):
 class UseActiveRequest(BaseModel):
     enhancement_id: str
     #: destroy_carried: the items the hook is carrying. thunderbolt: the rocks in its way, and the treasure behind them.
+    #: random_pull: everything there is to see in the ground.
     item_ids: list[int] = Field(default_factory=list)
     #: explode_at_hook: hook tip position.
     x: float | None = None
@@ -380,6 +381,8 @@ class UseActiveResponse(BaseModel):
     revalued: dict[int, int] = Field(default_factory=dict)
     #: Seismograph: where the items lie that the quake moved.
     moved: dict[int, tuple[float, float]] = Field(default_factory=dict)
+    #: Lucky Dip: the item it came up with.
+    picked: int | None = None
     #: Demolition Expert: what the blast paid, and the money after it.
     paid: int = 0
     money: int = 0
