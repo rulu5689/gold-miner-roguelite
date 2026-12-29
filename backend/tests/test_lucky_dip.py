@@ -1,14 +1,13 @@
-"""Lucky Dip: one random thing from the ground, once per run. And: one active at most among the cards."""
+"""Lucky Dip: one random thing from the ground, once per level. And: one active at most among the cards."""
 
 from collections import Counter
 
 import pytest
-from pydantic import ValidationError
 
 from app.engine import boss_engine, game_engine
 from app.engine.game_engine import GameRuleError
 from app.engine.upgrade_engine import CHOICES_PER_LEVEL, offer_upgrades
-from app.schemas.upgrade import Enhancement
+from app.schemas.run import RunState
 from tests.test_field_items import boss_run
 from tests.test_game_engine import content, item, make_run
 
@@ -123,27 +122,21 @@ def test_a_bosss_stone_comes_off_and_is_paid(level):
     assert stone.id not in {i.id for i in run.items}
 
 
-# --- Once per run ---------------------------------------------------------------------------------
+# --- Once per level ------------------------------------------------------------------------------
 
 
-def test_once_used_it_stays_used():
+def test_one_draw_a_level():
     run = make_run([item(0, "gold_small", 500, 700)], {DIP: 1})
     dip(run)
     with pytest.raises(GameRuleError):
         dip(run)
     next_level(run, "quick_reel")
-    assert run.active_charges == {DIP: 0}
-
-
-def test_unused_it_waits_for_a_better_level():
-    run = make_run([item(0, "gold_small", 500, 700)])
-    next_level(run, DIP)
     assert run.active_charges == {DIP: 1}
     next_level(run, "quick_reel")
-    assert run.active_charges == {DIP: 1}  # not two
+    assert run.active_charges == {DIP: 1}  # one that wasn't used doesn't add up
 
 
-def test_a_belt_gives_it_a_use_in_every_level_and_a_crit_another():
+def test_a_belt_and_a_crit_give_another():
     run = make_run([item(0, "gold_small", 500, 700), item(1, "gold_small", 700, 700)], {DIP: 1, "crit_cascade": 1})
     run.crit_chance = 1
     dip(run, 0)
@@ -152,28 +145,19 @@ def test_a_belt_gives_it_a_use_in_every_level_and_a_crit_another():
     run.trinkets, run.equipped = ["dynamite_belt"], ["dynamite_belt"]
     game_engine._recompute(run, content)
     next_level(run, "quick_reel")
-    assert run.active_charges == {DIP: 1}
+    assert run.active_charges == {DIP: 2}
 
 
-def test_another_active_takes_its_place_and_the_next_one_is_a_fresh_one():
+def test_a_run_saved_when_it_was_once_per_run_still_loads():
     run = make_run([item(0, "gold_small", 500, 700)], {DIP: 1})
     dip(run)
-    next_level(run, "time_freeze")
-    assert run.active_charges == {"time_freeze": 1}
-    next_level(run, DIP)
-    assert run.active_charges == {DIP: 1}
-
-
-def test_other_actives_still_refill():
-    run = make_run([], {"time_freeze": 1})
-    game_engine.use_active(run, "time_freeze", content)
-    next_level(run, "quick_reel")
-    assert run.active_charges == {"time_freeze": 1}
-
-
-def test_only_actives_have_uses_per_run():
-    with pytest.raises(ValidationError):
-        Enhancement(id="x", name="X", description="", kind="passive", status="planned", per_run=True)
+    run.upgrade_choices = [content.upgrades_by_id[DIP]]
+    saved = run.model_dump(mode="json")
+    saved["upgrade_choices"][0]["per_run"] = True
+    again = RunState.model_validate(saved)
+    assert again.active_charges == {DIP: 0}
+    next_level(again, "quick_reel")
+    assert again.active_charges == {DIP: 1}
 
 
 # --- One active among the cards --------------------------------------------------------------------

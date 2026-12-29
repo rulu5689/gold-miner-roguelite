@@ -1057,12 +1057,11 @@ def _gain_trinket(run: RunState, trinket: Trinket) -> int:
 
 
 def _start_level(run: RunState, content: GameContent) -> None:
-    """Reset per-level state: active uses refill (not the ones for a whole run), Gold Rush ends, streaks and rains reset."""
+    """Reset per-level state: active uses refill, Gold Rush ends, streaks and rains reset."""
     run.status = "playing"
     run.start_money = run.money
-    left = run.active_charges
     run.active_charges = {
-        uid: (left[uid] if e.per_run and uid in left else (e.charges or 0) * stacks) + int(run.effects.extra_charges)
+        uid: (e.charges or 0) * stacks + int(run.effects.extra_charges)
         for uid, stacks in run.upgrades.items()
         if (e := content.upgrades_by_id[uid]).kind == "active"
     }

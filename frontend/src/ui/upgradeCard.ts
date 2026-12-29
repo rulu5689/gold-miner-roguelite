@@ -132,10 +132,8 @@ export class UpgradeCard {
       pair.setText(combo);
       const notes = [match, pair].filter((line) => line.text !== "");
       if (upgrade.kind === "active") {
-        const uses = (upgrade.charges ?? 0) * (owned + 1);
-        if (!upgrade.per_run) usesLine.setText(t(uses + extraUses > 1 ? "{n} uses per level" : "{n} use per level", { n: uses + extraUses }));
-        else if (extraUses > 0) usesLine.setText(t("{n} per run, and {more} more per level", { n: uses, more: extraUses }));
-        else usesLine.setText(t(uses > 1 ? "{n} uses in the whole run" : "{n} use in the whole run", { n: uses }));
+        const uses = (upgrade.charges ?? 0) * (owned + 1) + extraUses;
+        usesLine.setText(t(uses > 1 ? "{n} uses per level" : "{n} use per level", { n: uses }));
       }
       // The description gets the room between the name and the lines below it, as large as fits.
       const top = NAME_Y + 22;

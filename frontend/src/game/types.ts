@@ -178,8 +178,6 @@ export interface Upgrade {
   action: ActiveAction | null;
   params: Record<string, number>;
   charges: number | null;
-  /** Actives: `charges` are for the whole run, not for every level. */
-  per_run: boolean;
   hook_form: string | null;
   min_level: number;
   grade: Grade;
