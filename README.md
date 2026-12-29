@@ -20,7 +20,7 @@ keep their original name.*
 - A level lasts until the clock runs out. Once you've reached the target you can **finish it early**: press **F** or the ▶❚❚ button next to pause, and say yes (the hook comes home first; until then, press again to change your mind). The time you skip pays nothing, and money above the target carries over, so staying is worth it when there's still gold around.
 - After each level you pass, **choose 1 of 3 upgrades** (click a card). Upgrades stack. An **S** or **SS** you don't have yet is **offered only once** (its card says so): pass on it, and it's gone for the rest of the run, at the market too.
 - After beating a **boss** there are no free cards: a market opens instead, with one mystery enhancement at a random price, take it or leave it ([details](#the-market-after-a-boss)).
-- **Critical hits**: each item you bring back has a chance to be worth double. Every **ruby** you collect adds +5% crit chance for the rest of the run.
+- **Critical hits**: each item you bring back has a chance to be worth double. Every **ruby** you collect adds +1% crit chance for the rest of the run.
 - **Active enhancements** are the ones you use yourself: press **Q** or click the button in the bottom-right corner. Uses refill every level. **You can only have one:** another active takes its place, levels and all. The card warns you ("Replaces your Dynamite (level 2)") and you have to pick it twice.
 - **Golden chests** have a 25% chance to hold a **trinket** instead of gold, and every trinket you hold (in use or in the bag) halves it: 25%, 12.5%, 6%, 3%. With the one every boss drops, a run collects about 4 by level 13 and 6 by level 20. The Mimic Pup's chests follow the same rule. Trinkets last for the rest of the run and never repeat. **Three work at once**; the rest wait in your bag, and you swap them between levels.
 
@@ -39,7 +39,7 @@ After each level you pick 1 of 3 (1 of 4 with the Pact of Echoes) from all **liv
 | Heavy Duty | Can lift extra-heavy items; heavy loads slow you less | 1 |
 | Double Hook | After grabbing a small item the hook keeps going and can grab one more small item; a bigger item stops it | 1 |
 | Precision | Hook shoots 5% slower, but grabs from 14 px further | 3 |
-| Lucky Strike | Critical hit chance +10% | 3 |
+| Lucky Strike | Critical hit chance +5% | 3 |
 | Overtime | Every level lasts 5 seconds longer | 3 |
 | Midas Touch | All items worth 10% more | 3 |
 | Steady Hands | The hook swings 15% slower through the middle, where it rushes past everything. That costs no time: the swing makes up for it at the ends, where it dawdles anyway | 2 |
@@ -199,8 +199,8 @@ Every enhancement and trinket has a grade for how much it helps a run: **SS**, *
 |---|---|---|---|
 | **SS** | Bore Drill, Phoenix, Black Hole, Phase Hook, Midas Claw, Gravity Well, Lead Line | 5% | 14% |
 | **S** | Lucky Seven, Sandworm, Orbiting Pebbles, Storm Cloud, Precision, Mimic Pup, Ricochet Hook, Family Heirloom, Harpoon Gun, Hourglass Sand, Leech Line, Buzzer Beater, Mole Companion | 12% | 32% |
-| **A** | Static Charge, Kraken Tentacle, Gambler's Coin, Greedy Gut, Sandstone, Smelter, Heavy Duty, Time Freeze, Gem Spark, Dynamo, Magnetic Hook, Chain Hook, Serpentine Line, Interest, Mixed Bag, Deep Diver, Double Hook, Thunderbolt, Lucky Strike, Gold Rush, Midas Touch, Quick Reel, Overtime, Scrap Baron, Momentum, Mole Sapper, Pack Mule, Alchemist's Touch | 33% | 70% |
-| **B** | Pact of Echoes, Seismograph, Rush Hour, Golden Soil, Hot Streak, Safety Net, Special Delivery, Snake Charmer, Coin Fountain, Prism Claw, Treasure Map, Lodestone Core, Tithe Shrine, Handbrake, Steady Hands, Blasting Cap, Pickaxe Throw, Pebble the Golem, Turbo Reel, Magpie, Echo Grab, Bounty Board, Knockout Coin, Pinball Claw, Detonator, Demolition Expert, Crystal Garden, Gold Rain Totem, Crit Cascade, Jackpot Bell, Dynamite | 50% | 88% |
+| **A** | Static Charge, Kraken Tentacle, Gambler's Coin, Greedy Gut, Sandstone, Smelter, Heavy Duty, Time Freeze, Gem Spark, Dynamo, Magnetic Hook, Chain Hook, Serpentine Line, Interest, Mixed Bag, Deep Diver, Double Hook, Thunderbolt, Gold Rush, Midas Touch, Quick Reel, Overtime, Scrap Baron, Momentum, Mole Sapper, Pack Mule, Alchemist's Touch | 33% | 70% |
+| **B** | Pact of Echoes, Seismograph, Rush Hour, Golden Soil, Hot Streak, Safety Net, Special Delivery, Snake Charmer, Coin Fountain, Prism Claw, Treasure Map, Lodestone Core, Tithe Shrine, Handbrake, Steady Hands, Lucky Strike, Blasting Cap, Pickaxe Throw, Pebble the Golem, Turbo Reel, Magpie, Echo Grab, Bounty Board, Knockout Coin, Pinball Claw, Detonator, Demolition Expert, Crystal Garden, Gold Rain Totem, Crit Cascade, Jackpot Bell, Dynamite | 50% | 88% |
 
 | Grade | Trinkets, strongest first | Chance per trinket |
 |---|---|---|
@@ -220,6 +220,7 @@ Every enhancement and trinket has a grade for how much it helps a run: **SS**, *
 - **B doesn't mean bad:** Jackpot Bell, Crit Cascade and Demolition Expert earn next to nothing on their own and a lot in the right build, and Blasting Cap, Pickaxe Throw, Snake Boots and Loose Change are what you want against a certain boss.
 - **Active items** don't work all the time like passive ones, and the grade reckons with that in three ways. The money is the average of a bot that uses them perfectly and one that plays like a person: it forgets a use in five, aims by eye, takes a second longer and doesn't always see the best target (where there's nothing to aim, the second one simply gets four fifths). Points for aiming and bosses only count for the throws or seconds they're used for. And 3 points come off, because an active takes the only slot. That moved the Harpoon Gun from SS to S (+27% played perfectly, +8% by the other bot); the Smelter (+16% / +13%), Time Freeze (+14% / +11%) and the Thunderbolt (+21% / +4%) from S to A; the Seismograph (+10% / +8%) from S to B, just below the line; and Special Delivery (+7% / +6%) from A to B. Gold Rush (+13% / +11%) stays an A.
 - **Buzzer Beater** brings +15% (120 maps), twice as much as Rush Hour (+7%); both together +23%. With an Old Camera it's +22%, 4% more than the two apart. Only the last 3 seconds would bring +4%, only one haul per level +6 to 7%.
+- **Critical hits** were cut back: a ruby adds 1% instead of 5%, and Lucky Strike 5% a level instead of 10%, which makes it a B (+4%). A run meets 14 rubies before level 10 and 38 before level 20; with half of them, a typical run used to have a 55% chance on level 11 and 100% on level 19, and has 17% and 28% now. That is 12% less money on level 6, 25% on level 11 and 36% on level 19. The simulator never counted rubies, so the targets were set for a run without them: with them, a typical run now earns what the targets were made for (-3% to +6%, levels 4-19).
 - **Golden Soil**, on 140 maps: a small nugget that grows only once brings +1% (you'd rather have thrown at a large one anyway), one that keeps growing (this one) +7%, and +14% if medium nuggets that were there from the start grew too. A Coin Fountain (+6% by itself) next to it makes +25%; with a full ring instead of half a ring for every fountain it was +32%, too much for two B items. A Gold Rain Totem (+2%) next to it makes +10%.
 - **Special Delivery and the Seismograph** were measured on 160 maps, with a simple and a planning player. Kegs that end the throw like a TNT barrel earned nothing (+1%): the throw that sets one off is a throw without a catch. With the hook flying through them, and gold left behind, they bring about +7% (and +9% on top of a Demolitionist build). An earthquake of 80 px brings +4%, 100 px +8%, 120 px (this one) +11%; Time Freeze brings +14%.
 - **Mole Sapper**, on 160 maps: pushing 80 px every 8 seconds brings +4%, 120 px (this one) +9%, and 80 px every 4 seconds would bring +13%.
@@ -632,7 +633,7 @@ The world is 1872 × 1053 game units (backend `level_engine.py` and frontend `co
 | Large gold | $400 | Heavy, slow |
 | Giant gold | $650 | Needs Heavy Duty, from level 2; doesn't count toward the quota |
 | Diamond | $800 | Very valuable, from level 2 |
-| Ruby | $500 | +5% crit chance for the run, from level 2 |
+| Ruby | $500 | +1% crit chance for the run, from level 2 |
 | Golden chest | $100–$700 | Random gold (equipment in 0.5) |
 | Small / large rock | $20 / $60 | Heavy obstacles |
 | Clay pot | $20–$250 | Random coins, light |

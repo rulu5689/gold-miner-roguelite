@@ -31,7 +31,7 @@
    "description": "Reel speed +10%, all items worth 10% more", "effects": {"reel_speed_mult": 0.1, "value_mult": 0.1}},
   {"id": "ruby_amulet",   "name": "Ruby Amulet", "grade": "S", "status": "live",
    "description": "Critical hits pay x3 instead of x2", "effects": {"crit_mult": 1},
-   "notes": "模拟：普通局约 +6%；3 层 Lucky Strike 时约 +23%"},
+   "notes": "模拟：普通局约 +6%；3 层 Lucky Strike（+15%）时约 +13%"},
   {"id": "dynamite_belt", "name": "Dynamite Belt", "grade": "B", "status": "live",
    "description": "Your active enhancement has 1 more use per level", "effects": {"extra_charges": 1},
    "notes": "每个主动强化 +1 次，不按层数叠加"},

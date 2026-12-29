@@ -68,7 +68,7 @@ Ideas that change how the game plays, not just its numbers.
 | Heavy Duty | A | live | passive | 1 | Lift extra-heavy items; heavy loads slow you less |  |  |
 | Double Hook | A | live | passive | 1 | Grab two small items in one throw |  |  |
 | Precision | S | live | passive | 3 | Hook shoots 5% slower, but grabs from much further |  |  |
-| Lucky Strike | A | live | passive | 3 | Critical hit chance +10% |  | 和红宝石、Lucky Charm 叠加 |
+| Lucky Strike | B | live | passive | 3 | Critical hit chance +5% |  | 和红宝石、Lucky Charm 叠加 |
 | Overtime | A | live | passive | 3 | Every level lasts 5 seconds longer |  | 从下一关开始生效 |
 | Midas Touch | A | live | passive | 3 | All items are worth 10% more |  | 先乘价值加成，再算暴击和 Gold Rush |
 | Steady Hands | B | live | passive | 2 | The hook swings 15% slower through the middle, so it's easier to aim |  | The swing gets more even first, which costs no time (it makes up for it at the ends); only what that can't do makes it slower altogether. A hook that is simply slower earns less: the wait costs more than the better aim brings in, which is also why there is no level 3. |
@@ -265,7 +265,7 @@ Ideas that change how the game plays, not just its numbers.
 |---|---|---|---|---|---|---|---|
 | Rock Collector |  | planned | passive | 1 | Rocks are worth 3x as much |  | 需要新效果：按物品类别加价值（category = rock） |
 | Gem Expert |  | planned | passive | 2 | Diamonds and rubies are worth 50% more |  | 需要新效果：按物品类别加价值（category = gem） |
-| Ruby Resonance |  | planned | passive | 1 | Each ruby raises crit chance by 8% instead of 5% |  | 需要新效果：修改红宝石的 crit_bonus |
+| Ruby Resonance |  | planned | passive | 1 | Each ruby raises crit chance by 3% instead of 1% |  | 需要新效果：修改红宝石的 crit_bonus |
 | Treasure Hunter |  | planned | passive | 2 | Golden chests appear more often and hold 50% more gold |  | 需要关卡生成支持：调整宝箱出现权重和价值 |
 | Second Wind |  | planned | passive | 1 | Once per run: if time runs out within 10% of the target, get 10 extra seconds |  | 需要关卡结束时的判断逻辑；每局只触发一次 |
 | Magnet Pulse |  | planned | active, 1/level | 2 | Pull all small gold within 150 px straight onto the hook |  | 和 Double Hook 搭配：可一次带回多个 |
@@ -388,7 +388,7 @@ What these do on that boss's level, on top of their normal effect. No boss needs
 | Beast Whistle | A | live | Creatures move 40% slower and are worth 50% more |  |
 | Blast Goggles | B | live | Explosions are 25% bigger |  |
 | Golden Gloves | S | live | Reel speed +10%, all items worth 10% more |  |
-| Ruby Amulet | S | live | Critical hits pay x3 instead of x2 | 模拟：普通局约 +6%；3 层 Lucky Strike 时约 +23% |
+| Ruby Amulet | S | live | Critical hits pay x3 instead of x2 | 模拟：普通局约 +6%；3 层 Lucky Strike（+15%）时约 +13% |
 | Dynamite Belt | B | live | Your active enhancement has 1 more use per level | 每个主动强化 +1 次，不按层数叠加 |
 | Smelling Salts | A | live | Once a level, if time runs out before you've reached the goal, you get 8 more seconds |  |
 | Skeleton Key | A | live | Golden chests (the Mimic Pup's too) have a false bottom: they hold 50% more gold, and you get it even when there's a trinket inside | Without it, a chest holds a trinket or gold, never both. |

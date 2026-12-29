@@ -8,7 +8,7 @@ export const zhHant: Content = {
     heavy_duty: ["強力負重", "能拉起超重的物品；重物也不會拖慢那麼多"],
     double_hook: ["雙鉤", "一次出鉤可以抓兩個小物品"],
     precision: ["精準鉤", "鉤子射出慢 5%，但抓取範圍大得多"],
-    lucky_strike: ["幸運一擊", "暴擊率 +10%"],
+    lucky_strike: ["幸運一擊", "暴擊率 +5%"],
     overtime: ["加班", "每一關多 5 秒"],
     midas_touch: ["點金手", "所有物品的價值 +10%"],
     demolition_expert: ["爆破專家", "爆炸範圍大 25%，炸碎的每塊石頭都照價付錢"],
