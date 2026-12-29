@@ -155,6 +155,10 @@ const LEAD_STEP = 1 / 30;
 const BAND_STRETCH = 0.45;
 /** ...and how much further King Rex stretches his neck to get at a rope that looks this tasty. */
 const BAND_REACH = 1.5;
+/** Things that fly to their place on the field take this long, ms. */
+const FLIGHT_MS = 550;
+/** Sandstone: the color over a boss's stones. */
+const SANDY = 0xf2cf96;
 /** Superconductor: a bolt waits this long before it jumps on, seconds. */
 const LEAP_SECONDS = 0.13;
 /** Tithe Shrine: what the shrine needs at the end of a level to give a trinket. */
@@ -472,7 +476,7 @@ export class GameScene extends Phaser.Scene {
     });
     this.companions = new Companions(this, GROUND_Y, { surface: 9.5, underground: LIVE_DEPTH }, this.effects, {
       nugget: () => this.nearest((i) => i.mineral_id === "gold_small" && !i.petrified, (i) => Math.hypot(i.x - HOOK_ORIGIN.x, i.y - HOOK_ORIGIN.y)),
-      rock: () => this.nearest((i) => this.isLooseRock(i), (i) => i.y),
+      rock: () => this.nearest((i) => this.isRock(i), (i) => i.y),
       isThere: (item) => this.field.includes(item),
       take: (item) => this.carriedOff(item, "mole"),
       treasure: () => this.buriedTreasure(),
@@ -1107,6 +1111,7 @@ export class GameScene extends Phaser.Scene {
     const boss = this.run.boss;
     if (boss?.burglar && this.isHeart(item)) sprite.setDepth(CREATURE_DEPTH + 0.5).setVisible(false);
     if (boss?.fossil) return sprite.setDepth(ITEM_DEPTH + IN_FRONT); // what he wears he puts in its place himself
+    if (m.category === "rock" && !soft && this.run.effects.rock_lighten > 0) sprite.setTint(SANDY); // a boss's armour is as big as ever, but soft
     if (item.behind != null) sprite.setDepth(CREATURE_DEPTH + 0.5 - item.behind / 10000); // the head on top, then the neck
     else if (boss && isPlate(boss, item)) sprite.setRotation(Math.atan2(item.y - boss.y, item.x - boss.x) + Math.PI / 2);
     return sprite;
@@ -1763,7 +1768,7 @@ export class GameScene extends Phaser.Scene {
   /** What a Thunderbolt would go through right now. */
   private boltAhead(): BoltPath<HookItem> {
     const treasure = new Set(this.pullable(HOOK_ORIGIN));
-    const kind = (item: HookItem) => (this.mineral(item).category === "rock" ? (this.isLooseRock(item) ? "rock" : "wall") : this.isHeart(item) ? "wall" : treasure.has(item) ? "treasure" : null);
+    const kind = (item: HookItem) => (this.isRock(item) ? "rock" : this.isHeart(item) ? "wall" : treasure.has(item) ? "treasure" : null);
     return boltPath({ x: HOOK_ORIGIN.x, y: HOOK_ORIGIN.y }, this.hook.angle, this.withinReach, kind, { width: GAME_WIDTH, height: GAME_HEIGHT });
   }
 
@@ -2138,9 +2143,8 @@ export class GameScene extends Phaser.Scene {
     return category === "hazard" ? "creature" : category;
   }
 
-  private isLooseRock(item: HookItem): boolean {
-    const m = this.mineral(item);
-    return m.category === "rock" && m.spawns;
+  private isRock(item: HookItem): boolean {
+    return this.mineral(item).category === "rock";
   }
 
   /** What the Mole Sapper digs out next: the most valuable treasure the hook can lift, until it lies close to the winch. Nothing in a boss fight. */
@@ -2195,14 +2199,22 @@ export class GameScene extends Phaser.Scene {
     this.field = this.field.filter((item) => item !== rock);
     this.gone.add(rock.id);
     sound.grab("rock");
-    const sent = this.send(() => this.api.companion(this.run.run_id, "golem", rock.id));
+    const at = this.bossAt;
+    const sent = this.send(() => this.api.companion(this.run.run_id, "golem", rock.id, at));
     // The tremor runs down to the rock
     const depth = Math.max(0, rock.y - GROUND_Y);
     for (let d = 40; d < depth; d += 45) this.time.delayedCall(d * 0.5, () => this.effects.dust(rock.x + (Math.random() - 0.5) * 16, GROUND_Y + d, 0x8d6e63, 3));
     this.time.delayedCall(depth * 0.5, () => {
       this.crumble(rock);
-      void sent.then(({ spawned }) => this.spawnItems(spawned, "pop"));
+      void sent.then(({ spawned }) => this.leaveGold(spawned, rock));
     });
+  }
+
+  /** Gold out of a broken rock. Out of a golem's plate it flies off to the ground beside him (returns whether it does). */
+  private leaveGold(gold: FieldItem[], rock: HookItem): boolean {
+    const flies = this.ring !== null && isPlate(this.run.boss, rock);
+    this.spawnItems(gold, flies ? "fly" : "pop", rock);
+    return flies;
   }
 
   /** A rock falls to pieces. */
@@ -2299,7 +2311,7 @@ export class GameScene extends Phaser.Scene {
         this.effects.sparkle(item.x, item.y);
       } else if (style === "fly") {
         sprite.setPosition(from.x, from.y);
-        this.tweens.add({ targets: sprite, x: item.x, y: item.y, duration: 550, ease: "Quad.out" });
+        this.tweens.add({ targets: sprite, x: item.x, y: item.y, duration: FLIGHT_MS, ease: "Quad.out" });
       } else {
         sprite.setPosition(item.x, GROUND_Y - 80 - Math.random() * 60);
         this.tweens.add({ targets: sprite, y: item.y, duration: 700 + Math.random() * 300, ease: "Bounce.out" });
@@ -2596,10 +2608,10 @@ export class GameScene extends Phaser.Scene {
     });
   }
 
-  /** A powder keg goes off as the hook flies through it. The loose rocks it takes with it are gone right away (the backend says the same): the hook would run into them before the answer is here. */
+  /** A powder keg goes off as the hook flies through it. The rocks it takes with it are gone right away (the backend says the same): the hook would run into them before the answer is here. */
   private flyThrough(keg: HookItem): void {
     const blast = (this.mineral(keg).explosion_radius ?? 0) * (1 + this.run.effects.blast_mult);
-    const rubble = this.field.filter((item) => this.isLooseRock(item) && Math.hypot(item.x - keg.x, item.y - keg.y) <= blast + item.radius);
+    const rubble = this.field.filter((item) => this.isRock(item) && !isOn(item) && Math.hypot(item.x - keg.x, item.y - keg.y) <= blast + item.radius);
     this.field = this.field.filter((item) => item !== keg && !rubble.includes(item));
     for (const rock of rubble) {
       this.gone.add(rock.id);
@@ -2704,8 +2716,8 @@ export class GameScene extends Phaser.Scene {
     }
     const at = this.bossAt;
     void this.send(() => this.api.drill(this.run.run_id, rock.id, at)).then(({ spawned }) => {
-      this.spawnItems(spawned, "pop");
-      if (burns && this.hook.state !== "swinging") spawned.forEach((gold) => this.glow(gold));
+      const flies = this.leaveGold(spawned, rock);
+      if (burns && this.hook.state !== "swinging") spawned.forEach((gold) => this.glow(gold, flies ? FLIGHT_MS : 0));
     });
   }
 
@@ -2732,9 +2744,9 @@ export class GameScene extends Phaser.Scene {
   }
 
   /** Gold that has just run out of a rock is too hot to take: it glows until the hook is home. */
-  private glow(gold: FieldItem): void {
-    const light = this.add.image(gold.x, gold.y, "fx:glow").setDepth(ITEM_DEPTH + 0.6).setBlendMode("ADD").setTint(0xff9a35).setScale((gold.radius / 32) * 2.1).setAlpha(0.95);
-    this.tweens.add({ targets: light, alpha: 0.6, duration: 190, yoyo: true, repeat: -1, ease: "Sine.inOut" });
+  private glow(gold: FieldItem, delay = 0): void {
+    const light = this.add.image(gold.x, gold.y, "fx:glow").setDepth(ITEM_DEPTH + 0.6).setBlendMode("ADD").setTint(0xff9a35).setScale((gold.radius / 32) * 2.1).setAlpha(delay > 0 ? 0 : 0.95);
+    this.tweens.add({ targets: light, alpha: { from: 0.95, to: 0.6 }, delay, duration: 190, yoyo: true, repeat: -1, ease: "Sine.inOut" });
     this.hot.set(gold.id, light);
   }
 
@@ -2783,7 +2795,7 @@ export class GameScene extends Phaser.Scene {
       this.popup(t("Nothing to strike that way"), "#ffcc80", HOOK_ORIGIN.x, GROUND_Y - 55, 24);
       return;
     }
-    if (active.action === "deliver_tnt" && !this.run.boss && !this.field.some((item) => this.isLooseRock(item))) {
+    if (active.action === "deliver_tnt" && !this.run.boss && !this.field.some((item) => this.isRock(item))) {
       this.popup(t("No rock left to blow up"), "#ffcc80", HOOK_ORIGIN.x, GROUND_Y - 55, 24);
       return;
     }
@@ -2884,7 +2896,7 @@ export class GameScene extends Phaser.Scene {
       if (res.action === "smash_rock") {
         void landed.then(() => {
           this.payRubble(res.paid, res.money, target!);
-          this.spawnItems(res.spawned, "pop");
+          if (!("arm" in target!)) this.leaveGold(res.spawned, target!);
         });
         return;
       }

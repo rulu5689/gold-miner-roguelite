@@ -62,11 +62,11 @@ class Mineral(BaseModel):
     #: Crystals: what they shatter into, and how many.
     shatter_into: str | None = None
     shatter_count: int = Field(default=0, ge=0)
-    #: Loose rocks: the gold a Phoenix melts them into, and a powder keg leaves behind. A boss's stones leave nothing.
+    #: Rocks: the gold a Phoenix melts them into, and a powder keg leaves behind.
     melts_into: str | None = None
     #: Golden Soil: the next size this nugget grows to.
     grows_into: str | None = None
-    #: Explosives: every loose rock they blow up leaves gold behind, its `melts_into` (Special Delivery's kegs).
+    #: Explosives: every rock they blow up leaves gold behind, its `melts_into` (Special Delivery's kegs).
     rubble: bool = False
     #: Any hook goes straight through it and keeps going (a powder keg bursts).
     brittle: bool = False

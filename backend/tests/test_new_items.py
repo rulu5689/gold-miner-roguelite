@@ -256,12 +256,12 @@ def test_the_mole_fetches_small_nuggets_only():
         game_engine.companion(run, "golem", 1, content)  # no golem on this run
 
 
-def test_the_golem_stomps_loose_rocks_and_leaves_a_nugget():
-    run = make_run([item(0, "rock_large", 500, 400), item(1, "golem_plate", 600, 400)], {"rock_golem": 1})
+def test_the_golem_stomps_rocks_and_leaves_a_nugget():
+    run = make_run([item(0, "rock_large", 500, 400), item(1, "gold_large", 600, 400)], {"rock_golem": 1})
     result = game_engine.companion(run, "golem", 0, content)
     assert result.destroyed == [0] and [s.mineral_id for s in result.spawned] == ["gold_small"] and run.money == 0
     with pytest.raises(GameRuleError):
-        game_engine.companion(run, "golem", 1, content)  # a boss's plate
+        game_engine.companion(run, "golem", 1, content)  # not a rock
 
 
 def test_companions_have_a_limit_per_level():
@@ -307,19 +307,16 @@ def test_phoenix_melts_rocks_into_gold_of_their_size(rock: str, gold: str):
     assert melted.destroyed == [0] and [(s.mineral_id, s.x, s.y) for s in melted.spawned] == [(gold, 500, 400)]
 
 
-def test_phoenix_gets_no_gold_out_of_a_boss_and_bore_drill_out_of_no_rock():
-    burnt = make_run([item(0, "golem_plate", 700, 400)], {"phoenix": 1})
-    assert game_engine.drill_item(burnt, 0, content).spawned == []
+def test_bore_drill_gets_gold_out_of_no_rock():
     drilled = make_run([item(0, "boulder", 500, 400)], {"bore_drill": 1})
     assert game_engine.drill_item(drilled, 0, content).spawned == []
 
 
-def test_every_loose_rock_melts_into_gold_that_fits_in_its_place():
+def test_every_rock_melts_into_gold_that_fits_in_its_place():
     for rock in (m for m in content.minerals if m.category == "rock"):
-        assert (rock.melts_into is not None) == rock.spawns, rock.id
-        if rock.melts_into:
-            gold = content.minerals_by_id[rock.melts_into]
-            assert gold.category == "gold" and gold.radius < rock.radius and gold.value > rock.value
+        gold = content.minerals_by_id[rock.melts_into]
+        assert gold.category == "gold" and gold.radius < rock.radius, rock.id
+        assert gold.value > rock.value or not rock.spawns, rock.id  # (a boss's stones can be worth more than a nugget)
 
 
 # --- API -----------------------------------------------------------------------------------------

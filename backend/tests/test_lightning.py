@@ -122,18 +122,6 @@ def test_a_superconductors_thunderbolt_pulls_up_two():
     assert [o.id for o in run.items if o.hooked] == [2, 3]
 
 
-def test_thunderbolt_runs_off_a_bosss_armour():
-    run = game_engine.new_practice_run("boss", 1, content, 5, build="none")
-    run.upgrades = {"thunderbolt": 1}
-    run.active_charges = {"thunderbolt": 1}
-    plate = next(i for i in run.items if i.mineral_id == "golem_plate")
-    with pytest.raises(GameRuleError):
-        bolt(run, [plate.id])
-    heart = next(i for i in run.items if content.minerals_by_id[i.mineral_id].category == "boss")
-    with pytest.raises(BossRuleError):
-        bolt(run, [heart.id])
-
-
 # --- API ------------------------------------------------------------------------------------------
 
 

@@ -52,7 +52,7 @@ After each level you pick 1 of 3 (1 of 4 with the Pact of Echoes) from all **liv
 | Momentum | Every throw that brings something back makes the reel 10% faster, up to twice as fast; rocks count, and a throw with several items counts once. An empty hook starts it over (a snake bite too), but a throw that set off TNT, broke something or hit the burglar doesn't. Every level starts from zero | 1 |
 | Safety Net | With nothing on it, the hook springs back three times as fast (misses, snake bites, barrels, rocks too heavy to lift) | 1 |
 | Deep Diver | Everything from the bottom third of the ground (below the dashed line) is worth 30% more | 1 |
-| Sandstone | Rocks are 25% smaller and half as heavy, and still worth the same; a boss's stones stay as they are | 1 |
+| Sandstone | Rocks are 25% smaller and half as heavy, and still worth the same. What a boss is made of gets lighter too, but not smaller | 1 |
 | Pact of Echoes | After every level you choose from 4 enhancements instead of 3. The three you would have had are still among them | 1 |
 
 **Active** (uses per level = uses × levels owned; you carry one at a time, and at most one of the cards after a level is an active)
@@ -65,9 +65,9 @@ After each level you pick 1 of 3 (1 of 4 with the Pact of Echoes) from all **liv
 | Gold Rush | The next 3 items you bring back are worth double | 1 | 1 | Any time |
 | Smelter | The rocks on your hook turn into gold of the same weight | 2 | 2 | With a rock on the hook |
 | Pickaxe Throw | Throws your pickaxe where the hook points: it smashes the first rock it hits and knocks a small nugget loose | 2 | 2 | While the hook swings |
-| Thunderbolt | Lightning shoots out where the hook points: loose rocks in its way burst, and the first treasure it reaches flies straight up to you (see [Lightning](#lightning)) | 1 | 2 | While the hook swings |
+| Thunderbolt | Lightning shoots out where the hook points: rocks in its way burst, and the first treasure it reaches flies straight up to you (see [Lightning](#lightning)) | 1 | 2 | While the hook swings |
 | Detonator | Explosion at the hook tip destroys rocks within 100 px (including a rock on the hook) | 1 | 2 | While the hook is out |
-| Special Delivery | Three powder kegs land next to the biggest rocks. The hook flies straight through them and their blast (110 px), and every loose rock they break leaves gold: the bigger the rock, the more. In a boss fight two land beside the boss | 1 | 2 | Any time (not without rocks) |
+| Special Delivery | Three powder kegs land next to the biggest rocks. The hook flies straight through them and their blast (110 px), and every rock they break leaves gold: the bigger the rock, the more. In a boss fight two land beside the boss | 1 | 2 | Any time (not without rocks) |
 | Seismograph | An earthquake: treasure rises 120 px toward the surface and rocks sink 60 px, as far as there's room. In a boss fight nothing moves; the boss can't find its feet for 5 seconds | 1 | 2 | Any time |
 | Lucky Dip | One random thing out of the ground, a rock as likely as a diamond. It gets dark, a light jumps from one thing to the next, and the one it stops at flies up to you, however heavy it is; the clock and everything else wait meanwhile. TNT goes off and crystals shatter where they lie, and a snake is thrown away (Snake Charmer: sold). In a boss fight the boss's stones and TNT are in the draw, the boss itself isn't | 1 per **run**; unused, it waits for the next level | 1 | Any time |
 | Handbrake | The swing slows to a crawl (a quarter of its speed) until you throw, however long you take | 2 | 2 | While the hook swings |

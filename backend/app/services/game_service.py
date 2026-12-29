@@ -206,7 +206,7 @@ def drill(run_id: str, item_id: int, boss_at: float | None = None) -> ExplodeRes
 
 def companion(run_id: str, body: CompanionRequest) -> CompanionResponse:
     run = store.get(run_id)
-    result = game_engine.companion(run, body.who, body.item_id, game_content())
+    result = game_engine.companion(run, body.who, body.item_id, game_content(), body.boss_at)
     store.save(run)
     return CompanionResponse(
         who=body.who, item_id=body.item_id, value=result.paid, money=run.money, spawned=result.spawned, moved=result.moved

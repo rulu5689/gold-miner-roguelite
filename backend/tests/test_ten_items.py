@@ -118,15 +118,6 @@ def test_lighter_rocks_make_as_much_gold(upgrades):
     assert pay({}) == pay({"sandstone": 1}) > value("rock_large")
 
 
-def test_sandstone_leaves_bosses_alone():
-    for level in (5, 10, 20):
-        soft, hard = (game_engine.new_practice_run("p", 3, content, level, build="none") for _ in range(2))
-        soft.upgrades = {"sandstone": 1}
-        game_engine._recompute(soft, content)
-        start(soft)
-        assert [(i.radius, i.weight) for i in soft.items] == [(i.radius, i.weight) for i in hard.items]
-
-
 def test_finds_from_the_deep_are_worth_more():
     items = [item(0, "gold_medium", 500, DEEP_Y - 1), item(1, "gold_medium", 700, DEEP_Y), item(2, "gold_medium", 900, 1000)]
     run = make_run(items, {"deep_diver": 1})

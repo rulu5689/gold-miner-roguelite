@@ -6,9 +6,19 @@ from collections.abc import Callable, Iterable, Sequence
 
 from app.engine.level_engine import FIELD_AREA, GAP, GRAB_RADIUS, HOOK_X, HOOK_Y, into_reach, reachable
 from app.schemas.mineral import Mineral
-from app.schemas.run import FieldItem
+from app.schemas.run import FieldItem, RunState
 
 Point = tuple[float, float]
+
+
+def soften(run: RunState, item: FieldItem, mineral: Mineral) -> None:
+    """Sandstone: a rock is smaller and lighter. What a boss is made of only gets lighter: its armour stays tight."""
+    if mineral.category != "rock":
+        return
+    item.weight = mineral.weight * (1 - run.effects.rock_lighten)
+    if mineral.spawns:
+        item.radius = mineral.radius * (1 - run.effects.rock_shrink)
+
 
 #: Directions tried around every rock for a barrel to land.
 AROUND = 16

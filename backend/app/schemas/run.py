@@ -188,6 +188,7 @@ class CompanionRequest(BaseModel):
 
     who: Literal["mole", "magpie", "golem", "pup", "sapper"]
     item_id: int
+    boss_at: BossAt | None = None
 
 
 class CompanionResponse(BaseModel):

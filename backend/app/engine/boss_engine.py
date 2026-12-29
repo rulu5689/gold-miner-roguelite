@@ -28,7 +28,7 @@ from app.engine import burglar, fossil
 from app.engine.boss_parts import TNT, BossActionResult, BossRuleError
 from app.engine.boss_parts import new_items as _new_items
 from app.engine.game_content import GameContent
-from app.engine.level_engine import FIELD_AREA, HOOK_X, HOOK_Y, into_reach, reachable
+from app.engine.level_engine import FIELD_AREA, HOOK_X, HOOK_Y, clear_spot, into_reach, reachable
 from app.engine.snake_path import distance_to_path, make_path, point_at, winch_side
 from app.schemas.boss import Boss, BossState, PlateLayer, SnakeState
 from app.schemas.run import FieldItem, RunState
@@ -39,6 +39,8 @@ BOSS_FROM_BOTTOM = 190
 BOSS_SIDEWAYS = 330
 #: Gold nuggets shaken loose by a slam land this far beyond the plates.
 SLAM_NEAR, SLAM_FAR = 55, 130
+#: Gold out of a golem's plates lands this far to his side: near enough, and not behind him.
+BESIDE_GOLEM = (175, 255)
 NUGGET = "gold_small"
 #: A snake's TNT stands this far off its path (px): clear of the body, well within a blast of it.
 TNT_OFF_PATH = 78
@@ -232,6 +234,19 @@ def heart_exposed(run: RunState) -> bool:
         return fossil.falling_apart(run)
     left = stones_left(run) if run.boss.snake else plates_left(run, run.boss.inner)
     return left <= run.boss.expose_at
+
+
+def rubble_spot(run: RunState, rock: FieldItem, radius: float) -> tuple[float, float]:
+    """Where the gold out of a broken rock lies: where the rock was. Out of a golem's plate it falls to the ground
+    beside him, or it would be in the way of the next throw."""
+    state = run.boss
+    if state is None or state.snake or state.burglar or state.fossil or all(rock.mineral_id != layer.plate for layer in state.layers):
+        return rock.x, rock.y
+    rng = make_rng(run.seed, run.level, "rubble", rock.id)
+    side = (rock.x > state.x) - (rock.x < state.x) or rng.choice((-1, 1))
+    ground = min(state.y + state.radius + 30, FIELD_AREA.bottom - radius)
+    spots = [(state.x + side * rng.uniform(*BESIDE_GOLEM), ground - rng.uniform(0, 45)) for _ in range(16)]
+    return clear_spot(run.items, radius, spots)
 
 
 def is_heart(run: RunState, item: FieldItem) -> bool:

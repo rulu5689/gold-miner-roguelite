@@ -651,7 +651,7 @@ def shatter(run: RunState, item_id: int, content: GameContent) -> list[FieldItem
 
 def drill_item(run: RunState, item_id: int, content: GameContent, boss_at: float | None = None) -> BlastResult:
     """The hook went straight through a rock. Bore Drill shreds it (no money); Phoenix melts it into gold,
-    the bigger the rock the more (not a boss's plates). Any hook goes through a plate that Rock Hammer cracked."""
+    the bigger the rock the more. Any hook goes through a plate that Rock Hammer cracked."""
     item = _find_item(run, item_id)
     mineral = content.minerals_by_id[item.mineral_id]
     if run.hook.drill <= 0 and not item.cracked:
@@ -660,11 +660,11 @@ def drill_item(run: RunState, item_id: int, content: GameContent, boss_at: float
         raise GameRuleError("Only rocks can be drilled")
     boss_engine.move_to(run, boss_at)
     run.items.remove(item)
-    melted = _spawn(run, content, mineral.melts_into, [(item.x, item.y)]) if run.effects.melt_rocks > 0 and mineral.melts_into else []
+    melted = _leave_gold(run, content, item, mineral.melts_into) if run.effects.melt_rocks > 0 else []
     return BlastResult(destroyed=[item.id], spawned=melted)
 
 
-def companion(run: RunState, who: str, item_id: int, content: GameContent) -> BlastResult:
+def companion(run: RunState, who: str, item_id: int, content: GameContent, boss_at: float | None = None) -> BlastResult:
     """A companion got to work on an item the hook doesn't have: the mole and the magpie bring a small nugget
     home (it pays what it's worth, and doesn't count as a haul), the golem stomps a rock and leaves a nugget,
     the mimic pup runs off with a loose bone of King Rex's (to chew on: it pays nothing), and the sapper heaves a
@@ -681,8 +681,8 @@ def companion(run: RunState, who: str, item_id: int, content: GameContent) -> Bl
         raise GameRuleError("The hook has it")
     if who in ("mole", "magpie") and item.mineral_id != NUGGET:
         raise GameRuleError(f"The {who} only carries small nuggets")
-    if who == "golem" and not (mineral.category == "rock" and mineral.spawns):
-        raise GameRuleError("The golem only stomps loose rocks")
+    if who == "golem" and mineral.category != "rock":
+        raise GameRuleError("The golem only stomps rocks")
     if who == "pup" and not fossil.is_loose_bone(run, item):
         raise GameRuleError("The pup only wants loose bones")
     if who == "sapper" and (run.boss or mineral.category not in ground.SAPPED):
@@ -691,9 +691,10 @@ def companion(run: RunState, who: str, item_id: int, content: GameContent) -> Bl
     if who == "sapper":
         moved = _lift(run, lambda: [item] if ground.push(item, run.items, content.minerals_by_id, e.sapper) else [])
         return BlastResult(destroyed=[], spawned=[], moved=(item.x, item.y) if moved else None)
+    boss_engine.move_to(run, boss_at)
     run.items.remove(item)
     if who == "golem":
-        return BlastResult(destroyed=[item.id], spawned=_spawn(run, content, NUGGET, [(item.x, item.y)]))
+        return BlastResult(destroyed=[item.id], spawned=_leave_gold(run, content, item, NUGGET))
     if who == "pup":
         return BlastResult(destroyed=[item.id], spawned=[])
     value = round((stone_value(item.weight) if item.petrified else item.value) * (1 + run.value_mult))
@@ -805,8 +806,8 @@ def use_active(
             run.items.remove(rock)
             result.destroyed_ids = [rock.id]
             result.paid = _pay_for_rubble(run, [rock])
-            if content.minerals_by_id[rock.mineral_id].spawns:  # not off a boss
-                result.spawned = _spawn(run, content, NUGGET, [(rock.x, rock.y)] * int(params["nuggets"]))
+            for _ in range(int(params["nuggets"])):
+                result.spawned += _leave_gold(run, content, rock, NUGGET)
         case "thunderbolt":
             # The treasure it pulls up stays listed until it arrives: then it's a haul like any other
             hit = [_find_item(run, i) for i in item_ids or []]
@@ -814,12 +815,13 @@ def use_active(
             treasure = [i for i in hit if i not in rocks]
             if not hit or len({i.id for i in hit}) != len(hit):
                 raise GameRuleError("The bolt needs something to hit")
-            if any(rock.hooked or not content.minerals_by_id[rock.mineral_id].spawns for rock in rocks):
-                raise GameRuleError("The bolt only bursts loose rocks")  # it runs off a boss's armour
+            if any(rock.hooked for rock in rocks):
+                raise GameRuleError("The hook has it")
             if len(treasure) > 1 + (run.effects.conduct > 0):
                 raise GameRuleError("The bolt pulls up one treasure")
             if any(i.hooked or _find_collectable(run, i.id, content)[1].category not in TREASURE for i in treasure):
                 raise GameRuleError("The bolt only pulls up treasure")
+            boss_engine.move_to(run, boss_at)
             run.items = [i for i in run.items if i not in rocks]
             result.destroyed_ids = [rock.id for rock in rocks]
             result.paid = _pay_for_rubble(run, rocks)
@@ -1070,10 +1072,11 @@ def _start_level(run: RunState, content: GameContent) -> None:
     run.companion_uses = {}
     run.money += int(run.effects.level_money)
     run.bounty_id = None
+    if run.effects.rock_lighten > 0:
+        for item in run.items:
+            ground.soften(run, item, content.minerals_by_id[item.mineral_id])
     if run.boss:
         return  # a boss level is about the boss
-    if run.effects.rock_shrink > 0:
-        _soften(run, content)
     if run.effects.idol > 0:
         value = round(_plan(content).quota(run.level) * run.effects.idol / 10) * 10
         _spawn(run, content, IDOL, [_deep_spot(run, content.minerals_by_id[IDOL].radius)], value=value)
@@ -1087,14 +1090,6 @@ def _start_level(run: RunState, content: GameContent) -> None:
         idol = next((i.id for i in run.items if i.mineral_id == IDOL and i.id in wanted), None)
         if wanted:
             run.bounty_id = make_rng(run.seed, run.level, "bounty").choice(wanted) if idol is None else idol
-
-
-def _soften(run: RunState, content: GameContent) -> None:
-    """Sandstone: every rock of this level is smaller and lighter."""
-    for item in run.items:
-        if content.minerals_by_id[item.mineral_id].category == "rock":
-            item.radius *= 1 - run.effects.rock_shrink
-            item.weight *= 1 - run.effects.rock_lighten
 
 
 def _deep_spot(run: RunState, radius: float) -> tuple[float, float]:
@@ -1158,10 +1153,10 @@ def _blast(
         off, fallen = fossil.shake_loose(run, content, bones, x, y, radius)
         destroyed += off
         spawned += fallen
-    if rubble:  # a keg from a Special Delivery: every loose rock leaves gold where it lay
+    if rubble:  # a keg from a Special Delivery: every rock it breaks leaves gold
         for rock in destroyed:
-            gold = content.minerals_by_id[rock.mineral_id].melts_into
-            spawned += _spawn(run, content, gold, [(rock.x, rock.y)]) if gold else []
+            if rock not in bones:  # (those fell off, but they're whole)
+                spawned += _leave_gold(run, content, rock, content.minerals_by_id[rock.mineral_id].melts_into)
     if run.effects.blast_gold > 0 and destroyed:
         rng = make_rng(run.seed, run.level, "blast", run.next_item_id)
         spots = []
@@ -1173,6 +1168,11 @@ def _blast(
     if run.boss and run.boss.burglar:
         spawned += burglar.blasted(run, content, x, y, radius)
     return BlastResult(destroyed=[item.id for item in destroyed], spawned=spawned, paid=paid)
+
+
+def _leave_gold(run: RunState, content: GameContent, rock: FieldItem, gold: str) -> list[FieldItem]:
+    """What a broken rock leaves behind."""
+    return _spawn(run, content, gold, [boss_engine.rubble_spot(run, rock, content.minerals_by_id[gold].radius)])
 
 
 def _pay_for_rubble(run: RunState, rocks: list[FieldItem]) -> int:

@@ -97,8 +97,8 @@ export class GameApi {
   }
 
   /** The mole fetched a nugget, the golem stomped a rock, or the pup ran off with a bone. */
-  companion(runId: string, who: CompanionResult["who"], itemId: number): Promise<CompanionResult> {
-    return this.ask(`/${runId}/companion`, post({ who, item_id: itemId }));
+  companion(runId: string, who: CompanionResult["who"], itemId: number, bossAt?: number): Promise<CompanionResult> {
+    return this.ask(`/${runId}/companion`, post({ who, item_id: itemId, boss_at: bossAt }));
   }
 
   useActive(

@@ -3,6 +3,7 @@
 from dataclasses import dataclass, field
 
 from app.engine.game_content import GameContent
+from app.engine.ground import soften
 from app.engine.level_engine import FIELD_AREA, into_reach
 from app.schemas.run import FieldItem, RunState
 
@@ -30,6 +31,8 @@ def new_items(
         sy = min(max(sy, FIELD_AREA.top + 10), FIELD_AREA.bottom - 10)
         x, y = (sx, sy) if exact else into_reach(sx, sy)
         out.append(FieldItem(id=run.next_item_id, mineral_id=m.id, x=x, y=y, radius=m.radius, weight=m.weight, value=m.value))
+        if run.status == "playing":  # (what's there from the start gets its turn when the level starts)
+            soften(run, out[-1], m)
         run.next_item_id += 1
     run.items.extend(out)
     return out
