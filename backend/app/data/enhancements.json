@@ -10,8 +10,8 @@
   {"id": "precision",     "name": "Precision", "grade": "S", "kind": "passive", "status": "live", "max_stacks": 3,
    "description": "Hook shoots 5% slower, but grabs from much further", "effects": {"shoot_speed_mult": -0.05, "grab_radius": 14}},
 
-  {"id": "lucky_strike",  "name": "Lucky Strike", "grade": "B", "kind": "passive", "status": "live", "max_stacks": 3,
-   "description": "Critical hit chance +5%", "effects": {"crit_chance": 0.05},
+  {"id": "lucky_strike",  "name": "Lucky Strike", "grade": "A", "kind": "passive", "status": "live", "max_stacks": 3,
+   "description": "Critical hit chance +10%", "effects": {"crit_chance": 0.1},
    "notes": "和红宝石、Lucky Charm 叠加"},
   {"id": "overtime",      "name": "Overtime", "grade": "A", "kind": "passive", "status": "live", "max_stacks": 3,
    "description": "Every level lasts 5 seconds longer", "effects": {"time_bonus": 5},

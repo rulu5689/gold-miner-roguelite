@@ -68,7 +68,7 @@ Ideas that change how the game plays, not just its numbers.
 | Heavy Duty | A | live | passive | 1 | Lift extra-heavy items; heavy loads slow you less |  |  |
 | Double Hook | A | live | passive | 1 | Grab two small items in one throw |  |  |
 | Precision | S | live | passive | 3 | Hook shoots 5% slower, but grabs from much further |  |  |
-| Lucky Strike | B | live | passive | 3 | Critical hit chance +5% |  | 和红宝石、Lucky Charm 叠加 |
+| Lucky Strike | A | live | passive | 3 | Critical hit chance +10% |  | 和红宝石、Lucky Charm 叠加 |
 | Overtime | A | live | passive | 3 | Every level lasts 5 seconds longer |  | 从下一关开始生效 |
 | Midas Touch | A | live | passive | 3 | All items are worth 10% more |  | 先乘价值加成，再算暴击和 Gold Rush |
 | Steady Hands | B | live | passive | 2 | The hook swings 15% slower through the middle, so it's easier to aim |  | The swing gets more even first, which costs no time (it makes up for it at the ends); only what that can't do makes it slower altogether. A hook that is simply slower earns less: the wait costs more than the better aim brings in, which is also why there is no level 3. |
@@ -388,7 +388,7 @@ What these do on that boss's level, on top of their normal effect. No boss needs
 | Beast Whistle | A | live | Creatures move 40% slower and are worth 50% more |  |
 | Blast Goggles | B | live | Explosions are 25% bigger |  |
 | Golden Gloves | S | live | Reel speed +10%, all items worth 10% more |  |
-| Ruby Amulet | S | live | Critical hits pay x3 instead of x2 | 模拟：普通局约 +6%；3 层 Lucky Strike（+15%）时约 +13% |
+| Ruby Amulet | S | live | Critical hits pay x3 instead of x2 | 模拟：普通局约 +6%；3 层 Lucky Strike 时约 +23% |
 | Dynamite Belt | B | live | Your active enhancement has 1 more use per level | 每个主动强化 +1 次，不按层数叠加 |
 | Smelling Salts | A | live | Once a level, if time runs out before you've reached the goal, you get 8 more seconds |  |
 | Skeleton Key | A | live | Golden chests (the Mimic Pup's too) have a false bottom: they hold 50% more gold, and you get it even when there's a trinket inside | Without it, a chest holds a trinket or gold, never both. |
