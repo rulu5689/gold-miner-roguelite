@@ -475,7 +475,7 @@ class LittleGolem<T extends Target> {
       this.left = dx < 0;
       const speed = this.target ? GOLEM_WALK * 1.6 : GOLEM_WALK * 0.3;
       this.x += Math.sign(dx) * Math.min(Math.abs(dx), speed * dt);
-      return;
+      if (!this.target || Math.abs(this.goal - this.x) > 2) return; // (a snake's stone moves on: jump as soon as it's caught up with)
     }
     if (this.target) {
       this.shift.start();
@@ -491,6 +491,7 @@ class LittleGolem<T extends Target> {
   private stomping(dt: number): void {
     const before = this.jump;
     this.jump += dt;
+    if (this.jump < 0.45 && this.target) this.x = this.target.x; // comes down on what moves on underneath
     if (before < 0.45 && this.jump >= 0.45) {
       this.effects.dust(this.x - 14, this.ground, 0x8d6e63, 10);
       this.effects.dust(this.x + 14, this.ground, 0x8d6e63, 10);

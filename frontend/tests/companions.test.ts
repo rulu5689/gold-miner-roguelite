@@ -86,6 +86,15 @@ describe("companions in a photo finish", () => {
     expect([home, stomped]).toEqual([[1], [11]]);
   });
 
+  it.each([15, 60])("the golem catches up with a rock that moves on, like a snake's stone (%i frames a second)", (fps) => {
+    const stone = rocks[0]!;
+    for (let t = 0; t < 12; t += 1 / fps) {
+      stone.x -= 70 / fps;
+      companions.update(1 / fps, crew(false));
+    }
+    expect(stomped).toEqual([11]);
+  });
+
   it("with everyone waiting they hurry", () => {
     const until = (lastJob: boolean) => {
       let t = 0;
