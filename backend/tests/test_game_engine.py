@@ -89,8 +89,7 @@ def test_finish_level_pass_and_fail():
 def test_ruby_raises_crit_chance_and_crits_double_value():
     run = make_run([item(i, "ruby", 100 + 10 * i, 300) for i in range(120)])
     results = [game_engine.collect_item(run, i, content) for i in range(120)]
-    assert run.crit_from_items == pytest.approx(3.6)  # 120 x 3%
-    assert run.crit_chance == 1  # and that's all there is
+    assert run.crit_chance == pytest.approx(0.3)  # as far as rubies go (tests/test_gems.py)
     assert (results[0].value, results[0].critical) == (500, False)  # first ruby: crit chance was still 0
     assert all(r.value == 1000 for r in results if r.critical)
     assert any(r.critical for r in results)
@@ -140,7 +139,7 @@ def test_crit_chance_adds_up_from_all_sources():
     expected = 2 * fx("lucky_strike").crit_chance + tfx("lucky_charm").crit_chance
     assert run.crit_chance == pytest.approx(expected)
     game_engine.collect_item(run, 0, content)
-    assert run.crit_chance == pytest.approx(expected + by_id["ruby"].crit_bonus)
+    assert run.crit_chance == pytest.approx(expected + 0.03)
 
 
 def test_trinket_and_upgrade_hook_effects_stack():

@@ -5,7 +5,7 @@ The registers:
   trinkets.json         trinkets (equipment from golden chests)
   transformations.json  transformations (own enough of a family and you transform)
   achievements.json     achievements (goals that persist between runs; some unlock trinkets)
-Plus grades.json (how often each grade of item turns up), levels.json (the fixed quota and field richness of every level) and setpieces.json (set
+Plus grades.json (how often each grade of item turns up), gems.json (what gems do for the rest of the run), levels.json (the fixed quota and field richness of every level) and setpieces.json (set
 pieces and level themes).
 Entries with status "planned" are logged ideas only; the game uses "live" entries.
 """
@@ -20,6 +20,7 @@ from app.engine.game_content import GameContent
 from app.engine.upgrade_engine import SUPPORTED_ACTIONS, SUPPORTED_EFFECTS, SUPPORTED_HOOK_FORMS
 from app.schemas.achievement import Achievement
 from app.schemas.boss import Boss, BossFile
+from app.schemas.gem import GemBonus, GemFile
 from app.schemas.grade import GradeOdds
 from app.schemas.level_design import LevelDesign
 from app.schemas.level_plan import LevelPlan
@@ -210,6 +211,17 @@ def load_grades() -> GradeOdds:
 
 
 @lru_cache
+def load_gems() -> tuple[GemBonus, ...]:
+    """What every gem does for the rest of the run. Every kind of gem counts toward exactly one bonus."""
+    bonuses = GemFile.model_validate_json((DATA_DIR / "gems.json").read_text(encoding="utf-8")).bonuses
+    counted = sorted(gem for b in bonuses for gem in b.gems)
+    gems = sorted(m.id for m in load_minerals() if m.is_gem)
+    if counted != gems:
+        raise RegisterError(f"gems.json counts {counted}, but the gems are {gems}")
+    return tuple(bonuses)
+
+
+@lru_cache
 def load_bosses() -> tuple[Boss, ...]:
     """Boss levels. Their plates, heart and thrown rocks must be known minerals; one boss per level."""
     bosses = BossFile.model_validate_json((DATA_DIR / "bosses.json").read_text(encoding="utf-8")).bosses
@@ -278,4 +290,5 @@ def game_content() -> GameContent:
         load_bosses(),
         load_market(),
         load_grades(),
+        load_gems(),
     )

@@ -189,6 +189,19 @@ export const ja: Words = {
   "Crit {n}%": "クリティカル {n}%",
   "{boss} defeated!": "{boss}を倒した！",
 
+  // gems
+  "Your gems": "集めた宝石",
+  "They help all run long.": "この挑戦が終わるまで効きつづける。",
+  "Critical hits +{n}": "クリティカル率 +{n}",
+  "Reel speed +{n}": "巻き上げ速度 +{n}",
+  "Grab range +{n}": "つかめる範囲 +{n}",
+  "All values +{n}": "すべての価値 +{n}",
+  "{n} px": "{n}px",
+  "{line} (max)": "{line}（上限）",
+  "+{each} each, up to +{cap}": "1個ごとに +{each}、最大 +{cap}",
+  "+{each} for every {per}, up to +{cap}": "{per}個ごとに +{each}、最大 +{cap}",
+  "That's the most it gives": "これが上限",
+
   // end of a level
   "{boss} wins": "{boss}の勝ち",
   "Level {n}: passed!": "ステージ{n}：クリア！",

@@ -11,6 +11,7 @@ import { chooseLanguage, language, LANGUAGES, t, type Language } from "../i18n";
 import { achievementsView } from "../ui/achievementsView";
 import { askText } from "../ui/askText";
 import { fullScreenButton } from "../ui/fullScreenButton";
+import { gemPanel } from "../ui/gemPanel";
 import { globe } from "../ui/globe";
 import { itemsView } from "../ui/itemsView";
 import { ButtonList, MenuButton } from "../ui/menu";
@@ -137,6 +138,7 @@ export class PauseScene extends Phaser.Scene {
     if (run) items.push([t(run.practice ? "Quit to title" : "Save and quit"), () => this.quitToTitle()]);
     const buttons = items.map(([label, fn], i) => new MenuButton(this, this.layer, cx - at.bw / 2, at.first + i * at.step, at.bw, at.bh, label, fn, at.size));
     this.list = new ButtonList(this, buttons);
+    if (run) gemPanel(this, this.layer, run, cx + at.bw / 2 + 95, forTouch(230, 250));
   }
 
   /** The finish button sits right next to pause: make sure it was meant. "Keep digging" comes first, so a stray Space or Enter does no harm. */

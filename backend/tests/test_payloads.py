@@ -220,8 +220,7 @@ def test_tithe_shrine_takes_a_share_and_pays_a_trinket():
 
 def test_crit_cascade_refills_an_active():
     run = make_run([item(0, "gold_small", 400, 400)], {"crit_cascade": 1, "dynamite": 1})
-    run.crit_from_items = 1.0
-    game_engine._recompute(run, content)
+    run.crit_chance = 1.0
     charges = run.active_charges["dynamite"]
     result = game_engine.collect_item(run, 0, content)
     assert result.critical and result.refilled == "dynamite" and run.active_charges["dynamite"] == charges + 1

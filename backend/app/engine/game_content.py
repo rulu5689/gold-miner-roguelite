@@ -3,6 +3,7 @@
 from collections.abc import Iterable
 
 from app.schemas.boss import Boss
+from app.schemas.gem import GemBonus
 from app.schemas.grade import GradeOdds
 from app.schemas.level_design import LevelDesign
 from app.schemas.level_plan import LevelPlan
@@ -25,6 +26,7 @@ class GameContent:
         bosses: Iterable[Boss] = (),
         market: MarketRules | None = None,
         grades: GradeOdds | None = None,
+        gems: Iterable[GemBonus] = (),
     ):
         self.minerals = tuple(minerals)
         #: The upgrade pool: live enhancements, passive and active.
@@ -43,6 +45,8 @@ class GameContent:
         self.market = market
         #: How often each grade of item turns up (app/data/grades.json).
         self.grades = grades
+        #: What gems do for the rest of the run (app/data/gems.json).
+        self.gems = tuple(gems)
         self.minerals_by_id = {m.id: m for m in self.minerals}
         self.upgrades_by_id = {u.id: u for u in self.upgrades}
         self.trinkets_by_id = {t.id: t for t in self.trinkets}

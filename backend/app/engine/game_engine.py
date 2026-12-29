@@ -24,6 +24,7 @@ from app.engine.upgrade_engine import (
     offer_upgrades,
     total_effects,
 )
+from app.schemas.gem import GemBonus, RunGems
 from app.schemas.mineral import Mineral
 from app.schemas.run import FieldItem, Motion, RunState
 from app.schemas.trinket import Trinket
@@ -207,6 +208,9 @@ def _catch_up(run: RunState, content: GameContent) -> None:
             offer.upgrade = known[offer.upgrade.id]
     run.trinkets = [t for t in run.trinkets if t in content.trinkets_by_id]
     run.equipped = [t for t in run.equipped if t in content.trinkets_by_id]
+    if run.crit_from_items > 0:  # from before every gem was counted: rubies, at 3% each
+        run.gems["ruby"] = run.gems.get("ruby", 0) + max(1, round(run.crit_from_items / 0.03))
+        run.crit_from_items = 0
     _recompute(run, content)
 
 
@@ -455,8 +459,8 @@ def collect_item(
     run.money += value
     result.value = value
 
-    if mineral.crit_bonus:
-        run.crit_from_items += mineral.crit_bonus
+    if mineral.is_gem:
+        run.gems[mineral.id] = run.gems.get(mineral.id, 0) + 1
         _recompute(run, content)
     if value >= BIG_HAUL and e.big_haul_bonus > 0 and run.greedy_total < GREEDY_MAX:
         gain = min(e.big_haul_bonus, GREEDY_MAX - run.greedy_total)
@@ -1102,15 +1106,23 @@ def _deep_spot(run: RunState, radius: float) -> tuple[float, float]:
     return max(spots, key=lambda s: min((math.hypot(s[0] - i.x, s[1] - i.y) - i.radius for i in run.items), default=0))
 
 
+def _gems_so_far(run: RunState, bonus: GemBonus) -> RunGems:
+    count = sum(run.gems.get(gem, 0) for gem in bonus.gems)
+    return RunGems(**bonus.model_dump(), count=count, now=bonus.worth(count))
+
+
 def _recompute(run: RunState, content: GameContent) -> None:
-    """Refresh everything derived from upgrades, equipped trinkets, transformations and run-long bonuses."""
+    """Refresh everything derived from upgrades, equipped trinkets, transformations, gems and run-long bonuses."""
     forms = active_transformations(run.upgrades, run.equipped, content.transformations)
     run.transformations = [t.id for t in forms]
     effects = total_effects(run.upgrades, content.upgrades_by_id, run.equipped, content.trinkets_by_id, forms)
+    run.gem_bonuses = [_gems_so_far(run, bonus) for bonus in content.gems]
+    for bonus in run.gem_bonuses:
+        setattr(effects, bonus.stat, getattr(effects, bonus.stat) + bonus.now)
     run.effects = effects
     run.hook = hook_modifiers(effects)
     run.crits_disabled = effects.no_crit > 0
-    run.crit_chance = 0.0 if run.crits_disabled else min(1.0, run.crit_from_items + effects.crit_chance)
+    run.crit_chance = 0.0 if run.crits_disabled else min(1.0, effects.crit_chance)
     run.rock_value_per_weight = effects.rock_value_per_weight
     run.value_mult = effects.value_mult + run.bonus_value_mult
     run.time_limit = LEVEL_DURATION_SECONDS + round(effects.time_bonus)

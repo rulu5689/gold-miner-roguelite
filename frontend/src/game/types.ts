@@ -19,7 +19,6 @@ export interface Mineral {
   holds_gem: boolean;
   /** Any hook flies straight through it (a powder keg bursts). */
   brittle: boolean;
-  crit_bonus: number;
   spawns: boolean;
   motion: { sway_min: number; sway_max: number; bob: number; speed_min: number; speed_max: number } | null;
   /** Hazards: seconds lost when the hook touches it. */
@@ -271,6 +270,18 @@ export interface Transformation {
   effects: Effects;
 }
 
+/** What one kind of gem does for the rest of a run: `each` for every `per` of `gems`, up to `cap` (backend app/data/gems.json). */
+export interface GemBonus {
+  stat: "crit_chance" | "reel_speed_mult" | "grab_radius" | "value_mult";
+  gems: string[];
+  each: number;
+  per: number;
+  cap: number;
+  /** How many were brought home, and what that adds up to. */
+  count: number;
+  now: number;
+}
+
 export interface FieldItem {
   id: number;
   mineral_id: string;
@@ -484,7 +495,8 @@ export interface RunState {
   kinds: string[];
   gold_rush_items: number;
   gold_rush_mult: number;
-  crit_from_items: number;
+  /** What the gems brought home add up to (each kind helps for the rest of the run). */
+  gem_bonuses: GemBonus[];
   hook: HookModifiers;
   crit_chance: number;
   value_mult: number;
@@ -561,6 +573,7 @@ export interface CollectResult {
   coin: "" | "heads" | "tails";
   /** Mixed Bag: the different kinds in a row so far. */
   kinds: string[];
+  gem_bonuses: GemBonus[];
   shrine: number;
   /** This was the boss's heart: the boss is defeated and the level is won. */
   boss_defeated: boolean;

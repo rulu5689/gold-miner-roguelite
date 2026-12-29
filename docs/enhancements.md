@@ -266,7 +266,7 @@ Ideas that change how the game plays, not just its numbers.
 |---|---|---|---|---|---|---|---|
 | Rock Collector |  | planned | passive | 1 | Rocks are worth 3x as much |  | 需要新效果：按物品类别加价值（category = rock） |
 | Gem Expert |  | planned | passive | 2 | Diamonds and rubies are worth 50% more |  | 需要新效果：按物品类别加价值（category = gem） |
-| Ruby Resonance |  | planned | passive | 1 | Each ruby raises crit chance by 5% instead of 3% |  | 需要新效果：修改红宝石的 crit_bonus |
+| Ruby Resonance |  | planned | passive | 1 | Each ruby raises crit chance by 5% instead of 3% |  | 需要新效果：修改 gems.json 里红宝石的 each（上限不变） |
 | Treasure Hunter |  | planned | passive | 2 | Golden chests appear more often and hold 50% more gold |  | 需要关卡生成支持：调整宝箱出现权重和价值 |
 | Second Wind |  | planned | passive | 1 | Once per run: if time runs out within 10% of the target, get 10 extra seconds |  | 需要关卡结束时的判断逻辑；每局只触发一次 |
 | Magnet Pulse |  | planned | active, 1/level | 2 | Pull all small gold within 150 px straight onto the hook |  | 和 Double Hook 搭配：可一次带回多个 |

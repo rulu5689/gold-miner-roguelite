@@ -43,7 +43,7 @@ import { DEEP_Y, GROUND_Y, HOOK_ORIGIN } from "../game/layout";
 import { saveProfile } from "../game/profile";
 import { Momentum } from "../game/momentum";
 import { motionAt } from "../game/motion";
-import type { BossState, BurglarState, CollectResult, CompanionResult, FieldItem, GrabResult, Mineral, RunState, Transformation, Trinket, Upgrade } from "../game/types";
+import type { BossState, BurglarState, CollectResult, CompanionResult, FieldItem, GemBonus, GrabResult, Mineral, RunState, Transformation, Trinket, Upgrade } from "../game/types";
 import { bonusReason, kindOfThing } from "../i18n/content";
 import { t } from "../i18n";
 import { ActiveButton, FinishButton, Hud, pauseButton } from "../ui/hud";
@@ -61,6 +61,7 @@ import { RockSnake } from "../components/rockSnake";
 import { bossRadius, bossWords, guardsHeart, innerLayer, isFood, isPlate, isSolid, neighbour, stripGoal, stripProgress } from "../game/boss";
 import { BELLY, closeUpTail, countOn, hasRoomFor, isLooseBone, isOn, isTucked } from "../game/fossil";
 import { Ring } from "../game/ring";
+import { GEM_COLOR, gemLine, grownGems, isMaxed } from "../game/gems";
 import { nearestOn, pulledAside } from "../game/rope";
 import { closeUp, LUMP_SPEED } from "../game/snake";
 import { nextScene, takeNewUpgrades } from "./flow";
@@ -1870,6 +1871,7 @@ export class GameScene extends Phaser.Scene {
         return;
       }
       if (paid.some((res) => res.buzzer)) this.beatTheBuzzer();
+      const gems = this.run.gem_bonuses;
       paid.forEach((res, i) => {
         const item = items.find((other) => other.id === res.item_id)!;
         this.trackHaul(item, res);
@@ -1884,6 +1886,7 @@ export class GameScene extends Phaser.Scene {
         if (wait === 0) this.showPayout(res, items.length);
         else this.time.delayedCall(wait, () => this.showPayout(res, items.length));
       });
+      this.gemsGrew(grownGems(gems, this.run.gem_bonuses));
     });
   }
 
@@ -1929,6 +1932,7 @@ export class GameScene extends Phaser.Scene {
     this.run.dynamo = res.dynamo;
     this.run.hauls = res.hauls;
     this.run.kinds = res.kinds;
+    this.run.gem_bonuses = res.gem_bonuses;
     this.run.first_haul_done = true;
     if (res.time_bonus > 0) this.addTime(res.time_bonus, `+${res.time_bonus}s`, "#80d8ff", HOOK_ORIGIN.x - 90, GROUND_Y - 20, 22);
     if (res.bounty) this.bountyPaid();
@@ -1965,6 +1969,15 @@ export class GameScene extends Phaser.Scene {
       this.popup(t("Coin Fountain!"), "#ffe082", HOOK_ORIGIN.x, GROUND_Y + 50, 24);
       this.time.delayedCall(650, () => this.waterTheSoil("coin_fountain", 0.5));
     }
+  }
+
+  /** A gem helps for the rest of the run: say what these add up to now. */
+  private gemsGrew(bonuses: readonly GemBonus[]): void {
+    bonuses.forEach((bonus, i) => {
+      if (bonus.stat === "crit_chance" && this.run.crits_disabled) return;
+      const line = gemLine(bonus, bonus.now);
+      this.popup(isMaxed(bonus) ? t("{line} (max)", { line }) : line, GEM_COLOR[bonus.stat], HOOK_ORIGIN.x + 60, GROUND_Y + 64 + i * 36, 22);
+    });
   }
 
   /** What an item paid: words above the winch, and coins flying to the money counter. */

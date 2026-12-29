@@ -3,6 +3,7 @@ from typing import Annotated, Literal
 from pydantic import BaseModel, Field
 
 from app.schemas.boss import BossState, BurglarState
+from app.schemas.gem import RunGems
 from app.schemas.market import Market
 from app.schemas.trinket import Trinket
 from app.schemas.upgrade import Effects, HookModifiers, SavedEnhancement
@@ -95,10 +96,13 @@ class RunState(BaseModel):
     #: Gold Rush: how many more collected items get `gold_rush_mult`.
     gold_rush_items: int = 0
     gold_rush_mult: float = 1
-    #: Crit chance earned from items (rubies) during the run.
+    #: Gems brought home, by mineral: each kind helps for the rest of the run (app/data/gems.json).
+    gems: dict[str, int] = Field(default_factory=dict)
+    #: Runs saved before that only knew what their rubies added up to.
     crit_from_items: float = 0
 
-    # Derived from upgrades + equipped trinkets (+ rubies); stored so the frontend can use them directly.
+    # Derived from upgrades + equipped trinkets + gems; stored so the frontend can use them directly.
+    gem_bonuses: list[RunGems] = Field(default_factory=list)
     hook: HookModifiers = Field(default_factory=HookModifiers)
     #: Chance (0-1) that a collected item is worth double.
     crit_chance: float = 0
@@ -317,6 +321,8 @@ class CollectResponse(BaseModel):
     coin: Literal["", "heads", "tails"] = ""
     #: Mixed Bag: the different kinds in a row so far.
     kinds: list[str] = Field(default_factory=list)
+    #: What the run's gems add up to, this one included.
+    gem_bonuses: list[RunGems] = Field(default_factory=list)
     #: Money saved in the Tithe Shrine this level.
     shrine: int = 0
     #: This was the boss's heart: the boss is defeated and the level is won.

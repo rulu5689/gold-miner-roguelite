@@ -41,8 +41,6 @@ class Mineral(BaseModel):
     min_level: int = Field(ge=1)
     #: Explosives only: rocks within this distance of the barrel are destroyed.
     explosion_radius: float | None = Field(default=None, gt=0)
-    #: Collecting this item raises the run's critical-hit chance by this much.
-    crit_bonus: float = Field(default=0, ge=0, le=1)
     #: It isn't a gem itself but carries one (Diamond Mole): Gem Pouch counts it.
     holds_gem: bool = False
 

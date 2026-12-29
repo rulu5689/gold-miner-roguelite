@@ -187,6 +187,19 @@ export const zhHant = {
   "Crit {n}%": "暴擊 {n}%",
   "{boss} defeated!": "打倒{boss}了！",
 
+  // gems
+  "Your gems": "你的寶石",
+  "They help all run long.": "整趟都有效。",
+  "Critical hits +{n}": "暴擊率 +{n}",
+  "Reel speed +{n}": "收繩速度 +{n}",
+  "Grab range +{n}": "抓取範圍 +{n}",
+  "All values +{n}": "所有價值 +{n}",
+  "{n} px": "{n} 像素",
+  "{line} (max)": "{line}（上限）",
+  "+{each} each, up to +{cap}": "每顆 +{each}，最多 +{cap}",
+  "+{each} for every {per}, up to +{cap}": "每 {per} 顆 +{each}，最多 +{cap}",
+  "That's the most it gives": "已經到上限了",
+
   // end of a level
   "{boss} wins": "{boss}獲勝",
   "Level {n}: passed!": "第 {n} 關：通過！",

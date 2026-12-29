@@ -137,6 +137,7 @@ def _paid(run: RunState, result: game_engine.CollectResult) -> dict:
         bounty=result.bounty,
         coin=result.coin,
         kinds=run.kinds,
+        gem_bonuses=run.gem_bonuses,
         boss_defeated=result.boss_defeated,
         shrine=run.shrine,
         transformations=run.transformations,

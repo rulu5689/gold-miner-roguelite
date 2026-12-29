@@ -20,7 +20,16 @@ keep their original name.*
 - A level lasts until the clock runs out. Once you've reached the target you can **finish it early**: press **F** or the ▶❚❚ button next to pause, and say yes (the hook comes home first; until then, press again to change your mind). The time you skip pays nothing, and money above the target carries over, so staying is worth it when there's still gold around.
 - After each level you pass, **choose 1 of 3 upgrades** (click a card). Upgrades stack. An **S** or **SS** you don't have yet is **offered only once** (its card says so): pass on it, and it's gone for the rest of the run, at the market too.
 - After beating a **boss** there are no free cards: a market opens instead, with one mystery enhancement at a random price, take it or leave it ([details](#the-market-after-a-boss)).
-- **Critical hits**: each item you bring back has a chance to be worth double. Every **ruby** you collect adds +3% crit chance for the rest of the run.
+- **Critical hits**: each item you bring back has a chance to be worth double. Rubies raise it (see Gems).
+- **Gems help for the rest of the run**, each kind in its own way and up to a cap. The pause menu shows what yours add up to:
+
+  | Gem | For the rest of the run | At most |
+  |---|---|---|
+  | Ruby | +3% critical hits each | +30% (10 rubies) |
+  | Diamond, Diamond Mole | +2% reel speed each | +20% (10, both kinds together) |
+  | Crystal shard | +1 px grab range for every 3 (one whole crystal) | +5 px (15 shards) |
+  | King Rex's Warm Amber | +5% on everything | +5% |
+
 - **Active enhancements** are the ones you use yourself: press **Q** or click the button in the bottom-right corner. Uses refill every level. **You can only have one:** another active takes its place, levels and all. The card warns you ("Replaces your Dynamite (level 2)") and you have to pick it twice.
 - **Golden chests** have a 25% chance to hold a **trinket** instead of gold, and every trinket you hold (in use or in the bag) halves it: 25%, 12.5%, 6%, 3%. With the one every boss drops, a run collects about 4 by level 13 and 6 by level 20. The Mimic Pup's chests follow the same rule. Trinkets last for the rest of the run and never repeat. **Three work at once**; the rest wait in your bag, and you swap them between levels.
 
@@ -222,7 +231,8 @@ Every enhancement and trinket has a grade for how much it helps a run: **SS**, *
 - **Active items** don't work all the time like passive ones, and the grade reckons with that in three ways. The money is the average of a bot that uses them perfectly and one that plays like a person: it forgets a use in five, aims by eye, takes a second longer and doesn't always see the best target (where there's nothing to aim, the second one simply gets four fifths). Points for aiming and bosses only count for the throws or seconds they're used for. And 3 points come off, because an active takes the only slot. That moved the Harpoon Gun from SS to S (+27% played perfectly, +8% by the other bot); the Smelter (+16% / +13%), Time Freeze (+14% / +11%) and the Thunderbolt (+21% / +4%) from S to A; the Seismograph (+10% / +8%) from S to B, just below the line; and Special Delivery (+7% / +6%) from A to B. Gold Rush (+13% / +11%) stays an A.
 - **Lucky Dip**, on 280 maps: one draw brings +6% on the level where it's used, two +10%, three +14%. Once per run that is less than 1% of a whole run's money, the least of all items; once per level would be +6%, still a B (`per_run` in the register switches it). What makes it worth carrying is a partner: with a Dynamite Belt it has a use in every level, with Crit Cascade every critical hit gives another draw.
 - **Buzzer Beater** brings +15% (120 maps), twice as much as Rush Hour (+7%); both together +23%. With an Old Camera it's +22%, 4% more than the two apart. Only the last 3 seconds would bring +4%, only one haul per level +6 to 7%.
-- **Rubies** add 3% critical hit chance (first 5%, then 1%). A run meets 14 of them before level 10 and 38 before level 20; a typical run that brings home half of them has a 41% chance on level 11 and 73% on level 19 (27% and 38% at 1%, 55% and 100% at 5%). Compared with 1%, that is 4% more money on level 6, 11% on level 11 and 25% on level 19. The simulator never counted rubies, so the targets were set for a run without them: with them, a typical run now earns 7% more than the targets were made for on level 6, 18% on level 11 and 44% on level 19. (Lucky Strike at 5% a level instead of 10% would be a B, +4%.)
+- **Gems** (`backend/app/data/gems.json`) help for the rest of the run, each kind up to a cap. By level 11 a run has met 14 rubies, 18 diamonds and Diamond Moles and 42 shards. A typical run that brings home half of them has +21% critical hits, +18% reel speed and +5 px of grab range there, and has reached every cap around level 14. What that's worth compared with a run that gets nothing from gems, on 112-160 maps per line: +13% money on levels 4-9 and +26% on levels 17-19. Before, only rubies did anything (+3% each, without a cap): +9% and +40%. So the other gems give a little more early on, and the cap keeps the last levels from getting too easy; over a whole run it comes to the same (+25% both ways). Diamonds and shards by themselves bring about +2% each, +3% at the cap: reel speed and grab range count for less the more of them you already have. The targets were set for a run without any gem bonus. (Lucky Strike at 5% a level instead of 10% would be a B, +4%.)
+- **Sandstone** makes boss armor lighter too: the bot wins 66% instead of 53% with it (102 fights each against the golem, the snake and King Rex). That puts it on the line between A and S; it stays an A.
 - **Golden Soil**, on 140 maps: a small nugget that grows only once brings +1% (you'd rather have thrown at a large one anyway), one that keeps growing (this one) +7%, and +14% if medium nuggets that were there from the start grew too. A Coin Fountain (+6% by itself) next to it makes +25%; with a full ring instead of half a ring for every fountain it was +32%, too much for two B items. A Gold Rain Totem (+2%) next to it makes +10%.
 - **Special Delivery and the Seismograph** were measured on 160 maps, with a simple and a planning player. Kegs that end the throw like a TNT barrel earned nothing (+1%): the throw that sets one off is a throw without a catch. With the hook flying through them, and gold left behind, they bring about +7% (and +9% on top of a Demolitionist build). An earthquake of 80 px brings +4%, 100 px +8%, 120 px (this one) +11%; Time Freeze brings +14%.
 - **Mole Sapper**, on 160 maps: pushing 80 px every 8 seconds brings +4%, 120 px (this one) +9%, and 80 px every 4 seconds would bring +13%.
@@ -333,7 +343,7 @@ A dinosaur skeleton who has been down there for 66 million years and still think
 
 ### How bosses work
 
-Bosses live in `backend/app/data/bosses.json` (`GET /config/bosses`); the rules are in `backend/app/engine/boss_engine.py`, their bodies and animations in `frontend/src/components/golem.ts`, `rockSnake.ts`, `goblin.ts` and `kingRex.ts`. A boss is made of ordinary field items (plates, stones and bones are rocks, the heart or head has category `boss`), so every hook, magnet, drill and blast already works on it. Dynamite refuses to destroy a heart you're carrying. The grab beats the boss (`boss.defeated`), and collecting the heart pays and drops the trinket; if the page is closed in between, the heart comes up when the run is continued. Try them from **Practice** (their levels are marked BOSS). Levels 5, 10, 15 and 20 are no longer normal levels, so the seed pool's tuning doesn't apply to them.
+Bosses live in `backend/app/data/bosses.json` (`GET /config/bosses`); the rules are in `backend/app/engine/boss_engine.py`, their bodies and animations in `frontend/src/components/golem.ts`, `rockSnake.ts`, `goblin.ts` and `kingRex.ts`. A boss is made of ordinary field items (plates, stones and bones are rocks, the heart or head has category `boss`), so every hook, magnet, drill and blast already works on it. **Whatever works on rocks works on them too**: blasts, Thunderbolt, Phoenix, Bore Drill, Pebble the Golem, Pickaxe Throw, Sandstone, Rock Hammer, Knockout Coin, and what pays for rocks (Scrap Baron, Demolition Expert, Smelter). `backend/tests/test_rocks_on_a_boss.py` tries every one of them on every piece of every boss. Four things are different on purpose: the Phase Hook and the Harpoon Gun catch these pieces instead of flying through (you have to take them), Sandstone makes them lighter but not smaller (smaller ones would leave gaps in the armor), King Rex's bones fall off instead of breaking, and gold from a golem's plate lands beside him, out of your way. Dynamite refuses to destroy a heart you're carrying. The grab beats the boss (`boss.defeated`), and collecting the heart pays and drops the trinket; if the page is closed in between, the heart comes up when the run is continued. Try them from **Practice** (their levels are marked BOSS). Levels 5, 10, 15 and 20 are no longer normal levels, so the seed pool's tuning doesn't apply to them.
 
 The golem stands still, but its inner plates slide when one is lost. Where they go follows the same rule on both sides (`frontend/src/game/ring.ts` and `ring_offsets` in `boss_engine.py`, tested with the same table), so a blast hits the plates the player sees.
 
@@ -361,6 +371,8 @@ It agrees with the playtests so far (40 fights each, typical build, unless noted
 | Burglar, second version (bigger) | 46 of 60 | "make it slightly harder" |
 | Burglar now | 41 of 60 | |
 | King Rex | 23 of 36 (Practice's 10 picks), 39 of 40 (19 picks) | |
+
+**Rock items** help against every boss made of rock, without turning one into a pushover. Wins with a build that finds the fight hard (30-36 fights each, ±8 points of luck), without → with: Sandstone 64% → 83% at the golem, 61% → 67% at the snake, 30% → 43% at King Rex; Pebble the Golem 64% → 75%, 61% → 64% and 30% → 57%.
 
 ### Items made for one boss
 
@@ -642,14 +654,14 @@ The world is 1872 × 1053 game units (backend `level_engine.py` and frontend `co
 | Gold | $150 | Normal |
 | Large gold | $400 | Heavy, slow |
 | Giant gold | $650 | Needs Heavy Duty, from level 2; doesn't count toward the quota |
-| Diamond | $800 | Very valuable, from level 2 |
+| Diamond | $800 | Very valuable, +2% reel speed for the run, from level 2 |
 | Ruby | $500 | +3% crit chance for the run, from level 2 |
 | Golden chest | $100–$700 | Random gold (equipment in 0.5) |
 | Small / large rock | $20 / $60 | Heavy obstacles |
 | Clay pot | $20–$250 | Random coins, light |
-| Crystal cluster | 3 × $300 | Shatters into 3 shards when hooked, from level 2 |
+| Crystal cluster | 3 × $300 | Shatters into 3 shards when hooked, from level 2; all three add +1 px grab range for the run |
 | Mole | $40 | Moves back and forth, from level 2 |
-| Diamond Mole | $650 | A mole carrying a diamond; rarer, from level 3. It counts as a gem for everything that's about gems (Gem Pouch, Gem Spark, Storm in a Bottle, Prism Claw, Echo Grab), and as either of the two in a Mixed Bag |
+| Diamond Mole | $650 | A mole carrying a diamond; rarer, from level 3. It counts as a gem for everything that's about gems (Gem Pouch, Gem Spark, Storm in a Bottle, Prism Claw, Echo Grab), and as either of the two in a Mixed Bag. +2% reel speed for the run, like a diamond |
 | Golden Scarab | $500 | Small, fast, zig-zags; rare, from level 3 |
 | Snake | – | Bites: the hook comes back empty and you lose 4 s, from level 2 |
 | Boulder | $150 | Needs Heavy Duty, from level 3 |
