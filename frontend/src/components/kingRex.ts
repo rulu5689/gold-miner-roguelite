@@ -214,9 +214,9 @@ export class KingRex implements BossBody {
 
   /**
    * Walk on for `dt`, and put everything he wears in its place. `loose`: his bones on the ground that he can
-   * reach; `head`: the sprite of his skull once it's on the hook. Returns true when he just stopped to rest.
+   * reach. Returns true when he just stopped to rest.
    */
-  update(dt: number, worn: readonly Worn[], loose: readonly { x: number; y: number; radius: number }[] = [], head?: Phaser.GameObjects.Image): boolean {
+  update(dt: number, worn: readonly Worn[], loose: readonly { x: number; y: number; radius: number }[] = []): boolean {
     if (this.dead) return false;
     this.clock += dt;
     this.dazeLeft = Math.max(0, this.dazeLeft - dt);
@@ -234,10 +234,14 @@ export class KingRex implements BossBody {
     for (const w of worn) if (this.slot(w.item.bone)?.part !== "tail") this.putBone(w, dt);
     for (const id of [...this.returning.keys()]) if (!items.some((i) => i.id === id)) this.returning.delete(id);
 
+    this.drawShadow();
+    this.drawFire(dt, skull?.sprite, loose);
+    return stopped;
+  }
+
+  private drawShadow(): void {
     this.shadow.clear();
     this.shadow.fillStyle(0x140800, 0.4).fillEllipse(this.hipX + this.turn * 38, this.fossil.hip_y + FEET + 10, 470 - 60 * this.sit, 36);
-    this.drawFire(dt, skull?.sprite ?? head, skull !== undefined, loose);
-    return stopped;
   }
 
   private move(dt: number): void {
@@ -410,10 +414,10 @@ export class KingRex implements BossBody {
   // --- The fire ---------------------------------------------------------------------------------
 
   /** Green fire in his eye, wisps behind it, and a shimmer around the bones it's about to call back. */
-  private drawFire(dt: number, skull: Phaser.GameObjects.Image | undefined, worn: boolean, loose: readonly { x: number; y: number; radius: number }[]): void {
+  private drawFire(dt: number, skull: Phaser.GameObjects.Image | undefined, loose: readonly { x: number; y: number; radius: number }[]): void {
     const g = this.fire.clear();
-    if (this.staggered && worn) drawStunned(g, this.skull.x, this.skull.y, this.clock, 104, this.shadow); // behind him, so his face stays clear
-    else if (this.dazed && worn) drawStars(g, this.skull.x, this.skull.y - 30, this.clock, 96);
+    if (this.staggered && skull) drawStunned(g, this.skull.x, this.skull.y, this.clock, 104, this.shadow); // behind him, so his face stays clear
+    else if (this.dazed && skull) drawStars(g, this.skull.x, this.skull.y - 30, this.clock, 96);
     if (!this.staggered && !this.dazed) {
       const beat = 0.5 + 0.5 * Math.sin(this.clock * 6);
       const strength = this.prowl.resting ? 1 : 0.45;
@@ -431,8 +435,8 @@ export class KingRex implements BossBody {
     const x = skull.x + ex * c - ey * s;
     const y = skull.y + ex * s + ey * c;
     const roaring = this.attack !== null && !this.attack.struck;
-    const size = (worn ? (this.staggered ? 10 : 17) : 7) * (roaring ? 1.45 : 1) * (1 + 0.08 * Math.sin(this.clock * 23));
-    this.wisp += dt * (roaring ? 26 : worn && !this.staggered ? 11 : 4);
+    const size = (this.staggered ? 10 : 17) * (roaring ? 1.45 : 1) * (1 + 0.08 * Math.sin(this.clock * 23));
+    this.wisp += dt * (roaring ? 26 : this.staggered ? 4 : 11);
     for (; this.wisp >= 1; this.wisp--) {
       this.wisps.push({ x: x + (Math.random() - 0.5) * size, y: y - size * 0.4, vx: -side * (18 + Math.random() * 40), vy: -34 - Math.random() * 44, life: 1, size: size * (0.22 + Math.random() * 0.24) });
     }
@@ -485,6 +489,7 @@ export class KingRex implements BossBody {
     if (this.dead) return;
     this.dead = true;
     this.fire.clear();
+    this.drawShadow(); // without the glow around his skull
     const ground = this.fossil.hip_y + FEET - 20;
     [this.tip, this.front, this.back].forEach((part, i) => {
       this.scene.tweens.add({ targets: part, y: ground, rotation: part.rotation + this.turn * (0.35 - i * 0.2), delay: 150 + i * 90, duration: 520, ease: "Bounce.out" });

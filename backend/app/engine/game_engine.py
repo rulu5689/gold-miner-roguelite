@@ -296,6 +296,8 @@ def grab(run: RunState, item_id: int, content: GameContent, boss_at: float | Non
     boss_engine.move_to(run, boss_at)
     item.behind = item.bone = None  # off the snake or the skeleton, onto the hook
     item.hooked = True
+    if boss_engine.is_heart(run, item):
+        boss_engine.defeat(run)
     e = run.effects
     if dynamo:
         if e.dynamo <= 0 or run.dynamo < e.dynamo:
@@ -388,8 +390,8 @@ def collect_item(
     result = CollectResult(value=0, critical=False, lucky=lucky)
 
     if boss_engine.is_heart(run, item):
-        # The boss is beaten: its heart pays out, and it always drops a trinket (some have one of their own).
-        boss_engine.defeat(run)
+        # The beaten boss's heart pays out, and it always drops a trinket (some have one of their own).
+        boss_engine.defeat(run)  # (it was when the hook got hold of it)
         result.boss_defeated = True
         own = [t for t in content.trinkets if t.dropped_by == run.boss.id and t.id not in run.trinkets]
         result.trinket = own[0] if own else draw_trinket(run, content, make_rng(run.seed, run.level, "boss-trinket"))
@@ -771,7 +773,7 @@ def use_active(
                 raise GameRuleError("The hook is not carrying anything")
             carried = [_find_item(run, i) for i in item_ids]
             if any(boss_engine.is_heart(run, item) for item in carried):
-                raise GameRuleError("A boss's heart can't be blown up")  # the level couldn't be won any more
+                raise GameRuleError("A boss's heart can't be blown up")  # it's worth too much, and it drops a trinket
             for item in carried:
                 run.items.remove(item)
                 result.destroyed_ids.append(item.id)

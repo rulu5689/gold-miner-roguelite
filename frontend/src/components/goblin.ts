@@ -25,8 +25,6 @@ const STRIDE = 0.085;
  */
 export class Goblin implements BossBody {
   readonly heist: Heist;
-  /** On the hook: no more running. */
-  caught = false;
   private readonly holes: Phaser.GameObjects.Graphics;
   /** Eyes and the mark (over the loot), boots and sweat (under and over him). */
   private readonly marks: Phaser.GameObjects.Graphics;
@@ -36,6 +34,7 @@ export class Goblin implements BossBody {
   private ghost: Phaser.GameObjects.Image | null = null;
   private clock = 0;
   private sackSize: number;
+  /** On the hook: no more running, only kicking. */
   private dead = false;
 
   constructor(
@@ -57,14 +56,17 @@ export class Goblin implements BossBody {
 
   /** Run on for `dt` and redraw. `him`: his sprite; `loot`: the nugget he's after, while it's still there. */
   update(dt: number, him: Phaser.GameObjects.Image | undefined, loot: { x: number; y: number; radius: number } | undefined): HeistEvent | null {
-    if (this.dead) return null;
     this.clock += dt;
-    const event = this.caught ? null : this.heist.update(dt, loot !== undefined);
+    if (this.dead) {
+      this.drawHim(him); // on the hook, kicking
+      return null;
+    }
+    const event = this.heist.update(dt, loot !== undefined);
     this.sackSize += (this.sackTarget - this.sackSize) * Math.min(1, dt * 8);
     this.marks.clear();
     this.ghost?.setVisible(false);
-    if (this.heist.phase === "peeking" && !this.caught) this.drawEyes();
-    if (loot && !this.caught && (!this.heist.tired || this.heist.baited) && this.heist.phase !== "hidden") this.drawMark(loot);
+    if (this.heist.phase === "peeking") this.drawEyes();
+    if (loot && (!this.heist.tired || this.heist.baited) && this.heist.phase !== "hidden") this.drawMark(loot);
     this.drawHim(him);
     return event;
   }
@@ -90,8 +92,6 @@ export class Goblin implements BossBody {
     if (this.dead) return;
     this.dead = true;
     this.marks.clear();
-    this.boots.clear();
-    this.sack.setVisible(false);
     this.ghost?.setVisible(false);
     this.heist.state.holes.forEach(([x, y], i) => this.scene.time.delayedCall(200 + i * 130, () => onDust(x, y)));
     this.scene.tweens.add({ targets: this.holes, alpha: 0, delay: 500, duration: 700 });
@@ -118,13 +118,13 @@ export class Goblin implements BossBody {
 
   private drawHim(him: Phaser.GameObjects.Image | undefined): void {
     const g = this.boots.clear();
-    const out = him !== undefined && (this.caught || !this.heist.hidden);
+    const out = him !== undefined && (this.dead || !this.heist.hidden);
     this.sack.setVisible(out);
     if (!him) return;
     him.setVisible(out);
     if (!out) return;
     const r = this.radius;
-    if (!this.caught) {
+    if (!this.dead) {
       // He bounces along with a waddle; stuffing his sack he bobs up and down over the nugget
       const { x, y, facing } = this.heist.position;
       const step = this.heist.travelled * STRIDE;
@@ -141,15 +141,15 @@ export class Goblin implements BossBody {
       .setScale((this.sackSize / ART_SCALE) * breath, this.sackSize / ART_SCALE)
       .setFlipX(him.flipX);
     // Boots under him
-    const swing = this.caught ? Math.sin(this.clock * 14) * 5 : this.heist.speed > 0 ? Math.sin(this.heist.travelled * STRIDE) * 11 : 0;
-    const ground = this.caught ? him.y + r * 1.12 : this.heist.position.y + r * 1.05;
+    const swing = this.dead ? Math.sin(this.clock * 14) * 5 : this.heist.speed > 0 ? Math.sin(this.heist.travelled * STRIDE) * 11 : 0;
+    const ground = this.dead ? him.y + r * 1.12 : this.heist.position.y + r * 1.05;
     for (const side of [-1, 1]) {
       const bx = him.x + side * r * 0.3 + side * swing;
       const by = ground - Math.max(0, side * swing) * 0.5;
       g.fillStyle(0x5c4632, 1).fillRect(bx - 4, by - r * 0.36, 8, r * 0.3);
       g.fillStyle(BOOT, 1).fillEllipse(bx + facing * 5, by, r * 0.62, r * 0.32);
     }
-    if (this.heist.tired && !this.caught) {
+    if (this.heist.tired && !this.dead) {
       // Drops of sweat
       for (let k = 0; k < 3; k++) {
         const t = (this.clock * 1.4 + k / 3) % 1;

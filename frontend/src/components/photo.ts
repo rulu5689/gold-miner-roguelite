@@ -24,9 +24,7 @@ const WARM = 0xffd9ac;
  */
 export class Photo {
   private readonly picture: Phaser.GameObjects.RenderTexture;
-  private readonly all: Phaser.GameObjects.GameObject[];
   private seen: number;
-  private away = false;
 
   /** `count`: how many things lie in the ground now (see `keepUp`). */
   constructor(
@@ -50,28 +48,21 @@ export class Photo {
     edge.fillStyle(0x1a0d05, 0.3).fillRect(EDGE, TOP + EDGE, GAME_WIDTH - 2 * EDGE, 5).fillRect(EDGE, TOP + EDGE + 5, 5, HEIGHT - 2 * EDGE - 5);
     edge.fillStyle(PAPER).fillRect(0, TOP, GAME_WIDTH, EDGE).fillRect(0, GAME_HEIGHT - EDGE, GAME_WIDTH, EDGE);
     edge.fillRect(0, TOP, EDGE, HEIGHT).fillRect(GAME_WIDTH - EDGE, TOP, EDGE, HEIGHT);
-    this.all = [this.picture, edge];
 
     if (settings.effects === "full") {
       // The flash, and the picture comes up out of the white
       const flash = scene.add.rectangle(0, TOP, GAME_WIDTH, HEIGHT, 0xffffff).setOrigin(0).setDepth(PHOTO_DEPTH + 0.02);
       scene.tweens.add({ targets: flash, alpha: 0, duration: 650, ease: "Quad.out", onComplete: () => flash.destroy() });
     } else {
-      scene.tweens.add({ targets: this.all, alpha: { from: 0, to: 1 }, duration: 250 });
+      scene.tweens.add({ targets: [this.picture, edge], alpha: { from: 0, to: 1 }, duration: 250 });
     }
   }
 
   /** Something was taken out of the ground after all (the mole's nugget, the golem's rock): then it's gone from the picture too. */
   keepUp(count: number): void {
-    if (this.away || count === this.seen) return;
+    if (count === this.seen) return;
     this.seen = count;
     this.expose();
-  }
-
-  /** Back to the living ground (a boss falls apart). */
-  putAway(): void {
-    this.away = true;
-    this.scene.tweens.add({ targets: this.all, alpha: 0, duration: 250, onComplete: () => this.all.forEach((o) => o.destroy()) });
   }
 
   private expose(): void {

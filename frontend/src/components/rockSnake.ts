@@ -64,9 +64,8 @@ export class RockSnake implements BossBody {
   private clock = 0;
   private hurtLeft = 0;
   private shimmerLeft = 0;
+  /** The hook has its head: the body goes limp and falls apart. */
   private dead = false;
-  /** The head is on the hook: the body goes limp and stops. */
-  headless = false;
 
   constructor(
     private readonly scene: Phaser.Scene,
@@ -95,7 +94,7 @@ export class RockSnake implements BossBody {
     const target = tail + TAIL_END;
     // Under the boot the tail stays where it is, whatever stones it loses
     if (!this.boot?.stands) this.length += Phaser.Math.Clamp(target - this.length, -LENGTH_SPEED * dt, LENGTH_SPEED * dt);
-    const moved = this.headless ? 0 : this.slither.update(dt);
+    const moved = this.slither.update(dt);
     this.feelBoot(dt);
     this.draw();
     this.drawFood(food);
@@ -149,7 +148,7 @@ export class RockSnake implements BossBody {
     if (stood && !this.boot?.stands) this.whip = 0;
     if (this.boot?.over) this.boot = null;
     // Dizzy or confused it has no fight in it
-    const limp = this.headless || this.slither.confused || this.slither.staggered;
+    const limp = this.dead || this.slither.confused || this.slither.staggered;
     const pull = limp ? 0 : PULL * (this.boot?.strain ?? 0);
     this.pull += (pull - this.pull) * Math.min(1, dt * 24);
   }
@@ -189,6 +188,7 @@ export class RockSnake implements BossBody {
   crumble(onDust: (x: number, y: number) => void): void {
     if (this.dead) return;
     this.dead = true;
+    this.draw(); // limp, and without its head: the hook has that
     this.boot?.vanish();
     for (let k = 0; k < 6; k++) {
       const p = this.slither.at((k / 5) * this.length);
@@ -226,12 +226,12 @@ export class RockSnake implements BossBody {
       g.beginPath().moveTo(b.x + nx + bx, b.y + ny + by).lineTo(b.x, b.y).lineTo(b.x - nx + bx, b.y - ny + by).strokePath();
     });
     for (const b of beads) {
-      const pulse = this.headless ? 0.15 : 0.45 + 0.35 * Math.sin(b.behind * 0.03 + this.clock * 6);
+      const pulse = this.dead ? 0.15 : 0.45 + 0.35 * Math.sin(b.behind * 0.03 + this.clock * 6);
       g.fillStyle(SNAKE_GLOW, this.shimmerLeft > 0 ? 1 : pulse);
       g.fillCircle(b.x, b.y, width(b.behind) * 0.36);
     }
     this.drawRattle(g);
-    if (this.headless) return;
+    if (this.dead) return;
     if (this.slither.staggered) {
       const { x, y } = this.at(0);
       drawStunned(g, x, y, this.clock, 44);
@@ -240,8 +240,8 @@ export class RockSnake implements BossBody {
 
   /** Snake Charmer: a question mark pops up over its head, sways, and is gone when it remembers where it was going. Snake Boots: "!". */
   private drawMark(dt: number): void {
-    const confused = this.slither.confused && !this.headless;
-    const shown = confused || (this.alarm > 0 && !this.headless);
+    const confused = this.slither.confused;
+    const shown = confused || this.alarm > 0;
     if (shown) this.mark.setText(confused ? "?" : "!").setColor(confused ? "#ffe082" : "#ff8a5c");
     this.wonder = Phaser.Math.Clamp(this.wonder + (shown ? dt : -dt) / 0.16, 0, 1);
     this.mark.setVisible(this.wonder > 0);
@@ -256,7 +256,7 @@ export class RockSnake implements BossBody {
 
   /** A ring around every rock it's going to swallow, brighter as it gets close. */
   private drawFood(food: readonly { x: number; y: number; radius: number }[]): void {
-    if (this.slither.staggered || this.headless) return; // no appetite
+    if (this.slither.staggered) return; // no appetite
     const mouth = this.ahead(30);
     const beat = 0.5 + 0.5 * Math.sin(this.clock * 5);
     for (const rock of food) {
@@ -269,7 +269,7 @@ export class RockSnake implements BossBody {
   private drawRattle(g: Phaser.GameObjects.Graphics): void {
     const tip = this.at(this.length);
     const wild = this.slither.dashing || this.slither.pinned;
-    const shake = this.headless ? 0 : Math.sin(this.clock * (wild ? 60 : 24)) * (wild ? 0.35 : 0.14);
+    const shake = this.dead ? 0 : Math.sin(this.clock * (wild ? 60 : 24)) * (wild ? 0.35 : 0.14);
     const a = tip.heading + Math.PI + shake;
     for (let k = 0; k < RATTLES; k++) {
       const x = tip.x + Math.cos(a) * (6 + k * 9);

@@ -43,7 +43,7 @@ import { DEEP_Y, GROUND_Y, HOOK_ORIGIN } from "../game/layout";
 import { saveProfile } from "../game/profile";
 import { Momentum } from "../game/momentum";
 import { motionAt } from "../game/motion";
-import type { BurglarState, CollectResult, CompanionResult, FieldItem, GrabResult, Mineral, RunState, Transformation, Trinket, Upgrade } from "../game/types";
+import type { BossState, BurglarState, CollectResult, CompanionResult, FieldItem, GrabResult, Mineral, RunState, Transformation, Trinket, Upgrade } from "../game/types";
 import { bonusReason, kindOfThing } from "../i18n/content";
 import { t } from "../i18n";
 import { ActiveButton, FinishButton, Hud, pauseButton } from "../ui/hud";
@@ -162,6 +162,8 @@ const SHRINE_PRICE = 500;
 const SLOWEST_CREATURES = 0.7;
 /** Photo finish: a moment to read what came in, before the level ends (seconds). */
 const PHOTO_REST = 0.7;
+/** Boss beaten, and its heart is home and paid: seconds to enjoy it before the level ends. */
+const VICTORY_REST = 2.4;
 /** Rush Hour: the last seconds of a level. Lucky Seven: every this many items (both as in the backend). */
 const RUSH_SECONDS = 10;
 const BUZZER_SECONDS = 10;
@@ -325,7 +327,9 @@ export class GameScene extends Phaser.Scene {
   private platesSeen = -1;
   private guardsLeft = 0;
   private heartOpen = false;
+  /** The hook has had the boss's heart: the fight is won, and the clock stands still while the heart comes home. */
   private bossWon = false;
+  private victoryRest = 0;
   private heartPulse: Phaser.Tweens.Tween | null = null;
   /** Backend calls run one after another, so "finish level" always comes after the last haul. */
   private line!: RequestLine;
@@ -412,8 +416,8 @@ export class GameScene extends Phaser.Scene {
     this.bossClock = saved?.boss_clock ?? 0;
     this.platesSeen = -1;
     this.heartOpen = false;
-    this.bossWon = run.boss?.defeated ?? false; // the page was closed during the victory: just finish the level
-    if (this.bossWon) this.timeLeft = 0.05;
+    this.bossWon = false;
+    this.victoryRest = 0;
     this.heartPulse = null;
   }
 
@@ -512,7 +516,7 @@ export class GameScene extends Phaser.Scene {
     this.time.addEvent({ delay: 180, loop: true, callback: () => this.twinkle() });
 
     const fire = () => {
-      if (this.photo || this.finishing || this.drawing) return;
+      if (this.photo || this.finishing || this.drawing || this.bossWon) return;
       if (this.harpoonReady) this.hook.point(this.harpoonAim); // right there, even if it's still turning
       this.hook.fire();
     };
@@ -555,6 +559,7 @@ export class GameScene extends Phaser.Scene {
     this.reeled = 0;
     this.lastTick = Math.ceil(this.timeLeft);
     this.remember();
+    if (this.run.boss?.defeated) this.finishVictory(this.run.boss);
     this.updateHud();
     this.drawHook();
   }
@@ -568,7 +573,7 @@ export class GameScene extends Phaser.Scene {
     const dt = Math.min(deltaMs / 1000, MAX_FRAME_SECONDS);
     if (sharpness() > 1 && this.frames.tooSlow(deltaMs)) this.drawFaster();
 
-    if (!this.timerPaused && !this.photo) this.timeLeft -= dt;
+    if (!this.clockStopped && !this.photo) this.timeLeft -= dt;
     const whole = Math.ceil(this.timeLeft);
     if (whole !== this.lastTick) {
       this.lastTick = whole;
@@ -576,7 +581,13 @@ export class GameScene extends Phaser.Scene {
       sound.setIntensity(whole <= 10 ? 1 : 0);
       this.remember();
     }
-    if (this.timeLeft <= 0 && !this.goesOn(dt)) {
+    if (this.bossWon) {
+      if (this.allPaid) this.victoryRest += dt;
+      if (this.victoryRest >= VICTORY_REST) {
+        this.endLevel("");
+        return;
+      }
+    } else if (this.timeLeft <= 0 && !this.goesOn(dt)) {
       this.endLevel(t("Time's up!"));
       return;
     }
@@ -593,7 +604,7 @@ export class GameScene extends Phaser.Scene {
     this.hook.reelBoost = (this.reelBoostLeft > 0 ? this.turboMult : 1) * (this.hotThrow ? HOT_REEL : 1) * (1 + this.momentum.boost);
     if (this.photo) this.photo.keepUp(this.sprites.size);
     else {
-      this.goldRainTick(dt);
+      if (!this.bossWon) this.goldRainTick(dt);
       this.soilTick(dt);
       this.bossTick(dt);
       if (this.hook.state === "swinging") {
@@ -684,6 +695,7 @@ export class GameScene extends Phaser.Scene {
         }
       }
       if (along) this.bringAlong(along);
+      if (this.hook.carried.some((item) => this.isHeart(item))) this.bossDefeated();
     }
     this.moveCarried(dt);
     this.callTheMule();
@@ -720,7 +732,7 @@ export class GameScene extends Phaser.Scene {
     this.hotWinch?.update(dt, this.momentum.boost / this.run.effects.momentum_max, this.hook.state === "reeling");
     if (!this.photo) this.ambience.update(dt);
     this.shotClock?.update(dt, this.timeLeft <= BUZZER_SECONDS, this.timeLeft);
-    this.show.update(dt, { timeLeft: this.timeLeft, paused: this.timerPaused, rush: this.run.effects.rush_bonus > 0 || this.run.effects.buzzer > 0 });
+    this.show.update(dt, { timeLeft: this.timeLeft, paused: this.clockStopped, rush: this.run.effects.rush_bonus > 0 || this.run.effects.buzzer > 0 });
     this.updateHud();
     this.drawHook(dt);
   }
@@ -730,7 +742,7 @@ export class GameScene extends Phaser.Scene {
     this.timeLeft = 0;
     if (this.photo) return this.photoGoesOn(dt);
     const e = this.run.effects;
-    const short = this.run.boss ? !this.bossWon : this.run.money < this.run.target;
+    const short = this.run.boss !== null || this.run.money < this.run.target;
     if (e.second_wind > 0 && !this.salted && short) {
       this.salted = true;
       this.timeLeft = e.second_wind;
@@ -739,7 +751,7 @@ export class GameScene extends Phaser.Scene {
       sound.power();
       return true;
     }
-    if (e.photo_finish <= 0 || this.bossWon || (this.hook.carried.length === 0 && !this.companions.busy)) return false;
+    if (e.photo_finish <= 0 || (this.hook.carried.length === 0 && !this.companions.busy)) return false;
     this.takePhoto();
     return true;
   }
@@ -777,15 +789,14 @@ export class GameScene extends Phaser.Scene {
 
   /** Until the hook is home, the companions are done, and everything they brought is paid. */
   private photoGoesOn(dt: number): boolean {
-    if (this.bossWon) return true; // its big moment ends the level
     const done = this.allPaid && !this.companions.busy;
     this.photoRest = done ? this.photoRest + dt : 0;
     return this.photoRest < PHOTO_REST;
   }
 
-  /** What the hook, magnets and glows can still get at: nothing, once the ground is a photo. */
+  /** What the hook, magnets and glows can still get at: nothing, once the ground is a photo or the boss is beaten. */
   private get withinReach(): HookItem[] {
-    if (this.photo) return [];
+    if (this.photo || this.bossWon) return [];
     if (this.hot.size > 0) return this.field.filter((item) => !this.hot.has(item.id) && !(this.rex && this.isTucked(item)));
     return this.rex ? this.field.filter((item) => !this.isTucked(item)) : this.field;
   }
@@ -1119,7 +1130,6 @@ export class GameScene extends Phaser.Scene {
     const head = this.field.find((item) => item.behind === 0);
     const stones = this.field.filter((item) => item.behind != null && item !== head);
     const food = this.field.filter((item) => isFood(boss, item));
-    this.snake.headless = !head;
     const tail = stones.reduce((far, item) => Math.max(far, item.behind!), 0);
     const { confused } = this.snake.slither;
     closeUp(boss, stones, this.snake.update(dt, tail, food));
@@ -1185,8 +1195,7 @@ export class GameScene extends Phaser.Scene {
     if (!this.rex || !fossil || this.bossWon) return;
     closeUpTail(fossil, this.field);
     const worn = this.field.filter((item) => item.bone != null).map((item) => ({ item, sprite: this.sprites.get(item.id) }));
-    const head = this.hook?.carried.find((item) => this.isHeart(item));
-    const stopped = this.rex.update(dt, worn, this.bonesInReach, head && this.sprites.get(head.id));
+    const stopped = this.rex.update(dt, worn, this.bonesInReach);
     if (this.rex.lashing) this.swat();
     if (this.rex.gaping) this.snap();
     if (stopped) this.sniff = SNIFF_SECONDS;
@@ -1408,12 +1417,11 @@ export class GameScene extends Phaser.Scene {
   /** The goblin runs on: out of a burrow, to the nugget he's after, into another burrow. */
   private moveGoblin(dt: number): void {
     const goblin = this.goblin;
-    if (!goblin || this.bossWon) return;
+    if (!goblin) return;
     const him = this.field.find((item) => this.isHeart(item));
-    const carried = him ? undefined : this.hook.carried.find((item) => this.isHeart(item));
-    goblin.caught = !him;
+    const caught = him ? undefined : [...this.hook.carried, ...this.airborne].find((item) => this.isHeart(item));
     const loot = this.field.find((item) => item.id === goblin.heist.state.target);
-    const event = goblin.update(dt, this.sprites.get((him ?? carried)?.id ?? -1), loot);
+    const event = goblin.update(dt, this.sprites.get((him ?? caught)?.id ?? -1), loot);
     if (him) {
       const { x, y } = goblin.heist.position;
       him.x = goblin.heist.hidden ? UNDERGROUND : x;
@@ -1556,6 +1564,11 @@ export class GameScene extends Phaser.Scene {
   private get timerPaused(): boolean {
     if (this.run.effects.reel_pauses_timer <= 0 || this.photo || this.hook.state !== "reeling") return false;
     return this.hook.carried.some((item) => item.homingTarget && !item.solid);
+  }
+
+  /** Chronomancer, or the boss is beaten. */
+  private get clockStopped(): boolean {
+    return this.bossWon || this.timerPaused;
   }
 
   // --- Grab payloads --------------------------------------------------------------------------
@@ -1849,7 +1862,6 @@ export class GameScene extends Phaser.Scene {
         if (res.coin) this.time.delayedCall(i * PAYOUT_GAP_MS, () => this.flipCoin(res.coin === "heads", i));
         if (wait === 0) this.showPayout(res, items.length);
         else this.time.delayedCall(wait, () => this.showPayout(res, items.length));
-        if (res.boss_defeated) this.bossDefeated();
       });
     });
   }
@@ -2332,7 +2344,7 @@ export class GameScene extends Phaser.Scene {
   private bossTick(dt: number): void {
     const boss = this.run.boss;
     if (!boss || this.bossWon || this.timerPaused) return;
-    if (this.goblin && (this.goblin.caught || this.goblin.heist.phase !== "hidden" || this.goblin.heist.waiting)) return;
+    if (this.goblin && (this.goblin.heist.phase !== "hidden" || this.goblin.heist.waiting)) return;
     if (this.rex?.dazed || this.snake?.slither.confused || (this.golem && this.tremor.dizzy)) return;
     this.bossClock += dt;
     if (this.bossClock < boss.action_every) return;
@@ -2427,14 +2439,37 @@ export class GameScene extends Phaser.Scene {
     });
   }
 
-  /** The heart is in: the boss falls apart, and the level ends shortly after. */
+  /** The hook has its heart: the boss is beaten. The clock stops, the boss falls apart, and the heart comes straight home. */
   private bossDefeated(): void {
     const boss = this.run.boss;
     if (!boss || this.bossWon) return;
     this.bossWon = true;
     this.tracker.bossBeaten(boss.id, this.timeLeft, this.matches.length > 0);
-    this.photo?.putAway(); // this has to be seen
+    this.tracker.flush();
+    this.remember();
+    this.hook.comeHome();
+    this.hook.hauled = true; // it comes up as if it weighed nothing
+    this.tearing = this.ropeHeld = 0;
+    sound.setIntensity(0);
+    sound.fanfare([67, 71, 74, 79]);
+    this.effects.flare(this.hook.tipX, this.hook.tipY, 220, 0xffe082, 420);
+    this.bossFalls(boss);
+  }
+
+  /** The page was closed after the boss was beaten: it falls apart once more, and a heart that wasn't home yet comes up now. */
+  private finishVictory(boss: BossState): void {
+    this.bossWon = true;
+    const heart = this.field.find((item) => this.isHeart(item));
+    if (heart) {
+      this.field = this.field.filter((item) => item !== heart);
+      this.collect([heart], this.flyUp(heart, 300, true));
+    }
+    this.bossFalls(boss);
+  }
+
+  private bossFalls(boss: BossState): void {
     this.heartPulse?.stop();
+    for (const item of [...this.hook.carried, ...this.airborne]) if (this.isHeart(item)) this.sprites.get(item.id)?.setScale(1 / ART_SCALE);
     // Any plates still on it crumble with it (the level is about to end anyway).
     const loose = this.field.filter((i) => isPlate(boss, i) || (boss.fossil && i.bone != null));
     if (this.rex) this.collapse(loose);
@@ -2458,9 +2493,6 @@ export class GameScene extends Phaser.Scene {
       box.add(this.add.text(0, -32, t("BOSS DEFEATED"), textStyle(22, "#ffe0b2", { fontStyle: "bold", letterSpacing: 8 })).setOrigin(0.5));
       box.add(this.add.text(0, 14, boss.name, textStyle(48, "#ffd54f", { fontStyle: "bold" })).setOrigin(0.5));
       this.tweens.add({ targets: box, scale: UI_SCALE, alpha: 1, duration: 260, ease: "Back.out" });
-    });
-    this.time.delayedCall(3200, () => {
-      if (!this.ended) this.endLevel(t("Time's up!"));
     });
   }
 
@@ -2632,7 +2664,7 @@ export class GameScene extends Phaser.Scene {
     if (this.goblin) {
       const { heist } = this.goblin;
       const { x, y } = heist.position;
-      return { head: heist.hidden || this.goblin.caught ? null : { x, y: y - 40, reach: 24 }, hidden: heist.hidden };
+      return { head: heist.hidden ? null : { x, y: y - 40, reach: 24 }, hidden: heist.hidden };
     }
     return { head: this.golem && boss ? { x: boss.x, y: boss.y - 225, reach: 54 } : null, hidden: false };
   }
@@ -2724,7 +2756,7 @@ export class GameScene extends Phaser.Scene {
   private useActive(): void {
     const { active } = this;
     const { charges, usable } = this.readiness;
-    if (!active || !usable || this.ended || this.drawing) return;
+    if (!active || !usable || this.ended || this.drawing || this.bossWon) return;
     const target = active.action === "smash_rock" ? this.pickaxeTarget() : null;
     if (active.action === "smash_rock" && !target) {
       this.popup(t("No rock that way"), "#ffcc80", HOOK_ORIGIN.x, GROUND_Y - 55, 24);
@@ -3105,7 +3137,7 @@ export class GameScene extends Phaser.Scene {
       level: this.run.level,
       timeLeft: this.timeLeft,
       timeLimit: this.run.time_limit,
-      paused: this.timerPaused,
+      paused: this.clockStopped,
       critLine,
       status: status.join("   "),
       goal: this.bossGoal(),

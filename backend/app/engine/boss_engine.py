@@ -202,10 +202,10 @@ def is_heart(run: RunState, item: FieldItem) -> bool:
 
 def check_heart(run: RunState, item: FieldItem) -> None:
     """The heart can't be taken while it's still covered by plates (or the head while the body is whole), nor
-    what a fossil keeps behind its ribs."""
+    what a fossil keeps behind its ribs. Once the hook has had it, it's the player's."""
     if run.boss is not None and run.boss.fossil:
         fossil.check_treasure(run, item)
-    if is_heart(run, item) and not heart_exposed(run):
+    if is_heart(run, item) and not run.boss.defeated and not heart_exposed(run):
         raise BossRuleError(f"The {run.boss.name} can't be taken yet")
 
 
@@ -467,6 +467,8 @@ def _is_free(run: RunState, spot: tuple[float, float], off_path: float, others: 
 
 
 def defeat(run: RunState) -> None:
+    """The hook has its heart: that's the fight won, whatever happens on the way up. It still has to come
+    home to pay."""
     if run.boss is not None:
         run.boss.defeated = True
 
