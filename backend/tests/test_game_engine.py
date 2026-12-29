@@ -562,6 +562,7 @@ def drops(owned=(), unlocked=UNLOCKS, n=4000):
     """How often a drawn trinket is of each grade."""
     run = make_run([])
     run.trinkets, run.unlocked = list(owned), list(unlocked)
+    run.max_trinkets = 99
     found = [game_engine.draw_trinket(run, content, make_rng(seed, "draw")) for seed in range(n)]
     assert not {t.id for t in found} & set(owned)
     return {g: sum(t.grade == g for t in found) / n for g in GRADES}
@@ -589,6 +590,35 @@ def test_a_grade_you_own_all_of_turns_into_the_one_below():
     # nothing below either: then it's one from above, and nothing once you own them all
     assert drops(owned=of_grade("B"))["A"] > 0.9
     run = make_run([])
-    run.trinkets, run.unlocked = of_grade(*GRADES), list(UNLOCKS)
+    run.trinkets, run.unlocked, run.max_trinkets = of_grade(*GRADES), list(UNLOCKS), 99
     assert game_engine.draw_trinket(run, content, make_rng(1)) is None
+
+
+def test_a_run_holds_ten_trinkets_at_most(monkeypatch):
+    monkeypatch.setattr(game_engine, "chest_trinket_chance", lambda run: 1.0)
+    ids = [t.id for t in content.trinkets if t.dropped_by is None]
+
+    def run_with(owned, level=1):
+        run = game_engine.new_practice_run("ten", 5, content, level, build="none")
+        run.trinkets, run.equipped = ids[:owned], ids[: run.trinket_slots]
+        return run
+
+    def open_chest(run):
+        run.items.append(item(900, "gold_chest", 936, 600, value=300))
+        return game_engine.collect_item(run, 900, content)
+
+    run = run_with(9)
+    assert run.max_trinkets == 10
+    assert open_chest(run).trinket is not None and len(run.trinkets) == 10
+    full = open_chest(run)
+    assert full.trinket is None and full.value > 0 and len(run.trinkets) == 10  # gold instead
+
+    # a boss pays, but drops nothing: not even the one only King Rex has
+    for level in (5, 20):
+        run = run_with(10, level)
+        heart = next(i for i in run.items if i.mineral_id == run.boss.heart)
+        run.boss.expose_at = 99
+        game_engine.grab(run, heart.id, content, 0)
+        won = game_engine.collect_item(run, heart.id, content)
+        assert won.boss_defeated and won.trinket is None and won.value > 0 and len(run.trinkets) == 10
 

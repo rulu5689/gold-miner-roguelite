@@ -444,6 +444,7 @@ export const ja: Words = {
   "Every slot is taken. Click a trinket in your bag to swap it in.": "スロットはいっぱい。バッグのトリンケットをクリックすると入れ替えられる。",
   "Now tap the trinket {name} should replace": "「{name}」と入れ替えるトリンケットをタップ",
   "Now click the trinket {name} should replace": "「{name}」と入れ替えるトリンケットをクリック",
+  "You hold {n} trinkets, the most you can carry: no more will turn up.": "トリンケットは{n}個で持てる上限。もう新しいものは出ない。",
   "Trinkets in use": "使用中のトリンケット",
   "Empty slot": "空きスロット",
   "In your bag  ({n}, no effect)": "バッグの中  （{n}個、効果なし）",

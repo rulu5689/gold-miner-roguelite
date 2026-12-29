@@ -442,6 +442,7 @@ export const zhHant = {
   "Every slot is taken. Click a trinket in your bag to swap it in.": "欄位都滿了。點背包裡的飾品來換上。",
   "Now tap the trinket {name} should replace": "現在點要被「{name}」換下的飾品",
   "Now click the trinket {name} should replace": "現在點要被「{name}」換下的飾品",
+  "You hold {n} trinkets, the most you can carry: no more will turn up.": "你有 {n} 個飾品，已經到上限：不會再出現新的了。",
   "Trinkets in use": "使用中的飾品",
   "Empty slot": "空欄位",
   "In your bag  ({n}, no effect)": "背包裡  （{n} 個，沒有效果）",

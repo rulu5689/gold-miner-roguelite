@@ -11,6 +11,7 @@ from app.schemas.upgrade import Effects, HookModifiers, SavedEnhancement
 
 #: How many trinkets can take effect at once.
 TRINKET_SLOTS = 3
+MAX_TRINKETS = 10
 
 
 class Motion(BaseModel):
@@ -91,6 +92,8 @@ class RunState(BaseModel):
     #: in the bag.
     equipped: list[str] = Field(default_factory=list)
     trinket_slots: int = TRINKET_SLOTS
+    #: The most trinkets a run can hold, in use or in the bag: with that many, no more turn up.
+    max_trinkets: int = MAX_TRINKETS
     #: Active enhancement id -> uses left (one entry, or none).
     active_charges: dict[str, int] = Field(default_factory=dict)
     #: Gold Rush: how many more collected items get `gold_rush_mult`.

@@ -489,6 +489,8 @@ export interface RunState {
   /** The ones that take effect (at most `trinket_slots`); the rest are in the bag. */
   equipped: string[];
   trinket_slots: number;
+  /** The most a run can hold, in use or in the bag. */
+  max_trinkets: number;
   /** The active enhancement (a run holds one at most) and its uses left. */
   active_charges: Record<string, number>;
   /** Mixed Bag: the different kinds of things brought back in a row so far. */

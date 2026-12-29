@@ -31,7 +31,7 @@ keep their original name.*
   | King Rex's Warm Amber | +5% on everything | +5% |
 
 - **Active enhancements** are the ones you use yourself: press **Q** or click the button in the bottom-right corner. Uses refill every level. **You can only have one:** another active takes its place, levels and all. The card warns you ("Replaces your Dynamite (level 2)") and you have to pick it twice.
-- **Golden chests** have a 25% chance to hold a **trinket** instead of gold, and every trinket you hold (in use or in the bag) halves it: 25%, 12.5%, 6%, 3%. With the one every boss drops, a run collects about 4 by level 13 and 6 by level 20. The Mimic Pup's chests follow the same rule. Trinkets last for the rest of the run and never repeat. **Three work at once**; the rest wait in your bag, and you swap them between levels.
+- **Golden chests** have a 25% chance to hold a **trinket** instead of gold, and every trinket you hold (in use or in the bag) halves it: 25%, 12.5%, 6%, 3%. With the one every boss drops, a run collects about 4 by level 13 and 6 by level 20. The Mimic Pup's chests follow the same rule. Trinkets last for the rest of the run and never repeat. **Three work at once**; the rest wait in your bag, and you swap them between levels. **A run holds 10 at most** (`max_trinkets`): from then on chests only hold gold, and bosses, the Tithe Shrine and the Mimic Pup give no more either.
 
 Money from an item = value × (1 + value bonus), then ×2 on a critical hit (×3 with Ruby Amulet), then ×2 again during Gold Rush, then minus whatever a hook form eats.
 

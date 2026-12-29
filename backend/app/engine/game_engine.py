@@ -398,7 +398,7 @@ def collect_item(
         # The beaten boss's heart pays out, and it always drops a trinket (some have one of their own).
         boss_engine.defeat(run)  # (it was when the hook got hold of it)
         result.boss_defeated = True
-        own = [t for t in content.trinkets if t.dropped_by == run.boss.id and t.id not in run.trinkets]
+        own = [t for t in content.trinkets if t.dropped_by == run.boss.id and t.id not in run.trinkets and _room_for_trinkets(run)]
         result.trinket = own[0] if own else draw_trinket(run, content, make_rng(run.seed, run.level, "boss-trinket"))
         if result.trinket:
             result.charges_added = _gain_trinket(run, result.trinket)
@@ -1285,9 +1285,13 @@ def trinket_pool(run: RunState, content: GameContent) -> list[Trinket]:
     return [t for t in unlocked_trinkets(run, content) if t.id not in run.trinkets]
 
 
+def _room_for_trinkets(run: RunState) -> bool:
+    return len(run.trinkets) < run.max_trinkets
+
+
 def draw_trinket(run: RunState, content: GameContent, rng: random.Random) -> Trinket | None:
-    """A trinket you don't have yet, the stronger the rarer; None if you own them all."""
-    pool = trinket_pool(run, content)
+    """A trinket you don't have yet, the stronger the rarer; None if you own them all, or as many as you can hold."""
+    pool = trinket_pool(run, content) if _room_for_trinkets(run) else []
     return grades.draw(pool, content.grades.trinkets, rng) if pool else None
 
 

@@ -214,6 +214,7 @@ export class TrinketBar {
     const helper = wanted && inBag(run).find((id) => wanted.ids.includes(id));
     if (helper) return t(forTouch("Next is {boss}: {name} is a match for it! Tap it to put it in a slot.", "Next is {boss}: {name} is a match for it! Click it to put it in a slot."), { boss: wanted.boss, name: this.name(helper) });
     if (run.equipped.length < run.trinket_slots) return t(forTouch("You have a free slot: tap a trinket in your bag to use it.", "You have a free slot: click a trinket in your bag to use it."));
+    if (run.trinkets.length >= run.max_trinkets) return t("You hold {n} trinkets, the most you can carry: no more will turn up.", { n: run.trinkets.length });
     return t(forTouch("Tap a trinket to see what it does, or to swap it.", "Every slot is taken. Click a trinket in your bag to swap it in."));
   }
 
