@@ -1838,7 +1838,7 @@ export class GameScene extends Phaser.Scene {
     for (const [id, value] of Object.entries(res.boosted)) this.shimmer(Number(id), value);
     if (res.cracked_ids.length > 0) this.crack(res.cracked_ids);
     const spawned = this.spillLoot(this.bonesFall(res.destroyed_ids, res.spawned), res.burglar);
-    this.removeDestroyed(res.destroyed_ids);
+    this.removeDestroyed(res.destroyed_ids, { x: item.x, y: item.y });
     if (spawned.length > 0) this.spawnItems(spawned, "pop");
     if (res.echoed) this.popup(t("Echo!"), "#b3e5fc", item.x, item.y - 30, 22);
     if (res.transmuted || res.echoed || Object.keys(res.boosted).length > 0) sound.sparkle();
@@ -2298,7 +2298,7 @@ export class GameScene extends Phaser.Scene {
       const coin = this.add.image(HOOK_ORIGIN.x, HOOK_ORIGIN.y, "fx:coin").setDepth(HOOK_DEPTH).setScale(0.67 * UI_SCALE);
       this.tweens.add({ targets: coin, angle: 540, x: rock.x, y: rock.y, duration: 260, ease: "Quad.in", onComplete: () => coin.destroy() });
     }
-    this.time.delayedCall(260, () => this.removeDestroyed(ids));
+    this.time.delayedCall(260, () => this.removeDestroyed(ids, HOOK_ORIGIN));
     ids.forEach((id) => this.gone.add(id));
   }
 
@@ -2457,9 +2457,16 @@ export class GameScene extends Phaser.Scene {
 
   /** A rock falls to pieces. */
   private crumble(rock: HookItem): void {
-    this.removeSprite(rock.id);
+    this.breakApart(rock.id);
     this.effects.chips(rock.x, rock.y, 0x9e9e9e, 10);
     this.effects.dust(rock.x, rock.y, 0x9e9e9e, 14);
+  }
+
+  /** Its picture flies apart (so it never just blinks out). */
+  private breakApart(id: number, from?: { x: number; y: number }): void {
+    const sprite = this.sprites.get(id);
+    this.sprites.delete(id);
+    if (sprite) this.effects.breakApart(sprite, from);
   }
 
   /** Demolition Expert: rocks that were blown up pay. */
@@ -2849,7 +2856,7 @@ export class GameScene extends Phaser.Scene {
     const over = this.blast(barrel, radius);
     void this.send(() => this.api.explode(this.run.run_id, barrel.id, at)).then(({ destroyed_ids, spawned, burglar, paid, money }) => {
       const rest = this.spillLoot(this.bonesFall(destroyed_ids, spawned), burglar);
-      this.removeDestroyed(destroyed_ids);
+      this.removeDestroyed(destroyed_ids, barrel);
       over(destroyed_ids);
       this.payRubble(paid, money, barrel);
       this.tracker.best("blast_rocks", destroyed_ids.length);
@@ -3011,11 +3018,12 @@ export class GameScene extends Phaser.Scene {
     this.hot.clear();
   }
 
-  /** Remove destroyed items from the field, and from the hook if they were being carried. */
-  private removeDestroyed(ids: number[]): void {
+  /** Remove destroyed items from the field, and from the hook if they were being carried. Rocks break into pieces that fly away from the blast at `from`. */
+  private removeDestroyed(ids: number[], from: { x: number; y: number }): void {
     for (const id of ids) {
       const item = this.field.find((i) => i.id === id) ?? this.hook.carried.find((i) => i.id === id);
-      if (item) this.effects.dust(item.x, item.y, 0x8d6e63, 10);
+      if (item && this.mineral(item).category === "rock") this.breakApart(id, from);
+      else if (item) this.effects.dust(item.x, item.y, 0x8d6e63, 10);
     }
     ids.forEach((id) => this.gone.add(id));
     this.field = this.field.filter((item) => !ids.includes(item.id));
@@ -3164,7 +3172,7 @@ export class GameScene extends Phaser.Scene {
         return;
       }
       this.payRubble(res.paid, res.money, { x: body.x ?? HOOK_ORIGIN.x, y: body.y ?? HOOK_ORIGIN.y });
-      if (res.destroyed_ids.length > 0) this.removeDestroyed(res.destroyed_ids);
+      if (res.destroyed_ids.length > 0) this.removeDestroyed(res.destroyed_ids, { x: body.x ?? HOOK_ORIGIN.x, y: body.y ?? HOOK_ORIGIN.y });
       over?.(res.destroyed_ids);
       if (res.action === "explode_at_hook") this.tracker.best("blast_rocks", res.destroyed_ids.length);
       const spawned = this.spillLoot(res.spawned, res.burglar);

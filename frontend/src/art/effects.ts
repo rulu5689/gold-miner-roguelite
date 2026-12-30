@@ -99,6 +99,54 @@ export class Effects {
     this.chipEmitter.explode(this.count(count), x, y);
   }
 
+  /**
+   * A rock breaks: it swells for a blink, then its four pieces fly apart (away from `from`, the nearest rock first)
+   * and drop. The sprite is used up. (No flash and no shaking: Blasting Cap does this on every throw.)
+   */
+  breakApart(sprite: Phaser.GameObjects.Image, from: { x: number; y: number } = sprite): void {
+    const { tweens } = this.scene;
+    tweens.killTweensOf(sprite);
+    const [dx, dy] = [sprite.x - from.x, sprite.y - from.y];
+    const far = Math.hypot(dx, dy);
+    tweens.add({ targets: sprite, scaleX: sprite.scaleX * 1.08, scaleY: sprite.scaleY * 1.08, duration: 60 });
+    this.scene.time.delayedCall(Math.min(130, 50 + far * 0.6), () => {
+      if (!sprite.active) return;
+      this.dust(sprite.x, sprite.y, 0x9e9e9e, 8);
+      const push = far > 1 ? 60 / far : 0;
+      const [w, h] = [sprite.width, sprite.height];
+      const [cutX, cutY] = [0.42 + Math.random() * 0.16, 0.42 + Math.random() * 0.16];
+      for (const [left, right] of [[0, cutX], [cutX, 1]]) {
+        for (const [top, bottom] of [[0, cutY], [cutY, 1]]) {
+          const [ox, oy] = [(left + right) / 2, (top + bottom) / 2];
+          const [px, py] = [(ox - 0.5) * sprite.displayWidth, (oy - 0.5) * sprite.displayHeight];
+          const [c, s] = [Math.cos(sprite.rotation), Math.sin(sprite.rotation)];
+          const [outX, outY] = [px * c - py * s, px * s + py * c];
+          const [x, y, turn] = [sprite.x + outX, sprite.y + outY, sprite.rotation];
+          const piece = this.scene.add
+            .image(x, y, sprite.texture.key, sprite.frame.name)
+            .setCrop(left * w, top * h, (right - left) * w, (bottom - top) * h)
+            .setOrigin(ox, oy)
+            .setScale(sprite.scaleX, sprite.scaleY)
+            .setRotation(turn)
+            .setDepth(sprite.depth + 0.5);
+          const [vx, vy] = [outX * 1.9 + dx * push + (Math.random() - 0.5) * 24, outY * 1.5 + dy * push * 0.6 - 46 - Math.random() * 26];
+          const spin = (Math.random() - 0.5) * 3.4;
+          tweens.addCounter({
+            from: 0,
+            to: 1,
+            duration: 560 + Math.random() * 120,
+            onUpdate: (tween) => {
+              const k = tween.getValue() ?? 1;
+              piece.setPosition(x + vx * k, y + vy * k + 150 * k * k).setRotation(turn + spin * k).setAlpha(Math.min(1, (1 - k) * 2.6));
+            },
+            onComplete: () => piece.destroy(),
+          });
+        }
+      }
+      sprite.destroy();
+    });
+  }
+
   /** A single twinkle on treasure. */
   sparkle(x: number, y: number, tint = 0xffffff): void {
     this.sparkEmitter.setParticleTint(tint);
