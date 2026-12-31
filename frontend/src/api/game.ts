@@ -1,4 +1,4 @@
-import type { BlastResult, BossActionResult, CompanionResult, FieldItem, HaulResult, GrabResult, LevelResult, PracticeRequest, RunState, UseActiveResult } from "../game/types";
+import type { BlastResult, BossActionResult, CompanionResult, FieldItem, FormState, HaulResult, GrabResult, LevelResult, PracticeRequest, RunState, UseActiveResult } from "../game/types";
 import { renameMentions } from "../i18n/content";
 import { requestJson } from "./client";
 
@@ -67,6 +67,11 @@ export class GameApi {
   /** A boss snake reached a rock on its path: it swallows it and may grow a stone (in `spawned`). Or a piece fell into the furnace, and more comes along the belt. */
   eat(runId: string, itemId: number, bossAt?: number): Promise<{ destroyed_ids: number[]; spawned: FieldItem[] }> {
     return this.ask(`/${runId}/eat`, post({ item_id: itemId, boss_at: bossAt }));
+  }
+
+  /** A boss fossil has only one group of bones left and turns into something else. `fallen`: what fell out of it, where it lies now. */
+  change(runId: string, bossAt?: number): Promise<{ form: FormState | null; fallen: FieldItem[] }> {
+    return this.ask(`/${runId}/change`, post({ boss_at: bossAt }));
   }
 
   /** On a furnace boss's belt, this piece rolled up to others like it: three or more burst (and gold pays). */

@@ -211,6 +211,8 @@ def _catch_up(run: RunState, content: GameContent) -> None:
     if run.crit_from_items > 0:  # from before every gem was counted: rubies, at 3% each
         run.gems["ruby"] = run.gems.get("ruby", 0) + max(1, round(run.crit_from_items / 0.03))
         run.crit_from_items = 0
+    if run.boss and run.boss.fossil and not run.boss.fossil.forms:  # from before he turned into anything
+        run.boss.fossil.forms = next(b.fossil.forms for b in content.bosses if b.id == run.boss.id)
     _recompute(run, content)
 
 
@@ -1251,6 +1253,16 @@ def boss_eats(run: RunState, rock_id: int, content: GameContent, boss_at: float 
     boss_engine.move_to(run, boss_at)
     eaten, grown = boss_engine.eat(run, rock_id, content)
     return BlastResult(destroyed=eaten, spawned=grown)
+
+
+def fossil_changes(run: RunState, content: GameContent, boss_at: float | None = None) -> list[FieldItem]:
+    """King Rex has only one group of bones left, falls apart and turns into something else. Returns what fell out of
+    him."""
+    _require_playing(run)
+    if run.boss is None or run.boss.fossil is None:
+        raise GameRuleError("There is no fossil on this level")
+    boss_engine.move_to(run, boss_at)
+    return fossil.change(run, content)
 
 
 def _belt_level(run: RunState, boss_at: float | None) -> None:

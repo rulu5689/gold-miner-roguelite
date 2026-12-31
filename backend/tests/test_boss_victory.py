@@ -16,6 +16,9 @@ def boss_run(level: int, exposed: bool = True):
     run.practice = False  # the level after it matters here
     if exposed:
         run.boss.expose_at = 99
+        if run.boss.fossil:  # King Rex: only his legs are left, so he's a frog now
+            run.items = [i for i in run.items if i.bone in (None, "skull", "belly", "leg1", "leg2")]
+            game_engine.fossil_changes(run, content)
         if run.boss.burglar:
             run.boss.burglar.sack = []
     return run

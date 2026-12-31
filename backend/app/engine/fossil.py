@@ -4,11 +4,14 @@ Every bone is a field item in one place (`FieldItem.bone`) on his skeleton, so h
 on it. A blast doesn't break his bones: it shakes a few loose, and they fall to the ground. What the hook reels
 in is gone for good, but loose bones he pulls back on when he rests near them (`rebuild`). Taking bones changes
 him: without his tail he can't sweep, without his jaw he can't bite, with one leg he limps, and without legs
-he sits down for good. The amber behind his ribs can be taken once most of them are off. With `expose_at`
-bones or fewer left on him he's falling apart, and a hook can take his skull.
+he sits down for good. The amber behind his ribs can be taken once most of them are off.
+
+His legs, his tail, and his ribs and arm are three groups of bones. Once only one group is left on him he falls apart
+and turns into something else (`change`): a frog out of his legs, a dragon out of his tail, a crab out of his ribs and
+arm (fossil_forms.py says how those move). From then on he calls nothing back, and a hook can take his skull.
 
 He walks a beat between two points; the frontend walks him, and says how far he has come (`boss_at`) whenever
-a rule depends on it. The roar, the sweep and the bite only touch the hook, so they happen in the frontend.
+a rule depends on it. The roar, the sweep, the bite and the pinch only touch the hook, so they happen in the frontend.
 """
 
 import math
@@ -16,9 +19,10 @@ import random
 
 from app.core.rng import make_rng
 from app.engine.boss_parts import TNT, BossActionResult, BossRuleError, new_items
+from app.engine.fossil_forms import along, make_path
 from app.engine.game_content import GameContent
 from app.engine.level_engine import FIELD_AREA, HOOK_X, into_reach, reachable
-from app.schemas.boss import BoneSlot, Boss, BossState, FossilState
+from app.schemas.boss import BoneSlot, Boss, BossState, FormState, FossilForm, FossilState
 from app.schemas.run import FieldItem, RunState
 
 #: Places on his skeleton that aren't armour: his skull, and what's inside his ribs.
@@ -26,6 +30,8 @@ SKULL, BELLY = "skull", "belly"
 #: Loose bones land this far below his hip (his feet), give or take the second number, and roll this far.
 GROUND, GROUND_JITTER = 215, 18
 ROLL = 70
+BESIDE = 215  # px between the last place he stops and the amber he dropped
+CORNER = 26  # it lies this much higher, clear of the icons in the corner of the screen
 #: Slack when checking that a bone is near enough to pull back on (px).
 REACH_SLACK = 60
 #: TNT lies this far apart, between these heights: beside his legs, tail and ribs as he walks by.
@@ -76,6 +82,8 @@ def move_to(run: RunState, travelled: float | None = None) -> None:
     state = run.boss.fossil
     state.travelled = max(state.travelled, travelled or 0)
     _close_up_tail(run)
+    if state.form:
+        return _place_form(run, state, state.form)
     x, facing = hip(state)
     y = state.hip_y + (0 if count(run, "leg") else state.sit_drop)
     run.boss.x, run.boss.y = x, y
@@ -84,6 +92,27 @@ def move_to(run: RunState, travelled: float | None = None) -> None:
         if item.bone is not None:
             dx, dy = spots[item.bone]
             item.x, item.y = x + facing * dx, y + dy
+
+
+def _place_form(run: RunState, state: FossilState, form: FormState) -> None:
+    """The same once he has changed: his skull is on its path, and what he has left goes with it."""
+    come = state.travelled - form.since
+    x, y, facing = along(form, come)
+    run.boss.x, run.boss.y = x, y
+    jaw = next((s for s in state.bones if s.part == "jaw"), None)
+    for item in run.items:
+        if item.bone == SKULL:
+            item.x, item.y = x, y
+        elif item.bone == BELLY:
+            item.x, item.y, _ = along(form, come + form.treasure_ahead)
+        elif item.bone in form.seats:
+            dx, dy = form.seats[item.bone]
+            if form.kind == "dragon":
+                item.x, item.y, _ = along(form, come - dx)
+            else:
+                item.x, item.y = x + facing * dx, y + dy
+        elif jaw and item.bone == jaw.id:
+            item.x, item.y = x + facing * (jaw.x - state.skull[0]), y + jaw.y - state.skull[1]
 
 
 def _close_up_tail(run: RunState) -> None:
@@ -108,8 +137,52 @@ def count(run: RunState, part: str) -> int:
     return sum(1 for i in run.items if i.bone in places)
 
 
+def groups_left(run: RunState) -> list[FossilForm]:
+    """What he could still turn into: one for every group of bones he has any of."""
+    return [form for form in run.boss.fossil.forms if any(count(run, part) for part in form.parts)]
+
+
 def falling_apart(run: RunState) -> bool:
-    return len(bones_on(run)) <= run.boss.expose_at
+    """Only one group is left: he can't hold himself together any more (and once he has changed, he never will)."""
+    state = run.boss.fossil
+    return state.form is not None or (len(groups_left(run)) <= 1 if state.forms else len(bones_on(run)) <= run.boss.expose_at)
+
+
+def skull_free(run: RunState) -> bool:
+    """A hook can take his skull: he has turned into something else."""
+    return run.boss.fossil.form is not None or (not run.boss.fossil.forms and falling_apart(run))
+
+
+def change(run: RunState, content: GameContent) -> list[FieldItem]:
+    """He falls apart, and turns into what the bones he has left are good for (a blast can take the last ones all at
+    once: then he's a frog without legs). Returns the amber if it fell to the ground, where the hook can have it."""
+    state = run.boss.fossil
+    if state.form or run.boss.defeated:
+        return []
+    if not state.forms or not falling_apart(run):
+        raise BossRuleError("He's still in one piece")
+    spec = (groups_left(run) or state.forms)[0]
+    rng = make_rng(run.seed, run.level, "form", spec.kind)
+    x, facing = hip(state)
+    path = make_path(spec, x + facing * state.skull[0], run.boss.y + state.skull[1], rng)
+    state.form = FormState(**spec.model_dump(), path=path, since=state.travelled, facing=facing)
+    amber = next((i for i in run.items if i.bone == BELLY), None)
+    fallen = [amber] if amber and not spec.treasure_ahead else []
+    for item in fallen:  # it rolls to the nearer end of his beat, where he isn't in front of it all the time
+        left, right = spec.between
+        item.bone = None
+        aside, ground = _on_the_ground(run, left - BESIDE if x < (left + right) / 2 else right + BESIDE, rng, item, 30)
+        item.x, item.y = aside, ground - CORNER
+    move_to(run)
+    return fallen
+
+
+def _on_the_ground(run: RunState, x: float, rng: random.Random, item: FieldItem | None = None, roll: float = ROLL) -> tuple[float, float]:
+    """A place to fall down to from around x, as far from what lies there as it can be."""
+    ground = run.boss.fossil.hip_y + GROUND + rng.uniform(-GROUND_JITTER, GROUND_JITTER)
+    spots = [into_reach(x + rng.uniform(-roll, roll), ground) for _ in range(8)]
+    lying = [i for i in run.items if i.bone is None and i is not item]
+    return max(spots, key=lambda s: min((math.hypot(s[0] - i.x, s[1] - i.y) for i in lying), default=0))
 
 
 def behind_ribs(run: RunState, item: FieldItem) -> bool:
@@ -135,11 +208,7 @@ def shake_loose(
     fallen = []
     for item in off:
         run.items.remove(item)
-        ground = state.hip_y + GROUND + rng.uniform(-GROUND_JITTER, GROUND_JITTER)
-        spots = [into_reach(item.x + rng.uniform(-ROLL, ROLL), ground) for _ in range(8)]
-        lying = [i for i in run.items if i.bone is None]
-        spot = max(spots, key=lambda s: min((math.hypot(s[0] - i.x, s[1] - i.y) for i in lying), default=0))
-        fallen += new_items(run, content, item.mineral_id, [spot], exact=True)
+        fallen += new_items(run, content, item.mineral_id, [_on_the_ground(run, item.x, rng)], exact=True)
     return off, fallen
 
 
@@ -181,20 +250,45 @@ def _put_on(run: RunState, content: GameContent, slot: BoneSlot) -> FieldItem:
 
 def act(run: RunState, boss: Boss, action: str, content: GameContent, rng: random.Random) -> BossActionResult:
     """What he does next, given what's left of him."""
-    if falling_apart(run):
-        return BossActionResult("none")  # he can barely stand
     state = run.boss.fossil
+    if state.form:
+        return _act_as(run, boss, state.form, content, rng)
+    if falling_apart(run):
+        return BossActionResult("none")
     if action == "sweep" and run.effects.rope_snap > 0 and count(run, "jaw"):
         action = "bite"  # a rubber rope looks far too tasty to swat away
     if action == "sweep" and count(run, "tail"):
         return BossActionResult("sweep")
     if action == "bite" and count(run, "jaw"):
         return BossActionResult("bite")
+    if action == "barrels" and (dropped := _more_barrels(run, content, rng)):
+        return BossActionResult("barrels", dropped)
+    return _stomp(run, boss, content, rng)
+
+
+def _act_as(run: RunState, boss: Boss, form: FormState, content: GameContent, rng: random.Random) -> BossActionResult:
+    """What he does once he has changed."""
+    action = form.actions[(run.boss.actions_done - 1) % len(form.actions)]
+    if action == "stomp" and run.effects.rope_snap > 0 and count(run, "jaw"):
+        action = "bite"  # that rubber rope again
+    if action == "pinch" and not count(run, "arm"):
+        action = "bite"
     if action == "barrels":
-        room = state.max_barrels - sum(1 for i in run.items if i.mineral_id == TNT)
-        dropped = _add_barrels(run, content, rng, min(room, state.more_barrels))
-        if dropped:
-            return BossActionResult("barrels", dropped)
+        dropped = _more_barrels(run, content, rng)
+        return BossActionResult("barrels" if dropped else "none", dropped)
+    if action == "bite" and not count(run, "jaw"):
+        return BossActionResult("none")
+    return _stomp(run, boss, content, rng) if action == "stomp" else BossActionResult(action)
+
+
+def _more_barrels(run: RunState, content: GameContent, rng: random.Random) -> list[FieldItem]:
+    state = run.boss.fossil
+    room = state.max_barrels - sum(1 for i in run.items if i.mineral_id == TNT)
+    return _add_barrels(run, content, rng, min(room, state.more_barrels))
+
+
+def _stomp(run: RunState, boss: Boss, content: GameContent, rng: random.Random) -> BossActionResult:
+    """The ground shakes, and rocks come down in the hook's way."""
     if not count(run, "leg"):
         return BossActionResult("none")  # nothing to stomp with
     spawned: list[FieldItem] = []

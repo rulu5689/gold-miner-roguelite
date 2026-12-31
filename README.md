@@ -155,7 +155,7 @@ After a bounce the hook snaps toward the nearest treasure ahead, so bank shots f
 |---|---|
 | Mole Companion | Fetches the nearest small nugget |
 | Mole Sapper | Every 8 s it digs out the most valuable treasure the hook can lift and pushes it 120 px straight toward the winch, past a rock if one is in the way. Once a treasure lies close (230 px), it goes on to the next. Not in boss fights |
-| Pebble the Golem | Walks the surface and stomps the rock nearest to it to pieces, leaving a small nugget |
+| Pebble the Golem | Walks the surface and stomps the rock nearest to it to pieces, leaving a small nugget (off King Rex only bones of a group you have started on) |
 | Golden Goose (trinket) | Lays a golden egg worth $200 for every 10 items you bring back |
 | Mimic Pup | Snaps up the rocks you bring back (see above) |
 | Magpie | When the hook comes back with nothing, it fetches the small nugget nearest to where you missed |
@@ -335,13 +335,22 @@ A goblin in a mask who lives in five burrows around the field and steals the gol
 
 A dinosaur skeleton who has been down there for 66 million years and still thinks he's king: weathered, patched up with iron, a few ribs and teeth short, with a tarnished crown and green fire in one eye. He paces up and down, stopping every few steps to sniff around.
 
-- **Pull off 9 of his 12 bones** (4 tail bones, 4 ribs, 2 legs, an arm, the jaw). You have to **tear them off**: the rope goes tight and he's dragged along until the bone gives. Heavy bones take longer, a stronger winch (Heavy Duty) or Turbo Reel is quicker. A bone you reel in is gone for good, and its money is yours.
-- **TNT shakes bones loose:** a barrel takes off up to four at once, Blasting Cap's little pop one. They lie on the ground, ready to reel in without any tearing. But whenever he stops, he calls the nearest loose one back (it glows green): **"Click! Back on."** So reel them in, blow them up, or use TNT as the last blow, when four bones at once are enough.
+- **Pull his bones off, and choose which ones to leave.** You have to **tear them off**: the rope goes tight and he's dragged along until the bone gives. Heavy bones take longer, a stronger winch (Heavy Duty) or Turbo Reel is quicker. A bone you reel in is gone for good, and its money is yours.
+- **He turns into what's left.** His bones are three groups: legs (2), tail (4), ribs and arm (5). Once two groups are gone he falls apart, and what's left of him gets up again as something else. From then on a hook can take his skull:
+
+  | You left | He is now | How he moves | What he does | Bones to pull first |
+  |---|---|---|---|---|
+  | His legs | A **frog** | Leaps a long way (a dotted arc shows where he'll land), then sits still for 1.6 s | Rocks come down when he lands; bites | 9 |
+  | His tail | A **dragon**, like in a dragon dance | Winds through the ground in waves, chasing his amber like a pearl. Hook the amber ($1,500) and he stops for 4 s to look for it; after that he keeps stopping | Bites, drops TNT | 7 |
+  | Ribs and arm | A **king crab** | Scuttles sideways in quick bursts, then rests for 1.5 s | His claw pinches your rope and holds it; drops TNT | 6 |
+
+  The bones he still has can go too: every one makes him slower, and without any he stays where he is. The line at the top left counts all three groups. His jaw belongs to none of them.
+- **TNT shakes bones loose:** a barrel takes off up to four at once, Blasting Cap's little pop one. They lie on the ground, ready to reel in without any tearing. But whenever he stops, he calls the nearest loose one back (it glows green): **"Click! Back on."** So reel them in, blow them up, or use TNT as the last blow. (Once he has changed he calls nothing back.)
 - **What he has lost, he can't use:** no tail, no sweep; no jaw, no bite; one leg and he limps; no legs and he sits down.
 - **He roars before he does anything** (every 4.5 seconds): then his **tail sweeps** and knocks back a hook on its way out, or he **stomps** and rocks fall into your lanes, or his **jaws stay open** for a moment and snap at any rope that comes near his head (he holds it for 1.4 seconds). In between, a new barrel drops in.
-- **The Warm Amber** in his belly is worth $1,500. You can get at it once three of his four ribs are off.
-- **Take his skull:** with 3 bones left he's falling apart (stars, golden glow). It pays $5,500 (before bonuses), any shortfall against the money target is forgiven, and he always drops his crown: the **Midas Crown**, which you can't get any other way.
-- **How hard it is:** the same bot as for the burglar wins 64% with the 10 picks Practice gives you, 98% with a full run's 19 picks (in about 50 s) and 12% with a plain hook. Bore Drill gets through him fastest (about 27 s). Not playtested yet.
+- **The Warm Amber** in his belly is worth $1,500. You can get at it once three of his four ribs are off. A frog and a crab drop it: it rolls to the side and lies there for you.
+- **Take his skull:** it pays $5,500 (before bonuses), any shortfall against the money target is forgiven, and he always drops his crown: the **Midas Crown**, which you can't get any other way.
+- **How hard it is:** with a build drafted on the way there, the bot wins 80% of 210 fights: 74% if it goes for the frog, 86% for the dragon, 81% for the crab. He changes after about 39 s; after that the crab takes longest to catch (about 10 s, the others 5). With the 10 picks Practice gives you it wins about half. Before he could change shape it won 96%. Not playtested yet.
 
 ### Level 25: Big Gus
 
@@ -365,7 +374,7 @@ The snake moves, and the backend judges blasts by position, so both sides have t
 
 The burglar works the same way with a simpler path: for every heist the backend (`backend/app/engine/burglar.py`) picks a route (burrow, nugget, burrow), the frontend runs him along it (`frontend/src/game/burglar.ts`), and `boss_at` is how far he has come. The backend checks that he's really at a nugget before he may take it, and that he's out of his burrow when he's hit.
 
-King Rex walks between two points, a few steps at a time (`frontend/src/game/fossil.ts`), and `boss_at` is how far he has walked. Where each bone sits on him is in `bosses.json`; the backend (`backend/app/engine/fossil.py`) keeps the bones there so blasts hit the right ones, and the frontend moves the same bones as a puppet. Tearing, sweeping and biting only cost time, so the frontend does them on its own.
+King Rex walks between two points, a few steps at a time (`frontend/src/game/fossil.ts`), and `boss_at` is how far he has walked. Where each bone sits on him is in `bosses.json`; the backend (`backend/app/engine/fossil.py`) keeps the bones there so blasts hit the right ones, and the frontend moves the same bones as a puppet. Tearing, sweeping, biting and pinching only cost time, so the frontend does them on its own. When only one group of bones is left the frontend asks for the change (`/change`), and the backend answers with the form: its numbers are in `bosses.json` (`forms`), its path comes from the run seed (`backend/app/engine/fossil_forms.py`). From then on `boss_at` minus the form's `since` is how far he has come along that path, and both sides work out his place from it in the same way (`frontend/src/game/fossilForms.ts`; one table of positions is tested on both sides). The poses are in `frontend/src/components/rexForms.ts`.
 
 Big Gus's belt runs in the frontend (`frontend/src/game/belt.ts`); `boss_at` is how far it has come. The backend (`backend/app/engine/belt.py`) knows which pieces are on it and in what order. The frontend says which pieces touch (`/burst`) and which one has reached the fire (`/eat`), and the backend checks both and decides what's gone and what's new. Pieces behind a gap take a moment to roll up on screen; for the backend they already have.
 
@@ -386,10 +395,11 @@ It agrees with the playtests so far (40 fights each, typical build, unless noted
 | Burglar, first version | 17 | moving bosses are "much harder to aim" at |
 | Burglar, second version (bigger) | 46 of 60 | "make it slightly harder" |
 | Burglar now | 41 of 60 | |
-| King Rex | 23 of 36 (Practice's 10 picks), 39 of 40 (19 picks) | |
+| King Rex, before he could change shape | 23 of 36 (Practice's 10 picks), 39 of 40 (19 picks) | "easier to defeat than all the other bosses" |
+| King Rex now | 42 of 90 (10 picks), 168 of 210 (drafted build) | |
 | Big Gus | 216 of 290 (10 picks), 50 of 60 (19 picks) | |
 
-**Rock items** help against every boss made of rock, without turning one into a pushover. Wins with a build that finds the fight hard (30-36 fights each, ±8 points of luck), without → with: Sandstone 64% → 83% at the golem, 61% → 67% at the snake, 30% → 43% at King Rex; Pebble the Golem 64% → 75%, 61% → 64% and 30% → 57%.
+**Rock items** help against every boss made of rock, without turning one into a pushover. Wins with a build that finds the fight hard (30-36 fights each, ±8 points of luck), without → with: Sandstone 64% → 83% at the golem, 61% → 67% at the snake; Pebble the Golem 64% → 75% and 61% → 64%. At King Rex (80 fights each, half with 10 picks, half drafted): Sandstone 64% → 70%, Pebble 64% → 84%. You decide what he turns into, so off him Pebble only breaks bones of a group you have started on.
 
 ### Items made for one boss
 
@@ -403,8 +413,8 @@ Some items that earn little are exactly right against one boss. None of them add
 | Rock Snake | Snake Charmer | Every 15 seconds the charm confuses it: it stops for 4 seconds with a question mark over its head, and doesn't attack | 57% → 62% |
 | Nugget Burglar | Loose Change (trinket) | Every third time he comes out you toss him some coins near the winch, and he takes his time over them | 55% → 76% |
 | Nugget Burglar | Lead Line | Also shows where he'll be when the hook gets there | 58% → 73% |
-| King Rex | Rubber Band (trinket) | He'd rather bite your rope than swat it, and from further away; it snaps back, and while he's dazed (3 s) a bone you pull off takes the next one with it | 51% → 75% |
-| King Rex | Mimic Pup | Digs up the bones that TNT shook off him and runs away with them before he can call them back | 57% → 70% |
+| King Rex | Rubber Band (trinket) | He'd rather bite your rope than swat it, and from further away; it snaps back, and while he's dazed (3 s) a bone you pull off takes the next one with it | 64% → 74% |
+| King Rex | Mimic Pup | Digs up the bones that TNT shook off him and runs away with them before he can call them back | 64% → 71% |
 | Big Gus | Handbrake | Stops his belt too, so hard that the front two pieces fly off and land on his head; it stands still until your hook is home | 77% → 92% |
 | Big Gus | Dynamite Belt (trinket) | A few sticks end up on the belt: every burst takes two more pieces along on either side | 77% → 92% |
 
@@ -767,6 +777,7 @@ Endpoints (full list at `/docs`):
 | `POST /game/runs/{id}/explode` | Hook touched barrel `{"item_id"}`; returns destroyed rock ids (and Demolitionist nuggets) |
 | `POST /game/runs/{id}/boss` | The boss's next attack; returns what it did and the items it spawned |
 | `POST /game/runs/{id}/eat` | A boss snake reached a rock on its path, King Rex calls a loose bone back, or a piece on Big Gus's belt reached the fire `{"item_id", "boss_at"}`; returns what's gone and what there is now instead (a stone, a bone, new pieces), if anything |
+| `POST /game/runs/{id}/change` | King Rex has only one group of bones left `{"boss_at"}`: returns the `form` he turns into (frog, dragon or crab, with its path) and what `fallen` out of him (the amber) |
 | `POST /game/runs/{id}/burst` | Three or more alike touch on Big Gus's belt `{"item_id", "boss_at"}` (one of them); returns the pieces that are gone and what the gold among them paid |
 | `POST /game/runs/{id}/unload` | Lightning pulled pieces off Big Gus's belt `{"item_ids", "boss_at"}`: the row closes up now, they pay when they arrive |
 | `POST /game/runs/{id}/steal` | A burglar boss stuffed a nugget into his sack `{"item_id", "boss_at"}`; returns the nugget if he got it, and what's in his sack |

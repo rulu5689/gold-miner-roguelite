@@ -1,6 +1,7 @@
 import { t } from "../i18n";
 import { isOn } from "./fossil";
-import type { BossState, FieldItem, PlateLayer } from "./types";
+import { clearing } from "./fossilForms";
+import type { BossState, FieldItem, FossilForm, FossilState, PlateLayer } from "./types";
 
 type Piece = Pick<FieldItem, "x" | "y" | "weight" | "behind" | "bone">;
 
@@ -53,7 +54,7 @@ export function stripProgress(boss: BossState, left: number): { stripped: number
     const toStrip = boss.burglar.sack_max - boss.expose_at;
     return { stripped: Math.min(toStrip, Math.max(0, boss.burglar.sack_max - left)), toStrip };
   }
-  const plates = boss.belt ? boss.belt.pieces : boss.fossil ? boss.fossil.bones.length : boss.snake ? boss.layers.reduce((sum, layer) => sum + layer.plates, 0) : innerLayer(boss).plates;
+  const plates = boss.belt ? boss.belt.pieces : boss.snake ? boss.layers.reduce((sum, layer) => sum + layer.plates, 0) : innerLayer(boss).plates;
   const toStrip = plates - boss.expose_at;
   return { stripped: Math.min(toStrip, Math.max(0, plates - left)), toStrip };
 }
@@ -99,9 +100,9 @@ const BURGLAR_WORDS: BossWords = {
 
 const FOSSIL_WORDS: BossWords = {
   armored: t("Won't budge! Bones first"),
-  strip: t("Pull his bones off"),
-  exposed: t("He's falling apart! Take his skull!"),
-  take: t("He's falling apart: take his skull!"),
+  strip: t("Clear two"),
+  exposed: t("Take his skull!"),
+  take: t("Take his skull!"),
   regrow: t("Click! Back on"),
 };
 
@@ -112,6 +113,22 @@ const FURNACE_WORDS: BossWords = {
   take: t("His fire is out: grab the core!"),
   regrow: t("Munch! More is coming"),
 };
+
+/** King Rex has turned into something else, and now a hook can take his skull. */
+const FORM_WORDS: Record<FossilForm["kind"], Pick<BossWords, "exposed" | "take">> = {
+  frog: { exposed: t("He's a frog now! Take his skull!"), take: t("Take his skull while he sits!") },
+  dragon: { exposed: t("He's a dragon now! Take his skull!"), take: t("Take his skull, or his amber!") },
+  crab: { exposed: t("He's a king crab now! Take his skull!"), take: t("Mind the claw, take his skull!") },
+};
+
+export const formWords = (kind: FossilForm["kind"]): Pick<BossWords, "exposed" | "take"> => FORM_WORDS[kind];
+
+/** King Rex: how many bones each of the groups still has. All but one of them have to go. */
+export function boneGoal(fossil: FossilState, items: readonly Pick<FieldItem, "bone">[]): { text: string; share: number } {
+  const { left, share } = clearing(fossil, items);
+  const of = (kind: FossilForm["kind"]) => left.find(({ form }) => form.kind === kind)?.bones || "✓";
+  return { text: `${FOSSIL_WORDS.strip}:  ${t("legs {legs} · tail {tail} · ribs {ribs}", { legs: of("frog"), tail: of("dragon"), ribs: of("crab") })}`, share };
+}
 
 export const bossWords = (boss: BossState): BossWords =>
   boss.belt ? FURNACE_WORDS : boss.fossil ? FOSSIL_WORDS : boss.burglar ? BURGLAR_WORDS : boss.snake ? SNAKE_WORDS : GOLEM_WORDS;

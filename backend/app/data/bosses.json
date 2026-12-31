@@ -93,11 +93,11 @@
     {
       "id": "king_rex",
       "name": "King Rex",
-      "blurb": "Pull off bones before he puts them back, then take his skull.",
+      "blurb": "The bones you leave on him decide what he turns into. Then take his skull.",
       "status": "live",
       "levels": [20],
       "heart": "rex_skull",
-      "expose_at": 3,
+      "expose_at": 0,
       "fossil": {
         "speed": 70,
         "limp_mult": 0.55,
@@ -121,6 +121,29 @@
           {"id": "arm", "part": "arm", "bone": "rex_arm", "x": 211, "y": 53},
           {"id": "jaw", "part": "jaw", "bone": "rex_jaw", "x": 376, "y": -123, "turn": 0.3}
         ],
+        "forms": [
+          {
+            "kind": "frog", "parts": ["leg"],
+            "seats": {"leg1": [-110, 100], "leg2": [-130, 88]},
+            "speed": 520, "slowest": 0.6, "rest_seconds": 1.6,
+            "height": 800, "between": [330, 1540], "hop": [340, 600], "leap": 0.5,
+            "actions": ["stomp", "bite"]
+          },
+          {
+            "kind": "dragon", "parts": ["tail"],
+            "seats": {"tail1": [163, 0], "tail2": [281, 0], "tail3": [387, 0], "tail4": [478, 0]},
+            "speed": 220, "slowest": 0.5, "rest_seconds": 1.3, "stride": 420,
+            "treasure_ahead": 300, "lost_seconds": 4,
+            "actions": ["bite", "barrels"]
+          },
+          {
+            "kind": "crab", "parts": ["rib", "arm"],
+            "seats": {"rib1": [-150, 84], "rib2": [-84, 118], "rib3": [52, 124], "rib4": [112, 100], "arm": [188, 8]},
+            "speed": 400, "slowest": 0.5, "rest_seconds": 1.5,
+            "height": 850, "between": [330, 1540], "hop": [170, 430],
+            "actions": ["pinch", "barrels"], "pinch_reach": 130
+          }
+        ],
         "skull": [382, -234],
         "treasure": "rex_amber",
         "treasure_at": [121.6, 22.8],
@@ -132,7 +155,7 @@
         "max_barrels": 4,
         "warning_seconds": 0.9,
         "sweep_reach": 190,
-        "tear_seconds": 0.55,
+        "tear_seconds": 0.3,
         "bite_reach": 130,
         "bite_patience": 2.4,
         "bite_seconds": 1.4
@@ -143,7 +166,7 @@
       "action_every": 4.5,
       "actions": ["sweep", "barrels", "bite", "stomp"],
       "throw_rocks": ["rock_small", "rock_large"],
-      "notes": "12 bones, 9 have to go. What the hook reels in is gone for good; what a blast shakes off (one bone per blast_per_bone px of its radius) he pulls back on, one per rest. A bone he wears has to be torn off first (tear_seconds x weight / the hook's strength), which is what makes TNT and a strong winch worth it: without it he fell in 36 s every time. Bot that aims like a person (README, How hard is a boss?), 36-40 fights each: Practice's build (10 picks) wins 64%, a full run's 19 picks 98% (about 50 s), a plain hook 12%. Bore Drill needs about 27 s, Blasting Cap 48 s (16 s when its pop still shook off as many bones as a barrel). Next knobs: tear_seconds (0.75) with speed 80 and action_every 4 gives 78% with 19 picks."
+      "notes": "Bones in three groups: legs 2, tail 4, ribs and arm 5 (the jaw counts for nothing). Two groups gone and he turns into the third (forms). What the hook reels in is gone for good; what a blast shakes off (one bone per blast_per_bone px of its radius) he pulls back on, one per rest, until he has changed. A bone he wears has to be torn off first (tear_seconds x weight / the hook's strength). Bot that aims like a person (README, How hard is a boss?), drafted builds, 210 fights: 80% (frog 74%, dragon 86%, crab 81%), changed after 39 s; Practice's 10 picks 47%. Before the forms (9 of 12 bones, tear_seconds 0.55, skull free with 3 left) it won 96%. He sets off half a second after he has changed (fossilForms.ts FIRST_REST): with a full rest first, the bot's first throw took the skull. A full swing takes 2.6 s, so a rest of about 1.5 s gives one shot if you're ready. Knobs: rest_seconds, speed, hop, tear_seconds."
     },
     {
       "id": "big_gus",

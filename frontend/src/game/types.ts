@@ -401,8 +401,40 @@ export interface BoneSlot {
   scale: number;
 }
 
+/** What a boss fossil turns into once only these parts are left on it (backend schemas/boss.py FossilForm). */
+export interface FossilForm {
+  kind: "frog" | "dragon" | "crab";
+  parts: BoneSlot["part"][];
+  /** Where each of its bones sits, from its skull while it faces right (px); a dragon's: this far behind it along its path. */
+  seats: Record<string, [number, number]>;
+  speed: number;
+  /** With its last bone it still has this share of its speed. */
+  slowest: number;
+  rest_seconds: number;
+  /** Frog and crab: the height of its skull at a stop. */
+  height: number;
+  /** Frog: how high it leaps, as a share of the distance. */
+  leap: number;
+  /** Dragon: its amber flies this far ahead of it; without that it's lost for a while, and stops every `stride` px. */
+  treasure_ahead: number;
+  lost_seconds: number;
+  stride: number;
+  pinch_reach: number;
+}
+
+/** ...and the way it goes: a closed loop of points. See game/fossilForms.ts. */
+export interface FormState extends FossilForm {
+  path: [number, number][];
+  /** How far the fossil had travelled when it changed, and which way it faced (1 = right). */
+  since: number;
+  facing: 1 | -1;
+}
+
 /** A boss fossil (backend schemas/boss.py FossilState): a skeleton that walks up and down. See game/fossil.ts. */
 export interface FossilState {
+  /** What it can turn into, and what it has turned into. */
+  forms: FossilForm[];
+  form: FormState | null;
   speed: number;
   limp_mult: number;
   stride: number;
@@ -472,7 +504,7 @@ export interface BossInfo {
 }
 
 export interface BossActionResult {
-  action: "throw" | "slam" | "regrow" | "barrels" | "rocks" | "dash" | "heist" | "stomp" | "sweep" | "bite" | "pinned" | "helpless" | "lever" | "none";
+  action: "throw" | "slam" | "regrow" | "barrels" | "rocks" | "dash" | "heist" | "stomp" | "sweep" | "bite" | "pinch" | "pinned" | "helpless" | "lever" | "none";
   spawned: FieldItem[];
   burglar: BurglarState | null;
   arms_out: [number, number];

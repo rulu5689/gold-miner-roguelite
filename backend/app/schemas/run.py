@@ -2,7 +2,7 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field
 
-from app.schemas.boss import BossState, BurglarState
+from app.schemas.boss import BossState, BurglarState, FormState
 from app.schemas.gem import RunGems
 from app.schemas.market import Market
 from app.schemas.trinket import Trinket
@@ -358,13 +358,22 @@ class BossActionResponse(BaseModel):
     #: "throw" (rocks hurled into the field), "slam" (nuggets shaken loose), "regrow" (plates grow
     #: back), "barrels" (a snake's TNT is topped up), "rocks" (food drops on its path), "dash" (it speeds up),
     #: "heist" (a burglar sets out on the route in `burglar`), "stomp" (a fossil shakes rocks loose), "sweep",
-    #: "bite" (its tail and its jaws: the frontend does the rest), "pinned" (Snake Boots stopped the dash),
+    #: "bite", "pinch" (its tail, its jaws and its claw: the frontend does the rest), "pinned" (Snake Boots stopped the dash),
     #: "lever" (a furnace's belt hurries), "helpless" (a golem that needs an arm it can't lift) or "none" (defeated, or out of attacks).
     action: str
     spawned: list[FieldItem] = Field(default_factory=list)
     burglar: BurglarState | None = None
     #: Golem: how many attacks its left and right arm still sit out.
     arms_out: tuple[int, int] = (0, 0)
+
+
+class ChangeResponse(BaseModel):
+    """A boss fossil turned into something else."""
+
+    #: None: it's beaten, or a fight from before it could.
+    form: FormState | None
+    #: What fell out of it (its treasure), where it lies now.
+    fallen: list[FieldItem] = Field(default_factory=list)
 
 
 class ChooseUpgradeRequest(BaseModel):

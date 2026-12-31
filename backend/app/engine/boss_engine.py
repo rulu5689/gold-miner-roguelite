@@ -237,7 +237,7 @@ def heart_exposed(run: RunState) -> bool:
     if run.boss.burglar:
         return burglar.tired(run)
     if run.boss.fossil:
-        return fossil.falling_apart(run)
+        return fossil.skull_free(run)
     if run.boss.belt:
         return belt.starved(run)
     left = stones_left(run) if run.boss.snake else plates_left(run, run.boss.inner)

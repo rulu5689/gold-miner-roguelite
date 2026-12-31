@@ -7,6 +7,7 @@ from app.engine.game_engine import GameRuleError
 from app.schemas.run import (
     BossActionRequest,
     BossActionResponse,
+    ChangeResponse,
     ChooseUpgradeRequest,
     CollectRequest,
     CollectResponse,
@@ -107,6 +108,12 @@ def eat(run_id: str, body: ItemRequest) -> ExplodeResponse:
     pulls loose bone `item_id` back on (the bone in its place is in `spawned`), or piece `item_id` on a belt reached
     the furnace (more pieces for the belt are in `spawned`)."""
     return _handle(game_service.eat, run_id, body.item_id, body.boss_at)
+
+
+@router.post("/runs/{run_id}/change", response_model=ChangeResponse)
+def change(run_id: str, body: BossActionRequest | None = None) -> ChangeResponse:
+    """A boss fossil has only one group of bones left: it turns into what they're good for."""
+    return _handle(game_service.change, run_id, body.boss_at if body else None)
 
 
 @router.post("/runs/{run_id}/burst", response_model=ExplodeResponse)

@@ -31,11 +31,11 @@ TRIES = 40
 def make_path(rng: random.Random) -> tuple[list[Point], float]:
     """A winding loop through the field, going either way round. Returns its points and their spacing."""
     for _ in range(TRIES):
-        path, step = _smooth_loop(_waypoints(rng, 1))
+        path, step = smooth_loop(_waypoints(rng, 1))
         if _fits(path, step):
             break
     else:
-        path, step = _smooth_loop(_waypoints(rng, 0))  # nothing strayed: always fits
+        path, step = smooth_loop(_waypoints(rng, 0))  # nothing strayed: always fits
     if rng.random() < 0.5:
         path.reverse()
     turn = rng.randrange(len(path))  # start anywhere on it
@@ -82,7 +82,7 @@ def _waypoints(rng: random.Random, stray: float) -> list[Point]:
     return [near(-ENDS_X, middle), *weave(UPPER, 1), near(ENDS_X, middle), *reversed(weave(LOWER, -1))]
 
 
-def _smooth_loop(corners: list[Point]) -> tuple[list[Point], float]:
+def smooth_loop(corners: list[Point]) -> tuple[list[Point], float]:
     """A smooth closed curve through the corners (Catmull-Rom), resampled at an even spacing."""
     n, per = len(corners), 60
     dense: list[Point] = []

@@ -269,6 +269,32 @@ class Sound {
     this.tone(191, 0.7, { type: "sawtooth", gain: 0.08, to: 84, attack: 0.05, filter: 900 });
   }
 
+  /** King Rex as a frog: a croak that was a roar once. */
+  croak(): void {
+    for (const [at, hz] of [[0, 118], [0.2, 156]]) {
+      for (let k = 0; k < 6; k++) this.tone(hz + k * 5, 0.045, { type: "sawtooth", gain: 0.17, to: hz * 0.8, at: at + k * 0.024, attack: 0.002, filter: 1050 });
+    }
+  }
+
+  /** ...as a crab: his claw clacks. */
+  clack(times = 2): void {
+    for (let k = 0; k < times; k++) {
+      this.noise(0.04, { type: "bandpass", freq: 2300, q: 2.2, gain: 0.3, attack: 0.001, at: k * 0.13 });
+      this.tone(980, 0.05, { type: "triangle", gain: 0.14, to: 520, at: k * 0.13, attack: 0.001 });
+    }
+  }
+
+  /** ...and as a dragon: a gong, and the drums of a dragon dance. */
+  gong(): void {
+    for (const [hz, gain] of [[146, 0.16], [221, 0.08], [369, 0.05], [553, 0.025]]) this.tone(hz, 1.7, { gain, to: hz * 0.985, attack: 0.012 });
+    [0.12, 0.3, 0.48, 0.57, 0.66].forEach((at, i) => this.tone(i === 4 ? 128 : 96, 0.16, { type: "triangle", gain: 0.24, to: 52, at, attack: 0.002 }));
+  }
+
+  /** ...its claws scratch along the ground. */
+  scuttle(): void {
+    for (let k = 0; k < 6; k++) this.noise(0.028, { type: "bandpass", freq: 1500 + Math.random() * 1200, q: 2, gain: 0.09, attack: 0.001, at: k * 0.075 });
+  }
+
   /** A bone is about to tear off: the rope creaks for this long. */
   creak(seconds: number): void {
     for (let at = 0; at < seconds; at += 0.09) this.tone(90 + 90 * (at / seconds) + Math.random() * 20, 0.08, { type: "sawtooth", gain: 0.06, to: 150, at, filter: 900 });

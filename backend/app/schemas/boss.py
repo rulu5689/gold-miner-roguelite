@@ -86,6 +86,43 @@ class BoneSlot(BaseModel):
     scale: float = Field(default=1, gt=0)
 
 
+class FossilForm(BaseModel):
+    """What a fossil turns into once only these parts of it are left: its skull and those bones make a new creature,
+    and from then on a hook can take the skull. (Its jaw stays with the skull, and counts for nothing.)
+
+    - "frog" leaps from spot to spot and sits still in between.
+    - "crab" scuttles along the ground in short bursts, without turning around.
+    - "dragon" winds through the field, its tail following its skull.
+    """
+
+    kind: Literal["frog", "dragon", "crab"]
+    parts: list[Literal["tail", "rib", "leg", "arm"]] = Field(min_length=1)
+    #: Where each of its bones sits (BoneSlot.id): from its skull while it faces right (world px). A dragon's follow
+    #: its skull along its path: this far behind it, and the second number means nothing.
+    seats: dict[str, tuple[float, float]] = Field(min_length=1)
+    #: World px per second (a leap: measured along the ground). It gets slower with every bone it still loses, down to
+    #: `slowest` times that with its last one; without any it stays where it is.
+    speed: float = Field(gt=0)
+    slowest: float = Field(gt=0, le=1)
+    #: How long it stays at every stop (seconds).
+    rest_seconds: float = Field(gt=0)
+    #: Frog and crab: its skull stops at this height, between these (world px), this far apart.
+    height: float = 0
+    between: tuple[float, float] = (0, 0)
+    hop: tuple[float, float] = (0, 0)
+    #: Frog: how high it leaps, as a share of the distance.
+    leap: float = Field(default=0, ge=0, le=1)
+    #: Dragon: it chases its treasure, this far ahead of it, and doesn't stop. When a hook takes that away it's lost
+    #: for `lost_seconds`, and then stops to look for it every `stride` px. (The others drop their treasure.)
+    treasure_ahead: float = Field(default=0, ge=0)
+    lost_seconds: float = Field(default=0, ge=0)
+    stride: float = Field(default=0, ge=0)
+    #: What it does, in turn, instead of the boss's `actions`. "pinch": its arm stays open like jaws do for a bite, and
+    #: gets hold of a rope this near.
+    actions: list[Literal["stomp", "bite", "pinch", "barrels"]] = Field(min_length=1)
+    pinch_reach: float = Field(default=0, ge=0)
+
+
 class FossilSpec(BaseModel):
     """What makes a boss a fossil: a skeleton that walks up and down the field. Its armour is its own bones;
     what a blast shakes off it puts back on, what the hook reels in is gone for good."""
@@ -103,6 +140,9 @@ class FossilSpec(BaseModel):
     sit_drop: float = Field(ge=0)
     #: Its bones. Tail bones are listed from the hip out: when one goes the rest close up.
     bones: list[BoneSlot] = Field(min_length=1)
+    #: What it can turn into. Its bones come in as many groups, and once only one of them is left it changes. (Empty: a
+    #: fight saved before there were any; there it falls apart with `expose_at` bones left.)
+    forms: list[FossilForm] = Field(default_factory=list)
     #: Where its skull (the heart) sits.
     skull: tuple[float, float]
     #: Something valuable inside its ribs (a mineral id): can be taken once this many ribs or fewer are on.
@@ -193,7 +233,7 @@ class Boss(BaseModel):
     #: The armour, outermost layer first. Outer layers are cover: the hook has to get past them.
     layers: list[PlateLayer] = Field(default_factory=list)
     #: The heart can be lifted once this many plates or fewer are left (rings: on the innermost layer;
-    #: snakes: on the whole body; burglars: nuggets in the sack; fossils: bones on the skeleton; belts: pieces on it).
+    #: snakes: on the whole body; burglars: nuggets in the sack; belts: pieces on it). Fossils have `forms` instead.
     expose_at: int = Field(ge=0)
     snake: SnakeSpec | None = None
     burglar: BurglarSpec | None = None
@@ -236,10 +276,9 @@ class Boss(BaseModel):
             ids = [slot.id for slot in self.fossil.bones]
             if len(set(ids)) < len(ids):
                 raise ValueError("every bone needs its own place")
-            if self.expose_at >= len(ids):
-                raise ValueError("expose_at must be below the number of bones")
             if self.fossil.left >= self.fossil.right:
                 raise ValueError("a fossil needs room to walk")
+            self._check_forms(self.fossil)
             return self
         if self.belt:
             if self.snake or self.layers:
@@ -283,6 +322,20 @@ class Boss(BaseModel):
         return self
 
 
+    @staticmethod
+    def _check_forms(fossil: FossilSpec) -> None:
+        if len(fossil.forms) < 2:
+            raise ValueError("a fossil needs something to turn into, whatever you pull off it")
+        parts = [part for form in fossil.forms for part in form.parts]
+        if len(set(parts)) < len(parts) or {slot.part for slot in fossil.bones} - {"jaw"} != set(parts):
+            raise ValueError("every part of a fossil belongs to one of its forms")
+        for form in fossil.forms:
+            if set(form.seats) != {slot.id for slot in fossil.bones if slot.part in form.parts}:
+                raise ValueError(f"a {form.kind} needs a seat for each of its bones")
+            if form.kind != "dragon" and not 0 < form.hop[0] <= form.hop[1] <= (form.between[1] - form.between[0]) / 2:
+                raise ValueError(f"a {form.kind} needs room to move")
+
+
 class BossFile(BaseModel):
     notes: str = ""
     bosses: list[Boss]
@@ -321,14 +374,27 @@ class BurglarState(BurglarSpec):
     linger: float = 1
 
 
+class FormState(FossilForm):
+    """What a fossil has turned into, and the way it goes. Where it is follows from one number: how far the fossil has
+    travelled `since` it changed."""
+
+    #: Closed loop: from every point to the next, and from the last one to the first. A frog and a crab stop at each
+    #: of them, a dragon's are close together. The first one is where it changed.
+    path: list[tuple[float, float]] = Field(min_length=2)
+    since: float
+    #: Which way it faced when it changed (1 = right). A crab goes on facing that way.
+    facing: Literal[1, -1]
+
+
 class FossilState(FossilSpec):
     """A fossil on the current level. It walks up and down between `left` and `right`: where it is and which
-    way it faces follow from one number, `travelled`."""
+    way it faces follow from one number, `travelled`. Once it has changed, `form` says where it is."""
 
     #: Where on its beat it started: up to right - left it's walking right, after that back left.
     start: float
     #: How far it has walked (px). The frontend walks it and says so whenever a rule needs it.
     travelled: float = 0
+    form: FormState | None = None
 
 
 class BeltState(BeltSpec):

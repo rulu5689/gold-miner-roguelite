@@ -7,6 +7,7 @@ from app.engine import game_engine
 from app.schemas.boss import BurglarState
 from app.schemas.run import (
     BossActionResponse,
+    ChangeResponse,
     CollectedItem,
     CollectResponse,
     CompanionRequest,
@@ -178,6 +179,13 @@ def eat(run_id: str, item_id: int, boss_at: float | None = None) -> ExplodeRespo
     meal = game_engine.boss_eats(run, item_id, game_content(), boss_at)
     store.save(run)
     return ExplodeResponse(destroyed_ids=meal.destroyed, spawned=meal.spawned)
+
+
+def change(run_id: str, boss_at: float | None = None) -> ChangeResponse:
+    run = store.get(run_id)
+    fallen = game_engine.fossil_changes(run, game_content(), boss_at)
+    store.save(run)
+    return ChangeResponse(form=run.boss.fossil.form, fallen=fallen)
 
 
 def burst(run_id: str, item_id: int, boss_at: float | None = None) -> ExplodeResponse:

@@ -46,8 +46,6 @@ export class Prowl {
   travelled: number;
   /** Legs it still has: one makes it limp, none and it stays where it is. */
   legs = 2;
-  /** Too few bones left: it can only stand there and wobble. */
-  fallingApart = false;
   private steps: number;
   private rest = 0;
   /** Seconds it's busy with something else: roaring, sweeping, biting. */
@@ -64,7 +62,7 @@ export class Prowl {
 
   /** Current speed, px/s. */
   get speed(): number {
-    if (this.legs === 0 || this.fallingApart || this.busy > 0 || this.rest > 0) return 0;
+    if (this.legs === 0 || this.busy > 0 || this.rest > 0) return 0;
     return this.state.speed * (this.legs === 1 ? this.state.limp_mult : 1);
   }
 

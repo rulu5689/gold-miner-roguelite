@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bossWords, guardsHeart, isPlate, isSolid, stripProgress } from "../src/game/boss";
+import { bossWords, guardsHeart, isPlate, isSolid } from "../src/game/boss";
 import { closeUpTail, countOn, hasRoomFor, isLooseBone, isOn, isTucked, Prowl } from "../src/game/fossil";
 import { nearestOn, pulledAside } from "../src/game/rope";
 import type { BoneSlot, BossState, FossilState } from "../src/game/types";
@@ -16,6 +16,8 @@ const state = (over: Partial<FossilState> = {}): FossilState => ({
   right: 700,
   hip_y: 700,
   sit_drop: 100,
+  forms: [],
+  form: null,
   bones: [slot("tail1", "tail", "tail_bone"), slot("tail2", "tail", "tail_bone"), slot("tail3", "tail", "tail_bone"), slot("rib1", "rib", "rib"), slot("rib2", "rib", "rib"), slot("leg1", "leg", "leg"), slot("jaw", "jaw", "jaw")],
   skull: [0, 0],
   treasure: "amber",
@@ -71,17 +73,13 @@ describe("how King Rex walks", () => {
     expect(back.position).toEqual({ x: 500, facing: -1 });
   });
 
-  it("limps on one leg, sits without legs, and only wobbles once it falls apart", () => {
+  it("limps on one leg and sits without legs", () => {
     const prowl = new Prowl(state({ stride: 10000 }));
     prowl.legs = 1;
     walk(prowl, 1);
     expect(prowl.travelled).toBeCloseTo(30, 0);
     prowl.legs = 0;
     expect(walk(prowl, 2.5)).toBeGreaterThanOrEqual(2); // it can still look for its bones
-    expect(prowl.travelled).toBeCloseTo(30, 0);
-    prowl.legs = 2;
-    prowl.fallingApart = true;
-    walk(prowl, 3);
     expect(prowl.travelled).toBeCloseTo(30, 0);
   });
 
@@ -107,9 +105,7 @@ describe("King Rex's bones", () => {
     expect(isLooseBone(state(), loose)).toBe(true);
     expect(isLooseBone(state(), rib)).toBe(false);
     expect(isSolid("rock", rib, boss(), true)).toBe(false); // Phase Hook can catch them
-    expect(stripProgress(boss(), 7)).toEqual({ stripped: 0, toStrip: 5 });
-    expect(stripProgress(boss(), 2)).toEqual({ stripped: 5, toStrip: 5 });
-    expect(bossWords(boss()).strip).toContain("bones");
+    expect(bossWords(boss()).armored).toContain("Bones");
   });
 
   it("hide the amber until enough ribs are off", () => {

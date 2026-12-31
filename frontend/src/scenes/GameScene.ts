@@ -58,12 +58,13 @@ import type { BossBody } from "../components/bossBody";
 import { Conveyor } from "../components/conveyor";
 import { Goblin } from "../components/goblin";
 import { Golem } from "../components/golem";
-import { KingRex, type RexAttack } from "../components/kingRex";
+import { KingRex, type RexAttack, type RexStep } from "../components/kingRex";
 import { RockSnake } from "../components/rockSnake";
-import { bossRadius, bossWords, guardsHeart, innerLayer, isFood, isPlate, isSolid, neighbour, stripGoal, stripProgress } from "../game/boss";
+import { boneGoal, bossRadius, bossWords, formWords, guardsHeart, innerLayer, isFood, isPlate, isSolid, neighbour, stripGoal, stripProgress } from "../game/boss";
 import { Belt, inRow, wouldBurst } from "../game/belt";
 import { Blasts } from "../game/blasts";
 import { BELLY, closeUpTail, countOn, hasRoomFor, isLooseBone, isOn, isTucked } from "../game/fossil";
+import { fallingApart, mayBreak } from "../game/fossilForms";
 import { Ring } from "../game/ring";
 import { GEM_COLOR, gemLine, grownGems, isMaxed } from "../game/gems";
 import { nearestOn, pulledAside } from "../game/rope";
@@ -469,8 +470,10 @@ export class GameScene extends Phaser.Scene {
       const size = this.minerals.get(this.run.boss.heart)!.radius;
       this.bossBody = this.goblin = new Goblin(this, this.run.boss, size, ITEM_DEPTH, CREATURE_DEPTH + 0.5);
       if (!this.saved) this.bossClock = this.run.boss.action_every - FIRST_HEIST_SECONDS;
-    } else if (this.run.boss?.fossil) this.bossBody = this.rex = new KingRex(this, this.run.boss, ITEM_DEPTH);
-    else if (this.run.boss?.snake) this.bossBody = this.snake = new RockSnake(this, this.run.boss, CREATURE_DEPTH - 0.5, { every: this.run.effects.confuse_every, seconds: this.run.effects.confuse_seconds });
+    } else if (this.run.boss?.fossil) {
+      this.bossBody = this.rex = new KingRex(this, this.run.boss, ITEM_DEPTH);
+      this.rex.onStep = (step) => this.rexSteps(step);
+    } else if (this.run.boss?.snake) this.bossBody = this.snake = new RockSnake(this, this.run.boss, CREATURE_DEPTH - 0.5, { every: this.run.effects.confuse_every, seconds: this.run.effects.confuse_seconds });
     else if (this.run.boss?.belt) {
       const him = new BigGus(this, this.run.boss, ITEM_DEPTH);
       this.bossBody = him;
@@ -501,7 +504,7 @@ export class GameScene extends Phaser.Scene {
     });
     this.companions = new Companions(this, GROUND_Y, { surface: 9.5, underground: LIVE_DEPTH }, this.effects, {
       nugget: () => this.nearest((i) => i.mineral_id === "gold_small" && !i.petrified, (i) => Math.hypot(i.x - HOOK_ORIGIN.x, i.y - HOOK_ORIGIN.y)),
-      rock: () => this.nearest((i) => this.isRock(i), (i) => i.y),
+      rock: () => this.nearest((i) => this.isRock(i) && (!this.run.boss?.fossil || mayBreak(this.run.boss.fossil, this.field, i)), (i) => i.y),
       isThere: (item) => this.field.includes(item) && this.isFree(item),
       take: (item) => this.carriedOff(item, "mole"),
       treasure: () => this.buriedTreasure(),
@@ -842,12 +845,17 @@ export class GameScene extends Phaser.Scene {
   private canBeHad(item: HookItem): boolean {
     if (this.blasts.has(item)) return false;
     if (this.gus) return !this.gus.belt.hidden(item) && !this.gus.belt.spokenFor(item);
-    return !(this.rex && this.isTucked(item));
+    return !(this.rex && (this.isTucked(item) || this.inHeap(item)));
+  }
+
+  /** King Rex has just fallen apart: until he's something else, nobody can get hold of his bones. */
+  private inHeap(item: HookItem): boolean {
+    return this.rex !== null && this.rex.inPieces && item.bone != null;
   }
 
   /** The companions can have it (they get at some things the hook can't reach). */
   private isFree(item: HookItem): boolean {
-    return this.gus ? this.canBeHad(item) : !this.blasts.has(item);
+    return this.gus ? this.canBeHad(item) : !this.blasts.has(item) && !this.inHeap(item);
   }
 
   /** More seconds on the clock. Not in a photo finish: that picture is taken. */
@@ -1250,7 +1258,7 @@ export class GameScene extends Phaser.Scene {
   /** How far a boss snake has slid, a burglar has run, a skeleton has walked or a belt has come: sent with everything the backend judges by position. */
   private get bossAt(): number | undefined {
     if (this.gus) return this.gus.belt.travelled;
-    return this.goblin ? this.goblin.heist.at : (this.rex?.prowl.travelled ?? this.snake?.slither.travelled);
+    return this.goblin ? this.goblin.heist.at : (this.rex?.travelled ?? this.snake?.slither.travelled);
   }
 
   // --- Big Gus ----------------------------------------------------------------------------------
@@ -1420,14 +1428,75 @@ export class GameScene extends Phaser.Scene {
     const fossil = this.run.boss?.fossil;
     if (!this.rex || !fossil || this.bossWon) return;
     closeUpTail(fossil, this.field);
-    const worn = this.field.filter((item) => item.bone != null).map((item) => ({ item, sprite: this.sprites.get(item.id) }));
+    const worn = this.wornByRex;
     const stopped = this.rex.update(dt, worn, this.bonesInReach);
     if (this.rex.lashing) this.swat();
     if (this.rex.gaping) this.snap();
+    if (dt > 0 && !this.rex.inPieces && this.tearing <= 0 && this.mending === 0 && fallingApart(fossil, this.field)) this.rexFallsApart();
     if (stopped) this.sniff = SNIFF_SECONDS;
     if (this.sniff <= 0) return;
     this.sniff -= dt;
     if (this.sniff <= 0) this.pullBack();
+  }
+
+  /** What he has on him, his skull and the amber included. */
+  private get wornByRex(): { item: HookItem; sprite: Phaser.GameObjects.Image | undefined }[] {
+    return this.field.filter((item) => item.bone != null).map((item) => ({ item, sprite: this.sprites.get(item.id) }));
+  }
+
+  /** Only his legs, his tail or his ribs are left: down he comes, and gets up again as something else. */
+  private rexFallsApart(): void {
+    const rex = this.rex!;
+    rex.fallApart(this.wornByRex);
+    this.ropeHeld = this.sniff = 0;
+    this.popup(t("He's falling apart!"), "#9dffbd", rex.x, this.run.boss!.fossil!.hip_y - 40, 34);
+    sound.bones(14);
+    this.effects.shake(160, 0.002);
+    this.time.delayedCall(330, () => [-120, -30, 60, 150].forEach((dx) => this.effects.dust(rex.x + dx, this.run.boss!.fossil!.hip_y + 235, 0xb58c58, 9)));
+    const at = this.bossAt;
+    void this.send(() => this.api.change(this.run.run_id, at)).then(({ form, fallen }) => {
+      if (this.bossWon || this.ended || !form) return;
+      this.run.boss!.fossil!.form = form;
+      for (const { id, x, y } of fallen) {
+        // The amber rolls out of him
+        const amber = this.field.find((item) => item.id === id);
+        const sprite = this.sprites.get(id);
+        if (!amber) continue;
+        this.takeOff(amber);
+        [amber.x, amber.y] = [x, y];
+        if (!sprite) continue;
+        const turns = Math.round((x - sprite.x) / amber.radius / (2 * Math.PI)) * 2 * Math.PI;
+        this.tweens.add({ targets: sprite, x, rotation: turns, duration: 500 + Math.abs(x - sprite.x), ease: "Quad.out" });
+        this.tweens.add({ targets: sprite, y, duration: 520, ease: "Bounce.out" });
+      }
+      rex.become(form);
+    });
+  }
+
+  /** King Rex as a frog, a crab or a dragon: what his steps do. */
+  private rexSteps(step: RexStep): void {
+    const rex = this.rex!;
+    const kind = this.run.boss?.fossil?.form?.kind;
+    if (this.bossWon || this.ended || !kind) return;
+    const ground = this.run.boss!.fossil!.hip_y + 238;
+    if (step === "changed") {
+      this.effects.flare(rex.x, rex.skull.y, 190, 0x5dff8f, 420);
+      for (let k = 0; k < 8; k++) this.effects.sparkle(rex.x + (Math.random() - 0.5) * 240, rex.skull.y + (Math.random() - 0.5) * 160);
+      this.rexCalls(kind);
+    } else if (kind === "frog") {
+      for (const foot of rex.feet) this.effects.dust(foot.x, ground, 0x8d6e63, step === "off" ? 7 : 12);
+      if (step === "off") sound.boing();
+      else sound.thud();
+    } else if (kind === "crab" && step === "off") {
+      this.effects.dust(rex.x, ground, 0x8d6e63, 7);
+      sound.scuttle();
+    }
+  }
+
+  private rexCalls(kind: "frog" | "crab" | "dragon"): void {
+    if (kind === "frog") sound.croak();
+    else if (kind === "crab") sound.clack(4);
+    else sound.gong();
   }
 
   /** The hook can't move: a bone hasn't come off yet, or King Rex has his teeth in the rope. */
@@ -1503,15 +1572,15 @@ export class GameScene extends Phaser.Scene {
   /** Loose bones he can call back right now. */
   private get bonesInReach(): HookItem[] {
     const fossil = this.run.boss?.fossil;
-    if (!this.rex || !fossil || this.heartOpen) return [];
-    const { x } = this.rex.prowl.position;
+    if (!this.rex || !fossil || this.rex.inPieces || this.rex.changed || fallingApart(fossil, this.field)) return [];
+    const { x } = this.rex;
     return this.field.filter((item) => isLooseBone(fossil, item) && Math.abs(item.x - x) <= fossil.rebuild_reach && hasRoomFor(fossil, item.mineral_id, this.field));
   }
 
   /** The nearest loose bone flies back to its place. */
   private pullBack(): void {
     const rex = this.rex!;
-    const { x } = rex.prowl.position;
+    const { x } = rex;
     const bone = this.bonesInReach.reduce<HookItem | null>((best, item) => (best && Math.abs(best.x - x) <= Math.abs(item.x - x) ? best : item), null);
     if (!bone || this.mending > 0) return;
     this.field = this.field.filter((item) => item !== bone); // the hook can't have it any more
@@ -1564,7 +1633,7 @@ export class GameScene extends Phaser.Scene {
       this.tweens.add({ targets: sprite, y: item.y, rotation: (Math.random() - 0.5) * 2.4, duration: 620, ease: "Bounce.out" });
     });
     sound.bones(3 + fallen.length);
-    this.popup(t("{n} loose: reel them in!", { n: fallen.length }), "#ffe082", this.rex!.prowl.position.x, fossil!.hip_y + 60, 26);
+    this.popup(t("{n} loose: reel them in!", { n: fallen.length }), "#ffe082", this.rex!.x, fossil!.hip_y + 60, 26);
     return spawned.filter((item) => !fallen.includes(item));
   }
 
@@ -1573,25 +1642,37 @@ export class GameScene extends Phaser.Scene {
     item.behind = null;
     if (item.bone == null) return;
     const scale = (this.rex?.scaleOf(item.bone) ?? 1) / ART_SCALE;
+    if (item.bone === BELLY && this.rex?.changed === "dragon") this.dragonLosesPearl();
     item.bone = null;
     this.sprites.get(item.id)?.clearTint().setScale(scale).setDepth(CREATURE_DEPTH + 0.6);
+  }
+
+  /** The amber a dragon was chasing is gone: it stops, and hasn't got a clue. */
+  private dragonLosesPearl(): void {
+    const rex = this.rex!;
+    rex.lose();
+    this.popup(t("Huh? Where did it go?"), "#ffe082", rex.skull.x, rex.skull.y - 215, 28);
+    sound.charm();
   }
 
   /** He roars first, so there's a moment to react; what comes after depends on what he still has. */
   private rexAttacks(kind: RexAttack, spawned: FieldItem[]): void {
     const rex = this.rex!;
-    sound.roar();
-    this.popup(t("ROOOAR!"), "#9dffbd", rex.skull.x, rex.skull.y - 120, 38);
-    rex.strike(kind, () => {
+    const words = { frog: t("CROOOAK!"), crab: t("CLACK CLACK!"), dragon: t("ROOOAR!") };
+    if (rex.changed === "frog" || rex.changed === "crab") this.rexCalls(rex.changed);
+    else sound.roar();
+    this.popup(words[rex.changed ?? "dragon"], "#9dffbd", rex.skull.x, rex.skull.y - 120, 38);
+    rex.strike(kind, (landed) => {
       const fossil = this.run.boss?.fossil;
       if (this.bossWon || this.ended || this.photo || !fossil) return;
       if (kind === "stomp") {
-        if (countOn(fossil, this.field, "leg") === 0) return this.spawnItems(spawned, "fall");
+        // (the backend has these rocks already, so they come down whatever happened to him in the meantime)
+        if (!landed || countOn(fossil, this.field, "leg") === 0) return this.spawnItems(spawned, "fall");
         for (const foot of rex.feet) this.effects.dust(foot.x, foot.y, 0x8d6e63, 16);
         this.effects.shake(180, 0.003);
         sound.explosion();
         this.spawnItems(spawned, "fall");
-      } else if (kind === "sweep") sound.throwHook();
+      } else if (kind === "sweep" && landed) sound.throwHook();
     });
   }
 
@@ -1599,7 +1680,7 @@ export class GameScene extends Phaser.Scene {
   private snap(): void {
     const rex = this.rex!;
     const fossil = this.run.boss!.fossil!;
-    if (this.hook.state === "swinging" || countOn(fossil, this.field, "jaw") === 0) return;
+    if (this.hook.state === "swinging" || countOn(fossil, this.field, rex.pinching ? "arm" : "jaw") === 0) return;
     const daze = this.run.effects.rope_snap;
     if (!rex.snapAt((spot) => nearestOn(this.hook.path, spot).far, fossil.bite_reach * (daze > 0 ? BAND_REACH : 1))) return;
     this.ropeHeld = daze > 0 ? BAND_STRETCH : fossil.bite_seconds;
@@ -1613,7 +1694,7 @@ export class GameScene extends Phaser.Scene {
   private twang(seconds: number): void {
     const rex = this.rex!;
     if (!rex.gripping || this.bossWon || this.ended || this.photo) return;
-    const { x, y } = rex.mouth;
+    const { x, y } = rex.teeth;
     rex.daze(seconds);
     this.snappedBack = true;
     this.ropeHeld = 0;
@@ -2587,7 +2668,7 @@ export class GameScene extends Phaser.Scene {
     const left = boss.snake || boss.fossil || boss.belt || this.goblin ? this.guardsLeft : this.platesLeft((i) => isPlate(boss, i));
     if (this.platesSeen >= 0 && left < this.platesSeen) this.bossBody?.hurt();
     this.platesSeen = left;
-    const open = this.guardsLeft <= boss.expose_at;
+    const open = boss.fossil ? this.rex!.changed !== null : this.guardsLeft <= boss.expose_at;
     const heart = this.field.find((i) => this.isHeart(i));
     if (heart) heart.weight = open ? this.mineral(heart).weight : 999;
     if (open === this.heartOpen && this.heartPulse !== null) return;
@@ -2608,7 +2689,8 @@ export class GameScene extends Phaser.Scene {
       }
     }
     if (!first && open && heart) {
-      this.popup(bossWords(boss).exposed, "#ffd54f", heart.x, heart.y - 70, 30);
+      const kind = this.rex?.changed;
+      this.popup(kind ? formWords(kind).exposed : bossWords(boss).exposed, "#ffd54f", heart.x, heart.y - (kind === "frog" ? 440 : kind ? 170 : 70), 30); // (a frog jumps right away)
       for (let i = 0; i < 6; i++) this.effects.sparkle(heart.x + (Math.random() - 0.5) * 60, heart.y + (Math.random() - 0.5) * 60);
       sound.fanfare([67, 71, 74]);
     }
@@ -2619,12 +2701,12 @@ export class GameScene extends Phaser.Scene {
     const boss = this.run.boss;
     if (!boss || this.bossWon || this.timerPaused) return;
     if (this.goblin && (this.goblin.heist.phase !== "hidden" || this.goblin.heist.waiting)) return;
-    if (this.rex?.dazed || this.snake?.slither.confused || ((this.golem || this.gus) && this.tremor.dizzy)) return;
+    if (this.rex?.dazed || this.rex?.lost || this.rex?.inPieces || this.snake?.slither.confused || ((this.golem || this.gus) && this.tremor.dizzy)) return;
     this.bossClock += dt;
     if (this.bossClock < boss.action_every) return;
     this.bossClock -= boss.action_every;
     const at = this.bossAt;
-    if ((this.rex || this.gus) && this.heartOpen) return; // he can barely stand
+    if (this.gus && this.heartOpen) return; // he can barely sit up
     if (this.goblin) this.goblin.heist.waiting = true;
     void this.send(() => this.api.bossAction(this.run.run_id, at)).then((res) => {
       if (this.bossWon || this.ended || this.photo) return;
@@ -2642,7 +2724,7 @@ export class GameScene extends Phaser.Scene {
         sound.cackle();
         return;
       }
-      if (res.action === "stomp" || res.action === "sweep" || res.action === "bite") return this.rexAttacks(res.action, res.spawned);
+      if (res.action === "stomp" || res.action === "sweep" || res.action === "bite" || res.action === "pinch") return this.rexAttacks(res.action, res.spawned);
       const { x, y } = this.snake?.slither.at(0) ?? this.rex?.skull ?? boss;
       const above = y - (this.golem ? bossRadius(boss) : 0) - 50;
       if (res.action === "throw") {
@@ -3445,6 +3527,9 @@ export class GameScene extends Phaser.Scene {
     const boss = this.run.boss;
     if (!boss) return undefined;
     if (this.bossWon) return { text: `${t("{boss} defeated!", { boss: boss.name })}  ✓`, share: 1, done: true };
+    if (this.rex?.inPieces) return { text: t("He's falling apart!"), share: 1, done: false };
+    if (this.rex?.changed) return { text: formWords(this.rex.changed).take, share: 1, done: false };
+    if (boss.fossil) return { ...boneGoal(boss.fossil, this.field), done: false };
     if (this.heartOpen) return { text: bossWords(boss).take, share: 1, done: false };
     const { stripped, toStrip } = stripProgress(boss, this.guardsLeft);
     return { text: stripGoal(boss, this.guardsLeft), share: stripped / toStrip, done: false };
@@ -3481,7 +3566,7 @@ export class GameScene extends Phaser.Scene {
     const level = now.includes("magnetron") ? 2 : params.magnetRadius > 0 || params.lodestoneRadius > 0 ? 1 : 0;
     // King Rex's teeth: he pulls the rope over
     this.bitten = Phaser.Math.Clamp(this.bitten + (this.ropeHeld > 0 ? 9 : -9) * dt, 0, 1);
-    const path = this.rex && this.bitten > 0 ? pulledAside(h.path, this.rex.mouth, this.bitten) : h.path;
+    const path = this.rex && this.bitten > 0 ? pulledAside(h.path, this.rex.teeth, this.bitten) : h.path;
     const tip = { x: tipX, y: tipY };
 
     // Kraken lash: a thin tentacle reaches out, wraps the loot and yanks it back.

@@ -10,7 +10,9 @@ from app.engine import boss_engine, fossil, game_engine
 from app.engine.boss_engine import BossRuleError
 from app.engine.level_engine import FIELD_AREA, item_reachable
 from app.main import app
-from app.schemas.boss import Boss
+from app.engine.fossil_forms import along
+from app.schemas.boss import Boss, FormState
+from app.schemas.run import RunState
 from app.services.content import game_content
 
 content = game_content()
@@ -19,6 +21,8 @@ SPEC = REX.fossil
 TNT = content.minerals_by_id["tnt_barrel"]
 SEEDS = range(12)
 SPAN = SPEC.right - SPEC.left
+FORMS = {form.kind: form for form in SPEC.forms}
+KINDS = sorted(FORMS)
 
 
 def rex_run(seed: int = 7, facing: int | None = None):
@@ -45,13 +49,31 @@ def take_off(run, items):
         game_engine.collect_item(run, item.id, content)
 
 
-def strip(run, left=REX.expose_at):
-    take_off(run, fossil.bones_on(run)[left:])
+def strip(run, kind="frog"):
+    """Pull off everything that isn't part of a `kind`."""
+    take_off(run, [i for part in ("tail", "rib", "leg", "arm") if part not in FORMS[kind].parts for i in on(run, part)])
+
+
+def changed(kind, seed=7, facing=None):
+    """He has turned into a `kind`."""
+    run = rex_run(seed, facing)
+    strip(run, kind)
+    game_engine.fossil_changes(run, content)
+    return run
 
 
 def act(run, action):
-    run.boss.actions_done = REX.actions.index(action)
+    form = run.boss.fossil.form
+    run.boss.actions_done = (form.actions if form else REX.actions).index(action)
     return game_engine.boss_action(run, content)
+
+
+def skull_of(run):
+    return next(i for i in run.items if i.mineral_id == REX.heart)
+
+
+def lap(form):
+    return sum(math.dist(a, form.path[(i + 1) % len(form.path)]) for i, a in enumerate(form.path))
 
 
 def test_his_ground_holds_only_him_and_some_tnt():
@@ -187,26 +209,201 @@ def test_the_amber_waits_behind_his_ribs():
     assert game_engine.collect_item(run, amber.id, content).value >= amber.value
 
 
-def test_his_skull_comes_off_once_he_falls_apart():
+# --- What he turns into ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("kind", KINDS)
+def test_the_bones_you_leave_decide_what_he_turns_into(kind):
     run = rex_run()
-    skull = next(i for i in run.items if i.mineral_id == REX.heart)
-    strip(run, REX.expose_at + 1)
+    skull = skull_of(run)
+    others = [form for form in SPEC.forms if form.kind != kind]
+    take_off(run, [i for part in others[0].parts for i in on(run, part)])
+    last, *rest = [i for part in others[1].parts for i in on(run, part)]
+    take_off(run, rest)
     with pytest.raises(BossRuleError):
-        game_engine.grab(run, skull.id, content)
-    strip(run)
-    assert boss_engine.heart_exposed(run)
-    assert act(run, "stomp").action == "none"
+        game_engine.fossil_changes(run, content)  # one bone too many
+    take_off(run, [last])
+    with pytest.raises(BossRuleError):
+        game_engine.grab(run, skull.id, content)  # he's only falling apart
+    assert not boss_engine.heart_exposed(run) and game_engine.boss_action(run, content).action == "none"
+    game_engine.fossil_changes(run, content)
+    assert run.boss.fossil.form.kind == kind and boss_engine.heart_exposed(run)
     game_engine.grab(run, skull.id, content)
-    result = game_engine.collect_item(run, skull.id, content)
-    assert result.boss_defeated
+    assert game_engine.collect_item(run, skull.id, content).boss_defeated
     assert game_engine.finish_level(run, content).passed
 
 
-def test_falling_apart_he_pulls_nothing_back_on():
+def test_his_jaw_counts_for_nothing():
+    run = rex_run()
+    take_off(run, on(run, "jaw") + on(run, "leg"))
+    with pytest.raises(BossRuleError):
+        game_engine.fossil_changes(run, content)
+    assert changed("crab").boss.fossil.form.kind == "crab"  # still wearing it
+
+
+def test_a_blast_that_takes_the_last_bones_of_all_leaves_a_frog_without_legs():
     run = rex_run(facing=1)
-    _, fallen = fossil.shake_loose(run, content, on(run, "rib")[:2], run.boss.x, run.boss.y, 110)
-    strip(run)
-    assert game_engine.boss_eats(run, fallen[0].id, content).spawned == []
+    strip(run, "crab")
+    fossil.shake_loose(run, content, fossil.bones_on(run), run.boss.x, run.boss.y, 1000)
+    game_engine.fossil_changes(run, content)
+    assert run.boss.fossil.form.kind == "frog" and boss_engine.heart_exposed(run)
+    assert act(run, "stomp").action == "none"
+
+
+@pytest.mark.parametrize("kind", KINDS)
+def test_the_hook_can_reach_all_of_him_wherever_he_goes(kind):
+    for seed in SEEDS:
+        run = changed(kind, seed)
+        form = run.boss.fossil.form
+        assert math.dist(form.path[0], form.path[-1]) > 1
+        for k in range(80):
+            fossil.move_to(run, form.since + k * lap(form) / 80)
+            for item in run.items:
+                if item.bone is not None:
+                    assert item_reachable(item) and item.y <= FIELD_AREA.bottom, (item.bone, item.x, item.y)
+                    assert FIELD_AREA.left <= item.x <= FIELD_AREA.right
+
+
+def test_a_frog_leaps_and_a_crab_stays_on_the_ground():
+    for seed in SEEDS:
+        for kind in ("frog", "crab"):
+            form = changed(kind, seed).boss.fossil.form
+            come = 0.0
+            for i, a in enumerate(form.path):
+                b = form.path[(i + 1) % len(form.path)]
+                assert form.hop[0] - 1 <= abs(b[0] - a[0]) <= form.hop[1] + 1
+                assert along(form, come + 0.01)[:2] == pytest.approx(a, abs=0.1)
+                middle = along(form, come + abs(b[0] - a[0]) / 2)
+                assert middle[1] == pytest.approx(form.height - form.leap * abs(b[0] - a[0]), abs=0.1)
+                assert middle[2] == (form.facing if kind == "crab" else 1 if b[0] > a[0] else -1)
+                come += abs(b[0] - a[0])
+
+
+def test_a_dragons_tail_goes_where_its_skull_went():
+    run = changed("dragon")
+    form = run.boss.fossil.form
+    fossil.move_to(run, form.since + 700)
+    tail = next(i for i in run.items if i.bone == "tail2")
+    where = (tail.x, tail.y)
+    other = changed("dragon")
+    fossil.move_to(other, form.since + 700 - form.seats["tail2"][0])
+    assert (skull_of(other).x, skull_of(other).y) == pytest.approx(where)
+
+
+@pytest.mark.parametrize("kind", KINDS)
+def test_he_starts_where_he_fell_apart(kind):
+    for seed in SEEDS:
+        run = rex_run(seed)
+        skull, before = skull_of(run), skull_of(run).x
+        strip(run, kind)
+        game_engine.fossil_changes(run, content)
+        assert abs(skull.x - before) < 130
+
+
+def test_a_frog_and_a_crab_drop_the_amber_and_a_dragon_chases_it():
+    for kind in ("frog", "crab"):
+        run = rex_run()
+        strip(run, kind)
+        [amber] = game_engine.fossil_changes(run, content)
+        assert amber.mineral_id == SPEC.treasure and amber.bone is None and amber.y > 900 and item_reachable(amber)
+        assert all(abs(amber.x - x) > 180 for x, _ in run.boss.fossil.form.path)  # he never stops in front of it
+        game_engine.grab(run, amber.id, content)
+        assert game_engine.collect_item(run, amber.id, content).value >= amber.value
+    run = rex_run()
+    strip(run, "dragon")
+    assert game_engine.fossil_changes(run, content) == []
+    amber, skull = next(i for i in run.items if i.mineral_id == SPEC.treasure), skull_of(run)
+    fossil.move_to(run, run.boss.fossil.form.since + 500)
+    assert 150 < math.dist((amber.x, amber.y), (skull.x, skull.y)) < 310
+    game_engine.grab(run, amber.id, content)  # nothing in the way any more
+    assert game_engine.collect_item(run, amber.id, content).value >= amber.value
+
+
+def test_an_amber_you_took_before_does_not_come_back():
+    run = rex_run()
+    take_off(run, on(run, "rib") + [i for i in run.items if i.mineral_id == SPEC.treasure])
+    take_off(run, on(run, "arm") + on(run, "tail"))
+    assert game_engine.fossil_changes(run, content) == []
+    assert all(i.mineral_id != SPEC.treasure for i in run.items)
+
+
+def test_what_he_does_depends_on_what_he_is():
+    frog = changed("frog")
+    stomp = act(frog, "stomp")
+    assert stomp.action == "stomp" and stomp.spawned and all(item_reachable(i) for i in stomp.spawned)
+    assert act(frog, "bite").action == "bite"
+    take_off(frog, on(frog, "leg") + on(frog, "jaw"))
+    assert act(frog, "stomp").action == act(frog, "bite").action == "none"
+    crab = changed("crab")
+    assert act(crab, "pinch").action == "pinch"
+    take_off(crab, on(crab, "arm"))
+    assert act(crab, "pinch").action == "bite"
+    dragon = changed("dragon")
+    dragon.items = [i for i in dragon.items if i.mineral_id != TNT.id]
+    assert act(dragon, "barrels").action == "barrels"
+    assert act(dragon, "bite").action == "bite"
+
+
+def test_a_rubber_rope_tastes_as_good_to_a_frog():
+    run = changed("frog")
+    run.effects.rope_snap = 3
+    assert act(run, "stomp").action == "bite"
+
+
+def test_he_changes_only_once_and_the_same_way_every_time():
+    a, b = changed("dragon", 3), changed("dragon", 3)
+    assert a.boss == b.boss and a.items == b.items
+    before = a.boss.fossil.form.model_copy(deep=True)
+    assert game_engine.fossil_changes(a, content, 5000) == []
+    assert a.boss.fossil.form == before
+    assert RunState.model_validate_json(a.model_dump_json()) == a
+
+
+def test_once_he_falls_apart_he_pulls_nothing_back_on():
+    for change in (False, True):
+        run = rex_run(facing=1)
+        _, fallen = fossil.shake_loose(run, content, on(run, "rib")[:2], run.boss.x, run.boss.y, 110)
+        strip(run)
+        if change:
+            game_engine.fossil_changes(run, content)
+        assert game_engine.boss_eats(run, fallen[0].id, content).spawned == []
+
+
+def test_a_blast_shakes_bones_off_a_crab_too():
+    run = changed("crab")
+    rib = on(run, "rib")[0]
+    result = game_engine._blast(run, rib.x, rib.y, 110, content)
+    assert result.spawned and len(fossil.bones_on(run)) == 6 - len(result.spawned)
+
+
+def test_a_fight_saved_before_he_could_change_goes_on():
+    run = rex_run()
+    run.boss.fossil.forms, run.boss.expose_at = [], 3
+    bones = fossil.bones_on(run)
+    take_off(run, bones[4:])
+    assert not boss_engine.heart_exposed(run)
+    take_off(run, bones[3:4])  # a page that's still open plays by the old rules
+    assert boss_engine.heart_exposed(run) and run.boss.fossil.form is None
+    game_engine.resume(run, content)
+    assert run.boss.fossil.forms == SPEC.forms
+
+
+def test_both_sides_agree_on_where_he_is():
+    """The same table is in frontend/tests/fossilForms.test.ts."""
+    base = {"parts": ["leg"], "seats": {"leg1": (0, 0)}, "speed": 100, "slowest": 0.5, "rest_seconds": 1, "actions": ["bite"], "since": 0, "facing": -1}
+    path = [(400, 800), (800, 800), (600, 800)]
+    frog = FormState(**base, kind="frog", leap=0.5, path=path)
+    crab = FormState(**base, kind="crab", path=path)
+    dragon = FormState(**base, kind="dragon", path=[(0, 0), (30, 40), (30, 100)])
+    for form, distance, spot in [
+        (frog, 0, (400, 800, 1)), (frog, 100, (500, 650, 1)), (frog, 200, (600, 600, 1)), (frog, 400, (800, 800, -1)),
+        (frog, 700, (500, 700, -1)), (frog, 900, (500, 650, 1)), (crab, 100, (500, 800, -1)), (crab, 500, (700, 800, -1)),
+        (dragon, 25, (15, 20, 1)), (dragon, 80, (30, 70, 1)), (dragon, -math.hypot(30, 100) / 2, (15, 50, -1)),
+    ]:
+        assert along(form, distance) == pytest.approx(spot), (form.kind, distance)
+
+
+# --- Winning ------------------------------------------------------------------------------------
 
 
 def test_he_always_drops_the_midas_crown_and_nothing_else_does():
@@ -216,8 +413,8 @@ def test_he_always_drops_the_midas_crown_and_nothing_else_does():
         run = rex_run(seed)
         assert crown not in game_engine.trinket_pool(run, content)
         strip(run)
-        skull = next(i for i in run.items if i.mineral_id == REX.heart)
-        assert game_engine.collect_item(run, skull.id, content).trinket == crown
+        game_engine.fossil_changes(run, content)
+        assert game_engine.collect_item(run, skull_of(run).id, content).trinket == crown
 
 
 def test_same_seed_same_fight():
@@ -240,7 +437,10 @@ def test_a_left_fight_goes_on_where_it_was():
     "change",
     [
         {"actions": ["heist"]},
-        {"expose_at": len(SPEC.bones)},
+        {"fossil": SPEC.model_dump() | {"forms": []}},
+        {"fossil": SPEC.model_dump() | {"forms": [form.model_dump() for form in SPEC.forms[:2]]}},
+        {"fossil": SPEC.model_dump() | {"forms": [form.model_dump() | {"seats": {"jaw": (0, 0)}} for form in SPEC.forms]}},
+        {"fossil": SPEC.model_dump() | {"forms": [form.model_dump() | {"hop": (0, 0)} for form in SPEC.forms]}},
         {"fossil": SPEC.model_dump() | {"left": 900, "right": 900}},
         {"fossil": SPEC.model_dump() | {"bones": [SPEC.bones[0].model_dump()] * 6}},
     ],
@@ -261,14 +461,17 @@ def test_the_whole_fight_over_the_api():
     run = client.post("/game/runs", json={"seed": 3, "practice": {"level": 20, "archetype": None, "build": "none"}}).json()
     url, skull = f"/game/runs/{run['run_id']}", None
     assert run["boss"]["fossil"]["bones"][0]["id"] == "tail1"
-    bones = [i for i in run["items"] if i["bone"] not in (None, "skull", "belly")]
+    bones = [i for i in run["items"] if (i["bone"] or "")[:3] in ("tai", "rib", "arm")]
     skull = next(i for i in run["items"] if i["bone"] == "skull")
     at = 0.0
-    for bone in bones[: len(bones) - REX.expose_at]:
+    assert client.post(f"{url}/change", json={"boss_at": at}).status_code == 400
+    for bone in bones:
         at += 25
         assert client.post(f"{url}/grab", json={"item_id": bone["id"], "boss_at": at}).status_code == 200
         assert client.post(f"{url}/haul", json={"item_ids": [bone["id"]], "boss_at": at}).status_code == 200
-    assert client.post(f"{url}/boss", json={"boss_at": at}).json()["action"] == "none"
+    change = client.post(f"{url}/change", json={"boss_at": at}).json()
+    assert change["form"]["kind"] == "frog" and change["form"]["since"] == at and change["fallen"][0]["bone"] is None
+    assert client.post(f"{url}/boss", json={"boss_at": at}).json()["action"] in ("stomp", "bite")
     assert client.post(f"{url}/grab", json={"item_id": skull["id"], "boss_at": at}).status_code == 200
     paid = client.post(f"{url}/haul", json={"item_ids": [skull["id"]], "boss_at": at}).json()["items"][0]
     assert paid["boss_defeated"] and paid["trinket"]["id"] == "midas_crown"

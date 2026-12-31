@@ -618,6 +618,9 @@ def test_a_run_holds_ten_trinkets_at_most(monkeypatch):
         run = run_with(10, level)
         heart = next(i for i in run.items if i.mineral_id == run.boss.heart)
         run.boss.expose_at = 99
+        if run.boss.fossil:
+            run.items = [i for i in run.items if i.bone in (None, "skull", "leg1", "leg2")]
+            game_engine.fossil_changes(run, content)
         game_engine.grab(run, heart.id, content, 0)
         won = game_engine.collect_item(run, heart.id, content)
         assert won.boss_defeated and won.trinket is None and won.value > 0 and len(run.trinkets) == 10
