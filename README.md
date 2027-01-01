@@ -672,6 +672,8 @@ cd backend && source .venv/bin/activate && python -m app.registers --markdown ..
 
 ## Graphics
 
+Three proposals for a new look are in [docs/art-proposals](docs/art-proposals/README.md); what follows is the look the game has today.
+
 Everything you see is drawn in code with the Canvas 2D API; there are no image files. Textures are painted once and then used as images. In `frontend/src/art/`:
 
 - `textures.ts` (gold, rocks, gems, bosses; nuggets and rocks get 3 shapes each), `itemArt.ts` (chest, TNT, pot, mole, scarab, snake, crystals), `companionArt.ts`, `minerArt.ts`, `hookArt.ts`, `rexArt.ts` (King Rex, bone by bone), `gusArt.ts` (Big Gus and his belt): everything in and above the ground.

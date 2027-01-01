@@ -1,0 +1,15 @@
+<!doctype html><meta charset="utf-8"><style>@font-face{font-family:"Lilita One";src:url(node_modules/@fontsource/lilita-one/files/lilita-one-latin-400-normal.woff2)}@font-face{font-family:Rye;src:url(node_modules/@fontsource/rye/files/rye-latin-400-normal.woff2)}@font-face{font-family:Chewy;src:url(node_modules/@fontsource/chewy/files/chewy-latin-400-normal.woff2)}</style>
+<script src="core.js"></script><script src="lookA.js"></script><script src="lookB.js"></script><script src="lookC.js"></script>
+<script>
+const LOOKS = { A, B, C: Cc };
+async function scene(look, d) { const L = LOOKS[look]; for (const f of L.fonts) await document.fonts.load(`40px "${f}"`); const x = layer(); L.paint(x, d); return x.canvas.toDataURL('image/png'); }
+/** The same characters, close up: the miner, King Rex and the loot. */
+async function close(look) {
+  const L = LOOKS[look]; for (const f of L.fonts) await document.fonts.load(`40px "${f}"`); const w = W, h = 760, x = layer(); L.back(x, w, h);
+  const lights = [{ x: 620, y: 60, r: 700, c: '#ffb25c', i: 1 }]; let pen = L.pen(x, 2.6, lights);
+  thing(pen, () => at(330, 690, -0.04, 4.1, 4.1, () => THINGS.miner(50, -38)), { x: 330, y: 400, clear: 0, lift: 6 }); if (look === 'C') for (const [a, b] of [[4, -66], [21, -45]]) L.pinned(x, 330 + a * 4.1 - 8, 690 + b * 4.1, 2.6);
+  pen = L.pen(x, 2.2, lights); thing(pen, () => at(1130, 385, 0.03, 1.85, 1.85, THINGS.rex), { x: 1100, y: 250, clear: 0 });
+  pen = L.pen(x, 1.9, lights); const loot = [['boulder', 1640, 180, 92], ['gold_large', 1490, 610, 78], ['gold_chest', 1690, 600, 62], ['diamond', 1690, 370, 36], ['ruby', 1560, 420, 36], ['mole', 1010, 660, 48], ['tnt_barrel', 1270, 660, 50], ['snake', 700, 660, 40]]; loot.forEach(([id, a, b, r], i) => { thing(pen, () => at(a, b, 0, r, r, () => THINGS[KIND(id)](rng(i + 3), id)), { kind: KIND(id), x: a, y: b, clear: 0 }); });
+  L.age?.(x, w, h); const c = document.createElement('canvas'); c.width = Math.round(w * K); c.height = Math.round(h * K); c.getContext('2d').drawImage(x.canvas, 0, 0); return c.toDataURL('image/png');
+}
+</script>
