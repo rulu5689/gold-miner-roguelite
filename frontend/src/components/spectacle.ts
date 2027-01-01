@@ -251,7 +251,8 @@ export class Spectacle {
       ropes.fillStyle(0x8d6230, 0.8);
       for (let k = 0; k < 88; k++) ropes.fillRect(x - 2.5, -700 + k * 8, 5, 2);
     }
-    sign.add([ropes, panel(scene, -w / 2, 0, w, h, 1), scene.add.text(0, h / 2 - 2, text, titleStyle(46, good ? "#ffd54f" : "#ffb59a")).setOrigin(0.5)]);
+    const words = scene.add.text(0, h / 2 - 2, text, titleStyle(46, good ? "#ffd54f" : "#ffb59a")).setOrigin(0.5);
+    sign.add([ropes, panel(scene, -w / 2, 0, w, h, 1), words.setScale(Math.min(1, (w - 50) / words.width))]);
     sound.bell();
     scene.tweens.add({ targets: sign, y, duration: 560, ease: "Bounce.out" });
     scene.tweens.add({ targets: sign, angle: { from: -1.6, to: 1.2 }, duration: 420, yoyo: true, repeat: 2, ease: "Sine.inOut" });

@@ -517,8 +517,34 @@ export interface BlastResult {
   /** Demolition Expert: what the blast paid, and the money after it. */
   paid: number;
   money: number;
+  /** One more rock: what's in the pot now. */
+  pot: number;
   /** The burglar on this level after it (his sack may have changed). */
   burglar: BurglarState | null;
+}
+
+/** One more rock: the extra throws of this level (backend app/schemas/cave_in.py). */
+export interface RoofState {
+  throws: number;
+  /** What they brought back: yours once you cash out. */
+  pot: number;
+  /** Whatever arrives now pays this many times as much. */
+  pay: number;
+  next_pay: number;
+  next_risk: number;
+  /** The roof fell in, and `lost` was in the pot. */
+  fallen: boolean;
+  lost: number;
+}
+
+/** Whether the roof holds until the hook is home. */
+export interface RoofAnswer {
+  roof: RoofState;
+  /** The chance this throw had of bringing it down, its load included. */
+  risk: number;
+  holds: boolean;
+  /** If not: how far up the hook is then, as a share of its way home. */
+  at: number;
 }
 
 export interface RunState {
@@ -583,6 +609,8 @@ export interface RunState {
   upgrade_choices: Upgrade[];
   /** Open after a boss is beaten, until the upgrade is chosen. */
   market: Market | null;
+  /** One more rock: the extra throws after the clock has run out (null: not there yet). */
+  roof: RoofState | null;
 }
 
 export interface MarketOffer {
@@ -603,6 +631,8 @@ export interface Market {
 export interface CollectResult {
   value: number;
   money: number;
+  /** One more rock: what's in the pot now. */
+  pot: number;
   critical: boolean;
   crit_chance: number;
   gold_rush_items: number;
@@ -669,6 +699,8 @@ export interface GrabResult {
   cracked_ids: number[];
   paid: number;
   money: number;
+  /** One more rock: what's in the pot now. */
+  pot: number;
   burglar: BurglarState | null;
 }
 
@@ -688,6 +720,8 @@ export interface UseActiveResult {
   picked: number | null;
   paid: number;
   money: number;
+  /** One more rock: what's in the pot now. */
+  pot: number;
   burglar: BurglarState | null;
 }
 
@@ -697,6 +731,8 @@ export interface CompanionResult {
   item_id: number;
   value: number;
   money: number;
+  /** One more rock: what's in the pot now. */
+  pot: number;
   spawned: FieldItem[];
   /** Where the sapper left the treasure (null: there was no room). */
   moved: [number, number] | null;
@@ -716,6 +752,10 @@ export interface LevelResult {
   /** A boss level: the boss's name and whether it was beaten. */
   boss_name: string;
   boss_defeated: boolean;
+  /** One more rock: the pot you cashed out (already in `money`), or what was in it when the roof fell in. */
+  pot: number;
+  pot_lost: number;
+  caved_in: boolean;
 }
 
 /** A level theme (backend app/data/setpieces.json archetypes). */

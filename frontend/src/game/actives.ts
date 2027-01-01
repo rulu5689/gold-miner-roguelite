@@ -9,9 +9,11 @@ const NOT_IN_A_PHOTO: readonly ActiveAction[] = ["add_time", "slow_swing", "harp
 
 /**
  * Whether an active can be used right now, given what the hook is doing (`rocks`: how many of the carried
- * items are rocks; `photo`: a photo finish is on; `primed`: one has been used and is waiting for the next throw).
+ * items are rocks; `photo`: a photo finish is on; `primed`: one has been used and is waiting for the next throw;
+ * `overtime`: the clock has run out for good, and only extra throws are left).
  */
-export function canUseActive(action: ActiveAction, hookState: HookState, carriedCount: number, rocks = 0, photo = false, primed = false): boolean {
+export function canUseActive(action: ActiveAction, hookState: HookState, carriedCount: number, rocks = 0, photo = false, primed = false, overtime = false): boolean {
+  if (overtime && action === "add_time") return false;
   if (photo && NOT_IN_A_PHOTO.includes(action)) return false;
   switch (action) {
     case "destroy_carried":

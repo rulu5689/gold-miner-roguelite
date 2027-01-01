@@ -18,6 +18,7 @@ import { MagnetView } from "../components/magnetView";
 import { HotWinch } from "../components/hotWinch";
 import { Miner } from "../components/miner";
 import { LIVE_DEPTH, Photo } from "../components/photo";
+import { COLLAPSE_MS, Roof } from "../components/roof";
 import { ShotClock } from "../components/shotClock";
 import { Spectacle } from "../components/spectacle";
 import { Storm, type BoltLook, type StormScene } from "../components/storm";
@@ -42,17 +43,19 @@ import { harpoonShot, levelHook, type HookParams } from "../game/hookParams";
 import { DEEP_Y, GROUND_Y, HOOK_ORIGIN } from "../game/layout";
 import { saveProfile } from "../game/profile";
 import { Momentum } from "../game/momentum";
+import { ExtraThrows } from "../game/oneMoreRock";
 import { motionAt } from "../game/motion";
 import type { BossState, BurglarState, CollectResult, CompanionResult, FieldItem, GrabResult, Mineral, RunState, Transformation, Trinket, Upgrade } from "../game/types";
 import { bonusReason, kindOfThing } from "../i18n/content";
 import { t } from "../i18n";
 import { ActiveButton, FinishButton, Hud, pauseButton } from "../ui/hud";
+import { PotSigns } from "../ui/potSigns";
 import { TOUCH } from "../ui/touch";
 import { gradeColor, kindColor } from "../ui/icon";
 import { MenuButton } from "../ui/menu";
 import { aim, FrameWatch, setGraphics, sharpness } from "../ui/screen";
 import { serverNotice } from "../ui/serverNotice";
-import { panel, textStyle } from "../ui/style";
+import { panel, textStyle, titleStyle } from "../ui/style";
 import { BigGus } from "../components/bigGus";
 import type { BossBody } from "../components/bossBody";
 import { Conveyor } from "../components/conveyor";
@@ -317,6 +320,15 @@ export class GameScene extends Phaser.Scene {
   private readonly blasts = new Blasts<HookItem>();
   private finishButton!: FinishButton;
   private ended = false;
+  /** One more rock: time is up, the target is reached, and you go on at your own risk (null: not there yet). */
+  private extra: ExtraThrows | null = null;
+  private roof: Roof | null = null;
+  private signs: PotSigns | null = null;
+  private question: Phaser.GameObjects.Container | null = null;
+  /** When something last arrived at the winch (scene time). */
+  private landedAt = -Infinity;
+  /** The money the backend last told of: some of it may still be flying to the counter. */
+  private banked = 0;
   /** Where the clocks were, when this level is being continued. */
   private saved: SavedRun | null = null;
   /** Boss level: its body (a golem, a snake, a goblin or a skeleton), seconds toward its next attack, plates left, and whether it's beaten. */
@@ -383,6 +395,9 @@ export class GameScene extends Phaser.Scene {
     // A continued level goes on with the time that was left (none: it ends right away, as it was about to).
     this.timeLeft = saved ? Math.max(0.05, saved.time_left) : run.time_limit;
     this.ended = false;
+    this.extra = this.roof = this.signs = this.question = null;
+    this.banked = run.money;
+    this.landedAt = -Infinity;
     this.reelBoostLeft = 0;
     this.primed = saved?.primed ?? false;
     this.harpooning = false;
@@ -558,6 +573,7 @@ export class GameScene extends Phaser.Scene {
 
     const fire = () => {
       if (this.photo || this.finishing || this.drawing || this.bossWon) return;
+      if (this.timeLeft <= 0 && !this.extra?.ready(this.hook.state)) return;
       if (this.harpoonReady) this.hook.point(this.harpoonAim); // right there, even if it's still turning
       this.hook.fire();
     };
@@ -606,6 +622,11 @@ export class GameScene extends Phaser.Scene {
   }
 
   update(_time: number, deltaMs: number): void {
+    if (this.ended && this.extra?.over) {
+      // Cashed out or caved in: the counter rolls on, and the miner takes it in
+      this.updateHud();
+      this.miner.update(Math.min(deltaMs / 1000, MAX_FRAME_SECONDS), "swinging");
+    }
     if (this.ended || this.holding || this.drawing) return;
     if (this.settling > 0) {
       this.settling--;
@@ -614,7 +635,7 @@ export class GameScene extends Phaser.Scene {
     const dt = Math.min(deltaMs / 1000, MAX_FRAME_SECONDS);
     if (sharpness() > 1 && this.frames.tooSlow(deltaMs)) this.drawFaster();
 
-    if (!this.photo) this.timeLeft -= dt * this.clockRate;
+    if (!this.photo && !this.extra) this.timeLeft -= dt * this.clockRate;
     const whole = Math.ceil(this.timeLeft);
     if (whole !== this.lastTick) {
       this.lastTick = whole;
@@ -634,6 +655,7 @@ export class GameScene extends Phaser.Scene {
     }
     if (this.finishing && this.allPaid) {
       this.tracker.best("early_finish", this.timeLeft);
+      if (this.oneMoreRock()) return;
       this.endLevel(t("Level done!"));
       return;
     }
@@ -645,8 +667,8 @@ export class GameScene extends Phaser.Scene {
     this.hook.reelBoost = (this.reelBoostLeft > 0 ? this.turboMult : 1) * (this.hotThrow ? HOT_REEL : 1) * (1 + this.momentum.boost);
     if (this.photo) this.photo.keepUp(this.sprites.size);
     else {
-      if (!this.bossWon) this.goldRainTick(dt);
-      this.soilTick(dt);
+      if (!this.bossWon && !this.extra) this.goldRainTick(dt);
+      if (!this.extra) this.soilTick(dt);
       this.bossTick(dt);
       if (this.hook.state === "swinging") {
         this.pulled = 0; // the next throw starts afresh
@@ -678,6 +700,7 @@ export class GameScene extends Phaser.Scene {
       if (this.harpooning) this.stowHarpoon();
     }
     this.lastHookState = this.hook.state;
+    if (this.extra && !this.watchTheRoof(this.extra, dt)) return this.caveIn(this.extra, delivered);
     for (const item of stuck) snagged.includes(item) ? this.pebbleCaught(item) : this.magnetCaught(item);
     this.startPulls(grabbed, reached);
     if (bounced.length > 0) {
@@ -756,6 +779,7 @@ export class GameScene extends Phaser.Scene {
       this.tracker.best("haul_size", delivered.length);
       if (jackpot) this.tracker.add("jackpots");
       if (delivered.length >= 3) this.show.haul(delivered.length, jackpot);
+      this.landedAt = this.time.now;
       if (this.run.transformations.includes("magnetron")) this.magnetView.discharge(HOOK_ORIGIN, delivered.length);
       this.collect(delivered);
     }
@@ -783,7 +807,8 @@ export class GameScene extends Phaser.Scene {
   /** Time is up. Smelling Salts give a few more seconds (once), and an Old Camera waits for the hook and the companions. */
   private goesOn(dt: number): boolean {
     this.timeLeft = 0;
-    if (this.photo) return this.photoGoesOn(dt);
+    if (this.extra) return true;
+    if (this.photo) return this.photoGoesOn(dt) || this.oneMoreRock();
     const e = this.run.effects;
     const short = this.run.boss !== null || this.run.money < this.run.target;
     if (e.second_wind > 0 && !this.salted && short) {
@@ -794,9 +819,136 @@ export class GameScene extends Phaser.Scene {
       sound.power();
       return true;
     }
-    if (e.photo_finish <= 0 || (this.hook.carried.length === 0 && !this.companions.busy)) return false;
-    this.takePhoto();
+    if (e.photo_finish > 0 && (this.hook.carried.length > 0 || this.companions.busy)) {
+      this.takePhoto();
+      return true;
+    }
+    // The last haul may be just what was missing: see what it paid first
+    if (IS_DEV && !this.run.boss && this.hook.state === "swinging" && !this.allPaid) return true;
+    return this.oneMoreRock();
+  }
+
+  // --- One more rock ------------------------------------------------------------------------------
+
+  /** Time is up, and the target is reached: from now on it's your own risk. False if there's no going on. (A hook that's still out is the first extra throw.) */
+  private oneMoreRock(): boolean {
+    if (!IS_DEV || !canFinish({ ...this.run, money: Math.max(this.run.money, this.banked) })) return false;
+    if (this.photo) {
+      if (!this.targetReached) this.tracker.add("photo_saves"); // (what it brought is still on its way to the counter)
+      this.photo.putAway();
+      this.photo = null;
+    }
+    const extra = (this.extra = new ExtraThrows());
+    this.timeLeft = 0;
+    this.remember(); // (after a reload, it goes on here)
+    this.finishing = false;
+    sound.stopMusic();
+    this.show.hush();
+    this.roof = new Roof(this, this.effects, `${this.run.seed}:${this.run.level}`, ITEM_DEPTH - 0.7);
+    this.signs = new PotSigns(this, this.hud.root, FINISH_KEY, () => this.cashOut());
+    this.hud.coinTarget = this.signs.potSpot;
+    // If something has just arrived, what it paid comes first
+    this.time.delayedCall(this.time.now - this.landedAt < 900 ? 900 : 0, () => extra.untouched && !this.ended && this.askForOneMore());
+    void this.send(async () => void (extra.state = await this.api.oneMoreRock(this.run.run_id))).then(() => {
+      if (!extra.state?.fallen || this.ended) return;
+      extra.over = true; // the page was closed while it was coming down
+      this.signs?.topple();
+      this.endLevel(t("CAVE-IN!"), false);
+    });
+    if (this.hook.state !== "swinging") extra.thrown();
+    if (this.hook.state === "reeling") this.shakeTheRoof(extra);
     return true;
+  }
+
+  /** The question, and what's at stake: stays until you answer it. */
+  private askForOneMore(): void {
+    const title = this.add.text(0, 0, t("One more rock?"), titleStyle(46)).setOrigin(0.5);
+    const stakes = this.add.text(0, 42, t("Every throw pays more, but it shakes the roof. If it falls in, the pot is gone."), textStyle(21, "#ffe0b2", { fontStyle: "bold", strokeThickness: 5 })).setOrigin(0.5);
+    stakes.setScale(Math.min(1, 900 / stakes.width)); // (half of the screen and a bit)
+    this.question = this.add.container(HOOK_ORIGIN.x, GROUND_Y + 62, [title, stakes]).setDepth(HOOK_DEPTH - 1).setScale(0.5 * UI_SCALE).setAlpha(0);
+    this.tweens.add({ targets: this.question, alpha: 0.96, scale: UI_SCALE, duration: 320, ease: "Back.out" });
+    sound.bell();
+  }
+
+  private stopAsking(): void {
+    const { question } = this;
+    this.question = null;
+    if (question) this.tweens.add({ targets: question, alpha: 0, duration: 160, onComplete: () => question.destroy() });
+  }
+
+  /** From the hook to the winch, px. */
+  private get toTheWinch(): number {
+    return Math.hypot(this.hook.tipX - HOOK_ORIGIN.x, this.hook.tipY - HOOK_ORIGIN.y);
+  }
+
+  /** An extra throw turned around with what it caught: does the roof hold until it's home? */
+  private shakeTheRoof(extra: ExtraThrows): void {
+    extra.turn(this.toTheWinch);
+    const ids = this.hook.carried.map((item) => item.id).filter((id) => !this.gone.has(id));
+    void this.send(async () => {
+      extra.answer = await this.api.shakeTheRoof(this.run.run_id, ids);
+      extra.state = extra.answer.roof;
+    });
+  }
+
+  /** Every frame of the extra throws. False when the roof comes down. */
+  private watchTheRoof(extra: ExtraThrows, dt: number): boolean {
+    extra.tick(dt);
+    const { state } = this.hook;
+    if (extra.fallsAt(this.toTheWinch, state)) return false;
+    if (extra.held(state)) {
+      if (extra.answer!.risk >= 0.15) this.popup(t("It held!"), "#b9f6ca", HOOK_ORIGIN.x, GROUND_Y + 62, 28);
+      this.remember();
+    }
+    const words = extra.signs(state);
+    const lifting = state !== "reeling" ? 0 : Math.min(1, 0.12 + words.risk * (0.6 + 0.9 * extra.share(this.toTheWinch)));
+    this.roof?.update(dt, extra.strain, lifting);
+    this.signs?.update(words, extra.ready(state) && this.allPaid);
+    return true;
+  }
+
+  /** The roof falls in: the hook, what it carries and the pot are under it. What you had before is safe. */
+  private caveIn(extra: ExtraThrows, arrived: readonly HookItem[]): void {
+    extra.over = true;
+    this.ended = true;
+    this.stopAsking();
+    arrived.forEach((item) => this.removeSprite(item.id));
+    const rocks = ["rock_small", "rock_large", "boulder"].flatMap((id) => {
+      const rock = this.minerals.get(id);
+      return rock ? [0, 1, 2].map((shape) => ({ texture: mineralTexture(this, rock, shape), radius: rock.radius })) : [];
+    });
+    this.roof?.collapse(rocks, HOOK_DEPTH + 1);
+    this.signs?.topple();
+    this.miner.flinch();
+    const lost = extra.state?.lost ?? 0;
+    if (lost > 0) this.time.delayedCall(420, () => this.popup(`-$${lost}`, "#ff8a80", this.signs!.potSpot.x, GROUND_Y + 50, 36));
+    this.time.delayedCall(COLLAPSE_MS, () => this.endLevel(t("CAVE-IN!"), false));
+  }
+
+  /** Enough: the pot is yours. Not while the hook is out: that throw has to come home first. */
+  private cashOut(): void {
+    const { extra, signs } = this;
+    if (!extra?.ready(this.hook.state) || !signs || this.ended || this.holding || this.drawing || !this.allPaid) return;
+    extra.over = true;
+    const pot = extra.state!.pot;
+    this.stopAsking();
+    this.hud.coinTarget = this.hud.moneySpot;
+    signs.empty();
+    if (pot > 0) {
+      sound.cashOut();
+      this.miner.cheer(true);
+      const total = Math.max(this.run.money, this.banked) + pot;
+      this.effects.coins(signs.potSpot.x, signs.potSpot.y, this.hud.coinTarget, 14, () => {
+        this.run.money = total;
+        this.hud.pulseMoney();
+      });
+    } else sound.click();
+    this.endLevel(pot > 0 ? `${t("Cashed out!")}  +$${pot}` : t("Level done!"));
+  }
+
+  /** What's in the pot now, as an answer from the backend says. */
+  private potIs(pot: number): void {
+    if (this.extra?.state) this.extra.state.pot = pot;
   }
 
   /** Old Camera: click! The ground is a photograph now. Only what was on its way home still moves. */
@@ -820,6 +972,7 @@ export class GameScene extends Phaser.Scene {
 
   /** The target is reached and the player has seen enough. Asks first; then no more throws, and once the hook is home that's it. Pressed again, it's off. */
   private finishEarly(): void {
+    if (this.extra) return this.cashOut();
     if (this.ended || this.holding || this.drawing || this.photo || !canFinish(this.run)) return;
     sound.click();
     if (!this.finishing) {
@@ -862,7 +1015,7 @@ export class GameScene extends Phaser.Scene {
 
   /** More seconds on the clock. Not in a photo finish: that picture is taken. */
   private addTime(seconds: number, words: string, color: string, x: number, y: number, size: number): void {
-    if (this.photo) return;
+    if (this.photo || this.extra) return;
     this.timeLeft += seconds;
     this.popup(words, color, x, y, size);
   }
@@ -879,6 +1032,8 @@ export class GameScene extends Phaser.Scene {
     if (this.harpoonReady) this.shootHarpoon();
     else sound.throwHook();
     this.primed = false; // that's what it was for
+    this.extra?.thrown();
+    this.stopAsking();
     this.tracker.add("throws");
     this.throwBounces = 0;
     this.cameAlong = false;
@@ -973,6 +1128,7 @@ export class GameScene extends Phaser.Scene {
 
   /** The hook has reached the end of this throw. */
   private turnedAround(): void {
+    if (this.extra) this.shakeTheRoof(this.extra);
     this.turned = { x: this.hook.tipX, y: this.hook.tipY };
     if (this.hook.params.emptyReel > 0 && this.hook.carried.length === 0 && this.hook.state === "reeling") {
       sound.boing();
@@ -1872,7 +2028,7 @@ export class GameScene extends Phaser.Scene {
   /** How fast the clock runs: Chronomancer slows it down while treasure is on its way up, and it stops when the boss is beaten. */
   private get clockRate(): number {
     if (this.bossWon) return 0;
-    return this.photo ? 1 : clockRate(this.run.effects.reel_pauses_timer, this.hook.state, this.hook.carried);
+    return this.photo || this.extra ? 1 : clockRate(this.run.effects.reel_pauses_timer, this.hook.state, this.hook.carried);
   }
 
   // --- Grab payloads --------------------------------------------------------------------------
@@ -1907,6 +2063,7 @@ export class GameScene extends Phaser.Scene {
     if (res.petrified) this.petrify(item);
     if (this.mineral(item).category === "hazard" && this.run.effects.bite_proof > 0) this.combo("snake_charmer", "snake_boots", item.x, item.y - 70);
     if (res.time_bonus > 0) this.addTime(res.time_bonus, `+${res.time_bonus}s`, "#80d8ff", item.x, item.y - 30, 20);
+    this.potIs(res.pot);
     this.payRubble(res.paid, res.money, item);
     if (res.destroyed_ids.length > 0 || res.spawned.length > 0 || this.run.effects.blast_on_grab > 0) {
       // Blasting Cap fires on every grab, so it gets the light version (no shake, no big flash)
@@ -2164,6 +2321,7 @@ export class GameScene extends Phaser.Scene {
     const timeLeft = this.timeLeft;
     const pay = async () => {
       const ids = items.map((item) => item.id).filter((id) => !this.gone.has(id));
+      if (this.extra?.answer?.holds === false) return []; // the roof came down on it
       return ids.length > 0 ? (await this.api.haul(this.run.run_id, ids, items.length, at, timeLeft)).items : [];
     };
     void this.send(pay).then(async (paid) => {
@@ -2228,6 +2386,8 @@ export class GameScene extends Phaser.Scene {
 
   /** What an item changed: the run, the hook, the field. */
   private applyCollect(res: CollectResult): void {
+    this.potIs(res.pot);
+    this.banked = Math.max(this.banked, res.money);
     this.run.crit_chance = res.crit_chance;
     this.run.gold_rush_items = res.gold_rush_items;
     this.run.effects = res.effects;
@@ -2294,7 +2454,7 @@ export class GameScene extends Phaser.Scene {
     const arrive = () => {
       if (res.value > 0) sound.coin(res.value);
       this.run.money = Math.max(this.run.money, res.money); // a blast may have paid in the meantime
-      this.hud.pulseMoney();
+      this.coinsLanded();
       this.checkTycoon();
       this.checkTargetReached();
     };
@@ -2313,8 +2473,9 @@ export class GameScene extends Phaser.Scene {
         sound.crit();
         this.show.critical();
       }
-      if (res.critical) this.popup(`${lucky}${t("CRITICAL x{n}!", { n: 2 + res.effects.crit_mult })}  +$${res.value}${eaten}`, "#ff80ab", HOOK_ORIGIN.x + 50, y, 30);
-      else this.popup(`${lucky}+$${res.value}${eaten}`, jackpot ? "#ffd54f" : "#b9f6ca", HOOK_ORIGIN.x + 50, y, jackpot ? 32 : 28);
+      const times = this.extra?.state && this.extra.state.pay > 1 ? `  x${this.extra.state.pay}` : "";
+      if (res.critical) this.popup(`${lucky}${t("CRITICAL x{n}!", { n: 2 + res.effects.crit_mult })}  +$${res.value}${eaten}${times}`, "#ff80ab", HOOK_ORIGIN.x + 50, y, 30);
+      else this.popup(`${lucky}+$${res.value}${eaten}${times}`, jackpot ? "#ffd54f" : "#b9f6ca", HOOK_ORIGIN.x + 50, y, jackpot ? 32 : 28);
       y -= 36;
     }
     if (res.bonus_reason.includes("Golden egg")) this.companions.layEgg(this.hud.coinTarget, () => this.hud.pulseMoney());
@@ -2450,7 +2611,7 @@ export class GameScene extends Phaser.Scene {
   private get crew() {
     const e = this.run.effects;
     const mule = e.mule_loads > 0 ? { left: this.mulesLeft, pulling: this.hook.hauled && this.hook.state === "reeling" } : null;
-    return { mule, magpie: e.magpie > 0, mole: e.mole > 0, sapper: e.sapper > 0, golem: e.golem > 0, goose: e.goose_every > 0, pup: e.mimic_rocks > 0, cloud: e.storm_cloud, boneEvery: this.rex && !this.bossWon ? e.fetch_bones : 0, pace: 1 + e.companion_speed, lastJob: this.photo !== null && this.hook.state === "swinging" };
+    return { mule, magpie: e.magpie > 0, mole: e.mole > 0, sapper: e.sapper > 0, golem: e.golem > 0, goose: e.goose_every > 0, pup: e.mimic_rocks > 0, cloud: e.storm_cloud, boneEvery: this.rex && !this.bossWon ? e.fetch_bones : 0, pace: 1 + e.companion_speed, lastJob: this.extra !== null || (this.photo !== null && this.hook.state === "swinging") };
   }
 
   private nearest(which: (item: HookItem) => boolean, distance: (item: HookItem) => number): HookItem | null {
@@ -2513,7 +2674,10 @@ export class GameScene extends Phaser.Scene {
     if (!job) return;
     const { sprite, paid } = job;
     if (sprite) this.tweens.add({ targets: sprite, x: HOOK_ORIGIN.x, y: HOOK_ORIGIN.y, scale: 0, duration: 260, ease: "Quad.in", onComplete: () => sprite.destroy() });
-    void paid.then(({ value, money }) => this.earn(value, money, HOOK_ORIGIN.x - 70, GROUND_Y - 62));
+    void paid.then(({ value, money, pot }) => {
+      this.potIs(pot);
+      this.earn(value, money, HOOK_ORIGIN.x - 70, GROUND_Y - 62);
+    });
   }
 
   /** The little golem came down hard: the rock below falls to pieces, and a nugget is left. */
@@ -2560,14 +2724,20 @@ export class GameScene extends Phaser.Scene {
 
   /** Money that didn't come from the hook. */
   private earn(value: number, money: number, x: number, y: number): void {
+    this.banked = Math.max(this.banked, money);
     this.popup(`+$${value}`, "#ffe082", x, y, 24);
     this.effects.coins(x, y + 20, this.hud.coinTarget, Math.min(6, Math.max(2, Math.round(value / 60))), () => {
       sound.coin(value);
       this.run.money = Math.max(this.run.money, money);
-      this.hud.pulseMoney();
+      this.coinsLanded();
       this.checkTycoon();
       this.checkTargetReached();
     });
+  }
+
+  private coinsLanded(): void {
+    if (this.extra && !this.extra.over) this.signs?.pulse();
+    else this.hud.pulseMoney();
   }
 
   // --- Mid-level spawns -----------------------------------------------------------------------
@@ -2600,7 +2770,7 @@ export class GameScene extends Phaser.Scene {
 
   /** Bumper Crop, Garden Sprinkler: gold rain and coin fountains water the soil, and it's that much further (1 = something grows at once). */
   private waterTheSoil(by: "gold_rain_totem" | "coin_fountain", share: number): void {
-    const next = this.soil && !this.ended && !this.photo ? this.nextNugget() : null;
+    const next = this.soil && !this.ended && !this.photo && !this.extra ? this.nextNugget() : null;
     if (!next) return;
     this.soilClock += share * this.run.effects.golden_soil;
     this.combo("golden_soil", by, next.x, next.y - 70);
@@ -3122,7 +3292,7 @@ export class GameScene extends Phaser.Scene {
   private get readiness(): { charges: number; usable: boolean } {
     const { active } = this;
     const charges = (active && this.run.active_charges[active.id]) ?? 0;
-    return { charges, usable: charges > 0 && !!active?.action && canUseActive(active.action, this.hook.state, this.hook.carried.length, this.carriedRocks().length, this.photo !== null, this.primed) };
+    return { charges, usable: charges > 0 && !!active?.action && canUseActive(active.action, this.hook.state, this.hook.carried.length, this.carriedRocks().length, this.photo !== null, this.primed, this.extra !== null) };
   }
 
   private useActive(): void {
@@ -3237,6 +3407,7 @@ export class GameScene extends Phaser.Scene {
     }
 
     void this.send(() => this.api.useActive(this.run.run_id, body)).then((res) => {
+      this.potIs(res.pot);
       this.run.active_charges[active.id] = res.charges_left;
       this.run.gold_rush_items = res.gold_rush_items;
       this.run.gold_rush_mult = res.params.mult ?? this.run.gold_rush_mult;
@@ -3351,12 +3522,12 @@ export class GameScene extends Phaser.Scene {
     });
   }
 
-  private endLevel(sign: string): void {
+  private endLevel(sign: string, good = this.run.money >= this.run.target && !this.run.boss): void {
     this.ended = true;
     sound.stopMusic();
     this.updateHud();
     // The sign covers the wait for the result (a beaten boss had its own)
-    const seen = this.bossWon ? Promise.resolve() : this.show.sign(sign, this.run.money >= this.run.target && !this.run.boss);
+    const seen = this.bossWon ? Promise.resolve() : this.show.sign(sign, good);
     void Promise.all([this.send(() => this.api.finishLevel(this.run.run_id)), seen]).then(([result]) => {
       if (result.boss_name && this.run.boss) result.boss_name = this.run.boss.name; // the answer has it in English
       if (result.passed) {
@@ -3522,7 +3693,7 @@ export class GameScene extends Phaser.Scene {
     });
     const { charges, usable } = this.readiness;
     this.activeButton?.set(charges, usable);
-    this.finishButton.set(!this.ended && !this.photo && canFinish(this.run), this.finishing);
+    this.finishButton.set(!this.ended && !this.photo && !this.extra && canFinish(this.run), this.finishing);
   }
 
   /** Boss level: "Strip the inner plates 1/4" until the heart is exposed, then "grab it!" (a snake has its own words). */

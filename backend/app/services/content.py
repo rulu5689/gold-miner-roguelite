@@ -5,7 +5,7 @@ The registers:
   trinkets.json         trinkets (equipment from golden chests)
   transformations.json  transformations (own enough of a family and you transform)
   achievements.json     achievements (goals that persist between runs; some unlock trinkets)
-Plus grades.json (how often each grade of item turns up), gems.json (what gems do for the rest of the run), levels.json (the fixed quota and field richness of every level) and setpieces.json (set
+Plus grades.json (how often each grade of item turns up), gems.json (what gems do for the rest of the run), cave_in.json (the extra throws after a level), levels.json (the fixed quota and field richness of every level) and setpieces.json (set
 pieces and level themes).
 Entries with status "planned" are logged ideas only; the game uses "live" entries.
 """
@@ -20,6 +20,7 @@ from app.engine.game_content import GameContent
 from app.engine.upgrade_engine import SUPPORTED_ACTIONS, SUPPORTED_EFFECTS, SUPPORTED_HOOK_FORMS
 from app.schemas.achievement import Achievement
 from app.schemas.boss import Boss, BossFile
+from app.schemas.cave_in import CaveInRules
 from app.schemas.gem import GemBonus, GemFile
 from app.schemas.grade import GradeOdds
 from app.schemas.level_design import LevelDesign
@@ -217,6 +218,12 @@ def load_grades() -> GradeOdds:
 
 
 @lru_cache
+def load_cave_in() -> CaveInRules:
+    """One more rock: what the extra throws pay, and how soon the roof falls in."""
+    return CaveInRules.model_validate_json((DATA_DIR / "cave_in.json").read_text(encoding="utf-8"))
+
+
+@lru_cache
 def load_gems() -> tuple[GemBonus, ...]:
     """What every gem does for the rest of the run. Every kind of gem counts toward exactly one bonus."""
     bonuses = GemFile.model_validate_json((DATA_DIR / "gems.json").read_text(encoding="utf-8")).bonuses
@@ -300,4 +307,5 @@ def game_content() -> GameContent:
         load_market(),
         load_grades(),
         load_gems(),
+        load_cave_in(),
     )

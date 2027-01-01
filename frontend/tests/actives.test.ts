@@ -15,6 +15,12 @@ describe("canUseActive", () => {
     expect(canUseActive("explode_at_hook", "swinging", 0)).toBe(false);
   });
 
+  it("more time is no use once the clock has run out for good", () => {
+    expect(canUseActive("add_time", "swinging", 0)).toBe(true);
+    expect(canUseActive("add_time", "swinging", 0, 0, false, false, true)).toBe(false);
+    expect(canUseActive("explode_at_hook", "reeling", 1, 0, false, false, true)).toBe(true);
+  });
+
   it("Smelter needs a rock on the hook", () => {
     expect(canUseActive("smelt_carried", "reeling", 2, 1)).toBe(true);
     expect(canUseActive("smelt_carried", "reeling", 2, 0)).toBe(false);

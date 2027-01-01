@@ -3,8 +3,9 @@
 import secrets
 import uuid
 
-from app.engine import game_engine
+from app.engine import cave_in, game_engine
 from app.schemas.boss import BurglarState
+from app.schemas.cave_in import RoofResponse, RoofState
 from app.schemas.run import (
     BossActionResponse,
     ChangeResponse,
@@ -80,6 +81,7 @@ def grab(run_id: str, item_id: int, boss_at: float | None = None, dynamo: bool =
         cracked_ids=result.cracked,
         paid=result.paid,
         money=run.money,
+        pot=_pot(run),
         burglar=_burglar(run),
     )
 
@@ -115,6 +117,7 @@ def _paid(run: RunState, result: game_engine.CollectResult) -> dict:
     return dict(
         value=result.value,
         money=run.money,
+        pot=_pot(run),
         critical=result.critical,
         crit_chance=run.crit_chance,
         gold_rush_items=run.gold_rush_items,
@@ -164,7 +167,7 @@ def explode(run_id: str, item_id: int, boss_at: float | None = None) -> ExplodeR
     run = store.get(run_id)
     blast = game_engine.explode(run, item_id, game_content(), boss_at)
     store.save(run)
-    return ExplodeResponse(destroyed_ids=blast.destroyed, spawned=blast.spawned, paid=blast.paid, money=run.money, burglar=_burglar(run))
+    return ExplodeResponse(destroyed_ids=blast.destroyed, spawned=blast.spawned, paid=blast.paid, money=run.money, pot=_pot(run), burglar=_burglar(run))
 
 
 def shatter(run_id: str, item_id: int) -> ShatterResponse:
@@ -192,13 +195,17 @@ def burst(run_id: str, item_id: int, boss_at: float | None = None) -> ExplodeRes
     run = store.get(run_id)
     result = game_engine.belt_burst(run, item_id, game_content(), boss_at)
     store.save(run)
-    return ExplodeResponse(destroyed_ids=result.destroyed, paid=result.paid, money=run.money)
+    return ExplodeResponse(destroyed_ids=result.destroyed, paid=result.paid, money=run.money, pot=_pot(run))
 
 
 def unload(run_id: str, item_ids: list[int], boss_at: float | None = None) -> None:
     run = store.get(run_id)
     game_engine.belt_unload(run, item_ids, boss_at)
     store.save(run)
+
+
+def _pot(run: RunState) -> int:
+    return run.roof.pot if run.roof else 0
 
 
 def _burglar(run: RunState) -> BurglarState | None:
@@ -223,7 +230,7 @@ def drill(run_id: str, item_id: int, boss_at: float | None = None) -> ExplodeRes
     run = store.get(run_id)
     result = game_engine.drill_item(run, item_id, game_content(), boss_at)
     store.save(run)
-    return ExplodeResponse(destroyed_ids=result.destroyed, spawned=result.spawned, money=run.money)
+    return ExplodeResponse(destroyed_ids=result.destroyed, spawned=result.spawned, money=run.money, pot=_pot(run))
 
 
 def companion(run_id: str, body: CompanionRequest) -> CompanionResponse:
@@ -231,7 +238,7 @@ def companion(run_id: str, body: CompanionRequest) -> CompanionResponse:
     result = game_engine.companion(run, body.who, body.item_id, game_content(), body.boss_at)
     store.save(run)
     return CompanionResponse(
-        who=body.who, item_id=body.item_id, value=result.paid, money=run.money, spawned=result.spawned, moved=result.moved
+        who=body.who, item_id=body.item_id, value=result.paid, money=run.money, pot=_pot(run), spawned=result.spawned, moved=result.moved
     )
 
 
@@ -252,12 +259,15 @@ def use_active(run_id: str, body: UseActiveRequest) -> UseActiveResponse:
         picked=result.picked,
         paid=result.paid,
         money=run.money,
+        pot=_pot(run),
         burglar=_burglar(run),
     )
 
 
 def finish_level(run_id: str) -> LevelResult:
     run = store.get(run_id)
+    caved_in = run.roof is not None and run.roof.fallen
+    pot, pot_lost = cave_in.settle(run)
     money, target = run.money, run.target
     end = game_engine.finish_level(run, game_content())
     store.save(run)
@@ -272,7 +282,26 @@ def finish_level(run_id: str) -> LevelResult:
         insured=end.insured,
         boss_name=end.boss_name,
         boss_defeated=end.boss_defeated,
+        pot=pot,
+        pot_lost=pot_lost,
+        caved_in=caved_in,
     )
+
+
+def one_more_rock(run_id: str) -> RoofState:
+    """The clock has run out with the target reached: the extra throws begin."""
+    run = store.get(run_id)
+    roof = cave_in.start(run, game_content().cave_in)
+    store.save(run)
+    return roof
+
+
+def shake_the_roof(run_id: str, item_ids: list[int]) -> RoofResponse:
+    """An extra throw is on its way home."""
+    run = store.get(run_id)
+    result = cave_in.throw(run, item_ids, game_content().cave_in)
+    store.save(run)
+    return RoofResponse(roof=run.roof, risk=result.risk, holds=result.holds, at=result.at)
 
 
 def boss_action(run_id: str, boss_at: float | None = None) -> BossActionResponse:

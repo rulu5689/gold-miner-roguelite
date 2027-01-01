@@ -1,0 +1,12 @@
+{
+  "notes": "One more rock: when the clock runs out with the target reached, the winch keeps going. Whatever a throw brings back from then on goes into a pot: the first throw pays `pay_first` times as much, every next one `pay_step` more. But every throw shakes the roof, whether it catches anything or not: `risk_first` is the chance that it falls in, `risk_step` more each time. A heavy load shakes it harder: `heavy_risk` for every unit of weight over `heavy_from`, up to `heavy_most`. If it falls, the pot is gone; the money from before, the level and the run are safe. `falls`: how far up the hook is when it happens (a share of the way home). Only the test version plays it so far. What it's worth: README, One more rock.",
+  "pay_first": 2,
+  "pay_step": 1,
+  "risk_first": 0.1,
+  "risk_step": 0.1,
+  "risk_most": 0.9,
+  "heavy_from": 2,
+  "heavy_risk": 0.01,
+  "heavy_most": 0.2,
+  "falls": [0.35, 0.95]
+}

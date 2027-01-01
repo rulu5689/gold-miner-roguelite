@@ -311,6 +311,32 @@ class Sound {
     for (let i = 0; i < count; i++) this.tone(620 + Math.random() * 760, 0.07, { type: "triangle", gain: 0.13, to: 420, at: i * 0.055 + Math.random() * 0.02, attack: 0.002 });
   }
 
+  /** One more rock, on the way up: your heart, louder and harder the more is at stake (0..1). */
+  heartbeat(stake: number): void {
+    for (const [at, hz] of [[0, 62], [0.16, 52]] as const) this.tone(hz, 0.17, { type: "sine", gain: 0.3 + 0.3 * stake, to: hz * 0.62, at, attack: 0.008 });
+  }
+
+  /** The roof gives a little: timber creaks, and something trickles down. */
+  groan(stake: number): void {
+    this.tone(74 + Math.random() * 26, 0.55, { type: "sawtooth", gain: 0.05 + 0.05 * stake, to: 58, attack: 0.12, filter: 420 });
+    this.noise(0.4, { type: "bandpass", freq: 2600, to: 1200, q: 1.5, gain: 0.03 + 0.05 * stake, attack: 0.05, at: 0.2 });
+    if (Math.random() < 0.4 + stake) this.crack();
+  }
+
+  /** It all comes down. */
+  collapse(): void {
+    this.noise(2.2, { type: "lowpass", freq: 900, to: 90, gain: 0.7, attack: 0.03 });
+    this.tone(56, 1.9, { type: "sine", gain: 0.5, to: 28, attack: 0.02 });
+    for (let k = 0; k < 20; k++) this.noise(0.09 + Math.random() * 0.08, { type: "lowpass", freq: 500 + 900 * Math.random(), to: 120, gain: 0.22 + 0.2 * Math.random(), attack: 0.002, at: 0.08 + k * 0.07 + Math.random() * 0.05 });
+    for (let k = 0; k < 7; k++) this.noise(0.05, { type: "bandpass", freq: 1500 + Math.random() * 1200, q: 2, gain: 0.1, attack: 0.001, at: 1.5 + k * 0.13 + Math.random() * 0.06 }); // the last pebbles
+  }
+
+  /** The pot is yours: coins pour out of it. */
+  cashOut(): void {
+    for (let k = 0; k < 12; k++) this.tone(1400 + Math.random() * 1300, 0.09, { type: "triangle", gain: 0.1, at: k * 0.05 + Math.random() * 0.02, attack: 0.002 });
+    [72, 76, 79, 84].forEach((m, i) => this.tone(midiToHz(m), 0.3, { type: "square", gain: 0.06, at: 0.1 + i * 0.1, filter: 2400 }));
+  }
+
   /** Rock Hammer: stone cracks. */
   crack(): void {
     for (const at of [0, 0.07, 0.11]) this.noise(0.05, { type: "bandpass", freq: 1500 + Math.random() * 900, q: 1.5, gain: 0.3, attack: 0.001, at });

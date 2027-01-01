@@ -24,6 +24,7 @@ const WARM = 0xffd9ac;
  */
 export class Photo {
   private readonly picture: Phaser.GameObjects.RenderTexture;
+  private readonly edge: Phaser.GameObjects.Graphics;
   private seen: number;
 
   /** `count`: how many things lie in the ground now (see `keepUp`). */
@@ -44,7 +45,7 @@ export class Photo {
       this.picture.setTint(WARM);
     }
 
-    const edge = scene.add.graphics().setDepth(PHOTO_DEPTH + 0.01);
+    const edge = (this.edge = scene.add.graphics().setDepth(PHOTO_DEPTH + 0.01));
     edge.fillStyle(0x1a0d05, 0.3).fillRect(EDGE, TOP + EDGE, GAME_WIDTH - 2 * EDGE, 5).fillRect(EDGE, TOP + EDGE + 5, 5, HEIGHT - 2 * EDGE - 5);
     edge.fillStyle(PAPER).fillRect(0, TOP, GAME_WIDTH, EDGE).fillRect(0, GAME_HEIGHT - EDGE, GAME_WIDTH, EDGE);
     edge.fillRect(0, TOP, EDGE, HEIGHT).fillRect(GAME_WIDTH - EDGE, TOP, EDGE, HEIGHT);
@@ -63,6 +64,12 @@ export class Photo {
     if (count === this.seen) return;
     this.seen = count;
     this.expose();
+  }
+
+  /** One more rock: the picture is put away, and the ground is the ground again. */
+  putAway(): void {
+    const parts = [this.picture, this.edge];
+    this.scene.tweens.add({ targets: parts, alpha: 0, duration: 350, onComplete: () => parts.forEach((part) => part.destroy()) });
   }
 
   private expose(): void {

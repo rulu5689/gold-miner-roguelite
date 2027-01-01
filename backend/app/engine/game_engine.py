@@ -12,6 +12,7 @@ from dataclasses import dataclass, field, replace
 
 from app.core.rng import make_rng
 from app.engine import belt, boss_engine, burglar, fossil, grades, ground, market
+from app.engine.cave_in import into_the_pot, settle
 from app.engine.difficulty_engine import LEVEL_DURATION_SECONDS
 from app.engine.game_content import GameContent
 from app.engine.level_engine import DEEP_Y, FIELD_AREA, SPAWN_TRIES, WORLD_WIDTH, FieldArea, LevelLayout, build_level, clear_spot, into_reach, pick_archetype, shatter_spots
@@ -293,6 +294,7 @@ def new_practice_run(
 # --- Grabbing (payloads) -------------------------------------------------------------------------
 
 
+@into_the_pot
 def grab(run: RunState, item_id: int, content: GameContent, boss_at: float | None = None, dynamo: bool = False) -> GrabResult:
     """The hook grabbed an item (treasure or rock). Applies on-grab effects; the item stays on the field
     until it is collected. `boss_at`: how far a boss snake had slid (it moves, and blasts need to know).
@@ -380,6 +382,7 @@ def _snake_value(run: RunState) -> int:
     return int(run.effects.charm_snakes * (SNAKESKIN if run.effects.bite_proof > 0 else 1))
 
 
+@into_the_pot
 def collect_item(
     run: RunState,
     item_id: int,
@@ -628,6 +631,7 @@ def _after_haul(run: RunState, item: FieldItem, content: GameContent, result: Co
 # --- Explosions, crystals, drills ----------------------------------------------------------------
 
 
+@into_the_pot
 def explode(run: RunState, item_id: int, content: GameContent, boss_at: float | None = None) -> BlastResult:
     """The hook touched an explosive. Removes it and nearby rocks."""
     barrel = _find_item(run, item_id)
@@ -657,6 +661,7 @@ def shatter(run: RunState, item_id: int, content: GameContent) -> list[FieldItem
     return shards
 
 
+@into_the_pot
 def drill_item(run: RunState, item_id: int, content: GameContent, boss_at: float | None = None) -> BlastResult:
     """The hook went straight through a rock. Bore Drill shreds it (no money); Phoenix melts it into gold,
     the bigger the rock the more. Any hook goes through a plate that Rock Hammer cracked."""
@@ -672,6 +677,7 @@ def drill_item(run: RunState, item_id: int, content: GameContent, boss_at: float
     return BlastResult(destroyed=[item.id], spawned=melted)
 
 
+@into_the_pot
 def companion(run: RunState, who: str, item_id: int, content: GameContent, boss_at: float | None = None) -> BlastResult:
     """A companion got to work on an item the hook doesn't have: the mole and the magpie bring a small nugget
     home (it pays what it's worth, and doesn't count as a haul), the golem stomps a rock and leaves a nugget,
@@ -757,6 +763,7 @@ def grow(run: RunState, item_id: int, content: GameContent) -> FieldItem | None:
 # --- Actives -------------------------------------------------------------------------------------
 
 
+@into_the_pot
 def use_active(
     run: RunState,
     enhancement_id: str,
@@ -899,6 +906,7 @@ def finish_level(run: RunState, content: GameContent) -> LevelEnd:
     """Time is up. If the target was reached, settle end-of-level rules, prepare the next level and offer
     upgrades (after a boss: open the market instead); else end the run."""
     _require_playing(run)
+    settle(run)
     boss = run.boss
     loot = run.money - run.start_money if run.start_money is not None else 0
     insured = 0 if boss else _claim_insurance(run, content)

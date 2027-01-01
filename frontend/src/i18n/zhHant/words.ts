@@ -103,6 +103,21 @@ export const zhHant = {
   "Options": "選項",
   "Could not start a run. Try again in a moment.": "無法開始遊戲，請稍後再試。",
 
+  // one more rock
+  "The pot": "彩池",
+  "next pays": "下一鉤",
+  "this pays": "這一鉤",
+  "cave-in": "坍塌",
+  "Cash out": "收手領錢",
+  "One more rock?": "再來一塊？",
+  "Every throw pays more, but it shakes the roof. If it falls in, the pot is gone.": "每多拉一次就賺得更多，但礦頂也會跟著搖。要是塌了，彩池就沒了。",
+  "It held!": "撐住了！",
+  "CAVE-IN!": "坍塌！",
+  "Cashed out!": "收手領錢！",
+  "One more rock: +{money}": "再來一塊：+{money}",
+  "Cave-in: {money} lost": "坍塌：損失 {money}",
+  "The roof fell in, but the pot was empty": "礦頂塌了，不過彩池是空的",
+
   // in the mine
   "Time's up!": "時間到！",
   "Level done!": "過關！",

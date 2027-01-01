@@ -3,6 +3,7 @@ from typing import Annotated, Literal
 from pydantic import BaseModel, Field
 
 from app.schemas.boss import BossState, BurglarState, FormState
+from app.schemas.cave_in import RoofState
 from app.schemas.gem import RunGems
 from app.schemas.market import Market
 from app.schemas.trinket import Trinket
@@ -162,6 +163,8 @@ class RunState(BaseModel):
     market: Market | None = None
     #: Money when this level began.
     start_money: int | None = None
+    #: One more rock: the extra throws, once the clock has run out with the target reached.
+    roof: RoofState | None = None
 
 
 class PracticeRequest(BaseModel):
@@ -208,6 +211,8 @@ class CompanionResponse(BaseModel):
     #: What the mole's or the magpie's nugget paid.
     value: int = 0
     money: int
+    #: One more rock: what's in the pot now.
+    pot: int = 0
     #: What the golem left behind.
     spawned: list[FieldItem] = Field(default_factory=list)
     #: Where the sapper left the treasure (None: there was no room to move it).
@@ -279,6 +284,8 @@ class GrabResponse(BaseModel):
     #: Demolition Expert: what the blast paid, and the money after it.
     paid: int = 0
     money: int = 0
+    #: One more rock: what's in the pot now.
+    pot: int = 0
     burglar: BurglarState | None = None
 
 
@@ -294,6 +301,8 @@ class GrowResponse(BaseModel):
 class CollectResponse(BaseModel):
     value: int
     money: int
+    #: One more rock: what's in the pot now.
+    pot: int = 0
     critical: bool
     crit_chance: float
     gold_rush_items: int
@@ -415,6 +424,8 @@ class UseActiveResponse(BaseModel):
     #: Demolition Expert: what the blast paid, and the money after it.
     paid: int = 0
     money: int = 0
+    #: One more rock: what's in the pot now.
+    pot: int = 0
     burglar: BurglarState | None = None
 
 
@@ -430,6 +441,8 @@ class ExplodeResponse(BaseModel):
     #: Demolition Expert: what the blast paid (a furnace's belt: what the gold that burst paid), and the money after it.
     paid: int = 0
     money: int = 0
+    #: One more rock: what's in the pot now.
+    pot: int = 0
     #: The burglar on this level after this (his sack may have changed).
     burglar: BurglarState | None = None
 
@@ -451,3 +464,7 @@ class LevelResult(BaseModel):
     #: A boss level: the boss's name, and whether it was defeated (that's what passes the level).
     boss_name: str = ""
     boss_defeated: bool = False
+    #: One more rock: the pot you cashed out (already in `money`), or what was in it when the roof fell in.
+    pot: int = 0
+    pot_lost: int = 0
+    caved_in: bool = False

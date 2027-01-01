@@ -3,7 +3,9 @@
 from fastapi import APIRouter, HTTPException, Request
 
 from app.engine.boss_engine import BossRuleError
+from app.engine.cave_in import RoofRuleError
 from app.engine.game_engine import GameRuleError
+from app.schemas.cave_in import RoofRequest, RoofResponse, RoofState
 from app.schemas.run import (
     BossActionRequest,
     BossActionResponse,
@@ -44,7 +46,7 @@ def _handle(fn, *args):
         raise HTTPException(status_code=404, detail="Run not found") from None
     except StorageError:
         raise HTTPException(status_code=503, detail="Saved runs can't be reached right now") from None
-    except (GameRuleError, BossRuleError) as exc:
+    except (GameRuleError, BossRuleError, RoofRuleError) as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from None
 
 
@@ -148,6 +150,18 @@ def explode(run_id: str, body: ItemRequest) -> ExplodeResponse:
 @router.post("/runs/{run_id}/finish-level", response_model=LevelResult)
 def finish_level(run_id: str) -> LevelResult:
     return _handle(game_service.finish_level, run_id)
+
+
+@router.post("/runs/{run_id}/one-more-rock", response_model=RoofState)
+def one_more_rock(run_id: str) -> RoofState:
+    """Time is up and the target is reached: from now on everything goes into the pot."""
+    return _handle(game_service.one_more_rock, run_id)
+
+
+@router.post("/runs/{run_id}/roof", response_model=RoofResponse)
+def shake_the_roof(run_id: str, body: RoofRequest) -> RoofResponse:
+    """An extra throw turned around: does the roof hold until it's home?"""
+    return _handle(game_service.shake_the_roof, run_id, body.item_ids)
 
 
 @router.post("/runs/{run_id}/upgrades", response_model=RunState)

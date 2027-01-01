@@ -3,6 +3,7 @@
 from collections.abc import Iterable
 
 from app.schemas.boss import Boss
+from app.schemas.cave_in import CaveInRules
 from app.schemas.gem import GemBonus
 from app.schemas.grade import GradeOdds
 from app.schemas.level_design import LevelDesign
@@ -27,6 +28,7 @@ class GameContent:
         market: MarketRules | None = None,
         grades: GradeOdds | None = None,
         gems: Iterable[GemBonus] = (),
+        cave_in: CaveInRules | None = None,
     ):
         self.minerals = tuple(minerals)
         #: The upgrade pool: live enhancements, passive and active.
@@ -47,6 +49,8 @@ class GameContent:
         self.grades = grades
         #: What gems do for the rest of the run (app/data/gems.json).
         self.gems = tuple(gems)
+        #: One more rock: the extra throws after the clock has run out (app/data/cave_in.json); None = there are none.
+        self.cave_in = cave_in
         self.minerals_by_id = {m.id: m for m in self.minerals}
         self.upgrades_by_id = {u.id: u for u in self.upgrades}
         self.trinkets_by_id = {t.id: t for t in self.trinkets}

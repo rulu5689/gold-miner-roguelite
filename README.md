@@ -35,6 +35,28 @@ keep their original name.*
 
 Money from an item = value × (1 + value bonus), then ×2 on a critical hit (×3 with Ruby Amulet), then ×2 again during Gold Rush, then minus whatever a hook form eats.
 
+## One more rock (test version only)
+
+When the clock runs out and the target is reached, the level isn't over: you can take your money, or go for one more rock. (The same when you finish a level early. Boss levels end with the boss.)
+
+- **Every extra throw pays more**: x2, x3, x4 and so on. It goes into **the pot**, not to your money yet.
+- **Every extra throw shakes the roof**, also one that catches nothing. The chance of a cave-in is 10% for the first, 20% for the second, 30% for the third and so on, up to 90%. A heavy load adds to it: 1 point for every unit of weight over 2, at most 20 points. The sign beside the miner says what the next throw pays and risks; on the way up it shows the risk with your load.
+- **Cash out** (the button in place of the clock, or `F`) whenever the hook is home, and the pot is yours.
+- **Cave-in**: the pot and what's on the hook are gone. Everything you had before, the level and the run are safe.
+
+If the hook is still out when the clock stops, that throw is the first extra one. With the Old Camera the photo finish comes first, safe and at the normal price. Items go on working, and their money goes into the pot as well, at the price of the last throw. More time is no use any more, Gold Rain and Golden Soil rest, and the familiars finish what they're doing. If the page is closed in the middle, the run continues there, with the same pot and the same roof.
+
+The numbers are in `backend/app/data/cave_in.json`, the rules in `backend/app/engine/cave_in.py` (whether the roof holds is decided there, from the run's seed), the screen in `frontend/src/game/oneMoreRock.ts`, `components/roof.ts` and `ui/potSigns.ts`. The version for players doesn't have it yet (`IS_DEV` in `GameScene.ts`).
+
+What it's worth, measured with the money simulator (400 levels at 7, 9, 12 and 16, typical builds, levels where the target was reached):
+
+| Stop after | 1 | 2 | 3 | 4 | 5 | 6 |
+|---|---|---|---|---|---|---|
+| The roof holds | 89% | 69% | 47% | 28% | 13% | 5% |
+| Money of the level, on average | +5% | +11% | **+14%** | +13% | +8% | +4% |
+
+So about three extra throws is best on average, and it's close enough between two and four that what's left in the ground and what's already in the pot should decide.
+
 ## Upgrades
 
 After each level you pick 1 of 3 (1 of 4 with the Pact of Echoes) from all **live** enhancements in register 1, passive and active. Only after a boss you don't: there you can buy one at the [market](#the-market-after-a-boss).

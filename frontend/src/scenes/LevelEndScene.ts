@@ -17,7 +17,7 @@ export class LevelEndScene extends Phaser.Scene {
     super("LevelEndScene");
   }
 
-  create({ run, passed, money, target, shrine_trinket, heirloom, interest, insured, boss_name, boss_defeated }: LevelResult): void {
+  create({ run, passed, money, target, shrine_trinket, heirloom, interest, insured, boss_name, boss_defeated, pot, pot_lost, caved_in }: LevelResult): void {
     const { width, height } = uiCamera(this);
     backdrop(this, 0.6);
     this.cameras.main.fadeIn(250, 0, 0, 0);
@@ -107,6 +107,8 @@ export class LevelEndScene extends Phaser.Scene {
     });
 
     const extras: { text: string; color: string; icon?: string }[] = [];
+    if (pot > 0) extras.push({ text: t("One more rock: +{money}", { money: fmt(pot) }), color: "#ffe082" });
+    if (caved_in) extras.push({ text: pot_lost > 0 ? t("Cave-in: {money} lost", { money: fmt(pot_lost) }) : t("The roof fell in, but the pot was empty"), color: "#ffab91" });
     if (passed && money > target) extras.push({ text: t("+{money} carried over", { money: fmt(money - target) }), color: "#a5d6a7" });
     if (boss_defeated && money < target) extras.push({ text: t("Beating the boss covers the target"), color: "#a5d6a7" });
     if (boss_name && !boss_defeated) extras.push({ text: t("Only beating the boss wins a boss level"), color: "#ffab91" });

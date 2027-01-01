@@ -105,6 +105,21 @@ export const ja: Words = {
   "Options": "設定",
   "Could not start a run. Try again in a moment.": "ゲームを始められませんでした。少し待ってからお試しください。",
 
+  // one more rock
+  "The pot": "ポット",
+  "next pays": "次の倍率",
+  "this pays": "この倍率",
+  "cave-in": "落盤",
+  "Cash out": "換金する",
+  "One more rock?": "もう一個？",
+  "Every throw pays more, but it shakes the roof. If it falls in, the pot is gone.": "投げるたびに稼ぎは増えるが、天井もゆれる。くずれたらポットは消える。",
+  "It held!": "もちこたえた！",
+  "CAVE-IN!": "落盤！",
+  "Cashed out!": "換金成功！",
+  "One more rock: +{money}": "もう一個：+{money}",
+  "Cave-in: {money} lost": "落盤：{money} を失った",
+  "The roof fell in, but the pot was empty": "天井がくずれたが、ポットは空だった",
+
   // in the mine
   "Time's up!": "タイムアップ！",
   "Level done!": "ステージ終了！",

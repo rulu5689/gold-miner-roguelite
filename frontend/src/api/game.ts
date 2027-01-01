@@ -1,4 +1,4 @@
-import type { BlastResult, BossActionResult, CompanionResult, FieldItem, FormState, HaulResult, GrabResult, LevelResult, PracticeRequest, RunState, UseActiveResult } from "../game/types";
+import type { BlastResult, BossActionResult, CompanionResult, FieldItem, FormState, HaulResult, GrabResult, LevelResult, PracticeRequest, RoofAnswer, RoofState, RunState, UseActiveResult } from "../game/types";
 import { renameMentions } from "../i18n/content";
 import { requestJson } from "./client";
 
@@ -96,6 +96,16 @@ export class GameApi {
 
   explode(runId: string, itemId: number, bossAt?: number): Promise<BlastResult> {
     return this.ask(`/${runId}/explode`, post({ item_id: itemId, boss_at: bossAt }));
+  }
+
+  /** The clock has run out with the target reached: from now on everything goes into the pot. */
+  oneMoreRock(runId: string): Promise<RoofState> {
+    return this.ask(`/${runId}/one-more-rock`, post());
+  }
+
+  /** An extra throw is on its way home with these: does the roof hold? */
+  shakeTheRoof(runId: string, itemIds: number[]): Promise<RoofAnswer> {
+    return this.ask(`/${runId}/roof`, post({ item_ids: itemIds }));
   }
 
   finishLevel(runId: string): Promise<LevelResult> {

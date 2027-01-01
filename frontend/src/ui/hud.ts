@@ -15,6 +15,8 @@ const MONEY_X = 16;
 const MONEY_W = 370;
 const LEVEL_W = 310;
 const LEVEL_X = UI_WIDTH - 16 - LEVEL_W;
+/** Where the level panel is. */
+export const LEVEL_PANEL = { x: LEVEL_X, y: 14, w: LEVEL_W, h: 112 };
 /** The row of icons at the bottom left. */
 const BUILD_Y = UI_HEIGHT - forTouch(34, 31);
 const BUILD_X = 38;
@@ -71,7 +73,9 @@ export function fillBar(g: Phaser.GameObjects.Graphics, x: number, y: number, w:
 /** In-level HUD: money panel with a progress bar, level panel with a timer bar, and what you've built as icons. */
 export class Hud {
   /** Where flying coins should go (world coordinates). */
-  readonly coinTarget = { x: 54 * UI_SCALE, y: 52 * UI_SCALE };
+  coinTarget = { x: 54 * UI_SCALE, y: 52 * UI_SCALE };
+  /** ...that is, to the money counter, unless there's a pot (ui/potSigns.ts). */
+  readonly moneySpot = { ...this.coinTarget };
   /** Holds every HUD object; scaled so the HUD keeps its on-screen size. */
   readonly root: Phaser.GameObjects.Container;
   private money: Phaser.GameObjects.Text;
@@ -416,7 +420,7 @@ export class FinishButton {
 }
 
 /** A key cap on the lower left corner of a button. */
-function keyBadge(scene: Phaser.Scene, left: number, bottom: number, key: string): Phaser.GameObjects.GameObject[] {
+export function keyBadge(scene: Phaser.Scene, left: number, bottom: number, key: string): Phaser.GameObjects.GameObject[] {
   const cap = scene.add.graphics();
   cap.fillStyle(0x140a04, 0.8).fillRoundedRect(left - 5, bottom - 18, 24, 24, 6).fillStyle(0xffca28).fillRoundedRect(left - 4, bottom - 18, 22, 21, 5).fillStyle(0xffffff, 0.35).fillRoundedRect(left - 2, bottom - 16, 18, 8, 4);
   return [cap, scene.add.text(left + 7, bottom - 7.5, key, { fontFamily: UI_FONT, fontSize: "15px", fontStyle: "bold", color: "#2a1607", resolution: 2.5 }).setOrigin(0.5)];
