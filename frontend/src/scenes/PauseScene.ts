@@ -6,6 +6,7 @@ import type { AchievementTracker } from "../game/achievements";
 import { FINISH_KEY } from "../game/finish";
 import { newProfile, saveProfile, type Profile } from "../game/profile";
 import { showCode, storeCode, tidyCode, type SaveCodes } from "../game/saveCode";
+import type { VisitLog } from "../game/visitLog";
 import type { BossInfo, Achievement, RunState, Transformation, Trinket, Upgrade } from "../game/types";
 import { chooseLanguage, language, LANGUAGES, t, type Language } from "../i18n";
 import { achievementsView } from "../ui/achievementsView";
@@ -175,12 +176,12 @@ export class PauseScene extends Phaser.Scene {
     };
     const left = cx - 530;
     const w = forTouch(596, 520);
-    const row = (i: number) => 164 + i * 58;
+    const row = (i: number) => 164 + i * 52;
     const buttons: MenuButton[] = [];
     const add = (text: string, press: () => void, step?: (dir: -1 | 1) => void) => {
       const i = buttons.length;
-      const [x, y] = TOUCH ? [cx - 606 + (i % 2) * 616, 130 + Math.floor(i / 2) * 102] : [left, row(i)];
-      const button = new MenuButton(this, this.layer, x, y, w, forTouch(84, 52), text, press, forTouch(27, 22), step);
+      const [x, y] = TOUCH ? [cx - 606 + (i % 2) * 616, 130 + Math.floor(i / 2) * 89] : [left, row(i)];
+      const button = new MenuButton(this, this.layer, x, y, w, forTouch(78, 46), text, press, forTouch(27, 21), step);
       buttons.push(button);
       return button;
     };
@@ -231,6 +232,17 @@ export class PauseScene extends Phaser.Scene {
       });
       if (!isApp()) add(t("Full screen"), () => onRelease(toggleFull));
     }
+    const { visitLog } = this;
+    const note = t("Play statistics: how long and how far you play, under a random number. Switched off, they're deleted.");
+    if (visitLog) {
+      const statsText = () => t("{option}:  {value}", { option: t("Play statistics (anonymous)"), value: t(s.playStats ? "On" : "Off") });
+      const stats = add(statsText(), () => {
+        s.playStats = !s.playStats;
+        save();
+        stats.setText(statsText());
+        if (!s.playStats) void visitLog.forget();
+      });
+    }
     const reset = add(t("Reset all progress"), () => {
       if (!this.resetArmed) {
         this.resetArmed = true;
@@ -247,10 +259,13 @@ export class PauseScene extends Phaser.Scene {
     if (TOUCH) {
       const controls = new MenuButton(this, this.layer, cx - 340, 672, 330, 84, t("Controls"), () => this.show("controls"), 28);
       const back = new MenuButton(this, this.layer, cx + 10, 672, 330, 84, t("Back"), () => this.back(), 28);
+      if (visitLog) this.layer.add(this.add.text(cx, 771, note, textStyle(16, "#a1887f")).setOrigin(0.5));
       this.list = new ButtonList(this, [...buttons, controls, back, this.languageButton()]);
       return;
     }
     this.layer.add(this.add.text(left + w / 2, row(buttons.length) + 4, t("Up/Down to choose, Left/Right to change volume"), textStyle(15, "#a1887f")).setOrigin(0.5, 0));
+
+    if (visitLog) this.layer.add(this.add.text(cx, 744, note, textStyle(14, "#a1887f")).setOrigin(0.5));
 
     const rx = cx + 40;
     this.layer.add(this.add.text(rx + 230, 170, t("Controls"), textStyle(28, "#ffe082", { fontStyle: "bold" })).setOrigin(0.5, 0));
@@ -305,6 +320,10 @@ export class PauseScene extends Phaser.Scene {
   }
 
   /** Undefined when the server has nowhere to keep saves. */
+  private get visitLog(): VisitLog | undefined {
+    return this.registry.get("visitLog") as VisitLog | undefined;
+  }
+
   private get saveCodes(): SaveCodes | undefined {
     return this.registry.get("saveCodes") as SaveCodes | undefined;
   }

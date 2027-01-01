@@ -830,6 +830,9 @@ Endpoints (full list at `/docs`):
 | `GET /player/saves` | Whether this server keeps save codes |
 | `POST /player/saves` | Save progress under a new code |
 | `GET`, `PUT /player/saves/{code}` | Load or update the progress under a code |
+| `PUT /play/visit` | [Play statistics](#who-plays-and-how-long): how this visit went so far (the last one counts) |
+| `POST /play/forget` | Delete a player's play statistics `{"player"}` |
+| `GET /play/report` | The play statistics as a page (`?days=7`, `30` or `365`); online only with `REPORT_PASSWORD` |
 
 Runs and save codes are kept in `backend/saves.db` (SQLite, created on the first save, not in git). Set `DATABASE_URL` to use another database, for example `postgresql://...`, or to nothing (`DATABASE_URL=""`) to keep runs in memory only. Runs are dropped after 30 days without play and codes after a year without use, or the oldest ones when there are more than 20,000 of either. That stays well within the 1 GB of a free database (20,000 runs take about 130 MB).
 
@@ -890,6 +893,20 @@ Good to know:
 - **Paused games keep the server awake.** Render's free plan puts it to sleep after 15 minutes without a request. A game that's open but asks for nothing (paused, at the title, choosing a card) sends one to `/health` every 10 minutes (`frontend/src/api/keepAwake.ts`), which doesn't touch the database. It stops after two hours without a key, click or touch, so a forgotten tab doesn't keep the server up. A phone that's locked or showing another app sends nothing: phones stop web pages in the background.
 - **One server process only**, because runs are read from memory first (the last 24 hours, at most 2,000). In a test container with half a CPU and a database next to it, 100 simulated players at once got answers in about 30 ms (95% within 0.6 s) and used 100 MB.
 - `THIRD_PARTY_NOTICES.md` ships with the game as `/THIRD_PARTY_NOTICES.txt`, as Phaser's licence asks.
+
+### Who plays, and how long
+
+The game keeps anonymous **play statistics**, to see whether people enjoy it: `/play/report` shows how many play and for how long, how many come back on another day, how many start again right after losing, how often they risk one more rock (once the live game has it), on which level people stop, and a line for every player with what happened last.
+
+- **At home** it's open: <http://localhost:8001/play/report>. Practice doesn't count.
+- **Online** it needs a password. In the Render dashboard: *Environment*, add `REPORT_PASSWORD` with a long password of your own. Save, then *Manual Deploy* → *Deploy latest commit* as for any new version (saving alone may restart the version that's live). Then open `/play/report` on the game's address and log in with any user name and that password. Without `REPORT_PASSWORD` the page doesn't exist online.
+- **Your own games** count too. To stay out of it, switch the statistics off under Options on your devices.
+
+**What's recorded:** a random number the browser makes up when the first level starts, and for each visit: when it began, how long it lasted, phone or computer, language, and for each level how it ended, how long it took, how much of the target was reached and the extra throws. **Not recorded:** names, IP addresses, which browser, what was clicked. The number travels in the body of the request, never in an address, so it doesn't end up in the host's log next to an IP address (the host keeps logs of its own). Save codes don't contain it, so the same person on two devices counts twice.
+
+**The player's say:** the title screen says so before the first game, and *Play statistics (anonymous)* under Options switches it off, which also deletes what was recorded. In a browser that asks websites not to track (Global Privacy Control, Do Not Track), a new player starts with it off. Visits are dropped after a year, or the oldest when there are more than 50,000. If you advertise the game to players in the EU, check first whether this needs their consent rather than a note.
+
+The browser's side is `frontend/src/game/visitLog.ts`; the backend keeps a row per visit (`backend/app/services/visit_service.py`), adds them up (`play_report.py`) and draws the page (`backend/app/play_page.py`).
 
 ## Balancing
 

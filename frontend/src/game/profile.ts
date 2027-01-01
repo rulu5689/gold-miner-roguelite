@@ -12,6 +12,8 @@ export interface Settings {
   effects: "full" | "reduced";
   /** "sharp" draws as finely as the screen shows; "fast" draws fewer pixels. The game switches to "fast" by itself when it can't keep up. */
   graphics: "sharp" | "fast";
+  /** Count how long and how far this player plays (game/visitLog.ts). */
+  playStats: boolean;
   /** Volumes, 0..1. */
   masterVolume: number;
   musicVolume: number;
@@ -41,7 +43,7 @@ export interface KeyValueStore {
 }
 
 export const PROFILE_KEY = "gold-miner-roguelite:profile";
-export const DEFAULT_SETTINGS: Readonly<Settings> = { screenShake: true, effects: "full", graphics: "sharp", masterVolume: 0.8, musicVolume: 0.5, sfxVolume: 0.8 };
+export const DEFAULT_SETTINGS: Readonly<Settings> = { screenShake: true, effects: "full", graphics: "sharp", masterVolume: 0.8, musicVolume: 0.5, sfxVolume: 0.8, playStats: true };
 
 export function newProfile(): Profile {
   return { version: 1, achievements: {}, lifetime: {}, seen: {}, records: {}, discovered: [], settings: { ...DEFAULT_SETTINGS } };
@@ -93,6 +95,7 @@ export function parseProfile(raw: unknown): Profile {
       masterVolume: volume(settings.masterVolume, DEFAULT_SETTINGS.masterVolume),
       musicVolume: volume(settings.musicVolume, DEFAULT_SETTINGS.musicVolume),
       sfxVolume: volume(settings.sfxVolume, DEFAULT_SETTINGS.sfxVolume),
+      playStats: typeof settings.playStats === "boolean" ? settings.playStats : DEFAULT_SETTINGS.playStats,
     },
   };
 }

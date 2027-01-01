@@ -45,8 +45,9 @@ import { DEEP_Y, GROUND_Y, HOOK_ORIGIN } from "../game/layout";
 import { saveProfile } from "../game/profile";
 import { Momentum } from "../game/momentum";
 import { ExtraThrows } from "../game/oneMoreRock";
+import type { VisitLog } from "../game/visitLog";
 import { motionAt } from "../game/motion";
-import type { BossState, BurglarState, CollectResult, CompanionResult, FieldItem, GrabResult, LevelPlan, Mineral, RunState, Transformation, Trinket, Upgrade } from "../game/types";
+import type { BossState, BurglarState, CollectResult, CompanionResult, FieldItem, GrabResult, LevelPlan, LevelResult, Mineral, RunState, Transformation, Trinket, Upgrade } from "../game/types";
 import { bonusReason, kindOfThing } from "../i18n/content";
 import { t } from "../i18n";
 import { ActiveButton, FinishButton, Hud, pauseButton } from "../ui/hud";
@@ -566,6 +567,7 @@ export class GameScene extends Phaser.Scene {
     this.pinBounty();
     this.buryIdol();
     this.trackLevelStart();
+    if (!this.run.practice) this.visitLog?.enter(this.run.run_id, this.run.level, this.run.level === 1 && !this.saved);
     this.welcomeNewItems();
     if (this.harpoonReady) this.explainHarpoon(); // the page was closed with it loaded
 
@@ -3531,6 +3533,7 @@ export class GameScene extends Phaser.Scene {
     const seen = this.bossWon ? Promise.resolve() : this.show.sign(sign, good);
     void Promise.all([this.send(() => this.api.finishLevel(this.run.run_id)), seen]).then(([result]) => {
       if (result.boss_name && this.run.boss) result.boss_name = this.run.boss.name; // the answer has it in English
+      this.logLevel(result);
       if (result.passed) {
         this.tracker.best("level_reached", result.run.level);
         if (this.photo && !this.targetReached && !this.run.boss) this.tracker.add("photo_saves"); // (what the photo brought may still be on its way to the counter)
@@ -3545,6 +3548,18 @@ export class GameScene extends Phaser.Scene {
       this.cameras.main.fadeOut(250, 0, 0, 0);
       this.cameras.main.once("camerafadeoutcomplete", () => this.scene.start("LevelEndScene", result));
     });
+  }
+
+  private get visitLog(): VisitLog | undefined {
+    return this.registry.get("visitLog") as VisitLog | undefined;
+  }
+
+  /** How the level went, for the play statistics. */
+  private logLevel({ passed, money, target, caved_in }: LevelResult): void {
+    if (this.run.practice) return;
+    const asked = target - this.levelStartMoney;
+    const reached = this.run.boss ? null : asked > 0 ? Math.max(0, Math.round((100 * (money - this.levelStartMoney)) / asked)) : 100;
+    this.visitLog?.finish({ result: passed ? "passed" : "lost", reached, extra: this.extra ? (this.extra.state?.throws ?? 0) : null, caved: caved_in });
   }
 
   /** Note in the browser where this run is, so it can be continued after closing the page. */

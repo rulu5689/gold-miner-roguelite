@@ -2,6 +2,7 @@ import Phaser from "phaser";
 import { fetchAchievements, fetchLevelPlan, fetchMinerals, fetchBosses, fetchThemes, fetchTransformations, fetchTrinkets, fetchUpgrades } from "../api/content";
 import { ApiError } from "../api/client";
 import { GameApi } from "../api/game";
+import { PlayApi } from "../api/play";
 import { PlayerApi } from "../api/player";
 import { checkBackendHealth } from "../api/health";
 import { BoardImage } from "../art/plates";
@@ -13,8 +14,9 @@ import { API_BASE_URL, IS_DEV, UI_HEIGHT, UI_SCALE, UI_WIDTH } from "../config";
 import { sound } from "../audio/sound";
 import { AchievementTracker } from "../game/achievements";
 import { runsWon } from "../game/ending";
+import { asksForPrivacy, loadPlayer, VisitLog, watchPlayer } from "../game/visitLog";
 import { GROUND_Y } from "../game/layout";
-import { loadProfile, saveProfile } from "../game/profile";
+import { browserStore, loadProfile, PROFILE_KEY, saveProfile } from "../game/profile";
 import { arrival, luggage } from "../game/homeScreen";
 import { SaveCodes } from "../game/saveCode";
 import { continueWith, loadSavedRun, storeSavedRun, type SavedRun } from "../game/savedRun";
@@ -221,6 +223,10 @@ export class BootScene extends Phaser.Scene {
       corner.add(medal(this, "trophy", 46, 44, 27, 0xffc933));
       corner.add(this.add.text(84, 44, t("Runs won: {n}", { n: won }), textStyle(22, "#ffe082", { fontStyle: "bold" })).setOrigin(0, 0.5));
     }
+    if (this.registry.has("visitLog") && tracker.profile.settings.playStats && !loadPlayer()) {
+      const note = t("The game counts how long and how far people play, under a random number: no names, no addresses. You can switch it off in Options.");
+      this.add.text(UI_WIDTH / 2, forTouch(682, 690), note, textStyle(forTouch(20, 16), "#d9c8ae")).setOrigin(0.5);
+    }
     this.tweens.add({ targets: prompt, alpha: 0.35, duration: 700, yoyo: true, repeat: -1 });
     if (this.greet) this.greet();
     else if (!isApp()) offerHomeGuide();
@@ -261,10 +267,17 @@ export class BootScene extends Phaser.Scene {
     if (this.registry.get("tracker")) return;
     const player = new PlayerApi(API_BASE_URL);
     const [achievements, savesKept] = await Promise.all([fetchAchievements(API_BASE_URL), player.available()]);
+    const isNew = browserStore()?.getItem(PROFILE_KEY) == null;
     const toasts = () => this.scene.get("ToastScene") as ToastScene;
-    const tracker = new AchievementTracker(achievements, loadProfile(), (p) => saveProfile(p), (a) => toasts().show(a));
+    const profile = loadProfile();
+    if (isNew && asksForPrivacy()) profile.settings.playStats = false;
+    const tracker = new AchievementTracker(achievements, profile, (p) => saveProfile(p), (a) => toasts().show(a));
     this.registry.set("tracker", tracker);
     if (!savesKept) return;
+    const play = new PlayApi(API_BASE_URL);
+    const log = new VisitLog({ wanted: () => tracker.profile.settings.playStats, send: (visit) => play.record(visit), forget: (id) => play.forget(id), device: TOUCH ? "touch" : "desktop", language });
+    this.registry.set("visitLog", log);
+    watchPlayer(log);
     const saves = new SaveCodes(player, tracker.profile, () => tracker.flush());
     this.registry.set("saveCodes", saves);
     const what = () => luggage(tracker.profile, loadSavedRun());

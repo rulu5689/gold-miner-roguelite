@@ -105,6 +105,11 @@ export const ja: Words = {
   "Options": "設定",
   "Could not start a run. Try again in a moment.": "ゲームを始められませんでした。少し待ってからお試しください。",
 
+  // play statistics
+  "The game counts how long and how far people play, under a random number: no names, no addresses. You can switch it off in Options.": "プレイ時間と到達ステージを、ランダムな番号だけで集計しています（名前やアドレスは記録しません）。「設定」でオフにできます。",
+  "Play statistics (anonymous)": "プレイ統計（匿名）",
+  "Play statistics: how long and how far you play, under a random number. Switched off, they're deleted.": "プレイ統計：プレイ時間と到達ステージを、ランダムな番号で記録します。オフにすると削除されます。",
+
   // the ending
   "You made it!": "やりとげた！",
   "{levels} levels, {bosses} bosses, one very tired miner.": "{levels}ステージ、{bosses}体のボス、そしてくたくたの鉱夫がひとり。",

@@ -38,6 +38,9 @@ class Settings:
     #: Empty: nothing survives a restart.
     database_url: str | None = field(default_factory=lambda: _database_url(os.getenv("DATABASE_URL", f"sqlite:///{BACKEND_DIR / 'saves.db'}")))
 
+    #: Opens the page with the play statistics (/play/report) when published. Without it, the page isn't there.
+    report_password: str | None = field(default_factory=lambda: os.getenv("REPORT_PASSWORD", "").strip() or None, repr=False)
+
     @property
     def published(self) -> bool:
         """The version for players, which serves the built game: no practice levels, API docs or work-in-progress lists."""

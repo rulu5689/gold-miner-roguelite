@@ -103,6 +103,11 @@ export const zhHant = {
   "Options": "選項",
   "Could not start a run. Try again in a moment.": "無法開始遊戲，請稍後再試。",
 
+  // play statistics
+  "The game counts how long and how far people play, under a random number: no names, no addresses. You can switch it off in Options.": "遊戲會統計大家玩多久、玩到第幾關，只用隨機編號記錄，不含姓名或位址。可以在「選項」中關閉。",
+  "Play statistics (anonymous)": "遊玩統計（匿名）",
+  "Play statistics: how long and how far you play, under a random number. Switched off, they're deleted.": "遊玩統計：你玩了多久、玩到第幾關，只用隨機編號記錄。關閉後就會刪除。",
+
   // the ending
   "You made it!": "你成功了！",
   "{levels} levels, {bosses} bosses, one very tired miner.": "{levels} 關、{bosses} 個頭目、一個累壞了的礦工。",

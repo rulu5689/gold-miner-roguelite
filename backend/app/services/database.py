@@ -1,6 +1,7 @@
-"""The database for saved runs and save codes: a file (SQLite) while developing, Postgres when published.
+"""The database for saved runs, save codes and play statistics: a file (SQLite) while developing, Postgres when published.
 
-It only stores text under a key; what's in it is up to run_store.py and player_service.py. When the
+It only stores text under a key; what's in it is up to run_store.py, player_service.py
+and visit_service.py. When the
 database can't be reached, calls fail fast with StorageError for a while instead of making every
 request wait for it, so the game can carry on without.
 """
@@ -19,13 +20,16 @@ log = logging.getLogger("uvicorn.error")
 T = TypeVar("T")
 
 DAY = 24 * 3600
-# Free databases are small (Neon: 1 GB, then nothing can be saved any more), so both tables have a limit.
+# Free databases are small (Neon: 1 GB, then nothing can be saved any more), so every table has a limit.
 #: Runs nobody continued for this long are dropped, and so are the oldest ones above this many (about 7 KB each).
 KEEP_RUNS_SECONDS = 30 * DAY
 MAX_RUNS = 20_000
 #: The same for save codes nobody used (a few KB each, at most MAX_SAVE_SIZE in schemas/player.py).
 KEEP_SAVES_SECONDS = 365 * DAY
 MAX_SAVES = 20_000
+#: And for the play statistics (about 1 KB per visit).
+KEEP_VISITS_SECONDS = 365 * DAY
+MAX_VISITS = 50_000
 CLEAN_EVERY_SECONDS = 600
 #: After a failure, leave the database alone this long.
 REST_SECONDS = 10
@@ -33,6 +37,8 @@ REST_SECONDS = 10
 _metadata = MetaData()
 _runs = Table("runs", _metadata, Column("id", String(64), primary_key=True), Column("data", Text, nullable=False), Column("updated_at", Float, nullable=False, index=True))
 _saves = Table("saves", _metadata, Column("id", String(64), primary_key=True), Column("data", Text, nullable=False), Column("updated_at", Float, nullable=False, index=True))
+
+_visits = Table("visits", _metadata, Column("id", String(64), primary_key=True), Column("data", Text, nullable=False), Column("updated_at", Float, nullable=False, index=True))
 
 
 class StorageError(Exception):
@@ -76,6 +82,20 @@ class Database:
     def load_player(self, code: str) -> str | None:
         return self._do(lambda c: c.execute(select(_saves.c.data).where(_saves.c.id == code)).scalar())
 
+    # --- Play statistics: a row per visit, its id is "player.visit" ---------------------------------
+
+    def save_visit(self, player: str, visit: str, data: str) -> None:
+        self._do(lambda c: self._put(c, "visits", f"{player}.{visit}", data))
+        self._clean_now_and_then()
+
+    def load_visits(self, since: float = 0) -> list[tuple[str, str]]:
+        """(player, data) of every visit that was going on after `since`."""
+        rows = self._do(lambda c: c.execute(select(_visits.c.id, _visits.c.data).where(_visits.c.updated_at >= since)).all())
+        return [(key.split(".")[0], data) for key, data in rows]
+
+    def delete_visits(self, player: str) -> None:
+        self._do(lambda c: c.execute(delete(_visits).where(_visits.c.id.startswith(f"{player}.", autoescape=True))))
+
     def wake(self) -> None:
         """Don't rest after an error: the next call is worth a try."""
         self._rest_until = 0.0
@@ -99,7 +119,7 @@ class Database:
                 self._do(self._clean)
 
     def _clean(self, c: Connection) -> None:
-        for table, keep_seconds, most in ((_runs, KEEP_RUNS_SECONDS, MAX_RUNS), (_saves, KEEP_SAVES_SECONDS, MAX_SAVES)):
+        for table, keep_seconds, most in ((_runs, KEEP_RUNS_SECONDS, MAX_RUNS), (_saves, KEEP_SAVES_SECONDS, MAX_SAVES), (_visits, KEEP_VISITS_SECONDS, MAX_VISITS)):
             used = table.c.updated_at
             c.execute(delete(table).where(used < self._clock() - keep_seconds))
             too_old = c.execute(select(used).order_by(used.desc()).offset(most).limit(1)).scalar()
