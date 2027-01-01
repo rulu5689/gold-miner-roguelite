@@ -175,12 +175,14 @@ def offsets(run) -> list[float]:
 
 
 STEP = 360 / INNER.plates
+#: Where they stand when the ring is whole.
+ROUND = [STEP * (i - (INNER.plates - 1) / 2) for i in range(INNER.plates)]
 
 
 @pytest.mark.parametrize("seed", range(5))
 def test_the_inner_plates_close_ranks_toward_the_winch_until_the_heart_is_exposed(seed):
     run = golem_run(seed)
-    assert offsets(run) == pytest.approx([STEP * i for i in range(-3, 4)])
+    assert offsets(run) == pytest.approx(ROUND)
     # Whichever one goes, the others stand shoulder to shoulder in front of the heart
     for left in range(INNER.plates - 1, GOLEM.expose_at - 1, -1):
         gone = plates(run)[seed % left]
@@ -190,11 +192,12 @@ def test_the_inner_plates_close_ranks_toward_the_winch_until_the_heart_is_expose
         assert not boss_engine.heart_exposed(run)  # the one on the hook still counts
         game_engine.collect_item(run, gone.id, content)
         boss_engine.move_to(run)
-    # Three are gone: the way to the heart is free, the last four are behind it
+    # Enough are gone: the way to the heart is free, the last four are behind it
+    assert GOLEM.expose_at == 4
     assert boss_engine.heart_exposed(run)
-    assert offsets(run) == pytest.approx([-3 * STEP, -2 * STEP, 2 * STEP, 3 * STEP])
+    assert offsets(run) == pytest.approx([*ROUND[:2], *ROUND[-2:]])
     boss_engine.move_to(run)
-    assert offsets(run) == pytest.approx([-3 * STEP, -2 * STEP, 2 * STEP, 3 * STEP])
+    assert offsets(run) == pytest.approx([*ROUND[:2], *ROUND[-2:]])
 
 
 #: The same table is in frontend/tests/ring.test.ts: (slots, degrees now, opened, degrees they go to).
@@ -209,6 +212,10 @@ RING_CASES = [
     (7, [103, 154], True, [102.86, 154.29]),
     (7, [0], True, [154.29]),
     (7, [], True, []),
+    (8, [-158, -112, -68, -22, 22, 68, 112, 158], False, [-157.5, -112.5, -67.5, -22.5, 22.5, 67.5, 112.5, 157.5]),
+    (8, [-158, -112, -68, 22, 68, 112, 158], False, [-135, -90, -45, 0, 45, 90, 135]),
+    (8, [-68, -22, 22, 68], True, [-157.5, -112.5, 112.5, 157.5]),
+    (8, [-112, -68, 112], True, [-157.5, -112.5, 157.5]),
 ]
 
 
@@ -247,7 +254,7 @@ def test_regrow_heals_the_outer_layer_first_but_nothing_once_the_heart_is_expose
         if gone is lost_outer:
             assert (res.spawned[0].x, res.spawned[0].y) == pytest.approx((gone.x, gone.y))
     # The inner one joined the row at one of its ends: behind the heart, as the ring is whole again
-    assert offsets(run) == pytest.approx([STEP * i for i in range(-3, 4)])
+    assert offsets(run) == pytest.approx(ROUND)
     h, grown = heart(run), res.spawned[0]
     assert (grown.x - h.x) * (HOOK_X - h.x) + (grown.y - h.y) * (HOOK_Y - h.y) < 0
 

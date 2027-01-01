@@ -296,16 +296,16 @@ Levels 5, 10, 15 and 20 are boss levels. You pass one only by beating its boss.
 
 ### Level 5: the Rock Golem
 
-It stands near the bottom of the field with two layers of rock plates around its glowing gold heart: 12 grey outer plates, then 7 copper inner ones.
+It stands near the bottom of the field with two layers of rock plates around its glowing gold heart: 12 grey outer plates, then 8 copper inner ones.
 
 - **Break through the outer layer:** the outer plates stand shoulder to shoulder, so no hook fits between them. They have no counter of their own: they're simply in the way, so open a hole where you need it.
-- **Strip the inner layer:** 3 of the 7 inner plates have to go. All plates are rocks (weight 5), so hook them, blow them off with TNT, the Detonator or Blasting Cap, or drill through them with the Bore Drill. A TNT barrel stands beside the golem on purpose. Phase Hook, which passes through ordinary rocks and barrels, does catch plates and TNT in boss fights (otherwise it could never win).
+- **Strip the inner layer:** 4 of the 8 inner plates have to go. All plates are rocks (weight 5), so hook them, blow them off with TNT, the Detonator or Blasting Cap, or drill through them with the Bore Drill. A TNT barrel stands beside the golem on purpose. Phase Hook, which passes through ordinary rocks and barrels, does catch plates and TNT in boss fights (otherwise it could never win).
 - **The inner plates close ranks:** whenever one goes, the others slide together between the heart and the winch, so the next one is always in front of you. (They used to stay where they were, and the lower ones, behind the heart, could hardly be hooked.) A regrown one joins at the end of the row. Once the heart is exposed, those that are left drop behind it.
 - **Take the heart:** once 4 inner plates or fewer are left, the heart is exposed (it glows, and the golem staggers). Before that the hook just bounces off it ("Armored!").
 - **It fights back** every 8 seconds, in turn: it **hurls rocks** into your lanes, **slams** the ground (shaking 3 gold nuggets loose), hurls rocks again, then **regrows a plate** (outer layer first, and only while the heart is still covered).
 - **Winning:** hook the heart. It pays $1,500 (before bonuses) and always drops a trinket, and any shortfall against the money target is forgiven. If time runs out with the golem standing, the run ends.
 - **The field is the golem's alone:** no random loot, just the golem, its TNT and whatever its attacks bring (thrown rocks, slammed-loose nuggets). The heart, the plates and those nuggets are the level's only money, which is why the shortfall is forgiven (you carry less into level 6).
-- **How hard it is:** a bot with a slightly shaky hand, 40 fights each on the 60 s clock, wins 33 with a typical level-5 build (in about 42 s), 27 with a plain hook and 38 with the typical build plus Heavy Duty. The bot's aim is set so that it agrees with playtests: it wins 38 against the first version (one ring of 8 plates), which played a bit too easy, and 20 against the second (`expose_at` 3, an attack every 7 s), which played too hard. Since then the bot has got clumsier and the fight a little easier. Before and after the inner plates began to close ranks, 60 fights each: 55% → 65% with a typical build, 40% → 68% for a more casual player with the same build, 33% → 73% with a plain hook. (If 4 plates had to go instead of 3: 63%, 45% and 43%.)
+- **How hard it is:** the bot of [How hard is a boss?](#how-hard-is-a-boss) wins 75% with a build drafted on the way there (in about 41 s) and 51% with a plain hook (80 fights each). With one inner plate less, as it was until the inner plates had closed ranks for a while, it was 82% and 66%, and the fight played too easy. Earlier versions, for comparison: the first (one ring of 8 plates) played a bit too easy, the second (4 of 7 inner plates, an attack every 7 s, the lower ones behind the heart) too hard.
 
 ### Level 10: the Rock Snake
 
@@ -388,7 +388,8 @@ It agrees with the playtests so far (40 fights each, typical build, unless noted
 |---|---|---|
 | Golem, first version | 33 | "a bit too easy" |
 | Golem, second version | 19 | "hard" |
-| Golem now | 32 | |
+| Golem, third version (3 of 7 inner plates to strip) | 32 | "much easier" |
+| Golem now (4 of 8) | 60 of 80 (drafted build) | |
 | Snake, first version | 6 of 20 | "hard" |
 | Snake, second version (11 stones to break) | 29 | |
 | Snake now (10 stones to break) | not measured the same way, see [level 10](#level-10-the-rock-snake) | |
