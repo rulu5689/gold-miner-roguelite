@@ -198,7 +198,7 @@ class Effects(BaseModel):
     blast_gold: float = 0
     #: Tycoon: seconds added for every $1,000 earned in a level.
     time_per_1000: float = 0
-    #: Chronomancer: 1 = the timer pauses while reeling in treasure.
+    #: Chronomancer: how much slower time runs while treasure is being reeled in (0.5 = half speed, 1 = it stands still).
     reel_pauses_timer: float = 0
     #: Lodestone Core: while reeling, carried items pull small gold this close onto the hook, px.
     lodestone_radius: float = 0

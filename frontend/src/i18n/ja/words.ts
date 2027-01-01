@@ -192,7 +192,7 @@ export const ja: Words = {
   "Momentum +{n}% (max)": "勢い +{n}%（最大）",
   "Full momentum!": "勢い最高潮！",
   "Momentum lost": "勢いが止まった",
-  "Time stopped": "時間停止中",
+  "Time slowed": "時間がゆっくり",
   "Rush hour +{n}%": "ラッシュアワー +{n}%",
   "Buzzer: x2": "ブザー x2",
   "First haul: crit": "最初の獲物：クリティカル",

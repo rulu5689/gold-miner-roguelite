@@ -35,8 +35,8 @@ const HAULS = ["", "", "", t("TRIPLE HAUL!"), t("QUADRUPLE HAUL!")];
 
 export interface Clock {
   timeLeft: number;
-  /** The clock is standing still. */
-  paused: boolean;
+  /** How fast the clock runs: 1 normally, 0 when it stands still. */
+  rate: number;
   /** Rush Hour, Buzzer Beater: these are the best seconds of the level, not the worst. */
   rush: boolean;
 }
@@ -71,20 +71,20 @@ export class Spectacle {
   }
 
   /** Every frame: the edges of the screen say how the clock is doing. */
-  update(dt: number, { timeLeft, paused, rush }: Clock): void {
+  update(dt: number, { timeLeft, rate, rush }: Clock): void {
     this.time += dt;
     const hurry = timeLeft <= HURRY_SECONDS && timeLeft > 0;
-    // It swells with every tick; standing still it's a calm, cold light
+    // It swells with every tick; slowed down or standing still it's a calm, cold light
     const beat = hurry ? 0.35 + 0.35 * (1 - timeLeft / HURRY_SECONDS) + (this.full ? 0.3 * (timeLeft - Math.floor(timeLeft)) ** 2 : 0) : 0;
-    const target = paused ? 0.5 : beat;
+    const target = rate < 1 ? 0.5 : beat;
     this.glow += (target - this.glow) * Math.min(1, dt * 9);
     this.edge.setVisible(this.glow > 0.02);
-    if (this.edge.visible) this.edge.setAlpha(this.glow).setTint(paused ? 0x6cc8ff : rush ? 0xffb52e : 0xff4a2e);
+    if (this.edge.visible) this.edge.setAlpha(this.glow).setTint(rate < 1 ? 0x6cc8ff : rush ? 0xffb52e : 0xff4a2e);
 
     const second = Math.ceil(timeLeft);
     if (second === this.second) return;
     this.second = second;
-    if (paused || second > COUNTDOWN_SECONDS || second < 1) return;
+    if (rate === 0 || second > COUNTDOWN_SECONDS || second < 1) return;
     this.scene.tweens.killTweensOf(this.digit);
     this.digit.setText(String(second)).setScale(0.8).setAlpha(0.3);
     this.scene.tweens.add({ targets: this.digit, scale: 1.05, duration: 700, ease: "Cubic.out" });

@@ -11,8 +11,8 @@ export interface AuraScene {
   carried: readonly Point[];
   /** Creatures in the ground (Beastmaster). */
   creatures: readonly Point[];
-  /** Chronomancer: the clock is standing still right now. */
-  timeStopped: boolean;
+  /** Chronomancer: the clock runs slower right now. */
+  timeSlowed: boolean;
 }
 
 interface Mote {
@@ -38,7 +38,7 @@ const PAW_SECONDS = 1.3;
 /**
  * What the other transformations look like on the hook: Demolitionist burns, Tycoon sheds gold,
  * Wanderer drags a comet's tail, Beastmaster's hook runs on paws and every creature glows, and
- * Chronomancer's clock runs backwards while time stands still.
+ * Chronomancer's hook wears a clock while time runs slower.
  * (Magnetron has its own view.)
  */
 export class Auras {
@@ -53,7 +53,7 @@ export class Auras {
   private left = false;
   private time = 0;
   private owed = 0;
-  private stopped = 0;
+  private slowed = 0;
 
   constructor(
     scene: Phaser.Scene,
@@ -82,8 +82,8 @@ export class Auras {
     if (has("beastmaster")) this.beasts(dt, a);
     if (has("tycoon") && a.state === "reeling" && a.carried.length > 0) this.spawn(dt * 34 * rate, () => this.glint(a.carried[Math.floor(Math.random() * a.carried.length)]));
 
-    this.stopped += ((has("chronomancer") && a.timeStopped ? 1 : 0) - this.stopped) * Math.min(1, dt * 9);
-    if (this.stopped > 0.02) this.clock(a.tip);
+    this.slowed += ((has("chronomancer") && a.timeSlowed ? 1 : 0) - this.slowed) * Math.min(1, dt * 9);
+    if (this.slowed > 0.02) this.clock(a.tip);
 
     for (const m of this.motes) {
       m.life -= dt;
@@ -141,7 +141,7 @@ export class Auras {
   }
 
   private clock(tip: Point): void {
-    const s = this.stopped;
+    const s = this.slowed;
     this.light.put("fx:clock", tip.x, tip.y, -this.time * 0.5, 0.9 + 0.25 * (1 - s), undefined, 0.85 * s, 0x9be4ff);
     this.light.put("fx:hand", tip.x, tip.y, -this.time * 5, 0.9, undefined, 0.9 * s, 0xd8f6ff);
     this.light.put("fx:hand", tip.x, tip.y, -this.time * 0.8, 0.62, undefined, 0.9 * s, 0xd8f6ff);

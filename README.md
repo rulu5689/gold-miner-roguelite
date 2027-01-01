@@ -177,7 +177,7 @@ After a bounce the hook snaps toward the nearest treasure ahead, so bank shots f
 | Demolitionist | Dynamite, Detonator, Blasting Cap, Special Delivery, ... | Explosions are 30% bigger; every blast that destroys a rock leaves 2 nuggets behind |
 | Beastmaster | Mole Companion, Mole Sapper, Pebble the Golem, Snake Charmer, Mimic Pup, Magpie, Pack Mule, Beast Whistle (trinket), Golden Goose (trinket), ... | Creatures move 50% slower and are worth double, and companions work twice as fast (the magpie fetches two nuggets, the mule pulls twice as many loads) |
 | Tycoon | Midas Touch, Greedy Gut, Tithe Shrine, Coin Fountain, Gold Rush, Jackpot Bell, Scrap Baron, ... | Every $1,000 earned in a level adds 2 s to the clock |
-| Chronomancer | Overtime, Time Freeze, Leech Line, Hourglass Sand, Old Camera, Miner's Watch, Hourglass of Ages, ... | The timer stops while the hook is reeling in treasure |
+| Chronomancer | Overtime, Time Freeze, Leech Line, Hourglass Sand, Old Camera, Miner's Watch, Hourglass of Ages, ... | Time runs at half speed while the hook is reeling in treasure (a boss's attack timer too) |
 | Superconductor | Static Charge, Gem Spark, Storm Cloud, Dynamo, Thunderbolt, Storm in a Bottle (trinket) | Lightning leaps on to the nearest other treasure within 120 px and pulls it in too, once a throw |
 | Wanderer | Any 3 trajectories | One plain wall bounce on every throw: off the wall like a ball and dead straight from there, without aiming at anything (trajectories already stack) |
 
@@ -915,6 +915,18 @@ A player who aims very well (0.04 rad) gets next to nothing out of either one no
 | Gravity Well, Pinball Claw, Chain Hook (both players) | +4% | +1% | 0% |
 
 The three members of the first set are strong by themselves (+53 to +64% money together). A bounce off the side walls only was worth nothing at all.
+
+**Chronomancer, half speed:** the clock used to stand still while treasure was on its way up, which is a good part of every level. That made it by far the strongest transformation, most of all with a slow hook, whose slow reel then cost nothing. What it adds on top of its own members (aim error 0.08 and 0.13 rad, 32-64 levels each, standard error 3-6 points):
+
+| Build | Stopped | Half speed (now) |
+|---|---|---|
+| Overtime, Leech Line, Miner's Watch | +30% | +14% |
+| Overtime ×2, Leech Line ×2, Hourglass Sand, Time Freeze | +24% | +8% |
+| The first set and Buzzer Beater | +33% | +21% |
+| The first set and the Kraken Tentacle | +37% | +13% |
+| The first set and the Black Hole | +46% | +23% |
+
+For comparison, Tycoon adds about 13% to the first two builds, and Superconductor 11% to its own. Stopping the clock for gems only was worth next to nothing (0 to +2%).
 
 **Black Hole, 3 items:** a playtest found its slow reel not worth it, so it now carries 2 more items than a plain hook instead of 1 (the only pick that may). That takes it from +20% to +31% money (128 levels, aim error 0.08 and 0.13 rad), level with Phoenix (+31%). With Double Hook it carries 4, and the fourth item adds next to nothing.
 

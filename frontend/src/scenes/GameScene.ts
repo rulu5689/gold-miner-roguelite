@@ -66,6 +66,7 @@ import { Blasts } from "../game/blasts";
 import { BELLY, closeUpTail, countOn, hasRoomFor, isLooseBone, isOn, isTucked } from "../game/fossil";
 import { fallingApart, mayBreak } from "../game/fossilForms";
 import { Ring } from "../game/ring";
+import { clockRate } from "../game/clock";
 import { gainLine, GEM_COLOR, gemBadges, grownGems, type GrownGem } from "../game/gems";
 import { nearestOn, pulledAside } from "../game/rope";
 import { closeUp, LUMP_SPEED } from "../game/snake";
@@ -613,7 +614,7 @@ export class GameScene extends Phaser.Scene {
     const dt = Math.min(deltaMs / 1000, MAX_FRAME_SECONDS);
     if (sharpness() > 1 && this.frames.tooSlow(deltaMs)) this.drawFaster();
 
-    if (!this.clockStopped && !this.photo) this.timeLeft -= dt;
+    if (!this.photo) this.timeLeft -= dt * this.clockRate;
     const whole = Math.ceil(this.timeLeft);
     if (whole !== this.lastTick) {
       this.lastTick = whole;
@@ -774,7 +775,7 @@ export class GameScene extends Phaser.Scene {
     this.hotWinch?.update(dt, this.momentum.boost / this.run.effects.momentum_max, this.hook.state === "reeling");
     if (!this.photo) this.ambience.update(dt);
     this.shotClock?.update(dt, this.timeLeft <= BUZZER_SECONDS, this.timeLeft);
-    this.show.update(dt, { timeLeft: this.timeLeft, paused: this.clockStopped, rush: this.run.effects.rush_bonus > 0 || this.run.effects.buzzer > 0 });
+    this.show.update(dt, { timeLeft: this.timeLeft, rate: this.clockRate, rush: this.run.effects.rush_bonus > 0 || this.run.effects.buzzer > 0 });
     this.updateHud();
     this.drawHook(dt);
   }
@@ -1868,15 +1869,10 @@ export class GameScene extends Phaser.Scene {
     }
   }
 
-  /** Chronomancer: the clock stops while treasure is on its way up. */
-  private get timerPaused(): boolean {
-    if (this.run.effects.reel_pauses_timer <= 0 || this.photo || this.hook.state !== "reeling") return false;
-    return this.hook.carried.some((item) => item.homingTarget && !item.solid);
-  }
-
-  /** Chronomancer, or the boss is beaten. */
-  private get clockStopped(): boolean {
-    return this.bossWon || this.timerPaused;
+  /** How fast the clock runs: Chronomancer slows it down while treasure is on its way up, and it stops when the boss is beaten. */
+  private get clockRate(): number {
+    if (this.bossWon) return 0;
+    return this.photo ? 1 : clockRate(this.run.effects.reel_pauses_timer, this.hook.state, this.hook.carried);
   }
 
   // --- Grab payloads --------------------------------------------------------------------------
@@ -2706,10 +2702,10 @@ export class GameScene extends Phaser.Scene {
   /** Every few seconds the boss attacks: hurls rocks, regrows plates, slams loose some gold (golem), dashes (snake), goes stealing (goblin) or roars (King Rex). */
   private bossTick(dt: number): void {
     const boss = this.run.boss;
-    if (!boss || this.bossWon || this.timerPaused) return;
+    if (!boss || this.bossWon) return;
     if (this.goblin && (this.goblin.heist.phase !== "hidden" || this.goblin.heist.waiting)) return;
     if (this.rex?.dazed || this.rex?.lost || this.rex?.inPieces || this.snake?.slither.confused || ((this.golem || this.gus) && this.tremor.dizzy)) return;
-    this.bossClock += dt;
+    this.bossClock += dt * this.clockRate;
     if (this.bossClock < boss.action_every) return;
     this.bossClock -= boss.action_every;
     const at = this.bossAt;
@@ -3498,7 +3494,7 @@ export class GameScene extends Phaser.Scene {
     const e = this.run.effects;
     if (this.hotThrow || this.hotNext) status.push(t("Hot!"));
     if (e.momentum > 0) status.push(t(this.momentum.full ? "Momentum +{n}% (max)" : "Momentum +{n}%", { n: Math.round(this.momentum.boost * 100) }));
-    if (this.timerPaused) status.push(t("Time stopped"));
+    if (!this.bossWon && this.clockRate < 1) status.push(t("Time slowed"));
     if (e.rush_bonus > 0 && this.timeLeft <= RUSH_SECONDS) status.push(t("Rush hour +{n}%", { n: Math.round(e.rush_bonus * 100) }));
     if (e.buzzer > 0 && this.timeLeft <= BUZZER_SECONDS) status.push(t("Buzzer: x2"));
     if (e.first_crit > 0 && !this.run.first_haul_done && !this.run.crits_disabled) status.push(t("First haul: crit"));
@@ -3519,7 +3515,7 @@ export class GameScene extends Phaser.Scene {
       level: this.run.level,
       timeLeft: this.timeLeft,
       timeLimit: this.run.time_limit,
-      paused: this.clockStopped,
+      slowed: this.clockRate < 1,
       critLine,
       status: status.join("   "),
       goal: this.bossGoal(),
@@ -3597,7 +3593,7 @@ export class GameScene extends Phaser.Scene {
     this.rattle(h.state === "shooting" ? metal.filter((i) => Math.hypot(i.x - tipX, i.y - tipY) - i.radius < params.magnetRadius * 1.7) : []);
     this.effects.grand = now.includes("demolitionist");
     const creatures = now.includes("beastmaster") ? this.withinReach.filter((i) => i.motion && this.countsAs(i) === "creature") : [];
-    this.auras.update(dt, { transformations: now, state: h.state, tip, carried, creatures, timeStopped: this.timerPaused });
+    this.auras.update(dt, { transformations: now, state: h.state, tip, carried, creatures, timeSlowed: !this.bossWon && this.clockRate < 1 });
 
     this.storm.update(dt, this.stormScene());
 

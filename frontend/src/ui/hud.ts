@@ -39,8 +39,8 @@ export interface HudState {
   level: number;
   timeLeft: number;
   timeLimit: number;
-  /** The clock is standing still. */
-  paused: boolean;
+  /** The clock runs slower than usual, or stands still. */
+  slowed: boolean;
   critLine: string;
   status: string;
   /** Boss level: the goal replaces the money target, and the bar shows progress against the boss. */
@@ -270,7 +270,7 @@ export class Hud {
     this.time.setScale(s.timeLeft > 0 && s.timeLeft <= 10 ? 1 + 0.3 * Math.max(0, frac - 0.6) / 0.4 : 1);
 
     const goalKey = s.goal ? `${s.goal.text}|${s.goal.share}|${s.goal.done}` : "";
-    const key = `${shown}|${s.target}|${s.level}|${Math.ceil(s.timeLeft * 4)}|${s.critLine}|${s.status}|${goalKey}|${s.paused}`;
+    const key = `${shown}|${s.target}|${s.level}|${Math.ceil(s.timeLeft * 4)}|${s.critLine}|${s.status}|${goalKey}|${s.slowed}`;
     if (key === this.last) return;
     this.last = key;
 
@@ -282,9 +282,9 @@ export class Hud {
     fillBar(this.progress.clear(), 34, 100, 334, 12, share, reached ? 0x66bb6a : s.goal ? 0xff7043 : 0xffb913);
 
     this.level.setText(t("Level {n}", { n: s.level }));
-    this.time.setText(t("{n}s", { n: Math.ceil(s.timeLeft) })).setColor(s.paused ? "#9be4ff" : s.timeLeft <= 10 ? "#ff8a80" : "#fff3d6");
+    this.time.setText(t("{n}s", { n: Math.ceil(s.timeLeft) })).setColor(s.slowed ? "#9be4ff" : s.timeLeft <= 10 ? "#ff8a80" : "#fff3d6");
     const left = Math.max(0, Math.min(1, s.timeLeft / Math.max(1, s.timeLimit)));
-    fillBar(this.timer.clear(), LEVEL_X + 22, 66, LEVEL_W - 44, 16, left, s.paused ? 0x5cc4ff : left > 0.5 ? 0x66bb6a : left > 0.2 ? 0xffca28 : 0xef5350);
+    fillBar(this.timer.clear(), LEVEL_X + 22, 66, LEVEL_W - 44, 16, left, s.slowed ? 0x5cc4ff : left > 0.5 ? 0x66bb6a : left > 0.2 ? 0xffca28 : 0xef5350);
 
     this.crit.setText(s.critLine);
     this.theme.setScale(Math.min(1, (LEVEL_W - 58 - this.crit.width) / this.theme.width));

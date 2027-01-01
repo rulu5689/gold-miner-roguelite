@@ -190,7 +190,7 @@ export const zhHant = {
   "Momentum +{n}% (max)": "氣勢 +{n}%（最高）",
   "Full momentum!": "氣勢全開！",
   "Momentum lost": "氣勢中斷",
-  "Time stopped": "時間暫停",
+  "Time slowed": "時間變慢",
   "Rush hour +{n}%": "尖峰時刻 +{n}%",
   "Buzzer: x2": "壓哨 x2",
   "First haul: crit": "第一次收穫：暴擊",
