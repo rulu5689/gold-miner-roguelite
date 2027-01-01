@@ -86,7 +86,10 @@ class RunState(BaseModel):
     target: int
     #: Seconds for the current level (base + time bonuses).
     time_limit: int
-    status: Literal["playing", "choosing_upgrade", "game_over"]
+    #: "won": the last boss is beaten, and you can go home or dig on (the next level is ready).
+    status: Literal["playing", "choosing_upgrade", "won", "game_over"]
+    #: The last boss is beaten: this run counts as won, whatever happens after that.
+    won: bool = False
     items: list[FieldItem]
     #: Enhancement id -> number of stacks owned (passive ones, and one active at most).
     upgrades: dict[str, int] = Field(default_factory=dict)

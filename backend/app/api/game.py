@@ -175,6 +175,18 @@ def buy(run_id: str, body: ChooseUpgradeRequest) -> RunState:
     return _handle(game_service.buy, run_id, body.upgrade_id)
 
 
+@router.post("/runs/{run_id}/go-home", response_model=RunState)
+def go_home(run_id: str) -> RunState:
+    """The last boss is beaten: end the run here, won."""
+    return _handle(game_service.go_home, run_id)
+
+
+@router.post("/runs/{run_id}/keep-digging", response_model=RunState)
+def keep_digging(run_id: str) -> RunState:
+    """The last boss is beaten: go on all the same."""
+    return _handle(game_service.keep_digging, run_id)
+
+
 @router.post("/runs/{run_id}/market/leave", response_model=RunState)
 def leave_market(run_id: str) -> RunState:
     """Done at the market: the next level starts."""

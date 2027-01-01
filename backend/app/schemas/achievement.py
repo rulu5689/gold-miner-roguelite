@@ -61,6 +61,8 @@ STATS: dict[str, StatKind] = {
     "market_buys": "sum",
     "hauls_eaten": "sum",
     "photo_saves": "sum",
+    "went_home": "sum",
+    "levels_after_win": "max",
 }
 
 

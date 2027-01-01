@@ -107,6 +107,7 @@ export class LevelEndScene extends Phaser.Scene {
     });
 
     const extras: { text: string; color: string; icon?: string }[] = [];
+    if (!passed && run.won) extras.push({ text: t("This run was won already. You dug on to level {n}.", { n: run.level }), color: "#ffe082" });
     if (pot > 0) extras.push({ text: t("One more rock: +{money}", { money: fmt(pot) }), color: "#ffe082" });
     if (caved_in) extras.push({ text: pot_lost > 0 ? t("Cave-in: {money} lost", { money: fmt(pot_lost) }) : t("The roof fell in, but the pot was empty"), color: "#ffab91" });
     if (passed && money > target) extras.push({ text: t("+{money} carried over", { money: fmt(money - target) }), color: "#a5d6a7" });

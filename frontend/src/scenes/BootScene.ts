@@ -12,6 +12,7 @@ import { TitleShow } from "../components/titleShow";
 import { API_BASE_URL, IS_DEV, UI_HEIGHT, UI_SCALE, UI_WIDTH } from "../config";
 import { sound } from "../audio/sound";
 import { AchievementTracker } from "../game/achievements";
+import { runsWon } from "../game/ending";
 import { GROUND_Y } from "../game/layout";
 import { loadProfile, saveProfile } from "../game/profile";
 import { arrival, luggage } from "../game/homeScreen";
@@ -23,6 +24,7 @@ import type { ToastScene } from "./ToastScene";
 import { FULL_SCREEN_W, fullScreenButton } from "../ui/fullScreenButton";
 import { globe } from "../ui/globe";
 import { askForCode, bringAlong, isSettled, offerHomeGuide, settle, welcomeAboard } from "../ui/homeGuide";
+import { medal } from "../ui/icon";
 import { MenuButton } from "../ui/menu";
 import { isApp } from "../ui/sideways";
 import { backendStatusLabel } from "../ui/statusText";
@@ -214,6 +216,11 @@ export class BootScene extends Phaser.Scene {
       [t("Options"), "O", () => open("options")],
     ]);
     this.languageButton(corner, () => open("language"));
+    const won = runsWon(tracker.profile);
+    if (won > 0) {
+      corner.add(medal(this, "trophy", 46, 44, 27, 0xffc933));
+      corner.add(this.add.text(84, 44, t("Runs won: {n}", { n: won }), textStyle(22, "#ffe082", { fontStyle: "bold" })).setOrigin(0, 0.5));
+    }
     this.tweens.add({ targets: prompt, alpha: 0.35, duration: 700, yoyo: true, repeat: -1 });
     if (this.greet) this.greet();
     else if (!isApp()) offerHomeGuide();

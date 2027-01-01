@@ -6,6 +6,7 @@ import type { Achievement, LevelPlan, Theme } from "../src/game/types";
 import { levelQuota, themesFor } from "../src/game/practice";
 
 const plan: LevelPlan = {
+  ending_after: null,
   levels: [
     { level: 1, quota: 1350, abundance: 5, target_seconds: 26 },
     { level: 2, quota: 1750, abundance: 5, target_seconds: 30 },

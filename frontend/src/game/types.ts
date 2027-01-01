@@ -501,6 +501,8 @@ export interface BossInfo {
   name: string;
   blurb: string;
   levels: number[];
+  /** The item that wins the fight. */
+  heart: string;
 }
 
 export interface BossActionResult {
@@ -564,7 +566,10 @@ export interface RunState {
   money: number;
   target: number;
   time_limit: number;
-  status: "playing" | "choosing_upgrade" | "game_over";
+  /** "won": the last boss is beaten, and you can go home or dig on. */
+  status: "playing" | "choosing_upgrade" | "won" | "game_over";
+  /** The last boss is beaten: this run counts as won, whatever happens after that. */
+  won: boolean;
   /** Gold Rain Totem: rains so far this level. */
   rains: number;
   /** Golden Soil: growths so far this level. */
@@ -768,6 +773,8 @@ export interface Theme {
 
 /** The level plan (backend app/data/levels.json): fixed quotas per level. */
 export interface LevelPlan {
+  /** Beating the boss of this level wins the run. */
+  ending_after: number | null;
   levels: { level: number; quota: number; abundance: number; target_seconds: number }[];
   quota_growth: number;
   field_growth: number;

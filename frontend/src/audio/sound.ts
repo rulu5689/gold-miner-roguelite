@@ -337,6 +337,38 @@ class Sound {
     [72, 76, 79, 84].forEach((m, i) => this.tone(midiToHz(m), 0.3, { type: "square", gain: 0.06, at: 0.1 + i * 0.1, filter: 2400 }));
   }
 
+  /** The ending: on the way home in the evening sun. */
+  homeward(): void {
+    const beat = 0.34;
+    const tune: [at: number, midi: number, beats: number][] = [
+      [0, 67, 1], [1, 72, 1.5], [2.5, 74, 0.5], [3, 76, 2], [5, 74, 1], [6, 72, 1], [7, 69, 2], [9, 67, 1], [10, 69, 1], [11, 72, 2], [13, 76, 1], [14, 74, 1.5], [15.5, 72, 0.5], [16, 74, 3],
+      [20, 76, 1.5], [21.5, 77, 0.5], [22, 79, 2], [24, 76, 1], [25, 72, 1], [26, 81, 2], [28, 79, 1], [29, 76, 1], [30, 74, 1.5], [31.5, 71, 0.5], [32, 72, 4],
+    ];
+    const chords = [[48, 55, 64], [45, 52, 60], [41, 53, 60], [43, 55, 62], [43, 55, 59], [48, 55, 64], [41, 53, 60], [43, 55, 62], [48, 55, 64]];
+    for (const [at, midi, beats] of tune) {
+      this.tone(midiToHz(midi), beats * beat * 1.05, { type: "triangle", gain: 0.34, at: at * beat, attack: 0.02, bus: "music" });
+      this.tone(midiToHz(midi + 12), beats * beat * 0.8, { type: "sine", gain: 0.07, at: at * beat, attack: 0.03, bus: "music" });
+    }
+    chords.forEach((notes, bar) => notes.forEach((midi, k) => [0, 2].forEach((half) => this.tone(midiToHz(midi), 2 * beat, { type: "triangle", gain: 0.13, at: (1 + bar * 4 + half + k * 0.34) * beat, attack: 0.01, bus: "music", filter: 1400 }))));
+  }
+
+  /** Good night. */
+  lullaby(): void {
+    [[0, 76], [0.5, 72], [1, 67], [1.9, 74], [2.4, 71], [2.9, 67], [3.9, 72], [3.9, 64], [3.9, 48]].forEach(([at, midi]) => this.tone(midiToHz(midi), 1.5, { type: "sine", gain: 0.2, at, attack: 0.03, bus: "music" }));
+  }
+
+  /** A cart on its rails goes by, for so many seconds. */
+  rolling(seconds: number): void {
+    this.noise(seconds, { type: "lowpass", freq: 420, to: 160, gain: 0.3, attack: 0.25 });
+    for (let at = 0.1, gap = 0.11; at < seconds - 0.1; at += gap, gap *= 1.07) for (const late of [0, 0.045]) this.noise(0.05, { type: "bandpass", freq: 1700, q: 3, gain: 0.13, attack: 0.001, at: at + late });
+  }
+
+  /** A door creaks, and falls shut. */
+  door(): void {
+    this.tone(210, 0.5, { type: "sawtooth", gain: 0.05, to: 330, attack: 0.08, filter: 900 });
+    this.noise(0.12, { type: "lowpass", freq: 500, to: 120, gain: 0.5, attack: 0.002, at: 0.72 });
+  }
+
   /** Rock Hammer: stone cracks. */
   crack(): void {
     for (const at of [0, 0.07, 0.11]) this.noise(0.05, { type: "bandpass", freq: 1500 + Math.random() * 900, q: 1.5, gain: 0.3, attack: 0.001, at });

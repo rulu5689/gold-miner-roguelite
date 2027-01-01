@@ -3,6 +3,7 @@ import { keepServerAwake } from "./api/keepAwake";
 import { API_BASE_URL, IS_DEV } from "./config";
 import { loadProfile } from "./game/profile";
 import { BootScene } from "./scenes/BootScene";
+import { EndingScene } from "./scenes/EndingScene";
 import { GameScene } from "./scenes/GameScene";
 import { LevelEndScene } from "./scenes/LevelEndScene";
 import { MarketScene } from "./scenes/MarketScene";
@@ -29,7 +30,7 @@ const game = new Phaser.Game({
   input: { activePointers: 3 }, // two thumbs: a second finger counts while the first is still down
   scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
   // ToastScene last so achievement toasts draw over everything, the pause menu included.
-  scene: [BootScene, GameScene, LevelEndScene, MarketScene, UpgradeScene, ...(IS_DEV ? [PracticeScene] : []), PauseScene, ToastScene],
+  scene: [BootScene, GameScene, LevelEndScene, EndingScene, MarketScene, UpgradeScene, ...(IS_DEV ? [PracticeScene] : []), PauseScene, ToastScene],
 });
 attachGame(game);
 

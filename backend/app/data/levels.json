@@ -12,6 +12,7 @@
     {"level": 9,  "quota": 3950, "abundance": 3.09, "target_seconds": 52,  "valuables": {"gold_chest": 3, "diamond": 2, "ruby": 3, "crystal_cluster": 3, "gold_giant": 1, "mole_diamond": 1, "golden_scarab": 1}},
     {"level": 10, "quota": 4450, "abundance": 3.15, "target_seconds": 55, "valuables": {"gold_chest": 3, "diamond": 3, "ruby": 3, "crystal_cluster": 3, "gold_giant": 1, "mole_diamond": 1, "golden_scarab": 1}}
   ],
+  "ending_after": 25,
   "quota_growth": 1.06,
   "field_growth": 1.015,
   "tolerance": 0.06,

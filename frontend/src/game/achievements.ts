@@ -53,6 +53,8 @@ export const STATS = {
   market_buys: "sum",
   hauls_eaten: "sum",
   photo_saves: "sum",
+  went_home: "sum",
+  levels_after_win: "max",
 } as const satisfies Record<string, StatKind>;
 
 export type Stat = keyof typeof STATS;

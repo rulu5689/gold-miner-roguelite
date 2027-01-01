@@ -38,6 +38,8 @@ class LevelPlan(BaseModel):
     field_growth: float = Field(ge=1, le=1.2)
     #: The field's value may land this share above or below quota x abundance.
     tolerance: float = Field(gt=0, lt=0.5)
+    #: Beating the boss of this level wins the run (none: it goes on for as long as you last).
+    ending_after: int | None = Field(default=None, ge=1)
     #: Pre-tested fields: for each level, field seeds the simulator played and kept because a typical
     #: run reached the quota close to target_seconds (built by `python -m app.level_pool`). Levels
     #: without a pool use the run's own seed.

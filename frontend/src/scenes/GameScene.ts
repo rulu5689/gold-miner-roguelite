@@ -32,6 +32,7 @@ import { continueWith, storeSavedRun, type LevelStart, type SavedRun } from "../
 import { matchesFor, matchNote } from "../game/against";
 import { ACTIVE_KEY, canUseActive } from "../game/actives";
 import { combosOf } from "../game/combos";
+import { levelsAfterWin } from "../game/ending";
 import { canFinish, FINISH_KEY } from "../game/finish";
 import { GROWTHS_PER_LEVEL, nextToGrow } from "../game/goldenSoil";
 import { meetingSpot } from "../game/lead";
@@ -45,7 +46,7 @@ import { saveProfile } from "../game/profile";
 import { Momentum } from "../game/momentum";
 import { ExtraThrows } from "../game/oneMoreRock";
 import { motionAt } from "../game/motion";
-import type { BossState, BurglarState, CollectResult, CompanionResult, FieldItem, GrabResult, Mineral, RunState, Transformation, Trinket, Upgrade } from "../game/types";
+import type { BossState, BurglarState, CollectResult, CompanionResult, FieldItem, GrabResult, LevelPlan, Mineral, RunState, Transformation, Trinket, Upgrade } from "../game/types";
 import { bonusReason, kindOfThing } from "../i18n/content";
 import { t } from "../i18n";
 import { ActiveButton, FinishButton, Hud, pauseButton } from "../ui/hud";
@@ -3533,6 +3534,7 @@ export class GameScene extends Phaser.Scene {
       if (result.passed) {
         this.tracker.best("level_reached", result.run.level);
         if (this.photo && !this.targetReached && !this.run.boss) this.tracker.add("photo_saves"); // (what the photo brought may still be on its way to the counter)
+        if (this.run.won) this.tracker.best("levels_after_win", levelsAfterWin(this.run.level, this.registry.get("levels") as LevelPlan | undefined));
         this.tracker.levelPassed();
         this.remember();
       } else {

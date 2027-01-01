@@ -4,8 +4,9 @@ import { sound } from "../audio/sound";
 import { UI_WIDTH } from "../config";
 import type { AchievementTracker } from "../game/achievements";
 import { matchesFor } from "../game/against";
+import { sampleEnding } from "../game/ending";
 import { buildsFor, DEFAULT_PRACTICE, levelQuota, MAX_LEVEL, themesFor, type PracticeChoice } from "../game/practice";
-import type { BossInfo, LevelPlan, Theme, Trinket, Upgrade } from "../game/types";
+import type { BossInfo, LevelPlan, Theme, Transformation, Trinket, Upgrade } from "../game/types";
 import { ButtonList, MenuButton } from "../ui/menu";
 import { backdrop, panel, textStyle, titleStyle, uiCamera } from "../ui/style";
 import { forTouch } from "../ui/touch";
@@ -87,9 +88,10 @@ export class PracticeScene extends Phaser.Scene {
     const themeBtn = new MenuButton(this, layer, cx - 330, 290, 660, 56, "", () => themeStep(1), 24, themeStep);
     const buildBtn = new MenuButton(this, layer, cx - 330, 360, 660, 56, "", () => buildStep(1), 24, buildStep);
     const start = new MenuButton(this, layer, cx - 330, 600, 320, 60, "Play", () => void this.start(), 26);
+    const ending = new MenuButton(this, layer, cx - 110, 672, 220, 38, "See the ending", () => this.seeEnding(), 18);
     const back = new MenuButton(this, layer, cx + 10, 600, 320, 60, "Back", () => this.leave(), 26);
-    this.add.text(cx, 690, forTouch("Tap ◀ or ▶ to change", "Up/Down to choose  ·  Left/Right to change  ·  Enter to play  ·  Esc to go back"), textStyle(15, "#a1887f")).setOrigin(0.5);
-    this.list = new ButtonList(this, [levelBtn, themeBtn, buildBtn, start, back]);
+    this.add.text(cx, 752, forTouch("Tap ◀ or ▶ to change", "Up/Down to choose  ·  Left/Right to change  ·  Enter to play  ·  Esc to go back"), textStyle(15, "#a1887f")).setOrigin(0.5);
+    this.list = new ButtonList(this, [levelBtn, themeBtn, buildBtn, start, back, ending]);
     this.list.focus(3);
     this.input.keyboard?.on("keydown-ESC", () => this.leave());
     refresh();
@@ -98,6 +100,13 @@ export class PracticeScene extends Phaser.Scene {
   private leave(): void {
     this.list?.destroy();
     this.scene.start("BootScene");
+  }
+
+  /** The ending, without playing all the way to it. Nothing in it counts. */
+  private seeEnding(): void {
+    this.list?.destroy();
+    const of = <T>(key: string) => (this.registry.get(key) as T[] | undefined) ?? [];
+    this.scene.start("EndingScene", sampleEnding(of<Upgrade>("upgrades"), of<Trinket>("trinkets"), of<Transformation>("transformations"), this.registry.get("levels") as LevelPlan | undefined));
   }
 
   private async start(): Promise<void> {

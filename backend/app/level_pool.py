@@ -133,6 +133,8 @@ def write_plan(plan: dict, path: Path = DATA_DIR / "levels.json") -> None:
             f'    {{"level": {s["level"]},{pad}"quota": {s["quota"]}, "abundance": {s["abundance"]:.2f}, "target_seconds": {s["target_seconds"]:g},{pad}"valuables": {json.dumps(s.get("valuables", {}))}}}'
         )
     lines = ["{", f'  "notes": {json.dumps(plan.get("notes", ""))},', '  "levels": [', ",\n".join(rows), "  ],"]
+    if plan.get("ending_after"):
+        lines.append(f'  "ending_after": {plan["ending_after"]},')
     lines += [f'  "quota_growth": {plan["quota_growth"]},', f'  "field_growth": {plan["field_growth"]},']
     pool = plan.get("seed_pool") or {}
     if pool:

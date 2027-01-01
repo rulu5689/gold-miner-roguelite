@@ -17,6 +17,10 @@
    "description": "Reach level 10", "stat": "level_reached", "scope": "run", "goal": 10},
   {"id": "top_shelf", "name": "Top Shelf", "category": "progress", "status": "live",
    "description": "Hold 2 SS items in one run", "stat": "ss_items", "scope": "run", "goal": 2},
+  {"id": "home_for_dinner", "name": "Home for Dinner", "category": "progress", "status": "live",
+   "description": "Win a run and go home", "stat": "went_home", "scope": "lifetime", "goal": 1},
+  {"id": "just_one_more", "name": "Just One More", "category": "progress", "status": "live",
+   "description": "Win a run, dig on, and pass 5 more levels", "stat": "levels_after_win", "scope": "run", "goal": 5},
 
   {"id": "bullseye", "name": "Bullseye", "category": "skill", "status": "live",
    "description": "Pass a level in 5 throws or fewer", "stat": "throws", "scope": "level", "goal": 5,

@@ -920,6 +920,7 @@ def finish_level(run: RunState, content: GameContent) -> LevelEnd:
         run.items = []
         return end
     if end.passed:
+        ending = bool(boss) and not run.won and run.level == _plan(content).ending_after
         e = run.effects
         if e.tithe > 0 and run.shrine >= SHRINE_PRICE:
             end.shrine_trinket = draw_trinket(run, content, make_rng(run.seed, run.level, "shrine"))
@@ -954,10 +955,35 @@ def finish_level(run: RunState, content: GameContent) -> LevelEnd:
             run.status = "choosing_upgrade"
         else:  # you own everything there is
             _start_level(run, content)
+        if ending:
+            run.won, run.status = True, "won"
     else:
         run.status = "game_over"
         run.items = []
     return end
+
+
+def go_home(run: RunState) -> None:
+    """The last boss is beaten, and that's enough: the run ends here, won. (Twice does no harm: the first answer may
+    have got lost on the way. The same below.)"""
+    if run.status == "game_over" and run.won:
+        return
+    if run.status != "won":
+        raise GameRuleError("The run isn't won yet")
+    run.status = "game_over"
+    run.items, run.upgrade_choices, run.market = [], [], None
+
+
+def keep_digging(run: RunState, content: GameContent) -> None:
+    """The last boss is beaten, but there's always one more rock: on to what comes after any other level."""
+    if run.status != "won":
+        if run.won and run.status != "game_over":
+            return
+        raise GameRuleError("The run isn't won yet")
+    if run.market or run.upgrade_choices:
+        run.status = "choosing_upgrade"
+    else:
+        _start_level(run, content)
 
 
 def _claim_insurance(run: RunState, content: GameContent) -> int:

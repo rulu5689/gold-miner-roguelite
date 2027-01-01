@@ -8,17 +8,17 @@ const FASTEST_CRANK = 2.5;
 /** How far left of the drum the miner stands. */
 export const STAND = 58;
 /** Neck and shoulders, seen from between the miner's feet. */
-const NECK = { x: 0, y: -42 };
+export const NECK = { x: 0, y: -42 };
 /** The near shoulder swings forward as the hand leaves the hip. */
-const NEAR_SHOULDER = { x: -8, y: -34.5, forward: 12 };
-const FAR_SHOULDER = { x: 13, y: -35.5 };
+export const NEAR_SHOULDER = { x: -8, y: -34.5, forward: 12 };
+export const FAR_SHOULDER = { x: 13, y: -35.5 };
 /** Where the near hand rests while there's nothing to crank: on the hip (from its shoulder). */
 const HIP = polar({ x: -3, y: 15.5 });
 /** Up in the air: a fist, or the hat (from the near shoulder). */
 const FIST = polar({ x: 28, y: -25 });
 const HAT_UP = polar({ x: 26, y: -30 });
 /** Where the hand holds the hat: by the brim, in front (head units). */
-const BRIM = { x: 21, y: -20 };
+export const BRIM = { x: 21, y: -20 };
 /** The lamp on the hat, from the neck (head units). */
 const LAMP = { x: 18, y: -29.6 - HAT_LIFT };
 
@@ -88,13 +88,13 @@ function elbow(from: Point, to: Point): Point {
 }
 
 /** One arm: shoulder to elbow to hand. It stretches a little rather than let go. */
-class Arm {
-  private readonly upper: Phaser.GameObjects.Image;
-  private readonly fore: Phaser.GameObjects.Image;
+export class Arm {
+  readonly upper: Phaser.GameObjects.Image;
+  readonly fore: Phaser.GameObjects.Image;
 
-  constructor(scene: Phaser.Scene, depth: number, foreDepth: number, tint = 0xffffff) {
-    this.upper = minerPart(scene, "upperArm").setDepth(depth).setTint(tint);
-    this.fore = minerPart(scene, "foreArm").setDepth(foreDepth).setTint(tint);
+  constructor(scene: Phaser.Scene, depth: number, foreDepth: number, tint = 0xffffff, detail = 1) {
+    this.upper = minerPart(scene, "upperArm", 0, 0, detail).setDepth(depth).setTint(tint);
+    this.fore = minerPart(scene, "foreArm", 0, 0, detail).setDepth(foreDepth).setTint(tint);
   }
 
   reach(shoulder: Point, hand: Point): void {

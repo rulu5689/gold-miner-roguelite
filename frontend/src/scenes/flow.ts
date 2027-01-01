@@ -6,8 +6,9 @@ import type { RunState } from "../game/types";
 import { fadeAway } from "../ui/style";
 import type { ToastScene } from "./ToastScene";
 
-/** The screen a run continues on: the market after a boss, choosing an upgrade after any other level, or the mine. */
-export function nextScene(run: Pick<RunState, "status" | "market">): "MarketScene" | "UpgradeScene" | "GameScene" {
+/** The screen a run continues on: the market after a boss (the ending after the last one), choosing an upgrade after any other level, or the mine. */
+export function nextScene(run: Pick<RunState, "status" | "market">): "EndingScene" | "MarketScene" | "UpgradeScene" | "GameScene" {
+  if (run.status === "won") return "EndingScene";
   if (run.status !== "choosing_upgrade") return "GameScene";
   return run.market ? "MarketScene" : "UpgradeScene";
 }

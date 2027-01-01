@@ -108,6 +108,16 @@ export class GameApi {
     return this.ask(`/${runId}/roof`, post({ item_ids: itemIds }));
   }
 
+  /** The run is won, and that's enough: it ends here. */
+  goHome(runId: string): Promise<RunState> {
+    return this.ask(`/${runId}/go-home`, post());
+  }
+
+  /** The run is won, but there's always one more rock: on to the next level (by way of the market). */
+  keepDigging(runId: string): Promise<RunState> {
+    return this.ask(`/${runId}/keep-digging`, post());
+  }
+
   finishLevel(runId: string): Promise<LevelResult> {
     return this.ask(`/${runId}/finish-level`, post());
   }

@@ -83,9 +83,9 @@ def test_frontend_tracker_knows_the_same_stats():
     assert frontend == STATS
 
 
-def test_forty_seven_live_achievements_in_every_category():
+def test_forty_nine_live_achievements_in_every_category():
     live = [a for a in load_achievements() if a.status == "live"]
-    assert len(live) == 47
+    assert len(live) == 49
     assert {a.category for a in live} == {"progress", "skill", "build", "boss", "fun"}
 
 

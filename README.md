@@ -7,7 +7,7 @@ up gold and gems, dodge rocks and TNT, and build a run out of upgrades and trink
 the backend app name); check a name's availability before publishing. The repository and folder
 keep their original name.*
 
-**Status: playable.** Five bosses (levels 5, 10, 15, 20 and 25), 80 enhancements, 28 trinkets, 7 transformations, 47 achievements.
+**Status: playable.** Five bosses (levels 5, 10, 15, 20 and 25), 80 enhancements, 28 trinkets, 7 transformations, 49 achievements, and an ending.
 
 ## How to play
 
@@ -312,7 +312,7 @@ Upgrade data lives in register 1, `backend/app/data/enhancements.json` (see **Re
 
 ## Boss levels
 
-Levels 5, 10, 15 and 20 are boss levels. You pass one only by beating its boss.
+Levels 5, 10, 15, 20 and 25 are boss levels. You pass one only by beating its boss, and beating the last one [wins the run](#the-ending).
 
 **A boss is beaten the moment your hook has its heart** (or its head, the goblin, the skull). The clock stops, the boss falls apart, and the heart comes up at full speed to pay out; nothing can go wrong on the way. Before, it had to be home before time ran out. In 480 fights the bot won 304 instead of 292, so the fights are still about as hard, but none is lost any more with the heart on the rope.
 
@@ -385,6 +385,17 @@ A furnace on legs, fat, lazy and a bit run down. He sleeps, and a conveyor belt 
 - **He's too lazy to get up**, but every 8 seconds he does something: he pulls the lever and the belt runs five times as fast for 2 seconds, or he coughs and two small rocks land in your way, or his snoring shakes a TNT barrel loose. TNT near the belt blows the rocks off it. A Phoenix turns a rock on the belt into gold right where it lies, which can be the third one.
 - **Hook the core:** with the fire out he slumps and the belt stops. The core pays $7,000 (before bonuses) and a trinket, any shortfall against the money target is forgiven, and he falls apart.
 - **How hard it is:** the bot wins 74% with 10 picks, 83% with a full run's 19 picks and 42% with a plain hook. Not playtested yet.
+
+### The ending
+
+Beating Big Gus on level 25 **wins the run**. The miner rolls home through the evening on a cart full of gold, what's left of every boss goes on show, and the run is told in numbers: money, biggest haul, throws, treasures and everything you played with. Then there's one question:
+
+- **Go home** (`H`): the run ends here, won.
+- **One more rock** (`R`): on to the market and level 26, for as long as you last. The win stays yours, whatever happens down there.
+
+A click or Space only hurries the cart along, it never picks an answer. Close the page before you've decided, and the run continues right there. The title screen counts the runs you've won, and there's an achievement for each answer: *Home for Dinner*, and *Just One More* for passing five more levels.
+
+Which level ends the run is `ending_after` in `backend/app/data/levels.json`. A won run has the status `won` until the player decides (`go_home` and `keep_digging` in `backend/app/engine/game_engine.py`), and keeps `won: true` after that. The screen is `frontend/src/scenes/EndingScene.ts`, its pictures are in `art/endingArt.ts`. To see it without playing 25 levels: **Practice → See the ending** (nothing in it counts).
 
 ### How bosses work
 
@@ -462,7 +473,7 @@ The deck and the number of offers (1 to 3; the trinkets only fit on the stall wi
 
 *A test tool: only in the development version (`npm run dev`), not in the [version for players](#the-version-for-players).*
 
-Press **Practice** (or **P**) on the title screen to play any level (1–25) on its own: pick the level, a theme (or Any) and whether you start with the upgrades a typical run has by then, the same plus the items made for that boss (boss levels), or a plain hook. You get a pre-tested field (of that theme when the pool has one) and the same quota as in a run. Practice doesn't count toward achievements. Afterwards, Space practices again and Esc goes back to the title. Handy for trying a level and saying whether it's too hard, too easy or doesn't make sense.
+Press **Practice** (or **P**) on the title screen to play any level (1–25) on its own: pick the level, a theme (or Any) and whether you start with the upgrades a typical run has by then, the same plus the items made for that boss (boss levels), or a plain hook. You get a pre-tested field (of that theme when the pool has one) and the same quota as in a run. Practice doesn't count toward achievements. *See the ending* shows [the ending](#the-ending) with a made-up run. Afterwards, Space practices again and Esc goes back to the title. Handy for trying a level and saying whether it's too hard, too easy or doesn't make sense.
 
 ## Sound
 
@@ -475,7 +486,7 @@ Press **Esc** in a level to pause: Resume, Items, Achievements, Options, Save an
 **Phones and tablets** need no keyboard: a tap throws the hook (beside the picture too, where the thumbs rest), the pause button next to the level panel does what Esc does, and your active enhancement is the button at the bottom right. What a mouse only has to point at, a finger taps: an item's picture or a transformation's badge during a level pauses it and opens the Items screen on that item, and a trinket between levels opens a card with what it does and a button to swap it. Menus have larger buttons and text there. All of this adapts through `frontend/src/ui/touch.ts` (`TOUCH`, `forTouch(touch, desktop)`): use it for any new hint that names a key, for small buttons, and never leave something behind a hover only.
 
 - **Items:** during a run it opens on *Yours*, everything you own. The other pages have every live enhancement, trinket and transformation. Items you've owned in any run are revealed; the rest show as ???. Bright tiles are what you own this run (for trinkets, the ones in use; a faded one is in your bag), and locked trinkets say which achievement unlocks them. The Transformations tab shows every family with the pieces you have lit up.
-- **Achievements:** 47 of them in five groups (Progress, Skill, Builds, Bosses, Odd Jobs; ten at most fit on a page), with progress bars. Every boss has its own. Some are hidden until unlocked. An unlock shows a toast over whatever screen you're on.
+- **Achievements:** 49 of them in five groups (Progress, Skill, Builds, Bosses, Odd Jobs; ten at most fit on a page), with progress bars. Every boss has its own. Some are hidden until unlocked. An unlock shows a toast over whatever screen you're on.
 - **Options:** volume, music and sound effects levels (Left/Right), screen shake, particle effects (full or reduced), graphics (sharp or fast), the controls, reset progress, and the language (the globe at the top right).
 
 Three trinkets start **locked** and only drop from chests once their achievement is unlocked: Golden Gloves (Deep Pockets: $20,000 in a run), Hourglass of Ages (Into the Dark: reach level 6) and Titan Winch (Rock Bottom: 8 rocks in one level).
@@ -501,7 +512,7 @@ When the page turns the game, Phaser still thinks it's upright, so `attachGame` 
 
 ### Saved runs and save codes
 
-Your run is saved all the time. Close the page, reload it or press *Save and quit*, and the title screen offers to continue where you were, in the middle of a level too, with the time you had left (so quitting isn't a free retry). *New run* asks before it gives up the saved one. Practice levels aren't saved, and a lost run is gone.
+Your run is saved all the time. Close the page, reload it or press *Save and quit*, and the title screen offers to continue where you were, in the middle of a level too, with the time you had left (so quitting isn't a free retry). *New run* asks before it gives up the saved one. Practice levels aren't saved, and a run that's lost, or won and ended, is gone.
 
 There are no accounts. Progress (unlocks, lifetime stats, items found, settings) lives in your browser. To go on elsewhere, get a **save code** under Options and enter it on the other device, from its title screen. The browser remembers its code and saves under it after every level, on game over and on *Save and quit*. Loading a code adds to the progress a device already has instead of replacing it, and the run played last wins; settings stay per device. Whoever has the code can load the progress.
 
@@ -806,6 +817,8 @@ Endpoints (full list at `/docs`):
 | `POST /game/runs/{id}/steal` | A burglar boss stuffed a nugget into his sack `{"item_id", "boss_at"}`; returns the nugget if he got it, and what's in his sack |
 | `POST /game/runs/{id}/hit` | The hook hit a burglar boss `{"boss_at"}`; returns the nuggets that fell out of his sack |
 | `POST /game/runs/{id}/finish-level` | Time is up; returns pass/fail, what the Insurance Policy paid (`insured`), the next level and 3 upgrade choices, or after a boss the market (`run.market`: offers, prices, what can be spent) |
+| `POST /game/runs/{id}/go-home` | After the last boss (status `won`): the run ends, won |
+| `POST /game/runs/{id}/keep-digging` | After the last boss: on with the run, by way of the market |
 | `POST /game/runs/{id}/market` | After a boss: buy one of the enhancements on sale `{"upgrade_id"}`; returns the run |
 | `POST /game/runs/{id}/market/leave` | Done at the market, with or without buying: the next level starts |
 | `POST /game/runs/{id}/upgrades` | Pick one of the offered upgrades `{"upgrade_id"}` |

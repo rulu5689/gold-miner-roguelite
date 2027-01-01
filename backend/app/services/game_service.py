@@ -323,6 +323,20 @@ def equip_trinkets(run_id: str, trinket_ids: list[str]) -> RunState:
     return run
 
 
+def go_home(run_id: str) -> RunState:
+    run = store.get(run_id)
+    game_engine.go_home(run)
+    store.save(run)
+    return run
+
+
+def keep_digging(run_id: str) -> RunState:
+    run = store.get(run_id)
+    game_engine.keep_digging(run, game_content())
+    store.save(run)
+    return run
+
+
 def buy(run_id: str, upgrade_id: str) -> RunState:
     run = store.get(run_id)
     game_engine.buy(run, upgrade_id, game_content())

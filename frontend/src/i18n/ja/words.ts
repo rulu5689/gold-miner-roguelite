@@ -105,6 +105,23 @@ export const ja: Words = {
   "Options": "設定",
   "Could not start a run. Try again in a moment.": "ゲームを始められませんでした。少し待ってからお試しください。",
 
+  // the ending
+  "You made it!": "やりとげた！",
+  "{levels} levels, {bosses} bosses, one very tired miner.": "{levels}ステージ、{bosses}体のボス、そしてくたくたの鉱夫がひとり。",
+  "Money": "お金",
+  "Biggest haul": "最高の獲物",
+  "Throws": "投げた回数",
+  "Treasures": "お宝",
+  "Go home": "家に帰る",
+  "One more rock": "もう一個",
+  "The run ends here, won.": "ここで終わり。勝利でしめくくる。",
+  "Level {n} is waiting. Your win is safe.": "ステージ{n}が待っている。勝利は消えない。",
+  "Home sweet hole": "わが家は穴の中",
+  "The End": "おしまい",
+  "Thanks for playing!": "遊んでくれてありがとう！",
+  "Runs won: {n}": "クリア回数：{n}",
+  "This run was won already. You dug on to level {n}.": "このプレイはもうクリア済み。ステージ{n}まで掘り進んだ。",
+
   // one more rock
   "The pot": "ポット",
   "next pays": "次の倍率",

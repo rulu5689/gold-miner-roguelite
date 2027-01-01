@@ -689,12 +689,13 @@ function superconductorGear(ctx: Ctx, ox: number, oy: number): void {
 /** How each hat is drawn, the neck at (ox, oy); the icons use these too. */
 export const GEAR_ART: Record<Gear, (ctx: Ctx, ox: number, oy: number) => void> = { tycoonGear, demolitionistGear, magnetronGear, chronomancerGear, wandererGear, beastmasterGear, superconductorGear };
 
-export function minerTexture(part: MinerPart): string {
-  return `miner:${part}`;
+/** `detail`: painted this many times as finely, for close-ups. */
+export function minerTexture(part: MinerPart, detail = 1): string {
+  return detail === 1 ? `miner:${part}` : `miner:${part}@${detail}`;
 }
 
 /** Paint all parts (a few milliseconds; does nothing the second time). */
-export function* paintMiner(scene: Phaser.Scene): Generator<void> {
+export function* paintMiner(scene: Phaser.Scene, detail = 1): Generator<void> {
   const draw: Record<MinerPart, (ctx: Ctx, px: number, py: number) => void> = {
     frame: drawFrame,
     drum: (ctx, px) => drawDrum(ctx, px),
@@ -714,8 +715,8 @@ export function* paintMiner(scene: Phaser.Scene): Generator<void> {
   };
   for (const part of Object.keys(MINER_PARTS) as MinerPart[]) {
     const { w, h, px, py } = MINER_PARTS[part];
-    const scale = ART_SCALE * (HEADWEAR.has(part) ? HEAD_SCALE : 1);
-    paint(scene, minerTexture(part), w * scale, h * scale, (ctx) => {
+    const scale = ART_SCALE * detail * (HEADWEAR.has(part) ? HEAD_SCALE : 1);
+    paint(scene, minerTexture(part, detail), w * scale, h * scale, (ctx) => {
       ctx.scale(scale, scale);
       draw[part](ctx, px, py);
     });
@@ -724,10 +725,10 @@ export function* paintMiner(scene: Phaser.Scene): Generator<void> {
 }
 
 /** A part as an image that turns around its pivot. */
-export function minerPart(scene: Phaser.Scene, part: MinerPart, x = 0, y = 0): Phaser.GameObjects.Image {
+export function minerPart(scene: Phaser.Scene, part: MinerPart, x = 0, y = 0, detail = 1): Phaser.GameObjects.Image {
   const { w, h, px, py } = MINER_PARTS[part];
   return scene.add
-    .image(x, y, minerTexture(part))
+    .image(x, y, minerTexture(part, detail))
     .setOrigin(px / w, py / h)
-    .setScale(1 / ART_SCALE);
+    .setScale(1 / ART_SCALE / detail);
 }

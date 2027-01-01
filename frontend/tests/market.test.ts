@@ -45,6 +45,7 @@ describe("after a level", () => {
     expect(next({ status: "choosing_upgrade", market: null })).toBe("UpgradeScene");
     expect(next({ status: "choosing_upgrade", market: { ...market, offers: [] } })).toBe("MarketScene"); // the only way on leads through it
     expect(next({ status: "playing", market: null })).toBe("GameScene");
+    expect(next({ status: "won", market })).toBe("EndingScene"); // after the last boss, before its market
     expect(next({ status: "choosing_upgrade" })).toBe("UpgradeScene"); // an older backend knows no markets
   });
 });

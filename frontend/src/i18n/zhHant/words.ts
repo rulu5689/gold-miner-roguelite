@@ -103,6 +103,23 @@ export const zhHant = {
   "Options": "選項",
   "Could not start a run. Try again in a moment.": "無法開始遊戲，請稍後再試。",
 
+  // the ending
+  "You made it!": "你成功了！",
+  "{levels} levels, {bosses} bosses, one very tired miner.": "{levels} 關、{bosses} 個頭目、一個累壞了的礦工。",
+  "Money": "金錢",
+  "Biggest haul": "最大一筆",
+  "Throws": "出鉤次數",
+  "Treasures": "寶物",
+  "Go home": "回家",
+  "One more rock": "再來一塊",
+  "The run ends here, won.": "這一局到此結束，你贏了。",
+  "Level {n} is waiting. Your win is safe.": "第 {n} 關在等著你。勝利不會消失。",
+  "Home sweet hole": "溫暖的坑",
+  "The End": "全劇終",
+  "Thanks for playing!": "感謝遊玩！",
+  "Runs won: {n}": "通關次數：{n}",
+  "This run was won already. You dug on to level {n}.": "這一局你早就贏了，還一路挖到第 {n} 關。",
+
   // one more rock
   "The pot": "彩池",
   "next pays": "下一鉤",

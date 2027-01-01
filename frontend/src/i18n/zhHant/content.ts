@@ -155,6 +155,8 @@ export const zhHant: Content = {
     crystal_clear: ["晶瑩剔透", "累計打碎 15 簇水晶"],
     treasure_hunter: ["寶藏獵人", "累計打開 25 個黃金寶箱"],
     top_shelf: ["頂級收藏", "單局擁有 2 件 SS 級道具"],
+    home_for_dinner: ["回家吃飯", "贏得一局後回家"],
+    just_one_more: ["再一塊就好", "贏得一局後繼續挖，再通過 5 關"],
     quit_while_ahead: ["見好就收", "在時間還剩 20 秒以上時，提早結束一關"],
     thunderstruck: ["雷霆萬鈞", "累計讓閃電拉回 30 個寶物"],
     heart_of_gold: ["黃金之心", "擊敗岩石魔像"],
