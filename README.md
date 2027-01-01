@@ -21,7 +21,7 @@ keep their original name.*
 - After each level you pass, **choose 1 of 3 upgrades** (click a card). Upgrades stack. An **S** or **SS** you don't have yet is **offered only once** (its card says so): pass on it, and it's gone for the rest of the run, at the market too.
 - After beating a **boss** there are no free cards: a market opens instead, with one mystery enhancement at a random price, take it or leave it ([details](#the-market-after-a-boss)).
 - **Critical hits**: each item you bring back has a chance to be worth double. Rubies raise it (see Gems).
-- **Gems help for the rest of the run**, each kind in its own way and up to a cap. The pause menu shows what yours add up to:
+- **Gems help for the rest of the run**, each kind in its own way and up to a cap. When one comes in, the game says what it gave ("Critical hits +3%"), and the row of gems under the money shows what each kind adds up to. Point at one (or tap it) for its rule and its cap:
 
   | Gem | For the rest of the run | At most |
   |---|---|---|

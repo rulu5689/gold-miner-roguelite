@@ -43,7 +43,7 @@ import { DEEP_Y, GROUND_Y, HOOK_ORIGIN } from "../game/layout";
 import { saveProfile } from "../game/profile";
 import { Momentum } from "../game/momentum";
 import { motionAt } from "../game/motion";
-import type { BossState, BurglarState, CollectResult, CompanionResult, FieldItem, GemBonus, GrabResult, Mineral, RunState, Transformation, Trinket, Upgrade } from "../game/types";
+import type { BossState, BurglarState, CollectResult, CompanionResult, FieldItem, GrabResult, Mineral, RunState, Transformation, Trinket, Upgrade } from "../game/types";
 import { bonusReason, kindOfThing } from "../i18n/content";
 import { t } from "../i18n";
 import { ActiveButton, FinishButton, Hud, pauseButton } from "../ui/hud";
@@ -66,7 +66,7 @@ import { Blasts } from "../game/blasts";
 import { BELLY, closeUpTail, countOn, hasRoomFor, isLooseBone, isOn, isTucked } from "../game/fossil";
 import { fallingApart, mayBreak } from "../game/fossilForms";
 import { Ring } from "../game/ring";
-import { GEM_COLOR, gemLine, grownGems, isMaxed } from "../game/gems";
+import { gainLine, GEM_COLOR, gemBadges, grownGems, type GrownGem } from "../game/gems";
 import { nearestOn, pulledAside } from "../game/rope";
 import { closeUp, LUMP_SPEED } from "../game/snake";
 import { nextScene, takeNewUpgrades } from "./flow";
@@ -536,6 +536,7 @@ export class GameScene extends Phaser.Scene {
     });
     this.showBuild();
     this.hud.setTransformations(this.transformationBadges());
+    this.showGems();
     this.hud.setTheme(this.run.practice ? `${this.run.archetype_name} · Practice` : this.run.archetype_name);
     if (this.active) this.activeButton = new ActiveButton(this, this.hud.root, this.active.id, ACTIVE_KEY, () => this.useActive());
     this.finishButton = new FinishButton(this, this.hud.root, FINISH_KEY, () => this.finishEarly());
@@ -2277,12 +2278,18 @@ export class GameScene extends Phaser.Scene {
     }
   }
 
-  /** A gem helps for the rest of the run: say what these add up to now. */
-  private gemsGrew(bonuses: readonly GemBonus[]): void {
+  /** The row of gems under the money: what each kind adds up to. */
+  private showGems(): void {
+    this.hud.setGems(gemBadges(this.run.gem_bonuses, this.run.crits_disabled), this.minerals);
+  }
+
+  /** A gem helps for the rest of the run: say what these gave, and count it in the row under the money. */
+  private gemsGrew(bonuses: readonly GrownGem[]): void {
+    if (bonuses.length > 0) this.showGems();
     bonuses.forEach((bonus, i) => {
       if (bonus.stat === "crit_chance" && this.run.crits_disabled) return;
-      const line = gemLine(bonus, bonus.now);
-      this.popup(isMaxed(bonus) ? t("{line} (max)", { line }) : line, GEM_COLOR[bonus.stat], HOOK_ORIGIN.x + 60, GROUND_Y + 64 + i * 36, 22);
+      this.hud.gemGrew(bonus.stat);
+      this.popup(gainLine(bonus), GEM_COLOR[bonus.stat], HOOK_ORIGIN.x + 60, GROUND_Y + 64 + i * 36, 22);
     });
   }
 

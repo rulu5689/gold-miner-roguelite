@@ -1,6 +1,9 @@
 import Phaser from "phaser";
 import { BoardImage } from "../art/plates";
+import { ART_SCALE, mineralTexture } from "../art/textures";
 import { GAME_WIDTH, UI_HEIGHT, UI_SCALE, UI_WIDTH } from "../config";
+import { GEM_COLOR, type GemBadge } from "../game/gems";
+import type { Mineral } from "../game/types";
 import { t } from "../i18n";
 import { icon, medal, TRANSFORMATION_COLOR } from "./icon";
 import { panel, textStyle, UI_FONT } from "./style";
@@ -19,6 +22,16 @@ const BUILD_R = forTouch(23, 18);
 const BUILD_STEP = forTouch(54, 42);
 /** The transformation badges under the money panel. */
 const FORM_Y = 156;
+/** The gems follow in the same row, or start one of their own if that would end up under the winch. */
+const GEM_SIZE = forTouch(34, 28);
+const GEM_TEXT = forTouch(23, 19);
+const GEM_GAP = forTouch(20, 16);
+/** From the middle of a gem to its number. */
+const GEM_IN = GEM_SIZE / 2 + 9;
+const ROW_END = 600;
+const ROW_H = forTouch(52, 46);
+/** How long a tapped gem's words stay (a mouse just has to stay on it). */
+const TAP_HINT_MS = 3500;
 
 export interface HudState {
   money: number;
@@ -72,11 +85,17 @@ export class Hud {
   private status: Phaser.GameObjects.Text;
   private build: Phaser.GameObjects.Container;
   private forms: Phaser.GameObjects.Container;
+  private gems: Phaser.GameObjects.Container;
   private hint: Phaser.GameObjects.Container;
   private hinted: BuildItem | null = null;
   /** Where the icons are, for the mouse or a finger. */
   private spots: { x: number; item: BuildItem }[] = [];
   private formSpots: { x: number; w: number; item: BuildItem }[] = [];
+  private gemSpots: { x: number; w: number; item: BuildItem }[] = [];
+  private gemY = FORM_Y;
+  private badges: readonly GemBadge[] = [];
+  private minerals: ReadonlyMap<string, Mineral> = new Map();
+  private hintTimer: Phaser.Time.TimerEvent | null = null;
   private buttonSpot: { x: number; item: BuildItem } | null = null;
   private coin: Phaser.GameObjects.Image;
   private last = "";
@@ -107,6 +126,7 @@ export class Hud {
     this.theme = add(scene.add.text(LEVEL_X + LEVEL_W - 22, 90, "", textStyle(16, "#ffe0b2", { fontStyle: "bold" })).setOrigin(1, 0));
 
     this.forms = add(scene.add.container(0, 0));
+    this.gems = add(scene.add.container(0, 0));
     this.status = add(scene.add.text(UI_WIDTH - 20, 136, "", textStyle(20, "#ffcc80", { fontStyle: "bold" })).setOrigin(1, 0));
     this.build = add(scene.add.container(0, 0));
     this.hint = add(scene.add.container(0, 0).setVisible(false));
@@ -178,6 +198,63 @@ export class Hud {
       }
       x += w + 36;
     }
+    this.placeGems();
+  }
+
+  /** What the run's gems add up to: a picture and a number for each kind. */
+  setGems(badges: readonly GemBadge[], minerals: ReadonlyMap<string, Mineral>): void {
+    this.badges = badges;
+    this.minerals = minerals;
+    this.placeGems();
+  }
+
+  private placeGems(): void {
+    const { scene } = this;
+    this.gems.removeAll(true);
+    const made = this.badges.map(({ stat, gem, total, title, about }) => {
+      const mineral = this.minerals.get(gem)!;
+      const image = scene.add.image(0, 0, mineralTexture(scene, mineral, 0)).setScale(GEM_SIZE / (2 * mineral.radius * ART_SCALE));
+      const text = scene.add.text(GEM_IN, 0, total, textStyle(GEM_TEXT, GEM_COLOR[stat], { fontStyle: "bold", strokeThickness: 4 })).setOrigin(0, 0.5);
+      const item: BuildItem = { id: stat, name: title, description: about, count: 1, color: 0 };
+      return { badge: scene.add.container(0, 0, [image, text]).setName(stat), w: GEM_IN + text.width, item };
+    });
+    const last = this.formSpots[this.formSpots.length - 1];
+    const width = made.reduce((sum, { w }) => sum + GEM_SIZE / 2 + w + GEM_GAP, 0);
+    const beside = last ? last.x + last.w + 36 : 40;
+    const fits = !last || beside + width < ROW_END;
+    this.gemY = fits ? FORM_Y : FORM_Y + ROW_H;
+    let x = fits ? beside : 40;
+    this.gemSpots = made.map(({ badge, w, item }) => {
+      const spot = { x, w, item };
+      this.gems.add(badge.setPosition(x, this.gemY));
+      if (TOUCH) {
+        const zone = scene.add.zone(x - GEM_SIZE / 2 - GEM_GAP / 2, this.gemY - 26, GEM_SIZE / 2 + w + GEM_GAP, 52).setOrigin(0).setInteractive();
+        zone.on("pointerdown", () => this.tapGem(spot));
+        this.gems.add(zone);
+      }
+      x += w + GEM_GAP + GEM_SIZE / 2;
+      return spot;
+    });
+  }
+
+  /** One more of this kind came in: it hops. */
+  gemGrew(stat: GemBadge["stat"]): void {
+    const badge = this.gems.list.find((o) => o.name === stat);
+    if (badge) this.scene.tweens.add({ targets: badge, scale: { from: 1.7, to: 1 }, duration: 420, ease: "Back.out" });
+  }
+
+  /** On a touch screen there's no pointing at it: a tap shows the words for a moment, another one puts them away. */
+  private tapGem(spot: { x: number; item: BuildItem }): void {
+    this.hintTimer?.remove();
+    this.hint.removeAll(true);
+    this.hinted = this.hinted?.id === spot.item.id ? null : spot.item;
+    this.hint.setVisible(this.hinted !== null);
+    if (!this.hinted) return;
+    this.showHint(spot.item, spot.x, this.gemY + 30);
+    this.hintTimer = this.scene.time.delayedCall(TAP_HINT_MS, () => {
+      this.hinted = null;
+      this.hint.removeAll(true).setVisible(false);
+    });
   }
 
   update(s: HudState): void {
@@ -229,14 +306,16 @@ export class Hud {
     const y = pointer.worldY / UI_SCALE;
     const button = this.buttonSpot && y > UI_HEIGHT - 14 - ACTIVE_SIZE && Math.abs(this.buttonSpot.x - x) < ACTIVE_SIZE / 2 ? this.buttonSpot : null;
     const form = Math.abs(y - FORM_Y) < 24 ? this.formSpots.find((s) => x > s.x - 24 && x < s.x + s.w) : null;
-    const over = button ?? form ?? (Math.abs(y - BUILD_Y) < BUILD_R + 5 ? this.spots.find((s) => Math.abs(s.x - x) < BUILD_R + 2) : null) ?? null;
+    const gem = Math.abs(y - this.gemY) < 20 ? this.gemSpots.find((s) => x > s.x - GEM_SIZE / 2 - 4 && x < s.x + s.w + 4) : null;
+    const over = button ?? form ?? gem ?? (Math.abs(y - BUILD_Y) < BUILD_R + 5 ? this.spots.find((s) => Math.abs(s.x - x) < BUILD_R + 2) : null) ?? null;
     if ((over?.item ?? null) === this.hinted) return;
     this.hinted = over?.item ?? null;
     this.hint.removeAll(true).setVisible(over !== null);
-    if (over) this.showHint(over.item, over.x, over === form);
+    if (over) this.showHint(over.item, over.x, over === form ? FORM_Y + 30 : over === gem ? this.gemY + 24 : null);
   }
 
-  private showHint({ name, description, count }: BuildItem, at: number, below: boolean): void {
+  /** `top`: where the box starts, or null for right above the icons at the bottom. */
+  private showHint({ name, description, count }: BuildItem, at: number, top: number | null): void {
     const { scene } = this;
     const title = scene.add.text(16, 10, count > 1 ? `${name}  ×${count}` : name, textStyle(20, "#ffd54f", { fontStyle: "bold" }));
     const about = scene.add.text(16, 38, description, textStyle(16, "#f3e5c0", { wordWrap: { width: 420 } }));
@@ -244,7 +323,7 @@ export class Hud {
     const h = about.y + about.height + 12;
     const box = scene.add.graphics();
     box.fillStyle(0x000000, 0.35).fillRoundedRect(3, 6, w, h, 12).fillStyle(0x2b190b, 0.97).fillRoundedRect(0, 0, w, h, 12).lineStyle(2.5, 0xe0a526).strokeRoundedRect(0, 0, w, h, 12);
-    this.hint.add([box, title, about]).setPosition(Math.max(12, Math.min(GAME_WIDTH / UI_SCALE - w - 12, at - 40)), below ? FORM_Y + 30 : UI_HEIGHT - ACTIVE_SIZE - 28 - h);
+    this.hint.add([box, title, about]).setPosition(Math.max(12, Math.min(GAME_WIDTH / UI_SCALE - w - 12, at - 40)), top ?? UI_HEIGHT - ACTIVE_SIZE - 28 - h);
   }
 }
 
